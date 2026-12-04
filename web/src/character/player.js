@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { createStickman } from './stickman.js';
 import { createController, HEIGHT } from './controller.js';
 import { createReadable } from './readable.js';
-import { groundHeight, WATER_LEVEL } from '../world/ground.js';
+import { groundHeight, WATER_LEVEL, pitDepth } from '../world/ground.js';
 
 const LOOK = 0.0025;   // mouse_sensitivity
 const PITCH = [THREE.MathUtils.degToRad(-89), THREE.MathUtils.degToRad(60)];
@@ -18,9 +18,10 @@ const FOV = 75;
 /** Las articulaciones que miden los chequeos, con los nombres de los huesos de siempre (como demos/monigote.js). */
 const PROBE = { Head: 'head', LeftHand: 'handL', RightHand: 'handR', LeftFoot: 'ankleL', RightFoot: 'ankleR', Hips: 'pelvis' };
 
-export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], start, yaw = 0 }) {
+export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], start, yaw = 0, dry = () => false }) {
   // (el agua del río: su nivel es el del suelo sin cauce más WATER_LEVEL, como en water.js)
-  const waterAt = (x, z) => groundHeight(x, z, false) + WATER_LEVEL;
+  // (sin agua en el foso de ceniza ni en los sótanos, que están cavados bajo ese nivel: `dry`)
+  const waterAt = (x, z) => (pitDepth(x, z) > 0.5 || dry(x, z) ? null : groundHeight(x, z, false) + WATER_LEVEL);
   const ctl = createController({ heightAt, waterAt, meshes, start });
   const man = createStickman({ height: HEIGHT, groundAt: ctl.groundAt });
   scene.add(man.object);

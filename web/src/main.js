@@ -25,6 +25,13 @@ import { createWorldPanel } from './ui/world-panel.js';
 import { createHouseRow, createPortico } from './world/test-zones.js';
 import { createCity } from './world/city.js';
 import { createPlaza } from './world/plaza.js';
+import { createWall } from './world/wall.js';
+import { createKredik } from './world/kredik.js';
+import { createMarket } from './world/market.js';
+import { createPit } from './world/pit.js';
+import { createWorkshop } from './world/workshop.js';
+import { createManor } from './world/manor.js';
+import { createVillage } from './world/village.js';
 import { TEST_AREA } from './world/city-plan.js';
 import { createAllomancy } from './allomancy/allomancy.js';
 import { createMetalKeys } from './allomancy/metal-keys.js';
@@ -110,8 +117,13 @@ if (playing) {
   houses = createHouseRow(scene, terrain.heightAt);   // W21: el barrio de casas
   meshes.push(houses);
   meshes.push(...createPlaza({ scene, heightAt: terrain.heightAt }));   // W23: la Plaza Central con su fuente
+  meshes.push(...createWall({ scene, heightAt: terrain.heightAt }).meshes);   // W24: muralla, puertas y puentes
+  meshes.push(...createKredik({ scene, heightAt: terrain.heightAt }).meshes);   // W25: Kredik Shaw, por fuera y por dentro
+  meshes.push(...createMarket({ scene, heightAt: terrain.heightAt }), ...createPit({ scene, heightAt: terrain.heightAt }));   // W26: el mercado y el foso de ceniza
+  meshes.push(...createWorkshop({ scene, terrain }).meshes);   // W27a: el taller de Clubs con sótano
+  meshes.push(...createManor({ scene, heightAt: terrain.heightAt }).meshes, ...createVillage({ scene, heightAt: terrain.heightAt }).meshes);   // W27b: la mansión Venture y la aldea del sur
   const [sx, sz] = (flags.get('en') ?? '0,44').split(',').map(Number);
-  player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes,
+  player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes, dry: terrain.inHole,
     start: new THREE.Vector3(sx, terrain.heightAt(sx, sz), sz) });
 }
 // W16: los 8 metales del jugador (F1 a F9 sin F4; doble toque y mantener aviva; N apaga todo) y su lista a la izquierda

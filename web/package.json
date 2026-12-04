@@ -19,7 +19,10 @@
     "senses": "node tools/senses-check.mjs",
     "jump": "node tools/jump-check.mjs",
     "houses": "node tools/house-check.mjs",
-    "city": "node tools/city-check.mjs"
+    "city": "node tools/city-check.mjs",
+    "wall": "node tools/wall-check.mjs",
+    "kredik": "node tools/kredik-check.mjs",
+    "buildings": "node tools/buildings-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

@@ -21,10 +21,17 @@ export const ZONES = [
   ['Pórtico y carro de hierro', 32, 41, 32, 52],
   ['Barrio de casas', -22, 50, -32, 30],
   ['Faroles', 0, 60, 6, 64],
+  ['Kredik Shaw (rampa)', -4, -214, -4, -280],
+  ['Kredik Shaw (salón del trono)', -4, -322, -4, -345],
+  ['Puerta Sur (muralla)', -30, 400, -30, 428],
   ['Río (nadar)', 225, 11, 205, 15],
   ['Avenida principal', -150, -61, -50, -61],
   ['Distrito Skaa', -100, 172, -21, 172],
   ['Mercado', 70, -135, 70, -165],
+  ['Foso de ceniza (borde)', -455, 330, -580, 330],
+  ['Taller de Clubs (puerta)', -60, 172, -60, 189],
+  ['Mansión Venture (entrada)', -222, -228, -222, -277],
+  ['Aldea del sur (puerta norte)', -20, 580, -20, 715],
   ['Distrito de Forja', -180, 40, -300, 90],
 ];
 
