@@ -1,5 +1,6 @@
-// Un monigote con animación procedural (sin clips): cada cuadro se calculan sus articulaciones a partir de cómo se
-// mueve el cuerpo, y se dibuja con palos y bolitas (dos InstancedMesh: dos llamadas de dibujo).
+// Un monigote dibujado con palos y bolitas (dos InstancedMesh: dos llamadas de dibujo). Quieto, caminando, corriendo,
+// esprintando, saltando y pasando obstáculos se mueve con clips reales de un atleta (clips.js, horneados de los héroes de
+// Godot), mezclados por velocidad y con la fase atada a lo que avanza. Lo demás es procedural, y queda debajo de los clips:
 //   - Pasos de verdad: cada pie se clava en el piso mientras apoya y en el aire va de donde despegó a donde va a
 //     pisar, calculado para que el cuerpo pase por encima a mitad del apoyo. Así no patina nunca, a cualquier
 //     velocidad. Caminar y correr son el mismo ciclo: con la velocidad crece el paso, se acorta el apoyo (de 62 % del
@@ -21,6 +22,7 @@
 //   del piso bajo el cuerpo; crouch: si va agachado; roll: cuánto lleva de la voltereta, 0 a 1, o null; dash: 1 a 0;
 //   pose: 'slide', 'swim', 'hang' o null; face: hacia dónde mira si no anda, p. ej. colgado de cara a la pared)
 import * as THREE from 'three';
+import { JOINTS, CLIPS, POSE_SIZE, addSample } from './clips.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -72,10 +74,6 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
         kneeR: [-0.54, -0.09 + kick(1)], ankleR: [-0.78, -0.1 + kick(1) * 2], toeR: [-0.85, -0.13 + kick(1) * 2],
         elbowL: eL, handL: hL, elbowR: eR, handR: hR };
     },
-    // pasando por encima de algo: una mano apoya y las piernas pasan recogidas
-    vault: () => ({ pelvis: [0, 0.45], chest: [0.17, 0.65], neck: [0.21, 0.69], head: [0.26, 0.76],
-      kneeL: [0.22, 0.5], ankleL: [0.12, 0.3], toeL: [0.19, 0.28], kneeR: [0.18, 0.38], ankleR: [-0.08, 0.26], toeR: [-0.02, 0.22],
-      elbowL: [0.28, 0.46], handL: [0.34, 0.28], elbowR: [-0.06, 0.68], handR: [-0.22, 0.74] }),
     // corriendo pared arriba: dos zancadas contra la pared y los brazos buscando el borde
     climb: (t) => {
       const k = Math.sin(t * 16) * 0.5 + 0.5, mix = (a, b) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
@@ -90,7 +88,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       kneeR: [0.05, 0.29], ankleR: [0.01, 0.06], toeR: [0.08, 0.04],
       elbowL: [0.11, 1.02], handL: [0.16, 1.18], elbowR: [0.11, 1.02], handR: [0.16, 1.18] }),
   };
-  const poseW = { slide: 0, swim: 0, hang: 0, vault: 0, climb: 0 };
+  const poseW = { slide: 0, swim: 0, hang: 0, climb: 0 };
   let bank = 0, lastHeading = 0;   // la inclinación en las curvas   // (radio del ovillo: el centro va a esta altura y rueda sin patinar)
   const arm = [{ swing: 0, out: 0.12, bend: 0.3 }, { swing: 0, out: 0.12, bend: 0.3 }];
   // pies: dónde está el tobillo proyectado al piso; si apoya; si está en el aire, de dónde salió y cuánto lleva
@@ -125,7 +123,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     f.pos.y = THREE.MathUtils.lerp(f.from.y, f.goal.y, k) + Math.sin(Math.PI * s) * lift;
   }
 
-  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, face = null }) {
+  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, face = null }) {
     time += dt;
     body.copy(position);
     const vx = velocity.x, vz = velocity.z, flat = Math.hypot(vx, vz);
@@ -324,6 +322,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       J[`hand${s}`].copy(J[`elbow${s}`]).addScaledVector(dirF, FORE);
     }
 
+    athlete(dt, { flat, onFloor, vy: velocity.y ?? 0, pose, poseT, accel });
     tuck(roll, dt);
     for (const name in poseW) {
       // (poses lejos de la de andar: entrar más rápido que esto hacía saltar manos y pies)
@@ -331,6 +330,90 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       if (poseW[name] > 0.001) posed(POSES[name](time), smooth(poseW[name]));
     }
     draw();
+  }
+
+  // --- los clips del atleta: pisan lo procedural según su peso ---
+  const mix = new Float64Array(POSE_SIZE), target = new THREE.Vector3(), knee = new THREE.Vector3();
+  const IDX = Object.fromEntries(JOINTS.map((n, i) => [n, i * 3]));
+  let onGoal = 1, airGoal = 0, onW = 1, airW = 0, vaultW = 0, cycle = 0, idleT = 0, pace = 0, airU = 0, airClip = 'jump', leapAt = 0, vaultU = 0, move = 0, r = 0, sp = 0;
+  // el pie que apoya se clava en el mundo mientras el clip lo lleva hacia atrás: así no patina a ninguna velocidad
+  const plant = [0, 1].map(() => ({ locked: false, anchor: new THREE.Vector3(), off: new THREE.Vector3(), rel: 0, step: 0 }));
+  function lockFeet(dt) {
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 'R' : 'L', p = plant[i], hip = J[`hip${s}`], k = J[`knee${s}`], a = J[`ankle${s}`], toe = J[`toe${s}`];
+      const rel = tmp.subVectors(toe, body).dot(fwd), backward = rel - p.rel < 0.002;
+      p.rel = rel;
+      const ground = groundAt(toe.x, toe.z);
+      const contact = onW > 0.9 && toe.y - ground < (p.locked ? 0.06 : 0.04) * h && (backward || pace < 0.2);
+      if (p.locked && (!contact || Math.hypot(p.anchor.x - toe.x, p.anchor.z - toe.z) > 0.2 * h)) p.locked = false;
+      else if (!p.locked && contact) { p.locked = true; p.anchor.copy(toe).add(p.off); }
+      if (p.locked) {
+        p.off.x = p.anchor.x - toe.x; p.off.z = p.anchor.z - toe.z;
+        p.off.y = approach(p.off.y, ground + 0.018 * h - toe.y, 16, dt);
+      } else p.off.multiplyScalar(Math.exp(-9 * dt));
+      if (p.off.lengthSq() < 1e-7) continue;
+      const thigh = hip.distanceTo(k), shin = k.distanceTo(a);
+      a.add(p.off); toe.add(p.off);
+      target.copy(a);
+      twoBone(hip, target, thigh, shin, knee.copy(fwd).addScaledVector(UP, 0.1), k, a);
+    }
+  }
+  function athlete(dt, { flat, onFloor, vy, pose, poseT, accel }) {
+    const free = !pose && rolling == null;
+    const upright = (1 - low) * (1 - dashing);
+    // (dos resortes en cadena: la mezcla arranca de a poco; con uno solo, las manos y los pies pegaban un tirón)
+    onGoal = approach(onGoal, free && onFloor ? upright : 0, 15, dt);
+    onW = approach(onW, onGoal, 15, dt);
+    // saltando en carrera, la zancada abierta del clip de correr (la pierna que iba adelante); parado, el clip de salto
+    if (free && !onFloor && airW < 0.05) { airClip = flat > 3 ? 'run' : 'jump'; leapAt = Math.round(cycle * 2) / 2 - 0.18; airU = 0; }
+    airGoal = approach(airGoal, free && !onFloor ? upright : 0, 15, dt);
+    airW = approach(airW, airGoal, 15, dt);
+    if (pose === 'vault') { vaultU = poseT; if (vaultW < 0.05) vaultW = 0.05; }
+    vaultW = approach(vaultW, pose === 'vault' ? 1 : 0, pose === 'vault' ? 18 : 9, dt);
+    airU = approach(airU, THREE.MathUtils.clamp((5 - vy) / 10, 0, 1), 12, dt);
+    pace = approach(pace, flat, 10, dt);
+    idleT += dt;
+    // caminar, correr y esprintar comparten la fase (0: pie izquierdo adelante); la zancada es la mezcla
+    // (cada mezcla con su resorte: arrancando se pasa de quieto a correr en 0,3 s, y de golpe los pies saltaban)
+    move = approach(move, THREE.MathUtils.smoothstep(pace, 0.1, 1.1), 5.5, dt);
+    r = approach(r, THREE.MathUtils.smoothstep(pace, 1.9, 4), 6, dt);
+    sp = approach(sp, THREE.MathUtils.smoothstep(pace, 6.3, 8.8), 6, dt);
+    const gaits = [['walk', 1 - r], ['run', r * (1 - sp)], ['sprint', r * sp]];
+    const stride = gaits.reduce((a, [n, w]) => a + CLIPS[n].stride * w, 0) * h;
+    if (onFloor) cycle = (cycle + (dt * flat) / stride) % 1;
+    const total = onW + airW + vaultW;
+    if (total < 0.002) return;
+    mix.fill(0);
+    if (onW > 0) {
+      addSample('idle', idleT / CLIPS.idle.dur, (onW * (1 - move)) / total, mix);
+      for (const [n, w] of gaits) if (w > 0) addSample(n, cycle, (onW * move * w) / total, mix);
+    }
+    if (airW > 0) addSample(airClip, airClip === 'run' ? leapAt + airU * 0.14 : airU, airW / total, mix);
+    if (vaultW > 0) addSample('vault', vaultU, vaultW / total, mix);
+    const w = Math.min(total, 1);
+    for (const name of JOINTS) {
+      const k = IDX[name];
+      target.copy(body).addScaledVector(fwd, mix[k] * h).addScaledVector(UP, mix[k + 1] * h).addScaledVector(right, mix[k + 2] * h);
+      J[name].lerp(target, w);
+    }
+    // el peso: la caída agacha la cadera (con las rodillas resueltas de nuevo) y acelerar o frenar inclina el torso
+    const squat = Math.max(crouch, 0) * onW, tip = THREE.MathUtils.clamp(accel, -8, 8) * 0.012 * onW;
+    const upper = ['chest', 'neck', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR'];
+    if (Math.abs(tip) > 0.002) for (const n of upper) J[n].sub(J.pelvis).applyAxisAngle(right, -tip).add(J.pelvis);
+    if (squat > 0.003) for (const n of ['pelvis', 'hipL', 'hipR', ...upper]) J[n].y -= squat;
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 'R' : 'L', hip = J[`hip${s}`], k = J[`knee${s}`], a = J[`ankle${s}`], toe = J[`toe${s}`];
+      // el pie sigue al piso (escalones y rampas), con un resorte: en el filo de un escalón el piso cambia de golpe
+      plant[i].step = approach(plant[i].step, THREE.MathUtils.clamp(groundAt(a.x, a.z) - body.y, -0.22 * h, 0.22 * h), 14, dt);
+      const dy = plant[i].step * onW;
+      if (Math.abs(dy) < 0.003 && squat <= 0.003) continue;
+      const thigh = (THIGH + hip.distanceTo(k)) / 2, shin = (SHIN + k.distanceTo(a)) / 2;
+      a.y += dy; toe.y += dy;
+      target.copy(a);
+      twoBone(hip, target, thigh, shin, knee.copy(fwd).addScaledVector(UP, 0.1), k, a);
+    }
+    if (Math.abs(bank) > 0.002) for (const name of JOINTS) J[name].sub(body).applyAxisAngle(fwd, -bank * onW).add(body);
+    lockFeet(dt);
   }
 
   /** La voltereta: el ovillo girando alrededor de su centro, mezclado con la pose de andar al entrar y al salir. */

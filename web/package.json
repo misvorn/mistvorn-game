@@ -20,7 +20,8 @@
     "jump": "node tools/jump-check.mjs",
     "feel": "node tools/feel-check.mjs",
     "agile": "node tools/agile-check.mjs",
-    "houses": "node tools/house-check.mjs"
+    "houses": "node tools/house-check.mjs",
+    "bake-clips": "node tools/bake-clips.mjs"
   },
   "dependencies": {
     "three": "0.187.0",
