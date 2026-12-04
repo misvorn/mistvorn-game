@@ -28,6 +28,8 @@ const CLIPS = {
   soar: { file: 'VinCorregida', clip: 'Vuelo_Moneda', kind: 'air', range: [0.75, 1], hips: 0.55 },
   freefall: { file: 'Vin', clip: 'Fall1', kind: 'air', range: [0, 0.5], hips: 0.55 },
   glide: { file: 'Vin', clip: 'Fall2', kind: 'air', hips: 0.55 },
+  // colgado de la cuerda: de piernas atrás (bajando) a piernas lanzadas adelante (subiendo)
+  swing: { file: 'Vin', clip: 'Grab_Bar_and_Swing_Forward', kind: 'air', range: [0.3, 0.58], hips: 0.55 },
   // golpes contra el piso o una pared
   land: { file: 'Vin', clip: 'Charged_Ground_Slam', kind: 'down', range: [0.57, 0.98] },
   collapse: { file: 'Vin', clip: 'dying_backwards', kind: 'down', range: [0.22, 0.72] },

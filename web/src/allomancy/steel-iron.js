@@ -45,9 +45,9 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   let time = 0, fov = 0, fovVel = 0, trauma = 0, leapCd = 0, leapFlash = 0, leapCoin = null, lastSpace = -1;
   const shake = new THREE.Vector3();
   // balanceo (E, con hierro) y freno de caída (Espacio sostenido, con acero y una moneda)
-  const SWING_REACH = 35, BRAKE_FROM = -7, BRAKE_TO = -4, BRAKE_HIGH = 16, BRAKE_ACCEL = 30;
+  const SWING_LET = 0.8, SWING_REACH = 27, BRAKE_FROM = -7, BRAKE_TO = -4, BRAKE_HIGH = 16, BRAKE_ACCEL = 30;
   const eye = new THREE.Vector3();
-  let swingAnchor = null, swingUsed = false, braking = null;
+  let swingAnchor = null, swingWait = 0, braking = null;
   /** El ancla de hierro para balancearse: arriba, adelante de la cámara y ni muy cerca ni muy lejos. */
   function swingPick() {
     let best = null, score = Infinity;
@@ -56,22 +56,31 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
       if (item.kind !== 'fixed' || item === swingAnchor?.last) continue;
       to.copy(item.position).sub(chest);
       const d = to.length(), flat = Math.hypot(to.x, to.z);
-      if (to.y < 2.5 || d > SWING_REACH || flat < 1e-3) continue;
+      if (to.y < 3 || d > SWING_REACH || flat < 1e-3) continue;
       const a = Math.acos(THREE.MathUtils.clamp((to.x * eye.x + to.z * eye.z) / flat, -1, 1));
-      const sc = a + Math.abs(d - 14) / 25;
+      const sc = a + Math.abs(d - 16) / 14;
       if (a < 1.6 && sc < score && visible(item)) { best = item; score = sc; }
     }
     return best;
   }
-  function swing() {
+  /** Con E sostenida vas de ancla en ancla: se suelta solo al subir más allá del ancla y agarra la siguiente. */
+  function swing(dt) {
+    swingWait -= dt;
     const held = api.swingHeld && allomancy.strength('iron') > 0;
-    if (!held) { swingUsed = false; if (swingAnchor?.item) { player.ctl.tether(null); swingAnchor.item = null; } }
-    if (swingAnchor?.item && !player.ctl.swinging) swingAnchor.item = null;   // se soltó solo (saltó o se golpeó)
-    if (held && !swingUsed) {
-      const item = swingPick();
-      if (item) { swingUsed = true; swingAnchor = { item, last: item }; player.ctl.tether(item.position); stats.swings++; }
+    if (!held && swingAnchor?.item) { player.ctl.tether(null); swingAnchor.item = null; swingWait = 0; }
+    if (swingAnchor?.item && !player.ctl.swinging) { swingAnchor.item = null; swingWait = 0.2; }   // (saltó o se golpeó)
+    if (swingAnchor?.item) {   // arriba del péndulo, ya pasada el ancla: soltar
+      const v = player.ctl.velocity, p = swingAnchor.item.position, dx = player.position.x - p.x, dz = player.position.z - p.z;
+      swingAnchor.t += dt;
+      const high = p.y - player.position.y - STEEL.CHEST, angle = Math.atan2(Math.hypot(dx, dz), high);
+      // alejándose del ancla: o ya subió lo suficiente, o quedó casi a su altura (seguir colgado lo devolvería)
+      const passed = dx * v.x + dz * v.z > 0 && Math.hypot(v.x, v.z) > 5;
+      if (swingAnchor.t > 0.25 && passed && ((angle > SWING_LET && v.y > 0) || angle > 1.25 || high < 2)) { player.ctl.tether(null); swingAnchor.item = null; swingWait = 0.28; }
     }
-    if (swingAnchor?.item) player.gesture?.('push', swingAnchor.item.position);   // (los brazos van al ancla)
+    if (held && !swingAnchor?.item && swingWait <= 0) {
+      const item = swingPick();
+      if (item) { swingAnchor = { item, last: item, t: 0 }; player.ctl.tether(item.position); stats.swings++; }
+    }
     if (player.ctl.onFloor && !swingAnchor?.item) swingAnchor = null;   // en el piso se puede volver al mismo
   }
   /** Cayendo cerca del piso con Espacio sostenido: una moneda abajo y se empuja contra ella hasta caer suave. */
@@ -243,8 +252,10 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
       m.visible = !!item && registry.list().includes(item);
       if (!m.visible) return;
       m.position.copy(chest);
+      const J = i === 3 && player.man?.joints;   // la liana sale de las manos
+      if (J) m.position.copy(J.handL).add(J.handR).multiplyScalar(0.5);
       m.lookAt(item.position);
-      m.scale.set(1, 1, chest.distanceTo(item.position));
+      m.scale.set(1, 1, m.position.distanceTo(item.position));
       m.material.opacity = 0.65 + 0.35 * Math.sin(time * 60 + i);
     });
   }
@@ -281,7 +292,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
       acc.set(0, 0, 0);
       stepGrip(grips.push, dt);
       stepGrip(grips.pull, dt);
-      swing(); brake();
+      swing(dt); brake();
       // techo de subida: empujando no pasás de MAX_HEIGHT m sobre el suelo (×1,5 avivando)
       const maxH = STEEL.MAX_HEIGHT * (allomancy.strength('steel') > 1 ? 1.5 : 1);
       if (acc.y > 0 && player.position.y - heightAt(player.position.x, player.position.z) > maxH) acc.y = 0;

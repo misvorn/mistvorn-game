@@ -123,7 +123,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     f.pos.y = THREE.MathUtils.lerp(f.from.y, f.goal.y, k) + Math.sin(Math.PI * s) * lift;
   }
 
-  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null, impact = null, gesture = null }) {
+  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null, impact = null, gesture = null, swing: tether = null }) {
     time += dt;
     body.copy(position);
     const vx = velocity.x, vz = velocity.z, flat = Math.hypot(vx, vz);
@@ -329,7 +329,9 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       poseW[name] = approach(poseW[name], pose === name ? 1 : 0, pose === name ? 6 : 5, dt);
       if (poseW[name] > 0.001) posed(POSES[name](time), smooth(poseW[name]));
     }
-    power(dt, gesture);
+    streamline(dt, flat, onFloor || !!pose);
+    hung(dt, tether, gesture, velocity, onFloor || !!pose || rolling != null);
+    power(dt, tether || (gesture?.kind === 'pull' && hangW > 0.05) ? null : gesture);
     blows(dt, impact);
     footIK(dt, onFloor && !pose && rolling == null && dashing < 0.5 && impact?.kind !== 'hurt');
     draw();
@@ -435,6 +437,71 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
   const one = new Float64Array(POSE_SIZE);
   function baked(name, u) { one.fill(0); addSample(name, u, 1, one); return one; }
 
+  // --- volando en horizontal a toda velocidad: piernas juntas y brazos pegados al cuerpo, para cortar el aire ---
+  let sleekGoal = 0, sleek = 0;
+  const axis = new THREE.Vector3(), want1 = new THREE.Vector3(), side2 = new THREE.Vector3();
+  function streamline(dt, flat, grounded) {
+    sleekGoal = approach(sleekGoal, grounded ? 0 : THREE.MathUtils.smoothstep(flat, 12, 18) * (air1.fly + air1.soar > 0.4 ? 1 : 0), 5, dt);
+    sleek = approach(sleek, sleekGoal, grounded ? 14 : 5, dt);
+    if (sleek < 0.002) return;
+    axis.subVectors(J.neck, J.pelvis).normalize();
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 'R' : 'L', sd = -side(i);
+      const sh = J[`shoulder${s}`], hip = J[`hip${s}`], elbow = want1.copy(sh).addScaledVector(axis, -UPPER * 0.98).addScaledVector(right, sd * 0.025 * h);
+      J[`elbow${s}`].lerp(elbow, sleek);
+      J[`hand${s}`].lerp(side2.copy(elbow).addScaledVector(axis, -FORE * 0.98).addScaledVector(right, -sd * 0.01 * h), sleek);
+      const knee1 = want1.copy(hip).addScaledVector(axis, -THIGH).addScaledVector(right, -sd * 0.03 * h);
+      J[`knee${s}`].lerp(knee1, sleek);
+      const ankle = side2.copy(knee1).addScaledVector(axis, -SHIN * 0.98).addScaledVector(UP, (i ? 0.035 : 0.01) * h);
+      J[`ankle${s}`].lerp(ankle, sleek);
+      J[`toe${s}`].lerp(want1.copy(ankle).addScaledVector(axis, -FOOT), sleek);
+    }
+  }
+
+  // --- colgado del metal en el aire (balanceo, tirar, empujar): el cuerpo ENTERO se orienta con la fuerza, y las piernas
+  // siguen al torso con atraso (la inercia) ---
+  const LEGS = ['kneeL', 'kneeR', 'ankleL', 'ankleR', 'toeL', 'toeR'];
+  const bodyAxis = new THREE.Vector3(0, 1, 0), legAxis = new THREE.Vector3(0, 1, 0), goalAxis = new THREE.Vector3();
+  const head1 = new THREE.Vector3(), pivot1 = new THREE.Vector3(), from1 = new THREE.Vector3(), turnQ = new THREE.Quaternion(), lagQ = new THREE.Quaternion();
+  const posed1 = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Vector3()]));
+  let hangGoal = 0, hangW = 0, hangClip = 'swing', phaseU = 0.4;
+  function hung(dt, tether, gesture, velocity, grounded) {
+    const anchor = tether ?? (gesture && gesture.kind !== 'throw' ? gesture.at : null), on = !!anchor && !grounded;
+    pivot1.copy(body).addScaledVector(UP, 0.66 * h);
+    if (on) {
+      const pushing = !tether && gesture.kind === 'push';
+      goalAxis.subVectors(anchor, pivot1).normalize();
+      if (pushing) { goalAxis.negate(); goalAxis.y = Math.max(goalAxis.y, 0.35); goalAxis.normalize(); }
+      hangClip = pushing ? 'rise' : 'swing';
+      // la fase del péndulo: detrás del ancla las piernas van atrás; pasándola, se lanzan adelante
+      const sp1 = Math.hypot(velocity.x, velocity.z);
+      const along = sp1 > 1 ? ((pivot1.x - anchor.x) * velocity.x + (pivot1.z - anchor.z) * velocity.z) / sp1 : 0;
+      phaseU = approach(phaseU, pushing ? 0.5 : !tether ? 0.2 : THREE.MathUtils.clamp(0.45 + Math.atan2(along, Math.max(anchor.y - pivot1.y, 1)) * 0.6, 0, 1), 8, dt);
+      if (hangW < 0.02) { bodyAxis.copy(UP); legAxis.copy(UP); }
+      bodyAxis.lerp(goalAxis, 1 - Math.exp(-9 * dt)).normalize();
+      legAxis.lerp(bodyAxis, 1 - Math.exp(-4.5 * dt)).normalize();
+    }
+    hangGoal = approach(hangGoal, on ? 1 : 0, on ? 9 : 7, dt);
+    hangW = approach(hangW, hangGoal, grounded ? 18 : 9, dt);
+    if (hangW < 0.002) return;
+    const q = baked(hangClip, phaseU);
+    for (const name of JOINTS) {
+      const k = IDX[name];
+      posed1[name].copy(body).addScaledVector(fwd, q[k] * h).addScaledVector(UP, q[k + 1] * h).addScaledVector(right, q[k + 2] * h);
+    }
+    // el eje del clip (de la cadera a las manos, o al cuello si empuja) se lleva al de la fuerza, girando sobre el pecho
+    if (hangClip === 'swing') head1.copy(posed1.handL).add(posed1.handR).multiplyScalar(0.5); else head1.copy(posed1.neck);
+    turnQ.setFromUnitVectors(head1.sub(posed1.pelvis).normalize(), bodyAxis);
+    lagQ.setFromUnitVectors(bodyAxis, legAxis);
+    from1.copy(posed1.chest);
+    for (const name of JOINTS) posed1[name].sub(from1).applyQuaternion(turnQ).add(pivot1);
+    for (const name of LEGS) {
+      const hip = posed1[name.endsWith('L') ? 'hipL' : 'hipR'];
+      posed1[name].sub(hip).applyQuaternion(lagQ).add(hip);
+    }
+    for (const name of JOINTS) J[name].lerp(posed1[name], hangW);
+  }
+
   // --- los golpes: aterrizar a lo grande, chocar y quedar tirado (clips enteros, encima de todo) ---
   let blowGoal = 0, blowW = 0, blowKind = 'epic', blowT = 0;
   const at1 = new THREE.Vector3();
@@ -458,7 +525,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
   // --- los poderes: el torso y los brazos hacen el gesto, girados hacia el metal; las piernas siguen en lo suyo ---
   const ARMS = ['elbowL', 'elbowR', 'handL', 'handR'], TORSO = ['chest', 'neck', 'head', 'shoulderL', 'shoulderR', ...ARMS];
   let actGoal = 0, actW = 0, actKind = 'push', actU = 0, actYaw = 0, actPitch = 0;
-  const aimAt = new THREE.Vector3(), f1 = new THREE.Vector3(), r1 = new THREE.Vector3(), mid = new THREE.Vector3();
+  const at2 = new THREE.Vector3(), aimAt = new THREE.Vector3(), f1 = new THREE.Vector3(), r1 = new THREE.Vector3(), mid = new THREE.Vector3();
   function power(dt, gesture) {
     if (gesture) {
       actKind = gesture.kind; actU = approach(actU, gesture.u, 25, dt); aimAt.copy(gesture.at);
@@ -479,7 +546,15 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       const k = IDX[name];
       at1.copy(J.pelvis).addScaledVector(f1, (pose1[k] - pose1[P]) * h).addScaledVector(UP, (pose1[k + 1] - pose1[P + 1]) * h)
         .addScaledVector(r1, (pose1[k + 2] - pose1[P + 2]) * h);
-      if (ARMS.includes(name)) at1.sub(mid).applyAxisAngle(r1, actPitch).add(mid);   // los brazos apuntan arriba o abajo
+      const arm1 = ARMS.includes(name);
+      if (arm1) at1.sub(mid).applyAxisAngle(r1, actPitch).add(mid);   // los brazos apuntan arriba o abajo
+      if (hangW > 0.001) {   // en el aire el cuerpo ya está orientado: solo los brazos hacen el gesto, desde sus hombros
+        if (!arm1) { J[name].lerp(at1, actW * (1 - hangW)); continue; }
+        const sh = `shoulder${name.at(-1)}`, s0 = IDX[sh];
+        at2.copy(f1).multiplyScalar((pose1[k] - pose1[s0]) * h).addScaledVector(UP, (pose1[k + 1] - pose1[s0 + 1]) * h)
+          .addScaledVector(r1, (pose1[k + 2] - pose1[s0 + 2]) * h).applyAxisAngle(r1, actPitch).add(J[sh]);
+        at1.lerp(at2, hangW);
+      }
       J[name].lerp(at1, actW);
     }
   }

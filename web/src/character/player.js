@@ -122,7 +122,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       }
       const act = gesture && { kind: gesture.kind, at: gesture.at, u: gesture.kind === 'throw' ? gesture.t / THROW_TIME
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
-      man.update(dt, { impact: ctl.impact, gesture: act, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
+      man.update(dt, { impact: ctl.impact, gesture: act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall });
       feel(dt);
       player.view(camera, dt);
