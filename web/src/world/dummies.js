@@ -11,14 +11,14 @@ const PEOPLE = [
   [12, 24, 2, 0.8, ['copper']],           // un Humeador: el bronce no lo siente
 ];
 
-export function createDummies({ scene, heightAt }) {
-  return PEOPLE.map(([x, z, half, speed, burning], i) => {
-    const man = createStickman({ height: 1.7, color: 0x9a8f80, groundAt: heightAt });
+export function createDummies({ scene, heightAt, list = PEOPLE }) {
+  return list.map(([x, z, half, speed, burning, seeker = false], i) => {
+    const man = createStickman({ height: 1.7, color: seeker ? 0x8f4a3a : 0x9a8f80, groundAt: heightAt });
     scene.add(man.object);
     const position = new THREE.Vector3(x, heightAt(x, z), z), velocity = new THREE.Vector3();
     let t = i * 2;
     const person = {
-      position, burning, man,
+      position, burning, man, seeker,
       update(dt) {
         if (dt <= 0) return;
         t += dt;

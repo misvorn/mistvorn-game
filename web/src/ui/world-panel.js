@@ -4,6 +4,7 @@
 // la lista de metales). "Volver al juego" vuelve a tomar el mouse.
 //   createWorldPanel({ weather, metals, coins, player, terrain, quality, canvas })
 import { ZONES } from '../world/test-zones.js';
+import { ROOMS } from '../world/rooms.js';
 
 const CSS = `
 .wp{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,8,7,.55);z-index:20;
@@ -26,7 +27,7 @@ const CSS = `
 .wp ul{margin:6px 0 0;padding-left:18px;line-height:1.6}
 `;
 
-export function createWorldPanel({ weather, metals, coins, player, terrain, quality, hud, canvas }) {
+export function createWorldPanel({ weather, metals, coins, player, terrain, quality, hud, sala = null, canvas }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -65,7 +66,15 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
   });
   row('Monedas', [['Volver a 1000', 1000]], null, (v) => { coins.held = v; });
   if (hud) row('Texto de la mira (I)', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
-  row('Ir a', ZONES.map(([name], i) => [name, i]), null, (i) => {
+  /** Recarga en esa sala ('' = Luthadel), sin arrastrar las banderas del lugar donde estabas. */
+  const go = (id) => {
+    const q = new URLSearchParams(location.search);
+    for (const k of ['sala', 'en', 'alto', 'lanzado', 'test']) q.delete(k);
+    if (id) q.set('sala', id);
+    location.href = location.pathname + (q.size ? `?${q}` : '');
+  };
+  row('Salas de práctica', [['Luthadel', ''], ...ROOMS.map(([id, name]) => [name, id])], () => sala ?? '', go);
+  if (!sala) row('Ir a', ZONES.map(([name], i) => [name, i]), null, (i) => {
     const [, x, z, lx, lz] = ZONES[i];
     player.ctl.position.set(x, terrain.heightAt(x, z) + 0.05, z);
     player.ctl.velocity.set(0, 0, 0);
@@ -80,7 +89,7 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
   back.addEventListener('click', () => { close(); canvas.requestPointerLock?.(); });
   const reset = document.createElement('button');
   reset.textContent = 'Reiniciar el mundo';
-  reset.addEventListener('click', () => { location.href = location.pathname; });
+  reset.addEventListener('click', () => go(sala));
   main.append(back, reset);
   box.appendChild(main);
 
@@ -92,6 +101,7 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
     <li>Monedas: clic derecho o G tira una; H suelta una a los pies; pasá cerca para recogerla</li>
     <li>Acero (F1) o hierro (F2): mirá un metal y mantené clic para empujar o tirar; doble Espacio con acero: salto de acero</li>
     <li>F3 peltre, F8 estaño (ves a la gente tras las paredes), F7 bronce, F6 cobre</li>
+    <li>Salas de práctica: arriba en este panel</li>
     <li>P: pruebas guiadas; I: texto de la mira</li>
     <li>T, Y y U: hora, clima y niebla sin abrir el panel</li></ul>`;
   box.appendChild(help);

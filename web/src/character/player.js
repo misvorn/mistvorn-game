@@ -19,9 +19,9 @@ const DIP = 0.4, DIP_K = 120, DIP_DAMP = 18;                             // y se
 /** Las articulaciones que miden los chequeos, con los nombres de los huesos de siempre (como demos/monigote.js). */
 const PROBE = { Head: 'head', LeftHand: 'handL', RightHand: 'handR', LeftFoot: 'ankleL', RightFoot: 'ankleR', Hips: 'pelvis' };
 
-export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], start, yaw = 0 }) {
+export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], start, yaw = 0, water = null }) {
   // (el agua del río: su nivel es el del suelo sin cauce más WATER_LEVEL, como en water.js)
-  const waterAt = (x, z) => groundHeight(x, z, false) + WATER_LEVEL;
+  const waterAt = water ?? ((x, z) => groundHeight(x, z, false) + WATER_LEVEL);
   const ctl = createController({ heightAt, waterAt, meshes, start });
   const man = createStickman({ height: HEIGHT, groundAt: ctl.groundAt, cast: ctl.cast });
   scene.add(man.object);

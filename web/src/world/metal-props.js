@@ -10,18 +10,18 @@ export const FAROLES = [[6, 52], [-6, 60], [6, 72]];
 
 /** La pista de balanceo: pórticos altos con un ancla de hierro colgando en el medio, cada SWING_GAP m hacia el norte. */
 export const SWING_HIGH = 14, SWING_ZS = [168, 153, 138, 123, 108];
-export function createSwingCourse(scene, heightAt, registry) {
+export function createSwingCourse(scene, heightAt, registry, spots = SWING_ZS.map((z) => [0, z]), high = SWING_HIGH) {
   const meshes = [];
   const iron = new THREE.MeshStandardMaterial({ color: 0x34322f, metalness: 0.7, roughness: 0.5 });
-  const poleG = new THREE.CylinderGeometry(0.2, 0.26, SWING_HIGH + 1.5, 8);
+  const poleG = new THREE.CylinderGeometry(0.2, 0.26, high + 1.5, 8);
   const beamG = new THREE.BoxGeometry(14.4, 0.2, 0.2), ringG = new THREE.TorusGeometry(0.28, 0.07, 8, 16);
   const add = (geometry, x, y, z) => { const m = new THREE.Mesh(geometry, iron); m.position.set(x, y, z); m.castShadow = true; scene.add(m); return m; };
-  for (const z of SWING_ZS) {
-    const y = heightAt(0, z);
-    for (const x of [-7, 7]) meshes.push(add(poleG, x, heightAt(x, z) + (SWING_HIGH + 1.5) / 2, z));
-    add(beamG, 0, y + SWING_HIGH + 1.2, z);
-    add(ringG, 0, y + SWING_HIGH, z);
-    registry?.addFixed(new THREE.Vector3(0, y + SWING_HIGH, z), 'viga', 'iron');
+  for (const [cx, z] of spots) {
+    const y = heightAt(cx, z);
+    for (const x of [cx - 7, cx + 7]) meshes.push(add(poleG, x, heightAt(x, z) + (high + 1.5) / 2, z));
+    add(beamG, cx, y + high + 1.2, z);
+    add(ringG, cx, y + high, z);
+    registry?.addFixed(new THREE.Vector3(cx, y + high, z), 'viga', 'iron');
   }
   return meshes;
 }

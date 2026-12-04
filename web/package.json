@@ -20,6 +20,7 @@
     "jump": "node tools/jump-check.mjs",
     "feel": "node tools/feel-check.mjs",
     "agile": "node tools/agile-check.mjs",
+    "rooms": "node tools/rooms-check.mjs",
     "houses": "node tools/house-check.mjs",
     "bake-clips": "node tools/bake-clips.mjs"
   },

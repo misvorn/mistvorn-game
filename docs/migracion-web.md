@@ -247,6 +247,17 @@ con destrucción queda en la **W23**.
 | Piezas de la física sólidas | Muro, pórtico, carro, lingotes, reja y puerta | `controller.js` (`setSolids`) |
 | Pies en el terreno (Foot IK) | Un rayo por talón y punta, la cadera compensa, dos huesos | `stickman.js` |
 | Clips reales | `npm run bake-clips <carpeta assets/meshy de Godot>` | `tools/bake-clips.mjs` |
+| Liana | La cuerda no se estira: lo que ibas hacia afuera sigue como péndulo; el cuerpo entero se orienta al ancla | `controller.js`, `stickman.js` |
+| Vuelo horizontal | Rápido y plano, cierra brazos y piernas | `stickman.js` (`streamline`) |
+| Caída grande | Manoteo, cae de cara, ragdoll Verlet (idea de GASP) y se levanta | `stickman.js`, `character/ragdoll.js` |
+| Variantes de poderes y gestos | Tres tiros, empujes y tirones; gesto al encender cada metal; esprint con peltre | `player.js`, `bake-clips.mjs` |
+| Frenadas | Cambiar de golpe de dirección o soltar el esprint: se afirma | `controller.js` |
+| Bordes y paredes | Manos apoyadas de cerca; colgado A/D, S+Espacio salta atrás; pared muy alta: sube unos pasos y resbala | `controller.js`, `stickman.js` |
+| Esperando | Quieto 7 s mira alrededor; tras un esprint largo recupera el aire | `stickman.js` (`waiting`) |
+| Salas de práctica | Escape → Salas de práctica (o `?sala=hierro`, `acero`, `detectar`, `sigilo`, `parkour`, `lanzamiento`, `balanceo`, `vuelo`) | `world/rooms.js`, `tools/rooms-check.mjs` |
+
+El streamline, el manoteo y el ragdoll son por código, no clips (excepción a la regla de animaciones de Godot).
+Los guardias de la sala de sigilo son de práctica (cono de visión y olfato de metal), no la IA de PNJ (W29).
 
 Cada cosa tiene su prueba en el panel (P) y se mide en `tools/feel-check.mjs`.
 

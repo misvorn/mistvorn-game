@@ -7,8 +7,8 @@ import { createPaint, MAT } from '../paint.js';
 
 const SINK = 0.6;   // (m bajo el suelo, así no quedan huecos donde el terreno baja)
 
-export function createYard(scene, heightAt, [cx, cz]) {
-  const meshes = [];
+/** Devuelve box(w, h, d, mat, x, z, opts): una caja pintada alrededor de (cx, cz), que se suma a `meshes`. */
+export function createBoxer(scene, heightAt, [cx, cz], meshes) {
   const material = createPaint({ vertexColors: true });
 
   /** Una caja de w×h×d con la base a `y` m sobre el suelo en (x, z) del patio, girada `ry` y `rx`. */
@@ -27,6 +27,13 @@ export function createYard(scene, heightAt, [cx, cz]) {
     meshes.push(m);
     return m;
   }
+
+  return box;
+}
+
+export function createYard(scene, heightAt, [cx, cz]) {
+  const meshes = [];
+  const box = createBoxer(scene, heightAt, [cx, cz], meshes);
 
   box(6, 2.5, 0.4, MAT.STONE, -5, 0);                                  // una pared
   for (let i = 0; i < 3; i++) box(0.8, 3, 0.8, MAT.STONE, -1 + i * 2, -3);   // columnas
