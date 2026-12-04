@@ -161,7 +161,7 @@ Tamaño: **S** cabe holgada en una sesión. **M** usa buena parte de una sesión
 
 | # | Tarea | Listo cuando | Tam. |
 |---|---|---|---|
-| ⬜ W16 | Metales, reservas, quemar y avivar, F1–F9 (`allomancy.gd`, `metals.gd`); lista de metales en HTML | Reservas que bajan; el HUD responde | M |
+| ✅ W16 | Metales, reservas, quemar y avivar, F1–F9 (`allomancy.gd`, `metals.gd`); lista de metales en HTML. Son 8: F4 queda libre porque el atium está pausado (decisión de Fabrizio, 4/12). `src/allomancy/` y `src/ui/metal-list.js`; `tools/metal-check.mjs` (`npm run metals`). El contador pasa a Ctrl+F3 | Reservas que bajan; el HUD responde | M |
 | ⬜ W17 | Monedas: tirar, trayectoria con rayos al BVH; registro de metales | Una moneda se clava y se recoge | S |
 | ⬜ W18 | Empujar y tirar de anclas, monedas y del propio jugador (`steel_iron.gd`); líneas azules (`metal_line.gdshader`) | Salto de acero y tirón a un farol | M |
 | ⬜ W19 | Empujar y tirar de piezas despiertas (`applyImpulse`): puertas, rejas, carros | Una reja empujada tumba un muro | S |

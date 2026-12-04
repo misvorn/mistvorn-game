@@ -7,9 +7,10 @@ import { groundCheck } from './ground-check.mjs';
 import { cost } from './cost.mjs';
 import { animCheck } from './anim-check.mjs';
 import { moveCheck } from './move-check.mjs';
+import { metalCheck } from './metal-check.mjs';
 
 let ok = true;
-for (const [name, run] of [['suelo', groundCheck], ['screens', screens], ['perf', perf], ['gaps', gaps], ['estructuras', structureCheck], ['costos', cost], ['animaciones', animCheck], ['movimiento', moveCheck]]) {
+for (const [name, run] of [['suelo', groundCheck], ['screens', screens], ['perf', perf], ['gaps', gaps], ['estructuras', structureCheck], ['costos', cost], ['animaciones', animCheck], ['movimiento', moveCheck], ['metales', metalCheck]]) {
   const passed = await run();
   console.log(`${passed ? 'OK   ' : 'FALLA'} ${name}`);
   ok &&= passed;

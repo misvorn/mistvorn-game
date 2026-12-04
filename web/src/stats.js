@@ -1,5 +1,6 @@
 // El contador de la esquina: cuadros por segundo, cuánto tarda un cuadro y cuánto de eso es nuestro código, llamadas
-// de dibujo, triángulos y el nivel de calidad. F3 lo muestra y lo esconde (queda guardado); `?fps` lo muestra siempre.
+// de dibujo, triángulos y el nivel de calidad. Ctrl+F3 lo muestra y lo esconde (queda guardado); `?fps` lo muestra siempre.
+// (Era F3, pero F1 a F9 son los metales desde la W16, como en Godot, donde Ctrl+F… era de depuración.)
 // Se escribe dos veces por segundo, no en cada cuadro (escribir en la página cuesta).
 import { flags } from './flags.js';
 
@@ -15,7 +16,7 @@ export function createStats(renderer, quality) {
   const show = () => { el.style.display = shown ? '' : 'none'; };
   show();
   addEventListener('keydown', (e) => {
-    if (e.code !== 'F3') return;
+    if (e.code !== 'F3' || !e.ctrlKey) return;
     e.preventDefault();
     shown = !shown; show();
     try { localStorage.setItem(KEY, shown ? '1' : '0'); } catch { /* no se guarda */ }

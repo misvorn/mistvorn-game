@@ -12,6 +12,7 @@
 //   ?demo=muro     un muro de piedra soldado que se derrumba siguiendo la carga (W5)
 //   ?demo=materiales  una muestra de cada material pintado (W7)
 //   ?demo=monigote  el monigote anda, corre y salta con su animación procedural
+//   ?metales=lleno|poco|nada   reservas al empezar (W16: poco = 12 %, para ver titilar y acabarse un metal)
 import * as THREE from 'three';
 import { flags } from './flags.js';
 import { createClock } from './clock.js';
@@ -28,6 +29,9 @@ import { createFreeCam } from './freecam.js';
 import { createPlayer } from './character/player.js';
 import { createYard } from './world/yard.js';
 import { createTasksPanel } from './tasks-panel.js';
+import { createAllomancy } from './allomancy/allomancy.js';
+import { createMetalKeys } from './allomancy/metal-keys.js';
+import { createMetalList } from './ui/metal-list.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
@@ -104,6 +108,16 @@ if (terrain && !free) {
   player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes,
     start: new THREE.Vector3(sx, terrain.heightAt(sx, sz), sz) });
 }
+// W16: los 8 metales del jugador (F1 a F9 sin F4; doble toque y mantener aviva; N apaga todo) y su lista a la izquierda
+let metals = null, metalList = null;
+if (player) {
+  metals = player.allomancy = createAllomancy();
+  const start = { poco: 0.12, nada: 0 }[flags.get('metales')];
+  if (start != null) for (const m in metals.reserve) metals.reserve[m] = metals.maxReserve(m) * start;
+  const keys = player.metalKeys = createMetalKeys(metals);
+  keys.attach();
+  metalList = createMetalList(metals, keys, { canvas: renderer.domElement });
+}
 if (terrain) {
   floor.visible = false;
   createWater(scene);
@@ -139,6 +153,8 @@ function frame(real) {
   while (performance.now() - t0 < lag) { /* ?lag: una máquina lenta */ }
   if (player) {
     player.update(clock.dt);
+    metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
+    metalList.update(clock.real);
     terrain.follow(camera.position);
   } else if (freecam) {
     freecam.update(clock.dt);
@@ -169,4 +185,4 @@ window.lab = {
   },
 };
 if (!flags.has('capture')) { renderer.setAnimationLoop(() => frame()); createTasksPanel(); }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, paint, post };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, paint, post };

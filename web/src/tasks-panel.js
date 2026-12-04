@@ -16,6 +16,8 @@ const TASKS = [
   ['W14a', 'C o Alt agacha, Q rueda (en el aire, dash)', [['Frente a la viga baja', '?en=-9,39']]],
   ['W14b', 'C corriendo se desliza; saltá contra un borde para colgarte (W trepa, S suelta)', [
     ['Frente a la plataforma', '?en=-9,31.5'], ['En el río (nadar)', '?en=225,11'], ['Pista para deslizarse', '?en=0,60']]],
+  ['W16', 'Metales (8, F1–F9 sin F4): tocar enciende/apaga, doble toque y mantener aviva, N apaga todo; Tab o Esc para clicar la lista', [
+    ['Reservas llenas', '?metales=lleno'], ['Casi vacías (se acaban)', '?metales=poco'], ['Vacías (no encienden)', '?metales=nada']]],
 ];
 
 export function createTasksPanel() {
