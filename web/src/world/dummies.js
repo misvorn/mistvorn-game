@@ -1,5 +1,5 @@
 // Gente de prueba para los sentidos (W20), hasta que haya NPC (W29): monigotes que van y vienen detrás de las paredes del
-// patio, cada uno quemando lo suyo. Solo con ?gente.
+// patio, cada uno quemando lo suyo.
 //   const people = createDummies({ scene, heightAt });   cada cuadro: for (const p of people) p.update(dt)
 import * as THREE from 'three';
 import { createStickman } from '../character/stickman.js';

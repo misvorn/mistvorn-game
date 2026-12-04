@@ -1,5 +1,5 @@
 // Juega en tiempo real unos segundos y cuenta los cuadros lentos (más de 30 ms) y los errores de la página.
-// Uso: node tools/gaps.mjs [segundos=8] [calidad=high] [más banderas, p. ej. demo=cajas]. Falla si la página da errores; los cuadros lentos se informan.
+// Uso: node tools/gaps.mjs [segundos=8] [calidad=high] [más banderas, p. ej. hora=noche]. Falla si la página da errores; los cuadros lentos se informan.
 // Los tiempos solo valen si la placa es la de verdad: el informe dice cuál dibujó.
 import { pathToFileURL } from 'node:url';
 import { writeFileSync } from 'node:fs';

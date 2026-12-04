@@ -1,4 +1,4 @@
-// Peltre, estaño, bronce y cobre (W20): en el juego sin pantalla, con ?gente. Mide cuánto corre con peltre, la resaca,
+// Peltre, estaño, bronce y cobre (W20): en el juego sin pantalla, con la gente de prueba del patio. Mide cuánto corre con peltre, la resaca,
 // que el estaño aparte la niebla y perciba a la gente, que el bronce sienta a quien quema y que el cobre lo tape.
 // Uso: node tools/senses-check.mjs (después de npm run build). Escribe out/senses/senses.json y una captura.
 import { writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ export async function sensesCheck() {
   const lab = await openLab();
   let r = {};
   try {
-    const page = await lab.open('?q=low&capture&debug&gente&hora=noche');
+    const page = await lab.open('?q=low&capture&debug&hora=noche');
     r = await page.evaluate(async () => {
       const { player: p, metals, senses, terrain, camera, scene } = window.game, res = {}, DT = 1 / 60;
       const step = (n = 1) => window.lab.step(DT, n);

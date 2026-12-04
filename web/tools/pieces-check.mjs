@@ -1,4 +1,4 @@
-// Piezas despiertas (W19, ?fisica): una reja, una puerta con bisagras y un carro en la física (three-avbd), que el acero y
+// Piezas despiertas (W19): una reja, una puerta con bisagras y un carro en la física (three-avbd), que el acero y
 // el hierro mueven con impulsos, y un muro viejo de ladrillo. En pie no se rompe ni se mueve nada; empujar la puerta la hace
 // girar en sus bisagras sin soltarse; tirar del carro (150 kg, más que vos) lo acerca y te acerca a vos; y la reja empujada tumba el muro.
 // Sin WebGPU no hay física: pasa avisándolo (como structure-check). Uso: node tools/pieces-check.mjs (después de npm run build).
@@ -11,7 +11,7 @@ export async function piecesCheck() {
   const lab = await openLab(), fails = [];
   let r = null;
   try {
-    const page = await lab.open('?q=low&capture&debug&fisica&en=22,40');
+    const page = await lab.open('?q=low&capture&debug&en=22,40');
     r = await page.evaluate(async () => {
       const { player: p, terrain, camera, metals, steel, pieces, registry } = window.game, DT = 1 / 60, res = {};
       if (!pieces) return null;
@@ -39,7 +39,7 @@ export async function piecesCheck() {
       while (!pieces.armed && t < 600) { await step(); t++; }
       await step(60);
       res.enPie = { armado: pieces.armed, cuadros: t, rotas: s.broken, caidos: fallen(), ladrillos: bricks,
-        registro: registry.list('body').map((i) => i.label).sort().join(','),
+        registro: registry.list('body').filter((i) => pieces.items.includes(i)).map((i) => i.label).sort().join(','),   // (las del pórtico son otras)
         sigue: pieces.items.every((i) => i.position.distanceTo(new V(...i.ref.body.position)) < 1e-3) };
 
       // la puerta: empujada desde 5 m gira en sus bisagras y no se suelta
