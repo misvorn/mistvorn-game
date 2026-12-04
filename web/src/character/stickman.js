@@ -329,6 +329,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       poseW[name] = approach(poseW[name], pose === name ? 1 : 0, pose === name ? 6 : 5, dt);
       if (poseW[name] > 0.001) posed(POSES[name](time), smooth(poseW[name]));
     }
+    footIK(dt, onFloor && !pose && rolling == null && dashing < 0.5);
     draw();
   }
 
@@ -337,7 +338,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
   const IDX = Object.fromEntries(JOINTS.map((n, i) => [n, i * 3]));
   let onGoal = 1, airGoal = 0, onW = 1, airW = 0, vaultW = 0, cycle = 0, idleT = 0, pace = 0, airU = 0, airClip = 'jump', leapAt = 0, vaultU = 0, move = 0, r = 0, sp = 0;
   // el pie que apoya se clava en el mundo mientras el clip lo lleva hacia atrás: así no patina a ninguna velocidad
-  const plant = [0, 1].map(() => ({ locked: false, anchor: new THREE.Vector3(), off: new THREE.Vector3(), rel: 0, step: 0 }));
+  const plant = [0, 1].map(() => ({ locked: false, anchor: new THREE.Vector3(), off: new THREE.Vector3(), rel: 0, heel: 0, tip: 0, drop: 0 }));
   function lockFeet(dt) {
     for (let i = 0; i < 2; i++) {
       const s = i ? 'R' : 'L', p = plant[i], hip = J[`hip${s}`], k = J[`knee${s}`], a = J[`ankle${s}`], toe = J[`toe${s}`];
@@ -403,19 +404,56 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     const upper = ['chest', 'neck', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR'];
     if (Math.abs(tip) > 0.002) for (const n of upper) J[n].sub(J.pelvis).applyAxisAngle(right, -tip).add(J.pelvis);
     if (squat > 0.003) for (const n of ['pelvis', 'hipL', 'hipR', ...upper]) J[n].y -= squat;
-    for (let i = 0; i < 2; i++) {
-      const s = i ? 'R' : 'L', hip = J[`hip${s}`], k = J[`knee${s}`], a = J[`ankle${s}`], toe = J[`toe${s}`];
-      // el pie sigue al piso (escalones y rampas), con un resorte: en el filo de un escalón el piso cambia de golpe
-      plant[i].step = approach(plant[i].step, THREE.MathUtils.clamp(groundAt(a.x, a.z) - body.y, -0.22 * h, 0.22 * h), 14, dt);
-      const dy = plant[i].step * onW;
-      if (Math.abs(dy) < 0.003 && squat <= 0.003) continue;
+    if (squat > 0.003) for (let i = 0; i < 2; i++) {   // las rodillas, resueltas de nuevo con la cadera más baja
+      const s = i ? 'R' : 'L', hip = J[`hip${s}`], k = J[`knee${s}`], a = J[`ankle${s}`];
       const thigh = (THIGH + hip.distanceTo(k)) / 2, shin = (SHIN + k.distanceTo(a)) / 2;
-      a.y += dy; toe.y += dy;
       target.copy(a);
       twoBone(hip, target, thigh, shin, knee.copy(fwd).addScaledVector(UP, 0.1), k, a);
     }
     if (Math.abs(bank) > 0.002) for (const name of JOINTS) J[name].sub(body).applyAxisAngle(fwd, -bank * onW).add(body);
+  }
+
+  // --- Foot IK (como el de UE5), sobre la pose final y con los pies en el piso: un rayo bajo el talón y otro bajo la punta de
+  // cada pie, la cadera baja lo que necesite el pie más bajo, y cada pierna se resuelve de nuevo (dos huesos). Ningún pie
+  // queda nunca bajo el piso, y el que apoya no flota.
+  let ikW = 1, ikGoal = 1, sink = 0;
+  const pole = new THREE.Vector3(), goal = new THREE.Vector3();
+  const UPPER_BODY = ['pelvis', 'hipL', 'hipR', 'chest', 'neck', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR'];
+  function footIK(dt, grounded) {
+    ikGoal = approach(ikGoal, grounded ? 1 : 0, 14, dt);
+    ikW = approach(ikW, ikGoal, 14, dt);
     lockFeet(dt);
+    if (ikW < 0.002) { sink = 0; return; }
+    const TOE_H = 0.018 * h, reach = 0.35 * h;
+    const legs = [0, 1].map((i) => {
+      const s = i ? 'R' : 'L', hip = J[`hip${s}`], k = J[`knee${s}`], a = J[`ankle${s}`], toe = J[`toe${s}`], p = plant[i];
+      // cuánto apoya (de 1 a 0 según lo que lo levanta el clip): sin saltos entre apoyar y no
+      const planted = 1 - THREE.MathUtils.smoothstep(Math.min(toe.y - body.y - TOE_H, a.y - body.y - ANKLE), 0.02 * h, 0.07 * h);
+      const rate = 12 + 12 * planted;   // (en el filo de un escalón el piso cambia de golpe: se sigue con un resorte)
+      p.heel = approach(p.heel, THREE.MathUtils.clamp(groundAt(a.x, a.z) - body.y, -reach, reach), rate, dt);
+      p.tip = approach(p.tip, THREE.MathUtils.clamp(groundAt(toe.x, toe.z) - body.y, -reach, reach), rate, dt);
+      return { hip, k, a, toe, p, planted, thigh: hip.distanceTo(k), shin: k.distanceTo(a) };
+    });
+    // la cadera: baja hasta que el pie del piso más bajo llegue
+    sink = approach(sink, Math.max(Math.min(0, legs[0].p.heel, legs[1].p.heel), -0.25 * h), 9, dt);
+    for (const n of UPPER_BODY) J[n].y += sink * ikW;
+    for (const { hip, k, a, toe, p, planted, thigh, shin } of legs) {
+      goal.copy(a); goal.y += p.heel * ikW;
+      toe.y += p.tip * ikW;
+      // nunca hundido
+      // el que apoya no flota: baja hasta que la punta o el talón toquen
+      const gap = Math.min(toe.y - groundAt(toe.x, toe.z) - TOE_H, goal.y - groundAt(goal.x, goal.z) - ANKLE);
+      p.drop = approach(p.drop, Math.max(gap, 0) * planted, 12, dt);
+      const fall = Math.min(p.drop, Math.max(gap, 0)) * ikW;
+      goal.y -= fall; toe.y -= fall;
+      // y nunca hundido: si el talón o la punta quedan bajo el piso (aun después de resolver la pierna), sube el pie
+      for (let pass = 0; pass < 2; pass++) {
+        const under = Math.max(groundAt(goal.x, goal.z) + ANKLE * 0.85 - goal.y, groundAt(toe.x, toe.z) + TOE_H - toe.y, 0) * ikW;
+        goal.y += under; toe.y += under;
+        twoBone(hip, goal, thigh, shin, pole.copy(fwd).addScaledVector(UP, 0.1), k, a);
+        tmp.subVectors(a, goal); toe.add(tmp); goal.copy(a);   // (si la pierna no llega, el pie va entero con el tobillo)
+      }
+    }
   }
 
   /** La voltereta: el ovillo girando alrededor de su centro, mezclado con la pose de andar al entrar y al salir. */

@@ -48,6 +48,19 @@ export async function feelCheck() {
         last = camera.position.y; body = p.ctl.position.y;
       }
       res.stairs = { jolt, bodyJolt, up: p.ctl.position.y - terrain.heightAt(p.ctl.position.x, p.ctl.position.z) };
+      // Foot IK, cuadro a cuadro: parado a caballo de un escalón, en la rampa y subiendo la escalera, cuánto se hunde un
+      // pie y cuánto flota el más bajo (m)
+      const J = p.man.joints, gap = (s) => Math.min(J[`toe${s}`].y - p.ctl.groundAt(J[`toe${s}`].x, J[`toe${s}`].z) - p.man.toe,
+        J[`ankle${s}`].y - p.ctl.groundAt(J[`ankle${s}`].x, J[`ankle${s}`].z) - p.man.ankle);
+      const feet = async (frames) => {
+        let sinkMax = 0; const float = [];
+        for (let i = 0; i < frames; i++) { await step(); const l = gap('L'), r = gap('R'); sinkMax = Math.max(sinkMax, -l, -r); float.push(Math.max(Math.min(l, r), 0)); }
+        float.sort((a, b) => a - b);
+        return { sink: +sinkMax.toFixed(3), float: +float[Math.floor(float.length / 2)].toFixed(3), floatMax: +float.at(-1).toFixed(3) };
+      };
+      res.feet = {};
+      for (const [name, x, z] of [['escalon', 5, 35], ['rampa', 9, 33.5], ['plano', 0, 60]]) { await put(x, z); res.feet[name] = await feet(60); }
+      await put(5, 37.5); drive({ y: 1, walk: true }); res.feet.subiendo = await feet(180);
       return res;
     });
     const card = await lab.open('?test=tirar&en=6,64&debug&q=low');
@@ -63,6 +76,9 @@ export async function feelCheck() {
     t('salto entero de 1 m y toque bastante menor', Math.abs(r.hold.high - 1) < 0.1 && r.tap.high < 0.65 && r.tap.high > 0.25);
     t('la cámara se hunde al aterrizar', r.hold.dip > 0.04);
     t('en la escalera la cámara no salta', r.stairs.up > 0.9 && r.stairs.jolt < 0.06 && r.stairs.jolt < r.stairs.bodyJolt / 2);
+    t('Foot IK: ningún pie se hunde más de 3 cm (4 subiendo)', Object.entries(r.feet).every(([n, v]) => v.sink <= (n === 'subiendo' ? 0.04 : 0.03)));
+    t('Foot IK: parado, el pie más bajo no flota más de 2 cm', ['escalon', 'rampa', 'plano'].every((n) => r.feet[n].floatMax <= 0.02));
+    t('Foot IK: subiendo, el apoyo no flota (mediana bajo 3 cm)', r.feet.subiendo.float <= 0.03);
     t('la prueba del panel abre con su tarjeta y su metal', r.panel.iron);
     t('sin errores en la página', lab.errors.length === 0);
   } finally {
