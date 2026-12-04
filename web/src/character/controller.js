@@ -37,6 +37,10 @@ const SUBSTEP = 1 / 240;   // (a 15 m/s de caída son 6 cm por paso: no cruza un
 const CROUCH_HEIGHT = 1.15, CROUCH_SPEED = 0.2 * RUN;         // CROUCH_SPEED de player.gd
 const ROLL_HEIGHT = 0.9, ROLL_SPEED = 7.5, ROLL_TIME = 0.75;   // roll_speed, roll_duration
 const ROLL_BUFFER = 0.35;
+// balanceo (como Spider-Man): una cuerda al ancla; se recoge para no rozar el piso, WASD empuja el péndulo y al soltar
+// sales con envión. En el aire, rápido, WASD curva el vuelo sin sumar velocidad (AIR_STEER rad/s).
+const ROPE_AT = 1.2, ROPE_CLEAR = 2, REEL = 9, SWING_ACCEL = 10, SWING_PUMP = 5, SWING_MAX = 24;
+const FLING = 1.12, FLING_UP = 3.5, AIR_STEER = 1.8, STEER_FROM = 8;
 // golpes (m/s): caer a EPIC (unos 6 m) es un aterrizaje a lo grande; a HURT (unos 17 m), o chocar de frente a CRASH_HURT,
 // duele. `lock`: cuánto no responde. Con peltre aguanta un 30 % más; rodar (Q justo antes) salva el aterrizaje.
 const EPIC = 10.5, HURT = 18, CRASH = 13, CRASH_HURT = 20;
@@ -317,10 +321,33 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     rollT = 0; crouched = false;
   }
 
-  let trav = null, kicked = false, styles = 0, blow = null;
+  let trav = null, kicked = false, styles = 0, blow = null, rope = null;
+  const out3 = new THREE.Vector3();
+  function release() {
+    if (!rope) return;
+    rope = null;
+    if (onFloor) return;
+    velocity.x *= FLING; velocity.z *= FLING; velocity.y = Math.max(velocity.y, 0) + FLING_UP;
+    velocity.clampLength(0, SWING_MAX + 4);
+    hcap = Math.hypot(velocity.x, velocity.z); shovedT = SHOVED_TIME; jumped = false;
+  }
+  /** La cuerda: no se estira; lo que ibas hacia afuera se pierde y queda lo tangente (el péndulo). */
+  function pendulum(h) {
+    const free = rope.point.y - groundAt(position.x, position.z) - ROPE_AT - ROPE_CLEAR;
+    if (rope.len > free) rope.len = Math.max(rope.len - REEL * h, free, 2);
+    out3.copy(position).y += ROPE_AT;
+    out3.sub(rope.point);
+    const d = out3.length();
+    if (d <= rope.len) return;
+    out3.divideScalar(d);
+    position.addScaledVector(out3, Math.max(rope.len - d, -REEL * 2 * h));
+    const v = velocity.dot(out3);
+    if (v > 0) velocity.addScaledVector(out3, -v);
+  }
   const last = new THREE.Vector3().copy(position);
   function hurt(kind) {
     blow = { kind, t: 0 };
+    rope = null;
     rollT = 0; rollBuffer = 0; trav = null;
     if (kind === 'hurt') { velocity.x *= 0.2; velocity.z *= 0.2; }
   }
@@ -445,6 +472,14 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   const move = new THREE.Vector3(), target = new THREE.Vector3();
   const api = {
     position, velocity, groundAt, cast, boost,
+    /** Colgarse de `point` (balanceo) o, con null, soltarse con envión. */
+    tether(point) {
+      if (!point) return release();
+      rope = { point: point.clone(), len: Math.hypot(point.x - position.x, point.y - position.y - ROPE_AT, point.z - position.z) };
+      trav = null; hanging = false; climbT = -1; rollT = 0; crouched = false;
+      if (onFloor) { velocity.y = Math.max(velocity.y, 6); onFloor = false; jumped = false; }
+    },
+    get swinging() { return rope ? rope.point : null; },
     /** El golpe en curso: { kind: 'epic'|'crash'|'hurt', t 0 a 1 }, o null. */
     get impact() { return blow ? { kind: blow.kind, t: blow.t / IMPACTS[blow.kind].dur } : null; },
     /** Los cuerpos de la física que son sólidos: [{ body, size, nudge? (kg, si es liviano y se corre) }]. */
@@ -470,12 +505,12 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     allomantic(accel) { ext.copy(accel); },
     /** W18: salir lanzado con esta velocidad (salto de acero): el aire no la recorta. */
     launch(v) {
-      blow = null; velocity.copy(v); onFloor = false; hcap = Math.max(hcap, Math.hypot(v.x, v.z)); shovedT = SHOVED_TIME;
+      blow = null; rope = null; velocity.copy(v); onFloor = false; hcap = Math.max(hcap, Math.hypot(v.x, v.z)); shovedT = SHOVED_TIME;
       hanging = false; climbT = -1; rollT = 0; crouched = false; jumped = false; trav = null;
     },
     update(dt, input, yaw) {
       gather();
-      if (position.distanceTo(last) > 3) blow = null;   // lo movieron de lugar
+      if (position.distanceTo(last) > 3) blow = rope = null;   // lo movieron de lugar
       last.copy(position);
       if (blow && (blow.t += dt) >= IMPACTS[blow.kind].dur) blow = null;
       if (blow) {
@@ -516,6 +551,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       if (trav && ext.length() > SHOVE_MIN) trav = null;   // el metal manda
       if (!trav && input.sprint && move.lengthSq() > 0.25 && !swimming && !crouched && rollT <= 0 && ext.lengthSq() === 0) tryTraverse(move);
       if (trav) { stepTraverse(dt); input.jump = input.crouch = input.roll = false; return; }
+      if (rope && input.jump) { release(); input.jump = false; }
       if (input.jump) jumpBuf = JUMP_BUFFER;
       const wantJump = jumpBuf > 0;
       const top = waterAt(position.x, position.z);
@@ -549,6 +585,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         if (ext.y > 0 && velocity.y > 0) onFloor = false;
         ext.set(0, 0, 0);
       }
+      if (rope) shovedT = SHOVED_TIME;
       if (shovedT > 0) hcap = Math.max(hcap, Math.hypot(velocity.x, velocity.z));
       if (rollT > 0) {
         rollT -= dt;
@@ -568,7 +605,19 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         if (wantJump) { if (crouched && fits(HEIGHT)) crouched = false; jump(move); swimming = false; }
       } else if (wantJump && !jumped && coyoteT < COYOTE) {
         jump(move);   // coyote: recién salido del borde, todavía vale
+      } else if (rope) {
+        velocity.addScaledVector(move, SWING_ACCEL * dt);
+        const s = velocity.length();
+        if (input.y > 0 && s > 1 && s < SWING_MAX) velocity.multiplyScalar(1 + SWING_PUMP * dt / s);
+        hcap = Math.max(hcap, Math.hypot(velocity.x, velocity.z));
       } else if (!(wantJump && wallKick(move))) {
+        const fast = Math.hypot(velocity.x, velocity.z);
+        if (fast > STEER_FROM && move.lengthSq() > 0.25) {   // curvar: gira la velocidad, no la agranda ni la frena
+          const diff = Math.atan2(velocity.z * move.x - velocity.x * move.z, velocity.x * move.x + velocity.z * move.z);
+          const a = THREE.MathUtils.clamp(diff, -AIR_STEER * dt, AIR_STEER * dt) * (Math.abs(diff) < 2.4 ? 1 : 0), cs = Math.cos(a), sn = Math.sin(a);
+          const x = velocity.x * cs + velocity.z * sn, z = velocity.z * cs - velocity.x * sn;
+          velocity.x = x; velocity.z = z;
+        }
         velocity.x += move.x * AIR_ACCEL * dt;
         velocity.z += move.z * AIR_ACCEL * dt;
         const s = Math.hypot(velocity.x, velocity.z);
@@ -580,7 +629,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       setTall();
       const k = Math.max(1, Math.ceil(dt / SUBSTEP));
       const wasUp = !onFloor && !swimming, fall = -velocity.y, vx = velocity.x, vz = velocity.z;
-      for (let i = 0; i < k; i++) step(dt / k);
+      for (let i = 0; i < k; i++) { step(dt / k); if (rope) pendulum(dt / k); }
       const tough = boost.jump > 1 ? 1.3 : 1, lost = (Math.hypot(vx, vz) - Math.hypot(velocity.x, velocity.z)) / tough;
       if (wasUp && onFloor && !swimming && fall / tough >= EPIC) {
         if (fall / tough >= HURT) hurt('hurt');

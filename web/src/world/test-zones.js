@@ -20,6 +20,7 @@ export const ZONES = [
   ['Pórtico y carro de hierro', 32, 41, 32, 52],
   ['Barrio de casas', -22, 50, -32, 30],
   ['Faroles', 0, 60, 6, 64],
+  ['Balanceo', 0, 180, 0, 150],
   ['Río (nadar)', 225, 11, 205, 15],
 ];
 

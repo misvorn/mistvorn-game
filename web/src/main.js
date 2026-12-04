@@ -34,7 +34,7 @@ import { createCoinCounter } from './ui/coin-counter.js';
 import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createMetalPieces } from './world/metal-pieces.js';
-import { createMetalProps } from './world/metal-props.js';
+import { createMetalProps, createSwingCourse } from './world/metal-props.js';
 import { createSenses } from './allomancy/senses.js';
 import { createDummies } from './world/dummies.js';
 import { createSky } from './world/sky.js';
@@ -106,11 +106,14 @@ let houses = null;
 if (playing) {
   const meshes = createYard(scene, terrain.heightAt, [0, 34]);
   meshes.push(...createMetalProps(scene, terrain.heightAt, registry));   // W18: faroles de hierro (anclas fijas)
+  meshes.push(...createSwingCourse(scene, terrain.heightAt, registry));   // anclas altas para balancearse
   houses = createHouseRow(scene, terrain.heightAt);   // W21: el barrio de casas
   meshes.push(houses);
   const [sx, sz] = (flags.get('en') ?? '0,44').split(',').map(Number);
   player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes,
     start: new THREE.Vector3(sx, terrain.heightAt(sx, sz) + (Number(flags.get('alto')) || 0), sz) });
+  const thrown = Number(flags.get('lanzado')) || 0;   // (pruebas: salir lanzado hacia el norte a esa velocidad)
+  if (thrown) player.ctl.launch(new THREE.Vector3(0, 5, -thrown));
 }
 // W16: los 8 metales del jugador (F1 a F9 sin F4; doble toque y mantener aviva; N apaga todo) y su lista a la izquierda
 let metals = null, metalList = null;

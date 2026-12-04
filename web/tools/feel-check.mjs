@@ -79,6 +79,29 @@ export async function feelCheck() {
       for (let i = 0; i < 24; i++) { p.gesture('push', to); await step(); }
       res.gesture = { rest: +rest.toFixed(2), push: +ahead().toFixed(2) };
       await window.lab.step(1 / 60, 60);
+      // balanceo: de ancla en ancla con E; freno de caída con Espacio; tirar de un farol sin estrellarse
+      const { metals, steel } = window.game;
+      await put(0, 180); metals.toggleBurn('iron');
+      drive({ y: 1, jump: true }); await step(1); drive({ y: 1 });
+      let top = 0, low = 99, hit = null, speed = 0;
+      for (let k = 0; k < 3; k++) {
+        steel.swingHeld = true;
+        for (let i = 0; i < 100; i++) {
+          await step(); const v = p.ctl.velocity, up = p.ctl.position.y - terrain.heightAt(p.ctl.position.x, p.ctl.position.z);
+          if (i > 20) { top = Math.max(top, up); low = Math.min(low, up); }
+          speed = Math.max(speed, Math.hypot(v.x, v.z)); hit ??= p.ctl.impact?.kind;
+          if (i > 45 && v.y > 0 && v.z < -4) break;
+        }
+        steel.swingHeld = false; await step(12);
+      }
+      res.swing = { swings: steel.stats.swings, z: +p.ctl.position.z.toFixed(1), top: +top.toFixed(1), low: +low.toFixed(1), speed: +speed.toFixed(1), hit: hit ?? null };
+      metals.stopAll(); await put(0, 60); metals.toggleBurn('steel'); p.ctl.position.y += 28; await step(1);
+      steel.brakeHeld = true; drive();
+      let landing = 0, struck = null;
+      for (let i = 0; i < 600 && !(p.ctl.onFloor && i > 5); i++) { landing = -p.ctl.velocity.y; await step(); }
+      await step(); struck = p.ctl.impact?.kind ?? null; steel.brakeHeld = false; metals.stopAll();
+      res.brake = { speed: +landing.toFixed(1), hit: struck, down: p.ctl.onFloor };
+      await window.lab.step(1 / 60, 60);
       res.feet = {};
       for (const [name, x, z] of [['escalon', 5, 35], ['rampa', 9, 33.5], ['plano', 0, 60]]) { await put(x, z); res.feet[name] = await feet(60); }
       await put(5, 37.5); drive({ y: 1, walk: true }); res.feet.subiendo = await feet(180);
@@ -104,6 +127,9 @@ export async function feelCheck() {
     t('rodar justo antes salva el aterrizaje', bl.rolled.kind === null);
     t('chocar lanzado contra la pared duele', bl.crash === 'crash' || bl.crash === 'hurt');
     t('empujando, las manos van adelante', r.gesture.push - r.gesture.rest > 0.2);
+    t('con E se balancea de ancla en ancla sin tocar el piso', r.swing.swings >= 3 && r.swing.z < 150 && r.swing.low > 0.8 && !r.swing.hit);
+    t('el balanceo toma velocidad', r.swing.speed > 11);
+    t('Espacio sostenido con acero frena la caída desde 28 m', r.brake.down && r.brake.speed < 10.5 && !r.brake.hit);
     t('Foot IK: ningún pie se hunde más de 3 cm (4 subiendo)', Object.entries(r.feet).every(([n, v]) => v.sink <= (n === 'subiendo' ? 0.04 : 0.03)));
     t('Foot IK: parado, el pie más bajo no flota más de 2 cm', ['escalon', 'rampa', 'plano'].every((n) => r.feet[n].floatMax <= 0.02));
     t('Foot IK: subiendo, el apoyo no flota (mediana bajo 3 cm)', r.feet.subiendo.float <= 0.03);

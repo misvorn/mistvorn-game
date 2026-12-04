@@ -18,14 +18,18 @@ const TESTS = [
 
   ['caidamedia', 'Caídas', 'Caída desde media altura', 'en=0,60&alto=9', [], 'No toques nada. Repetí con R y apretá Q justo antes de tocar el piso.', 'Aterrizaje a lo grande; con Q, cae rodando.'],
   ['caidaalta', 'Caídas', 'Caída desde muy alto', 'en=0,60&alto=30', [], 'No toques nada.', 'Cae desparramado, se desploma y tarda en levantarse.'],
-  ['choque', 'Caídas', 'Chocar a toda velocidad', 'en=6,68', ['iron'], 'Mirá el farol y mantené clic hasta estrellarte.', 'Si llegás muy rápido, acusa el golpe.'],
+  ['choque', 'Caídas', 'Chocar a toda velocidad', 'en=-5,40&lanzado=26', [], 'Mirá: salís lanzado contra la pared. R repite.', 'Acusa el golpe, se desploma y se levanta.'],
+  ['freno', 'Caídas', 'Frenar la caída', 'en=0,60&alto=30', ['steel'], 'Mantené Espacio mientras caés.', 'Deja una moneda abajo, empuja contra ella y aterriza suave.'],
+
+  ['balanceo', 'Vuelo', 'Balanceo', 'en=0,180', ['iron'], 'Mantené E: te colgás del anillo de adelante. W toma impulso. Soltá E arriba del péndulo y volvé a apretarla.', 'Vas de ancla en ancla sin tocar el piso.'],
+  ['curvar', 'Vuelo', 'Curvar en el aire', 'en=0,64', ['steel'], 'Corré y doble Espacio. En el aire, apretá A o D.', 'El vuelo dobla sin frenarse.'],
 
   ['obstaculos', 'Parkour', 'Pasar obstáculos', 'en=-4,41', [], 'Mantené Shift y corré derecho hacia las cajas y la pared.', 'Las pasa o las trepa sin frenar ni apretar nada.'],
   ['pared', 'Parkour', 'Subir la plataforma', 'en=-9,34', [], 'Mantené Shift y corré hacia la plataforma.', 'Corre pared arriba y queda parado encima.'],
   ['rebote', 'Parkour', 'Rebote en la pared', 'en=-5,37', [], 'Sin Shift: saltá contra la pared y volvé a apretar Espacio al tocarla.', 'Sale rebotado hacia atrás y arriba.'],
 
   ['apuntar', 'Alomancia', 'Apuntar a los metales', 'en=0,66', ['iron'], 'Mirá alrededor sin hacer clic. Después apagá F2, mirá el piso y tirá con G.', 'Un anillo marca lo que vas a agarrar; una cruz, dónde cae la moneda.'],
-  ['tirar', 'Alomancia', 'Tirar de un farol', 'en=6,64', ['iron'], 'Mirá el farol y mantené clic.', 'Te lleva hacia él.'],
+  ['tirar', 'Alomancia', 'Tirar de un farol', 'en=6,64', ['iron'], 'Mirá el farol y mantené clic.', 'Te lleva hacia él y la llegada se amortigua.'],
   ['empujar', 'Alomancia', 'Empujar un farol', 'en=6,56', ['steel'], 'Mirá el farol y mantené clic.', 'Te lanza para atrás.'],
   ['saltoacero', 'Alomancia', 'Salto de acero', 'en=0,64', ['steel'], 'Espacio dos veces. Probalo quieto y corriendo.', 'Salís disparado unos 5 m (recarga: 4 s).'],
   ['monedas', 'Alomancia', 'Monedas', 'en=-5,40', [], 'G o clic derecho tira. H suelta una. Caminá hasta ellas.', 'Se clavan y las recogés.'],
