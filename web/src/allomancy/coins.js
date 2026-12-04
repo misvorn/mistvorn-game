@@ -130,6 +130,13 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
       events.push({ type: 'throw', coin, instant: false });
       return coin;
     },
+    /** Dónde pegaría una moneda tirada ahora: { point, instant } o null (sin monedas o sin nada a tiro). */
+    preview() {
+      if (api.held <= 0) return null;
+      const start = chest(new THREE.Vector3()), dir = aim(start);
+      const hit = castWorld(start, dir, COIN.MAX_FLIGHT);
+      return hit ? { point: hit.point, instant: time >= anchorAt && start.distanceTo(hit.point) <= COIN.ANCHOR_RANGE } : null;
+    },
     /** W18: deja una clavada en `point` (el salto de acero la deja en el piso). Null si no hay monedas. */
     place(point, normal = up) {
       if (api.held <= 0) return null;

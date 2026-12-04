@@ -58,7 +58,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   let camY = ctl.position.y, dip = 0, dipV = 0, lastVy = 0, wasFloor = true, speedFov = 0;
   function feel(dt) {
     const y = ctl.position.y, v = ctl.velocity;
-    camY += (y - camY) * (1 - Math.exp(-(ctl.onFloor ? 10 : 60) * dt));
+    camY += (y - camY) * (1 - Math.exp(-(ctl.onFloor ? 10 : ctl.traverse ? 14 : 60) * dt));
     camY = Math.abs(y - camY) > 2 ? y : THREE.MathUtils.clamp(camY, y - 0.6, y + 0.6);   // (más de 2 m: lo movieron)
     if (ctl.onFloor && !wasFloor && lastVy < -3) { dipV = Math.max(lastVy, -15) * DIP; camY = y; }   // (sin el retraso del aire, que lo tapaba)
     wasFloor = ctl.onFloor; lastVy = v.y;
@@ -99,11 +99,12 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       }
       time += dt;
       ctl.update(dt, input, look.y);
-      const pose = ctl.hanging || (ctl.climb != null && ctl.climb < 0.5) ? 'hang' : ctl.swimming ? 'swim' : ctl.sliding ? 'slide' : null;
+      const tr = ctl.traverse;
+      const pose = tr ? (tr.kind === 'vault' ? 'vault' : tr.t < 0.65 ? 'climb' : 'hang') : ctl.hanging || (ctl.climb != null && ctl.climb < 0.5) ? 'hang' : ctl.swimming ? 'swim' : ctl.sliding ? 'slide' : null;
       shown.x = ctl.position.x; shown.z = ctl.position.z;
       shown.y += (ctl.position.y - shown.y) * (1 - Math.exp(-(ctl.onFloor ? 18 : 60) * dt));
       if (Math.abs(ctl.position.y - shown.y) > 0.5) shown.y = ctl.position.y;   // (lo movieron de lugar)
-      man.update(dt, { position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null,
+      man.update(dt, { position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, dash: ctl.dash, pose, face: ctl.wall });
       feel(dt);
       player.view(camera, dt);

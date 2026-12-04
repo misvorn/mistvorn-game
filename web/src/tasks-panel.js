@@ -15,6 +15,11 @@ const TESTS = [
   ['colgarse', 'Movimiento', 'Colgarse y trepar', 'en=-9,31.5', [], 'Saltá corriendo contra la plataforma. W trepa, S suelta.', 'Se agarra del borde y sube.'],
   ['nadar', 'Movimiento', 'Nadar', 'en=225,11', [], 'Nadá y saltá para salir.', 'Flota y las brazadas se ven bien.'],
 
+  ['obstaculos', 'Parkour', 'Pasar obstáculos', 'en=-4,41', [], 'Mantené Shift y corré derecho hacia las cajas y la pared.', 'Las pasa o las trepa sin frenar ni apretar nada.'],
+  ['pared', 'Parkour', 'Subir la plataforma', 'en=-9,34', [], 'Mantené Shift y corré hacia la plataforma.', 'Corre pared arriba y queda parado encima.'],
+  ['rebote', 'Parkour', 'Rebote en la pared', 'en=-5,37', [], 'Sin Shift: saltá contra la pared y volvé a apretar Espacio al tocarla.', 'Sale rebotado hacia atrás y arriba.'],
+
+  ['apuntar', 'Alomancia', 'Apuntar a los metales', 'en=0,66', ['iron'], 'Mirá alrededor sin hacer clic. Después apagá F2, mirá el piso y tirá con G.', 'Un anillo marca lo que vas a agarrar; una cruz, dónde cae la moneda.'],
   ['tirar', 'Alomancia', 'Tirar de un farol', 'en=6,64', ['iron'], 'Mirá el farol y mantené clic.', 'Te lleva hacia él.'],
   ['empujar', 'Alomancia', 'Empujar un farol', 'en=6,56', ['steel'], 'Mirá el farol y mantené clic.', 'Te lanza para atrás.'],
   ['saltoacero', 'Alomancia', 'Salto de acero', 'en=0,64', ['steel'], 'Espacio dos veces. Probalo quieto y corriendo.', 'Salís disparado unos 5 m (recarga: 4 s).'],

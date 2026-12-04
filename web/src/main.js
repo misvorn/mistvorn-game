@@ -40,6 +40,7 @@ import { createMetalList } from './ui/metal-list.js';
 import { createMetalRegistry } from './allomancy/metal-registry.js';
 import { createCoins } from './allomancy/coins.js';
 import { createCoinCounter } from './ui/coin-counter.js';
+import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createMetalPieces } from './world/metal-pieces.js';
 import { createMetalProps } from './world/metal-props.js';
@@ -145,6 +146,7 @@ if (player) {
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
   coins.clickThrows = () => metals.strength('steel') <= 0 && metals.strength('iron') <= 0;   // (con acero o hierro, los clics son suyos)
 }
+const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 // W19: piezas despiertas de metal (con ?fisica y WebGPU): el acero y el hierro las mueven con impulsos
 const pieces = player && physics && wantPieces ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 if (wantPieces && !physics) say(`Sin piezas despiertas: ${missing}`);
@@ -193,6 +195,7 @@ function frame(real) {
     metalList.update(clock.real);
     coins.update(clock.dt);
     coinCounter.update();
+    targetHud.update();
     terrain.follow(camera.position);
   } else if (freecam) {
     freecam.update(clock.dt);

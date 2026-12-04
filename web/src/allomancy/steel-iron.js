@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { pushPull, effectiveReach } from './metals.js';
 
 export const STEEL = {
-  SENSE_RANGE: 40, SELECT_CONE: THREE.MathUtils.degToRad(7), RAMP_FROM: 0.35, RAMP_TIME: 0.12, USER_MASS: 70,
+  SENSE_RANGE: 40, SELECT_CONE: THREE.MathUtils.degToRad(12), STICKY: THREE.MathUtils.degToRad(3), RAMP_FROM: 0.35, RAMP_TIME: 0.12, USER_MASS: 70,
   MAX_HEIGHT: 40, CHEST: 1.2, INTO_SURFACE: -0.3, LOS_SLACK: 0.3,
   FOV_PUSH: 4, FOV_PULL: -2.5, FOV_HZ: 3.2, FOV_DAMP: 0.75, TRAUMA_PUSH: 0.22, TRAUMA_PULL: 0.12, SHAKE: 0.1,
   PULL_COIN_SPEED: 22, PULL_COIN_ACCEL: 160, CATCH_DIST: 1.1,
@@ -72,11 +72,35 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
       const a = Math.acos(THREE.MathUtils.clamp(to.dot(camDir) / dc, -1, 1));
       if (a > STEEL.SELECT_CONE) continue;
       if (chest.distanceTo(item.position) > reachFor(item, strength, grip.sign)) continue;
-      cands.push([a, item]);
+      cands.push([item === api.aimed?.item ? a - STEEL.STICKY : a, item]);   // (lo ya apuntado no se suelta por un temblor)
     }
     cands.sort((x, y) => x[0] - y[0]);
     for (const [, item] of cands) if (visible(item)) return item;
     return null;
+  }
+
+  /** Lo que se agarraría si hicieras clic ahora (o lo ya agarrado), para mostrarlo en pantalla. */
+  function preview() {
+    const out = { item: null, push: false, pull: false };
+    for (const grip of [grips.pull, grips.push]) {
+      const strength = allomancy.strength(grip.metal);
+      if (strength <= 0) continue;
+      const item = grip.target ?? pick(grip, strength);
+      if (!item || (out.item && item !== out.item)) continue;
+      out.item = item; out[grip.name] = true;
+    }
+    if (!out.item) return null;
+    out.anchored = anchoredFor(out.item, out.push ? 1 : -1);
+    out.distance = chest.distanceTo(out.item.position);
+    out.gripping = grips.push.target === out.item || grips.pull.target === out.item;
+    return out;
+  }
+
+  /** Todo lo que está a tu alcance ahora (para marcarlo). */
+  function reachable() {
+    const strength = Math.max(allomancy.strength('steel'), allomancy.strength('iron'));
+    if (strength <= 0) return [];
+    return registry.list().filter((i) => chest.distanceTo(i.position) <= reachFor(i, strength, 1));
   }
 
   function grab(grip, item) {
@@ -146,7 +170,9 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
         const d = chest.distanceTo(item.position);
         if (d > range) continue;
         const inReach = d <= reachFor(item, senseStrength, 1) || d <= reachFor(item, senseStrength, -1);
-        const k = aimed.includes(item) ? 1 : inReach ? 0.45 : 0.1;
+        // (con algo en la mira, el resto de las líneas casi se apaga: así se lee cuál es)
+        const focus = aimed.includes(item) || item === api.aimed?.item;
+        const k = focus ? 1 : inReach ? (api.aimed ? 0.16 : 0.4) : 0.05;
         linePos.set([chest.x, chest.y, chest.z, item.position.x, item.position.y, item.position.z], n * 6);
         lineColors.set([BLUE[0] * k * 0.6, BLUE[1] * k * 0.6, BLUE[2] * k * 0.6, BLUE[0] * k, BLUE[1] * k, BLUE[2] * k], n * 6);
         n++;
@@ -173,7 +199,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
 
   coins.keep = (c) => !!c.item && (c.item === grips.push.target || c.item === grips.pull.target);
   const api = {
-    grips, stats, STEEL, lineCount: 0,
+    grips, stats, STEEL, lineCount: 0, aimed: null, reachable,
     get fov() { return fov; },
     get trauma() { return trauma; },
     get leapReady() { return leapCd <= 0; },
@@ -222,6 +248,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
       const t2 = trauma * trauma * STEEL.SHAKE;
       shake.set(Math.sin(time * 47.3) * t2, Math.sin(time * 39.1 + 1.7) * t2, Math.sin(time * 43.7 + 3.1) * t2);
       player.shake = shake;
+      api.aimed = preview();
       draw(Math.max(allomancy.strength('steel'), allomancy.strength('iron')));
     },
   };
