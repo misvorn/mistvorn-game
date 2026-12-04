@@ -8,11 +8,12 @@ import { flags } from '../flags.js';
 import { createSilhouette } from './silhouette.js';
 import { createContactShadow } from './contact-shadow.js';
 import { createTrails } from './trails.js';
+import { createDust } from './dust.js';
 
 export function createReadable({ scene, camera, man, ctl, allomancy = () => null }) {
   if (flags.get('legible') === '0') return { update() {}, setSteelPush() {}, dispose() {} };
   const trails = createTrails({ scene, camera, man, ctl });
-  const parts = [createSilhouette(man), createContactShadow({ scene, man, ctl }), trails];
+  const parts = [createSilhouette(man), createContactShadow({ scene, man, ctl }), trails, createDust({ scene, man, ctl })];
   return {
     update(dt) { for (const p of parts) p.update?.(dt); },
     /** 0 apagado; >0 pinta las estelas de acero (#5999FF). Lo va a llamar el empuje (W18), no el quemar. */
