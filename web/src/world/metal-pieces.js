@@ -117,6 +117,9 @@ export function createMetalPieces({ world, scene, heightAt, registry, at = PIECE
   const v = new THREE.Vector3();
   const api = {
     structure, items, reja, puerta, carro, hinges, at: [cx, y0, cz],
+    /** Lo que el jugador no atraviesa: el muro, el marco y las piezas (las livianas se corren). */
+    solids: [...b.pieces.flatMap((p, i) => (p.fixed ? [] : [{ body: structure.bodies[i], size: p.size }])),
+      ...items.map((it) => ({ body: it.ref.body, size: it.ref.size, nudge: it.mass < 70 ? it.mass : 0 }))],
     /** ¿Ya se asentó el muro? (antes, las soldaduras no se rompen y nada se mueve de verdad) */
     get armed() { return structure.armed; },
     /** La velocidad de una pieza (m/s), de la última lectura. */

@@ -69,11 +69,11 @@ export function pushPull(origin, userMass, target, strength, sign, dt, reach, ba
     // si ya sale disparado, deja de "apoyarse" en él
     const v = target.velocity ?? { x: 0, y: 0, z: 0 };
     share = Math.min(Math.max((MAX_TARGET_SPEED - (v.x * dx + v.y * dy + v.z * dz)) / (MAX_TARGET_SPEED * 0.3), 0), 1);
-    const dv = Math.min(force / mass * dt, MAX_DV_PER_STEP) * share * Math.min(power / mass, 1);
+    const dv = Math.min(force / mass * dt, MAX_DV_PER_STEP) * share * Math.min(power / mass, 1) ** 2;   // (lo más pesado que vos casi no se mueve: te movés vos)
     target.impulse?.({ x: dx * dv, y: dy * dv, z: dz * dv });
   }
-  // te mueve lo que pesa tanto como tu poder (o más) o lo que no se mueve: una moneda en el aire apenas te empuja
-  const reaction = mass <= 0 ? 1 : Math.min(Math.max(mass / power, 0), 1);
+  // pesos: lo que no se mueve o pesa tanto como vos (o más) te mueve; lo más liviano se mueve él y a vos no
+  const reaction = mass <= 0 || mass >= power ? 1 : 0;
   const k = -force * share * reaction / userMass;
   return { x: dx * k, y: dy * k, z: dz * k };
 }

@@ -18,8 +18,9 @@ const CLIPS = {
   run: { file: 'MistbornHood', clip: 'Running', kind: 'loop', sink: 0.028 },   // (el pie de apoyo quedaba a 4 cm)
   sprint: { file: 'MistbornHood', clip: 'RunFast', kind: 'loop', stride: 2.06 },   // (casi no apoya: la de Godot, 7 m/s)
   jump: { file: 'MistbornHood', clip: 'Regular_Jump', kind: 'air', range: [0.25, 0.56], hips: 0.53 },
-  // (Run_and_Jump es una zambullida y Parkour_Vault_3 una pirueta cabeza abajo: no sirven)
   vault: { file: 'Vin', clip: 'Parkour_Vault_1', kind: 'air', range: [0.15, 0.82], hips: 0.5 },
+  vault2: { file: 'Vin', clip: 'Parkour_Vault_2', kind: 'air', range: [0.18, 0.8], hips: 0.5 },
+  vault3: { file: 'Vin', clip: 'Parkour_Vault_3', kind: 'air', range: [0.12, 0.62], hips: 0.62 },   // (la pirueta: solo esprintando)
 };
 
 function load(path) {

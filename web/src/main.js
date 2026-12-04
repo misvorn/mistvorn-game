@@ -136,6 +136,7 @@ const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 const pieces = player && physics ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 if (portico) await portico.settle();
+if (pieces) player.ctl.setSolids([...pieces.solids, ...portico.solids]);
 // W20: peltre, estaño, bronce y cobre, y monigotes a quienes sentir
 const people = player ? createDummies({ scene, heightAt: terrain.heightAt }) : [];
 const senses = player ? createSenses({ player, camera, allomancy: metals, weather, scene, people }) : null;

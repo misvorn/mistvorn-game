@@ -2,7 +2,7 @@
 // player.gd: sobre el hombro derecho, a 3,8 m, que se acerca si algo se interpone y vuelve despacio.
 // Clic en la pantalla para mirar con el mouse (Esc suelta). WASD o flechas: correr; Shift: esprintar; X: caminar
 // (alterna); Espacio: saltar (un toque salta menos); C o Alt: agacharse (alterna; corriendo, se desliza); Q: rodar (en el
-// aire, dash). Contra una pared alta en el aire se cuelga del borde: W o Espacio trepa, S o Q suelta. En el río nada.
+// aire, voltereta sin empujón). Contra una pared alta en el aire se cuelga del borde: W o Espacio trepa, S o Q suelta. En el río nada.
 //   const player = createPlayer({ scene, camera, canvas, heightAt, meshes, start, yaw });  cada cuadro: player.update(dt)
 //   player.drive = { x, y, jump, walk, sprint, crouch, roll }   maneja sin teclado (los chequeos); null vuelve al teclado
 import * as THREE from 'three';
@@ -100,12 +100,15 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       time += dt;
       ctl.update(dt, input, look.y);
       const tr = ctl.traverse;
-      const pose = tr ? (tr.kind === 'vault' ? 'vault' : tr.t < 0.65 ? 'climb' : 'hang') : ctl.hanging || (ctl.climb != null && ctl.climb < 0.5) ? 'hang' : ctl.swimming ? 'swim' : ctl.sliding ? 'slide' : null;
+      // trepando: primero corre pared arriba (o se iza) y al pasar el borde es el clip de saltar un obstáculo
+      const up = tr?.kind === 'climb' ? tr.t : ctl.climb, over = up == null ? null : (up - ctl.runUp) / (1 - ctl.runUp);
+      const pose = tr?.kind === 'vault' || over > 0 ? 'vault' : tr ? 'climb' : ctl.hanging || up != null ? 'hang' : ctl.swimming ? 'swim' : ctl.sliding ? 'slide' : null;
+      const poseT = over > 0 ? 0.2 + 0.75 * over : tr?.t, style = tr?.kind === 'vault' ? tr.style : 'vault';
       shown.x = ctl.position.x; shown.z = ctl.position.z;
       shown.y += (ctl.position.y - shown.y) * (1 - Math.exp(-(ctl.onFloor ? 18 : 60) * dt));
       if (Math.abs(ctl.position.y - shown.y) > 0.5) shown.y = ctl.position.y;   // (lo movieron de lugar)
       man.update(dt, { position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
-        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, dash: ctl.dash, pose, poseT: tr?.t, face: ctl.wall });
+        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall });
       feel(dt);
       player.view(camera, dt);
       fx.update(dt);

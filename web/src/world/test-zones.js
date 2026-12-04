@@ -83,6 +83,7 @@ export function createPortico({ world, scene, heightAt, registry }) {
   const things = createPorticoMetals({ world, scene, heightAt, registry, at: P.at });
   return {
     structure,
+    solids: [...b.pieces.flatMap((p, i) => (p.fixed ? [] : [{ body: structure.bodies[i], size: p.size }])), ...things.solids],
     get armed() { return structure.armed; },
     fire: things.fire,
     /** Dónde está el pilar derecho (para apuntarle). */
@@ -116,6 +117,7 @@ function createPorticoMetals({ world, scene, heightAt, registry, at }) {
   const BALL = { radius: 0.5, density: 7.8, speed: 35 };
   const balls = createBodyDraw(scene, new THREE.SphereGeometry(1, 16, 12), 16, new THREE.MeshLambertMaterial({ color: 0x2b2826 }));
   return {
+    solids: items.map(({ item }) => ({ body: item.ref.body, size: item.ref.size, nudge: item.mass < 70 ? item.mass : 0 })),
     /** Una bala de cañón de `from` hacia `to` a `speed` m/s (los chequeos la usan para voltear un pilar). */
     fire(from, to, speed = BALL.speed) {
       const v = new THREE.Vector3().subVectors(to, from).normalize().multiplyScalar(speed);

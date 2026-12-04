@@ -96,9 +96,9 @@ export function createTrails({ scene, camera, man, ctl }) {
     update(dt) {
       const flat = Math.hypot(ctl.velocity.x, ctl.velocity.z);
       const air = !ctl.onFloor && !ctl.swimming && !ctl.hanging && ctl.climb == null;
-      const emit = !ctl.swimming && !ctl.hanging && (ctl.dash > 0 || air || flat >= MIN_SPEED);
+      const emit = !ctl.swimming && !ctl.hanging && (air || flat >= MIN_SPEED);
       const fade = Math.exp(-4.5 * dt);
-      const gain = ctl.dash > 0 ? 1 : air ? 0.85 : Math.min(1, (flat - MIN_SPEED + 0.6) / 1.4);
+      const gain = air ? 0.85 : Math.min(1, (flat - MIN_SPEED + 0.6) / 1.4);
       color.copy(MOTION).lerp(STEEL, THREE.MathUtils.clamp(steel, 0, 1));
 
       for (let e = 0; e < NAMES.length; e++) {

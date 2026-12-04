@@ -7,7 +7,8 @@
 //     jump, crouch y roll son pulsaciones: se consumen)
 // Agacharse (crouch alterna): la cápsula baja a CROUCH_HEIGHT y anda a CROUCH_SPEED; no se para si no hay lugar.
 // Rodar (roll en el piso): ROLL_TIME s a ROLL_SPEED hacia donde pulsas (o adelante), con la cápsula a ROLL_HEIGHT.
-// En el aire, roll es un dash: un empujón de DASH_TIME s, uno por salto; y si tocas el piso enseguida, rueda.
+// En el aire, roll es la misma voltereta sin empujón (no suma velocidad: encadenarla con el salto no acelera).
+// Cuerpos de la física (setSolids): cajas orientadas que la cápsula y los rayos no atraviesan; las livianas se corren.
 // Deslizarse: crouch corriendo a más de SLIDE_MIN_SPEED; se mueve como la voltereta.
 // Saltar perdona: vale hasta COYOTE s después de salir de un borde (si no saltó), y un salto pulsado hasta JUMP_BUFFER s
 // antes de tocar el piso (o de terminar una voltereta) sale al apoyarse.
@@ -26,14 +27,16 @@ const RUN = 6, SPRINT = 9, WALK = 1.6, TROT_RAMP = 0.3, WALK_RESET = 0.3;   // w
 const GROUND_ACCEL = 30, GROUND_BRAKE = 22, AIR_ACCEL = 8;   // (con peso: frenar de correr lleva 0,27 s)
 // Parkour (esprintando contra algo): hasta VAULT_MAX se salta por encima sin frenar; hasta CLIMB_MAX se corre pared
 // arriba y se sube. En el aire contra una pared, saltar rebota (uno por pared hasta volver a pisar).
-const VAULT_MIN = 0.36, VAULT_MAX = 1.35, CLIMB_MAX = 3.8, VAULT_TIME = 0.34, KICK_OUT = 6, KICK_UP = 5.6, KICK_REACH = 0.35;
+const VAULT_TIMES = { hurdle: 0.28, vault: 0.34, vault2: 0.4, vault3: 0.5 };
+const RUN_UP = 0.42, MANTLE_FROM = 1.05;   // trepando: la parte que corre pared arriba, y a cuánto bajo el borde pasa a izarse
+const VAULT_MIN = 0.36, VAULT_MAX = 1.35, CLIMB_MAX = 3.8, KICK_OUT = 6, KICK_UP = 5.6, KICK_REACH = 0.35;
 const JUMP_CUT = 1.8;   // soltando el salto mientras sube, esta gravedad de más: un toque salta mucho menos
 const JUMP_HEIGHT = [1.0, 1.5], JUMP_DIST = [2.0, 3.0];   // parado y corriendo
 const FLOOR = Math.cos(THREE.MathUtils.degToRad(45));      // floor_max_angle
 const SUBSTEP = 1 / 240;   // (a 15 m/s de caída son 6 cm por paso: no cruza una pared de 30 cm)
 const CROUCH_HEIGHT = 1.15, CROUCH_SPEED = 0.2 * RUN;         // CROUCH_SPEED de player.gd
 const ROLL_HEIGHT = 0.9, ROLL_SPEED = 7.5, ROLL_TIME = 0.75;   // roll_speed, roll_duration
-const DASH_SPEED = 8, DASH_TIME = 0.22, ROLL_BUFFER = 0.35;    // air_dash_speed, DASH_TIME, _roll_buffer
+const ROLL_BUFFER = 0.35;
 const SHOVED_TIME = 0.35, SHOVE_MIN = 2, SHOVED_FRICTION = 0.25, PUSH_FLY = 4;   // player.gd _shoved, _push_slide y 'accel > 4 vuela' (W18)
 const SLIDE_MIN_SPEED = 4;
 const SWIM_DEPTH = 1.3, SWIM_FLOAT = 0.1, SWIM_SPEED = 0.4;
@@ -64,8 +67,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   const lowAt = new THREE.Vector3();   // y dónde está
   let airT = 1;   // (s) desde que tocó piso por última vez
   let onFloor = false, walkT = 0, stillT = 0, hcap = WALK;
-  let tall = HEIGHT, crouched = false, rollT = 0, rollCd = 0, rollBuffer = 0, dashT = 0, airUsed = false;
-  const facing = new THREE.Vector3(0, 0, -1), rollDir = new THREE.Vector3(), dashDir = new THREE.Vector3();
+  let tall = HEIGHT, crouched = false, rollT = 0, rollCd = 0, rollBuffer = 0, airRoll = false;
+  const facing = new THREE.Vector3(0, 0, -1), rollDir = new THREE.Vector3();
   let sliding = false, swimming = false, hanging = false, climbT = -1, ledgeCd = 0;
   // W18: la aceleración del acero y el hierro de este cuadro (allomantic) y cuánto queda de "empujado" (player.gd _shoved):
   // mientras dura, el piso no frena hasta clavarte ni el aire recorta la velocidad
@@ -75,6 +78,72 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   let jumpBuf = 0, coyoteT = Infinity, jumped = false;   // salto guardado (s que le quedan), s desde el último piso
   const ledge = { top: new THREE.Vector3(), normal: new THREE.Vector3() }, climbFrom = new THREE.Vector3();
 
+  // --- los cuerpos de la física: cajas orientadas { body, size, nudge } ---
+  let solids = [], boxes = [];
+  const lp0 = new THREE.Vector3(), lp1 = new THREE.Vector3(), sp = new THREE.Vector3(), bp = new THREE.Vector3(), seg3 = new THREE.Line3();
+  const lo3 = new THREE.Vector3(), ld3 = new THREE.Vector3(), bn = new THREE.Vector3();
+  /** Una vez por cuadro: las cajas cercanas, con su lugar de la última lectura. */
+  function gather() {
+    boxes = [];
+    for (const s of solids) {
+      if (!s.body.alive) continue;
+      const p = s.body.position, half = new THREE.Vector3(...s.size).multiplyScalar(0.5);
+      if (Math.hypot(p[0] - position.x, p[2] - position.z) > 9 + half.length()) continue;
+      const center = new THREE.Vector3().fromArray(p), q = new THREE.Quaternion().fromArray(s.body.rotation);
+      boxes.push({ solid: s, center, q, inv: q.clone().invert(), half, box: new THREE.Box3(half.clone().negate(), half), r: half.length(), nudged: false });
+    }
+  }
+  /** Saca la cápsula (en `seg`) de las cajas. */
+  function resolveBoxes() {
+    for (const b of boxes) {
+      sp.addVectors(seg.start, seg.end).multiplyScalar(0.5);
+      if (sp.distanceTo(b.center) > b.r + tall / 2 + RADIUS) continue;
+      lp0.copy(seg.start).sub(b.center).applyQuaternion(b.inv);
+      lp1.copy(seg.end).sub(b.center).applyQuaternion(b.inv);
+      seg3.set(lp0, lp1);
+      sp.addVectors(lp0, lp1).multiplyScalar(0.5);
+      for (let i = 0; i < 4; i++) { b.box.clampPoint(sp, bp); seg3.closestPointToPoint(bp, true, sp); }
+      b.box.clampPoint(sp, bp);
+      let d = sp.distanceTo(bp);
+      if (d >= RADIUS) continue;
+      if (d > 1e-5) { bn.subVectors(sp, bp).divideScalar(d); d = RADIUS - d; } else {
+        // el eje metido en la caja: sale por la cara más cercana
+        const pen = ['x', 'y', 'z'].map((k) => [b.half[k] - Math.abs(sp[k]), k]).sort((x, y) => x[0] - y[0])[0];
+        bn.set(0, 0, 0)[pen[1]] = Math.sign(sp[pen[1]]) || 1;
+        d = pen[0] + RADIUS;
+      }
+      bp.applyQuaternion(b.q).add(b.center);
+      bn.applyQuaternion(b.q);
+      if (bp.y < lowContact) { lowContact = bp.y; lowAt.copy(bp); }
+      seg.start.addScaledVector(bn, d); seg.end.addScaledVector(bn, d);
+      if (b.solid.nudge && !b.nudged && Math.abs(bn.y) < 0.5) {   // lo liviano se corre al llevárselo por delante
+        const into = -(velocity.x * bn.x + velocity.z * bn.z), k = Math.min(into, 4) * 0.35 * b.solid.nudge / 1000;
+        if (into > 0.5) { b.nudged = true; b.solid.body.applyImpulse([-bn.x * k, 0, -bn.z * k]); }
+      }
+    }
+  }
+  /** El rayo contra las cajas: la más cercana a menos de `far`, o null. */
+  function castBoxes(origin, direction, far) {
+    let best = null;
+    for (const b of boxes) {
+      lo3.copy(origin).sub(b.center).applyQuaternion(b.inv);
+      ld3.copy(direction).applyQuaternion(b.inv);
+      let near = 0, out = far, axis = null, ok = true;
+      for (const k of ['x', 'y', 'z']) {
+        if (Math.abs(ld3[k]) < 1e-9) { if (Math.abs(lo3[k]) > b.half[k]) { ok = false; break; } continue; }
+        let t0 = (-b.half[k] - lo3[k]) / ld3[k], t1 = (b.half[k] - lo3[k]) / ld3[k];
+        if (t0 > t1) [t0, t1] = [t1, t0];
+        if (t0 > near) { near = t0; axis = k; }
+        out = Math.min(out, t1);
+        if (near > out) { ok = false; break; }
+      }
+      if (!ok || !axis || (best && near >= best.distance)) continue;
+      const normal = new THREE.Vector3(); normal[axis] = -Math.sign(ld3[axis]);
+      best = { distance: near, point: origin.clone().addScaledVector(direction, near), normal: normal.applyQuaternion(b.q) };
+    }
+    return best;
+  }
+
   /** Normal del terreno en (x, z), por diferencias. */
   function terrainNormal(x, z, out) {
     const e = 0.25;
@@ -82,25 +151,26 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   /** Lo primero que toca un rayo contra las mallas: { distance, point, normal } o null. */
-  function cast(origin, direction, far = Infinity) {
-    if (!bvh) return null;
-    ray.set(origin, direction);
-    const hit = bvh.raycastFirst(ray, THREE.DoubleSide, 0, far);
-    if (!hit) return null;
-    hit.normal = hit.face.normal.clone();
-    if (hit.normal.dot(direction) > 0) hit.normal.negate();
-    return hit;
+  function cast(origin, direction, far = Infinity, withSolids = true) {
+    let hit = null;
+    if (bvh) {
+      ray.set(origin, direction);
+      hit = bvh.raycastFirst(ray, THREE.DoubleSide, 0, far);
+      if (hit) { hit.normal = hit.face.normal.clone(); if (hit.normal.dot(direction) > 0) hit.normal.negate(); }
+    }
+    const solid = withSolids && boxes.length ? castBoxes(origin, direction, hit ? hit.distance : far) : null;
+    return solid ?? hit;
   }
 
   /** Separa la cápsula de las mallas; devuelve cuánto la movió (en `push`). */
   function resolveMeshes() {
     push.set(0, 0, 0);
     lowContact = Infinity;
-    if (!bvh) return push;
+    if (!bvh && !boxes.length) return push;
     seg.start.copy(position).y += RADIUS;
     seg.end.copy(position).y += tall - RADIUS;
     before.copy(seg.start);
-    bvh.shapecast({
+    bvh?.shapecast({
       intersectsBounds: (b) => {
         box.makeEmpty().expandByPoint(seg.start).expandByPoint(seg.end);
         box.min.addScalar(-RADIUS); box.max.addScalar(RADIUS);
@@ -116,6 +186,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         seg.end.addScaledVector(dir, RADIUS - d);
       },
     });
+    resolveBoxes();
     push.subVectors(seg.start, before);
     position.add(push);
     return push;
@@ -213,6 +284,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   /** ¿Hay un borde para colgarse adelante (`dir`)? Lo deja en `ledge`. */
+  const upv2 = new THREE.Vector3();
   const lv = new THREE.Vector3(), lo = new THREE.Vector3(), ld = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), upv = new THREE.Vector3(0, 1, 0);
   function findLedge(dir) {
     const wall = cast(lo.copy(position).setY(position.y + 1.2), dir, RADIUS + 0.2);
@@ -238,10 +310,10 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     hanging = true; climbT = -1; jumpBuf = 0; coyoteT = Infinity;
     position.copy(ledge.wall).addScaledVector(ledge.normal, RADIUS + 0.07).setY(ledge.top.y - HANG_DROP);
     velocity.set(0, 0, 0);
-    dashT = 0; rollT = 0; crouched = false;
+    rollT = 0; crouched = false;
   }
 
-  let trav = null, kicked = false;
+  let trav = null, kicked = false, styles = 0;
   const kickN = new THREE.Vector3();
 
   function fitsAt(p) {
@@ -279,12 +351,22 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     if (!to) to = top.point.clone().addScaledVector(inward, 0.4).add(upv.clone().multiplyScalar(0.02));
     if (!fitsAt(to)) return false;
     const climbing = h > VAULT_MAX;
-    const via = climbing ? wall.point.clone().addScaledVector(inward, -RADIUS - 0.05).setY(top.point.y - 0.5)
+    const via = climbing ? wall.point.clone().addScaledVector(inward, -RADIUS - 0.05).setY(Math.max(position.y, top.point.y - MANTLE_FROM))
       : wall.point.clone().setY(top.point.y + 0.3);
-    trav = { kind: climbing ? 'climb' : 'vault', t: 0, dur: climbing ? 0.2 + h * 0.13 : VAULT_TIME, from: position.clone(), via, to, inward,
+    const edge = wall.point.clone().addScaledVector(inward, -0.12).setY(top.point.y + 0.12);
+    const style = climbing ? null : h < 0.6 ? 'hurdle' : speed > 7.5 && styles % 3 === 2 ? (styles++, 'vault3') : ['vault', 'vault2'][styles++ % 2];
+    trav = { kind: climbing ? 'climb' : 'vault', style, edge, t: 0, dur: climbing ? 0.28 + h * 0.11 : VAULT_TIMES[style], from: position.clone(), via, to, inward,
       exit: climbing ? 3 : Math.max(speed, 5), lands: over2 || climbing };
-    onFloor = false; jumped = true; jumpBuf = 0; crouched = false; rollT = 0; dashT = 0; hanging = false;
+    onFloor = false; jumped = true; jumpBuf = 0; crouched = false; rollT = 0; hanging = false;
     return true;
+  }
+
+  /** Pasar el borde: una curva que sube y entra a la vez (con las manos ya arriba, los pies no siguen por la pared). */
+  const m0 = new THREE.Vector3(), m1 = new THREE.Vector3();
+  function mantle(from, edge, to, u) {
+    const k = THREE.MathUtils.smoothstep(u, 0, 1);
+    m0.lerpVectors(from, edge, k); m1.lerpVectors(edge, to, k);
+    position.lerpVectors(m0, m1, k);
   }
 
   function stepTraverse(dt) {
@@ -295,13 +377,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       // una curva por arriba del borde
       const a = k.from.clone().lerp(k.via, k.t), b = k.via.clone().lerp(k.to, k.t);
       position.copy(a.lerp(b, k.t));
-    } else if (k.t < 0.65) {
-      position.lerpVectors(k.from, k.via, 1 - (1 - k.t / 0.65) ** 2);
-    } else {
-      const u = (k.t - 0.65) / 0.35;
-      position.lerpVectors(k.via, k.to, THREE.MathUtils.smoothstep(u, 0, 1));
-      position.y = THREE.MathUtils.lerp(k.via.y, k.to.y, 1 - (1 - u) ** 2);
-    }
+    } else if (k.t < RUN_UP) {
+      position.lerpVectors(k.from, k.via, 1 - (1 - k.t / RUN_UP) ** 2);
+    } else mantle(k.via, k.edge, k.to, (k.t - RUN_UP) / (1 - RUN_UP));
     velocity.subVectors(position, before).divideScalar(Math.max(dt, 1e-4));
     if (k.t >= 1) {
       velocity.set(k.inward.x * k.exit, 0, k.inward.z * k.exit);
@@ -320,7 +398,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       kicked = true; kickN.copy(out);
       velocity.set(out.x * KICK_OUT, KICK_UP, out.z * KICK_OUT);
       facing.copy(out);
-      hcap = KICK_OUT; jumped = true; jumpBuf = 0; airUsed = false; ledgeCd = 0.15;
+      hcap = KICK_OUT; jumped = true; jumpBuf = 0; ledgeCd = 0.15;
       return true;
     }
     return false;
@@ -357,14 +435,15 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   const move = new THREE.Vector3(), target = new THREE.Vector3();
   const api = {
     position, velocity, groundAt, cast, boost,
+    /** Los cuerpos de la física que son sólidos: [{ body, size, nudge? (kg, si es liviano y se corre) }]. */
+    setSolids(list) { solids = list; },
     get onFloor() { return onFloor; },
     /** Saltando un obstáculo o trepando corriendo: { kind: 'vault'|'climb', t 0 a 1 }, o null. */
     get traverse() { return trav; },
+    runUp: RUN_UP,
     get crouched() { return crouched; },
     /** Cuánto lleva de la voltereta (0 a 1), o null si no rueda. */
     get roll() { return rollT > 0 ? 1 - rollT / ROLL_TIME : null; },
-    /** El dash: 1 al empezar, baja a 0. */
-    get dash() { return dashT > 0 ? dashT / DASH_TIME : 0; },
     get height() { return tall; },
     get sliding() { return rollT > 0 && sliding; },
     get swimming() { return swimming; },
@@ -383,6 +462,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       hanging = false; climbT = -1; rollT = 0; crouched = false; jumped = false; trav = null;
     },
     update(dt, input, yaw) {
+      gather();
       // (adelante de la cámara es -z girado por yaw)
       move.set(input.x * Math.cos(yaw) - input.y * Math.sin(yaw), 0, -input.x * Math.sin(yaw) - input.y * Math.cos(yaw));
       if (move.lengthSq() > 1) move.normalize();
@@ -399,13 +479,15 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       }
       if (climbT >= 0) {
         ext.set(0, 0, 0);
-        // primero arriba pegado a la pared, después hacia adentro sobre el borde
+        // se iza hasta tener las manos sobre el borde y lo pasa en curva
         climbT = Math.min(climbT + dt / CLIMB_TIME, 1);
-        const u = THREE.MathUtils.smoothstep(climbT / 0.6, 0, 1), f = THREE.MathUtils.smoothstep((climbT - 0.5) / 0.5, 0, 1);
-        lo.copy(climbFrom).setY(ledge.top.y + 0.05);
-        position.lerpVectors(climbFrom, lo, u);
-        lo.copy(ledge.top).addScaledVector(ledge.normal, -0.6).setY(ledge.top.y + 0.05);
-        position.lerp(lo, f);
+        lo.copy(climbFrom).setY(ledge.top.y - MANTLE_FROM);
+        if (climbT < RUN_UP) position.lerpVectors(climbFrom, lo, THREE.MathUtils.smoothstep(climbT / RUN_UP, 0, 1));
+        else {
+          ld.copy(ledge.wall).addScaledVector(ledge.normal, 0.12).setY(ledge.top.y + 0.12);
+          upv2.copy(ledge.top).addScaledVector(ledge.normal, -0.6).setY(ledge.top.y + 0.05);
+          mantle(lo, ld, upv2, (climbT - RUN_UP) / (1 - RUN_UP));
+        }
         velocity.set(0, 0, 0);
         if (climbT >= 1) { climbT = -1; ledgeCd = 0.3; onFloor = true; airT = 0; }
         input.jump = input.crouch = input.roll = false;
@@ -421,7 +503,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       swimming = top != null && top - heightAt(position.x, position.z) > SWIM_DEPTH && position.y < top - 0.05;
       if (swimming) {
         if (!wasSwimming) velocity.y *= 0.2;   // el agua frena la caída
-        crouched = false; rollT = 0; dashT = 0;
+        crouched = false; rollT = 0;
         limit *= SWIM_SPEED;
         if (velocity.y <= 2) {
           // flota: un resorte hacia la superficie
@@ -435,22 +517,10 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       if (input.crouch && rollT <= 0) crouched = !crouched;
       if (crouched) limit = Math.min(limit, CROUCH_SPEED * boost.speed);
       if (input.roll && rollCd <= 0 && !swimming) {
-        if (onFloor) { startRoll(move); sliding = false; }
-        else {
-          rollBuffer = ROLL_BUFFER;
-          if (!airUsed) { airUsed = true; dashDir.copy(move.lengthSq() > 0.01 ? move : facing).normalize(); dashT = DASH_TIME; rollCd = 0.3; }
-        }
+        startRoll(move); sliding = false; airRoll = !onFloor;
+        if (airRoll) rollBuffer = ROLL_BUFFER;   // (apretada justo antes de tocar el piso: rueda al apoyar)
       }
-      if (onFloor) { airUsed = false; if (rollBuffer > 0 && rollT <= 0) { rollBuffer = 0; startRoll(move); sliding = false; } }
-      if (dashT > 0) {
-        // player.gd: acelera fuerte al principio y se suaviza; la gravedad pesa un tercio y no deja caer
-        const k = dashT / DASH_TIME;
-        dashT -= dt;
-        velocity.x += dashDir.x * DASH_SPEED * 2 * k * dt / DASH_TIME;
-        velocity.z += dashDir.z * DASH_SPEED * 2 * k * dt / DASH_TIME;
-        velocity.y = THREE.MathUtils.lerp(velocity.y, Math.max(velocity.y, 1), Math.min(10 * dt, 1)) + GRAVITY * 0.65 * dt;
-        hcap = Math.max(hcap, Math.hypot(velocity.x, velocity.z));
-      }
+      if (onFloor && rollBuffer > 0 && rollT <= 0) { rollBuffer = 0; startRoll(move); sliding = false; airRoll = false; }
       shovedT -= dt;
       const flying = ext.length() > PUSH_FLY;   // con más de 4 m/s² de metal, el piso no te frena (vas "volando")
       if (ext.lengthSq() > 0) {
@@ -462,7 +532,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       if (shovedT > 0) hcap = Math.max(hcap, Math.hypot(velocity.x, velocity.z));
       if (rollT > 0) {
         rollT -= dt;
-        const rs = ROLL_SPEED * boost.roll;
+        // la del piso lleva a ROLL_SPEED; la que empezó en el aire solo sigue con lo que traía
+        const rs = airRoll ? Math.min(Math.hypot(velocity.x, velocity.z), ROLL_SPEED * boost.roll) : ROLL_SPEED * boost.roll;
         if (onFloor) { velocity.x = rollDir.x * rs; velocity.z = rollDir.z * rs; }
         hcap = Math.max(hcap, rs);
         if (wantJump && onFloor) { rollT = 0; jump(move); }
@@ -475,7 +546,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         if (d <= a) { velocity.x = target.x; velocity.z = target.z; } else { velocity.x += dx / d * a; velocity.z += dz / d * a; }
         hcap = Math.max(WALK, Math.hypot(velocity.x, velocity.z));
         if (wantJump) { if (crouched && fits(HEIGHT)) crouched = false; jump(move); swimming = false; }
-      } else if (wantJump && !jumped && coyoteT < COYOTE && dashT <= 0) {
+      } else if (wantJump && !jumped && coyoteT < COYOTE) {
         jump(move);   // coyote: recién salido del borde, todavía vale
       } else if (!(wantJump && wallKick(move))) {
         velocity.x += move.x * AIR_ACCEL * dt;
@@ -485,7 +556,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       }
       input.jump = input.crouch = input.roll = false;
       // salto variable (jumpHeld === false: soltó; sin el dato, como en los chequeos, salta entero)
-      if (jumped && input.jumpHeld === false && velocity.y > 0 && shovedT <= 0 && dashT <= 0) velocity.y -= GRAVITY * JUMP_CUT * dt;
+      if (jumped && input.jumpHeld === false && velocity.y > 0 && shovedT <= 0) velocity.y -= GRAVITY * JUMP_CUT * dt;
       setTall();
       const k = Math.max(1, Math.ceil(dt / SUBSTEP));
       for (let i = 0; i < k; i++) step(dt / k);

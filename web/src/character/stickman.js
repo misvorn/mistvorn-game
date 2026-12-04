@@ -123,7 +123,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     f.pos.y = THREE.MathUtils.lerp(f.from.y, f.goal.y, k) + Math.sin(Math.PI * s) * lift;
   }
 
-  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, face = null }) {
+  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null }) {
     time += dt;
     body.copy(position);
     const vx = velocity.x, vz = velocity.z, flat = Math.hypot(vx, vz);
@@ -322,7 +322,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       J[`hand${s}`].copy(J[`elbow${s}`]).addScaledVector(dirF, FORE);
     }
 
-    athlete(dt, { flat, onFloor, vy: velocity.y ?? 0, pose, poseT, accel });
+    athlete(dt, { flat, onFloor, vy: velocity.y ?? 0, pose, poseT, style, accel });
     tuck(roll, dt);
     for (const name in poseW) {
       // (poses lejos de la de andar: entrar más rápido que esto hacía saltar manos y pies)
@@ -358,8 +358,9 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       twoBone(hip, target, thigh, shin, knee.copy(fwd).addScaledVector(UP, 0.1), k, a);
     }
   }
-  function athlete(dt, { flat, onFloor, vy, pose, poseT, accel }) {
-    const free = !pose && rolling == null;
+  let vaultClip = 'vault';
+  function athlete(dt, { flat, onFloor, vy, pose, poseT, style, accel }) {
+    const free = !pose;   // (la voltereta va encima: debajo siguen los clips, y entrar y salir de ella mezcla con ellos)
     const upright = (1 - low) * (1 - dashing);
     // (dos resortes en cadena: la mezcla arranca de a poco; con uno solo, las manos y los pies pegaban un tirón)
     onGoal = approach(onGoal, free && onFloor ? upright : 0, 15, dt);
@@ -368,7 +369,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     if (free && !onFloor && airW < 0.05) { airClip = flat > 3 ? 'run' : 'jump'; leapAt = Math.round(cycle * 2) / 2 - 0.18; airU = 0; }
     airGoal = approach(airGoal, free && !onFloor ? upright : 0, 15, dt);
     airW = approach(airW, airGoal, 15, dt);
-    if (pose === 'vault') { vaultU = poseT; if (vaultW < 0.05) vaultW = 0.05; }
+    if (pose === 'vault') { vaultU = poseT; if (vaultW < 0.05) { vaultW = 0.05; vaultClip = style; } }
     vaultW = approach(vaultW, pose === 'vault' ? 1 : 0, pose === 'vault' ? 18 : 9, dt);
     airU = approach(airU, THREE.MathUtils.clamp((5 - vy) / 10, 0, 1), 12, dt);
     pace = approach(pace, flat, 10, dt);
@@ -389,7 +390,8 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       for (const [n, w] of gaits) if (w > 0) addSample(n, cycle, (onW * move * w) / total, mix);
     }
     if (airW > 0) addSample(airClip, airClip === 'run' ? leapAt + airU * 0.14 : airU, airW / total, mix);
-    if (vaultW > 0) addSample('vault', vaultU, vaultW / total, mix);
+    // (la valla baja es una zancada abierta del clip de correr)
+    if (vaultW > 0) addSample(vaultClip === 'hurdle' ? 'run' : vaultClip, vaultClip === 'hurdle' ? 0.82 + 0.2 * vaultU : vaultU, vaultW / total, mix);
     const w = Math.min(total, 1);
     for (const name of JOINTS) {
       const k = IDX[name];
@@ -425,7 +427,10 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       const w = smooth(THREE.MathUtils.clamp(roll / 0.2, 0, 1)) * (1 - smooth(THREE.MathUtils.clamp((roll - 0.75) / 0.25, 0, 1)));
       tuckW = Math.abs(w - tuckW) > 0.3 ? approach(tuckW, w, 14, dt) : w;
       turn = smooth(THREE.MathUtils.clamp((roll - 0.1) / 0.75, 0, 1)) * Math.PI * 2;
-    } else tuckW = approach(tuckW, 0, 9, dt);
+    } else {
+      tuckW = approach(tuckW, 0, 9, dt);
+      turn = approach(turn, Math.round(turn / (Math.PI * 2)) * Math.PI * 2, 9, dt);   // (cortada, termina de dar la vuelta)
+    }
     rolling = roll ?? (tuckW > 0.5 ? 1 : null);
     if (tuckW < 0.001) return;
     const w = tuckW;

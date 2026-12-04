@@ -61,7 +61,8 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
   }
   /** Lo más cerca que toca un rayo, mallas o terreno: { distance, point, normal } o null. */
   function castWorld(origin, dir, far) {
-    let best = player.ctl.cast(origin, dir, far);
+    // (sin los cuerpos de la física: taparían la línea de vista al propio metal, y una moneda clavada en uno quedaría flotando)
+    let best = player.ctl.cast(origin, dir, far, false);
     const t = terrainHit(origin, dir, far);
     if (t && (!best || t.distance < best.distance)) best = t;
     return best;
