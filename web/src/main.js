@@ -111,8 +111,10 @@ let player = null;
 // W17–W18: el registro de metales (monedas, faroles) que el acero y el hierro empujan y tiran
 const registry = playing ? createMetalRegistry() : null;
 let houses = null;
+// Los elementos de prueba (patio, pórtico, piezas de metal y monigotes) solo salen con ?capture (los chequeos): en el juego no están
+const tests = flags.has('capture');
 if (playing) {
-  const meshes = createYard(scene, terrain.heightAt, [0, 34]);
+  const meshes = tests ? createYard(scene, terrain.heightAt, [0, 34]) : [];
   meshes.push(...createMetalProps(scene, terrain.heightAt, registry));   // W18: faroles de hierro (anclas fijas)
   houses = createHouseRow(scene, terrain.heightAt);   // W21: el barrio de casas
   meshes.push(houses);
@@ -146,11 +148,11 @@ if (player) {
   coins.clickThrows = () => metals.strength('steel') <= 0 && metals.strength('iron') <= 0;   // (con acero o hierro, los clics son suyos)
 }
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
-const pieces = player && physics ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
+const pieces = player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 if (portico) await portico.settle();
 // W20: peltre, estaño, bronce y cobre, y monigotes a quienes sentir
-const people = player ? createDummies({ scene, heightAt: terrain.heightAt }) : [];
+const people = player && tests ? createDummies({ scene, heightAt: terrain.heightAt }) : [];
 const senses = player ? createSenses({ player, camera, allomancy: metals, weather, scene, people }) : null;
 if (terrain) {
   floor.visible = false;
