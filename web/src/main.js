@@ -1,39 +1,30 @@
-// La página: arma lo que se dibuja y corre el único bucle. Cada cuadro: el reloj avanza, el mundo se mueve con su dt,
-// y se dibuja. Por ahora hay cielo, sol y el suelo de Luthadel con cámara libre; lo demás se suma en las tareas
-// siguientes (docs/migracion-web.md).
-//   ?hora= ?clima= ?niebla= ?bruma=0   la hora, el clima y la niebla (W8, ver world/weather.js; T, Y y U los cambian)
-//   (sin banderas: el monigote como jugador en un patio de prueba, W13; ver character/player.js)
-//   ?en=x,z        el jugador aparece ahí (el panel de pruebas, P, lo usa)
-//   ?libre         la cámara libre en vez del jugador
-//   ?cam=x,z,alto,mirax,miraz   la cámara libre, mirando desde ahí al empezar
-//   ?crater        cava un cráter de prueba en la Plaza Central (C cava donde mira la cámara)
-//   ?lag=ms        gasta tantos ms por cuadro, para probar la calidad automática como en una máquina lenta
-//   ?demo=cajas    500 cajas con la física de destrucción (W4)
-//   ?demo=muro     un muro de piedra soldado que se derrumba siguiendo la carga (W5)
-//   ?demo=materiales  una muestra de cada material pintado (W7)
-//   ?demo=monigote  el monigote anda, corre y salta con su animación procedural
-//   acero (F1) o hierro (F2) encendido: mantené clic para empujar o tirar del metal de la mira (con los dos: izquierdo tira,
-//   derecho empuja); doble Espacio con acero: salto de acero (W18)
-//   clic derecho (sin acero ni hierro) o G: tira una moneda (se clava en lo que toca); H suelta una a los pies; pasar cerca la recoge (W17)
-//   ?fisica: piezas despiertas de metal (reja, puerta, carro) que el acero y el hierro mueven, y un muro viejo que se cae (W19, WebGPU)
-//   peltre (F3), estaño (F8), bronce (F7) y cobre (F6) hacen lo suyo solo por estar encendidos (W20); ?gente: monigotes de prueba
-//   ?metales=lleno|poco|nada   reservas al empezar (W16: poco = 12 %, para ver titilar y acabarse un metal)
+// La página: arma el mundo y corre el único bucle. Cada cuadro: el reloj avanza, el mundo se mueve con su dt y se
+// dibuja. Hay una sola ruta (localhost:5173/): Luthadel con el jugador y las zonas de prueba (world/test-zones.js);
+// Escape abre el panel del mundo (ui/world-panel.js): hora, clima, niebla, bruma, metales, ir a una zona, reiniciar.
+// P abre las pruebas guiadas (tasks-panel.js).
+//   T, Y y U cambian la hora, el clima y la niebla (W8). WASD, Shift esprinta, X camina, Espacio salta, C o Alt agacha, Q rueda (W13–W14)
+//   F1–F9 (sin F4): metales; doble toque y mantener aviva; N apaga todo (W16). Clic derecho o G tira una moneda; H suelta
+//   una a los pies (W17). Acero (F1) o hierro (F2): mantené clic para empujar o tirar; doble Espacio, salto de acero (W18)
+// Banderas para las pruebas sin pantalla (tools/), no son escenas para jugar:
+//   ?q=low|medium|high  ?hora= ?clima= ?niebla= ?bruma=0  ?metales=lleno|poco|nada  ?en=x,z (dónde aparece el jugador)
+//   ?capture&cam=x,z,alto,mirax,miraz   una vista fija sin jugador (capturas)
+//   ?capture&demo=monigote   el recorrido fijo del monigote que mide tools/anim-check.mjs
+//   ?lag=ms   gasta tantos ms por cuadro (la calidad automática en una máquina lenta)
 import * as THREE from 'three';
 import { flags } from './flags.js';
 import { createClock } from './clock.js';
 import { createQuality } from './quality.js';
 import { createStats } from './stats.js';
 import { createPhysics, missing } from './physics/physics.js';
-import { createBoxes } from './demos/boxes.js';
-import { createWall } from './demos/wall.js';
-import { createSwatches } from './demos/swatches.js';
-import { createMonigote } from './demos/monigote.js';
+import { createMonigote } from './character/monigote-route.js';
 import { createTerrain } from './world/terrain.js';
 import { createWater } from './world/water.js';
 import { createFreeCam } from './freecam.js';
 import { createPlayer } from './character/player.js';
 import { createYard } from './world/yard.js';
+import { createWorldPanel } from './ui/world-panel.js';
 import { createTasksPanel } from './tasks-panel.js';
+import { createHouseRow, createPortico } from './world/test-zones.js';
 import { createAllomancy } from './allomancy/allomancy.js';
 import { createMetalKeys } from './allomancy/metal-keys.js';
 import { createMetalList } from './ui/metal-list.js';
@@ -74,11 +65,6 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), createPaint()); 
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
-// (provisorio: algo que tire sombra, hasta que haya ciudad)
-const pillar = new THREE.Mesh(new THREE.BoxGeometry(2, 8, 2), new THREE.MeshLambertMaterial({ color: 0x8a7a68 }));
-pillar.position.y = 4;
-pillar.castShadow = true;
-scene.add(pillar);
 
 const quality = createQuality();
 quality.onChange((set) => {
@@ -101,28 +87,27 @@ function say(text) {
   document.body.appendChild(el);
 }
 
-// Las demos de la física: cada una arma lo suyo y se mueve con update(dt) y draw().
-const DEMOS = { cajas: createBoxes, muro: createWall };
-const makeDemo = DEMOS[flags.get('demo')];
-// W19: ?fisica también despierta la física en el mundo del jugador (reja, puerta, carro y un muro que se cae)
-const wantPieces = flags.has('fisica') && !flags.has('demo') && !['libre', 'cam', 'crater'].some((f) => flags.has(f));
-const physics = makeDemo || wantPieces ? await createPhysics() : null;
-const demo = physics && makeDemo ? makeDemo(physics, scene, camera)
-  : flags.get('demo') === 'materiales' ? createSwatches(scene) : flags.get('demo') === 'monigote' ? createMonigote(scene) : null;
-if (makeDemo && !physics) say(`Sin destrucción: ${missing}`);
-if (flags.get('demo') !== 'cajas') pillar.visible = false; // (solo las cajas lo usan)
+// Solo para los chequeos: el recorrido fijo del monigote (?capture&demo=monigote) o una vista fija (?capture&cam=).
+const lab = flags.has('capture');
+const demo = lab && flags.get('demo') === 'monigote' ? createMonigote(scene) : null;
+const free = lab && flags.has('cam');
+const playing = !demo && !free;
+// La física de destrucción (three-avbd, WebGPU): las piezas de metal, el muro viejo y el pórtico
+const physics = playing ? await createPhysics() : null;
+if (playing && !physics) say(`Sin destrucción: ${missing}`);
 
-// Sin demo, el suelo de Luthadel (W6) y el jugador al sur de la Plaza Central mirando a Kredik Shaw, con el patio de
-// prueba adelante; con ?libre o ?cam, la cámara libre.
-const terrain = flags.has('demo') ? null : createTerrain(scene);
-const free = flags.has('libre') || flags.has('cam') || flags.has('crater');
-const freecam = terrain && free && createFreeCam(camera, renderer.domElement, terrain.heightAt);
+// El suelo de Luthadel (W6) y el jugador al sur de la Plaza Central mirando a Kredik Shaw, entre las zonas de prueba
+const terrain = demo ? null : createTerrain(scene);
+const freecam = free && createFreeCam(camera, renderer.domElement, terrain.heightAt);
 let player = null;
 // W17–W18: el registro de metales (monedas, faroles) que el acero y el hierro empujan y tiran
-const registry = terrain && !free ? createMetalRegistry() : null;
-if (terrain && !free) {
+const registry = playing ? createMetalRegistry() : null;
+let houses = null;
+if (playing) {
   const meshes = createYard(scene, terrain.heightAt, [0, 34]);
   meshes.push(...createMetalProps(scene, terrain.heightAt, registry));   // W18: faroles de hierro (anclas fijas)
+  houses = createHouseRow(scene, terrain.heightAt);   // W21: el barrio de casas
+  meshes.push(houses);
   const [sx, sz] = (flags.get('en') ?? '0,44').split(',').map(Number);
   player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes,
     start: new THREE.Vector3(sx, terrain.heightAt(sx, sz), sz) });
@@ -147,11 +132,12 @@ if (player) {
   coins.clickThrows = () => metals.strength('steel') <= 0 && metals.strength('iron') <= 0;   // (con acero o hierro, los clics son suyos)
 }
 const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
-// W19: piezas despiertas de metal (con ?fisica y WebGPU): el acero y el hierro las mueven con impulsos
-const pieces = player && physics && wantPieces ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
-if (wantPieces && !physics) say(`Sin piezas despiertas: ${missing}`);
-// W20: peltre, estaño, bronce y cobre (y con ?gente, monigotes a quienes sentir)
-const people = player && flags.has('gente') ? createDummies({ scene, heightAt: terrain.heightAt }) : [];
+// W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
+const pieces = player && physics ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
+const portico = pieces ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
+if (portico) await portico.settle();
+// W20: peltre, estaño, bronce y cobre, y monigotes a quienes sentir
+const people = player ? createDummies({ scene, heightAt: terrain.heightAt }) : [];
 const senses = player ? createSenses({ player, camera, allomancy: metals, weather, scene, people }) : null;
 if (terrain) {
   floor.visible = false;
@@ -159,16 +145,9 @@ if (terrain) {
 }
 if (freecam) {
   // ?cam=x,z,alto,mirax,miraz: otro punto de vista (para las capturas), a `alto` m del suelo
-  const [cx, cz, up, lx, lz] = (flags.get('cam') ?? '0,40,8,0,-60').split(',').map(Number);
+  const [cx, cz, up, lx, lz] = flags.get('cam').split(',').map(Number);
   camera.position.set(cx, terrain.heightAt(cx, cz) + up, cz);
   camera.lookAt(lx, terrain.heightAt(lx, lz), lz);
-  if (flags.has('crater')) terrain.dig(0, -10, 8, 4);
-  // C: un cráter donde mira la cámara (hasta 300 m)
-  addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyC') return;
-    const p = camera.position.clone(), step = camera.getWorldDirection(new THREE.Vector3());
-    for (let i = 0; i < 300; i++, p.add(step)) if (p.y < terrain.heightAt(p.x, p.z)) return terrain.dig(p.x, p.z, 6, 3);
-  });
 }
 const lag = Number(flags.get('lag')) || 0;
 
@@ -202,16 +181,11 @@ function frame(real) {
     terrain.follow(camera.position);
   } else if (demo?.view) {
     demo.view(camera);
-  } else {
-    // (las demos: la cámara gira despacio alrededor del centro)
-    const a = clock.time * 0.1;
-    camera.position.set(Math.sin(a) * 18, 6, Math.cos(a) * 18);
-    camera.lookAt(0, 1, 0);
   }
   weather.update(clock.time, camera, renderer.domElement.height);
   sky.bake(renderer, clock.time, clock.frame);
   if (demo) { demo.update(clock.dt); demo.draw(); }
-  if (pieces) { pieces.update(clock.dt); pieces.draw(); }   // (después de steel.update: sus impulsos entran en este paso)
+  if (pieces) { pieces.update(clock.dt); pieces.draw(); portico.draw(); }   // (después de steel.update: sus impulsos entran en este paso)
   if (clock.frame % quality.set.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   post.render(scene, camera);
   stats(clock.real, performance.now() - t0);
@@ -226,5 +200,9 @@ window.lab = {
     if (demo) { demo.draw(); renderer.info.reset(); post.render(scene, camera); }
   },
 };
-if (!flags.has('capture')) { renderer.setAnimationLoop(() => frame()); createTasksPanel({ metals }); }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, paint, post };
+if (!lab) renderer.setAnimationLoop(() => frame());
+if (player && !lab) {
+  createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, canvas: renderer.domElement });
+  createTasksPanel({ metals });
+}
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, houses, portico, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, paint, post };

@@ -1,10 +1,11 @@
-// ?demo=monigote: el monigote (character/stickman.js) haciendo un recorrido fijo para ver y medir cómo se mueve: quieto,
+// Solo para tools/anim-check.mjs (?capture&demo=monigote; no es una escena para jugar): el monigote (stickman.js)
+// haciendo un recorrido fijo para ver y medir cómo se mueve: quieto,
 // camina, corre, salta corriendo, corre, camina, se para y salta parado; después se agacha y anda agachado, se para,
 // corre, rueda, salta y hace un dash en el aire. Avanza de verdad por el piso (hacia +z) con la
 // aceleración y el salto del jugador de Godot (player.gd), y la cámara lo sigue de costado.
 // tools/anim-check.mjs lee cada cuadro con probe().
 import * as THREE from 'three';
-import { createStickman } from '../character/stickman.js';
+import { createStickman } from './stickman.js';
 
 const ACCEL = 45, GRAVITY = 9.8, JUMP = 5;   // player.gd: ground_accel, gravedad de Godot, jump_velocity
 /** [desde (s), velocidad buscada (m/s), salta, otra acción] */

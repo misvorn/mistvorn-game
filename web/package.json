@@ -19,7 +19,8 @@
     "senses": "node tools/senses-check.mjs",
     "jump": "node tools/jump-check.mjs",
     "feel": "node tools/feel-check.mjs",
-    "agile": "node tools/agile-check.mjs"
+    "agile": "node tools/agile-check.mjs",
+    "houses": "node tools/house-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

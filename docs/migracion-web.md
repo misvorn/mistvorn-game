@@ -96,6 +96,10 @@ millón de cuerpos y no entra.
 - ❓ **Godot:** ¿se congela, o lo nuevo de Gabi se porta después? Mientras no se decida, cada tarea porta el `.gd`
   como está en ese momento.
 - ❓ **Dónde se publica:** Patch, itch o un hosting propio. Se decide en la W48.
+- ✅ **Una sola ruta (4/12):** `localhost:5173/` es el juego, sin escenas aparte. Lo que hay para probar está en el
+  mundo, en zonas a pie (`src/world/test-zones.js`: patio, reja contra el muro viejo, pórtico con carro y lingotes de
+  hierro, barrio de casas, faroles, río). Escape abre el panel del mundo (`src/ui/world-panel.js`): hora, clima,
+  niebla, bruma, calidad, metales, monedas, ir a una zona y reiniciar. Las banderas `?…` quedan solo para los chequeos.
 - El multijugador va al final, con red propia.
 
 ## 4. Presupuesto (lo miden `gaps` y `perf` en cada tarea)
@@ -164,14 +168,14 @@ Tamaño: **S** cabe holgada en una sesión. **M** usa buena parte de una sesión
 | ✅ W16 | Metales, reservas, quemar y avivar, F1–F9 (`allomancy.gd`, `metals.gd`); lista de metales en HTML. Son 8: F4 queda libre porque el atium está pausado (decisión de Fabrizio, 4/12). `src/allomancy/` y `src/ui/metal-list.js`; `tools/metal-check.mjs` (`npm run metals`). El contador pasa a Ctrl+F3 | Reservas que bajan; el HUD responde | M |
 | ✅ W17 | Monedas: tirar (clic derecho o G; H suelta una), trayectoria con rayos al BVH y al terreno, registro de metales (`src/allomancy/coins.js`, `metal-registry.js`, `src/ui/coin-counter.js`; `tools/coin-check.mjs`, `npm run coins`). Solo acero; el registro rechaza el atium | Una moneda se clava y se recoge | S |
 | ✅ W18 | Empujar y tirar de anclas, monedas y del propio jugador (`src/allomancy/steel-iron.js`; faroles en `src/world/metal-props.js`): 1800 N, alcance 40 m (según la masa), rampa de 0,12 s, FOV +4°/−2,5°, salto de acero (doble Espacio), líneas azules aditivas; `tools/steel-check.mjs`, `npm run steel` | Salto de acero y tirón a un farol | M |
-| ✅ W19 | Empujar y tirar de piezas despiertas (`applyImpulse`): puertas, rejas, carros (`src/world/metal-pieces.js`, con `?fisica`; el registro suma `kind: 'body'`): reja de 60 kg, puerta con bisagras (dos rótulas al mundo), carro de 150 kg y un muro viejo de ladrillo; `tools/pieces-check.mjs`, `npm run pieces`. El jugador todavía no choca con los cuerpos despiertos | Una reja empujada tumba un muro | S |
-| ✅ W20 | Peltre, estaño (`tin_vision`), sentido del bronce y cobre base (`src/allomancy/senses.js`; con `?gente`, monigotes de prueba de `src/world/dummies.js`; `tools/senses-check.mjs`, `npm run senses`). Sin árbol todavía: el estaño ya muestra a la gente | Cada uno con su efecto visible | M |
+| ✅ W19 | Empujar y tirar de piezas despiertas (`applyImpulse`): puertas, rejas, carros (`src/world/metal-pieces.js`, siempre en el mundo; el registro suma `kind: 'body'`): reja de 60 kg, puerta con bisagras (dos rótulas al mundo), carro de 150 kg y un muro viejo de ladrillo; `tools/pieces-check.mjs`, `npm run pieces`. El jugador todavía no choca con los cuerpos despiertos | Una reja empujada tumba un muro | S |
+| ✅ W20 | Peltre, estaño (`tin_vision`), sentido del bronce y cobre base (`src/allomancy/senses.js`; monigotes de prueba de `src/world/dummies.js`; `tools/senses-check.mjs`, `npm run senses`). Sin árbol todavía: el estaño ya muestra a la gente | Cada uno con su efecto visible | M |
 
 ### E. Luthadel por código
 
 | # | Tarea | Listo cuando | Tam. |
 |---|---|---|---|
-| ⬜ W21 | Kit de casa con parámetros: hiladas, entramado, techos y ventanas pintadas en el shader (`building.gdshader`) | Hoja de 12 casas distintas | M |
+| ✅ W21 | Kit de casa con parámetros: hiladas, entramado, techos y ventanas pintadas en el shader (`building.gdshader`). `src/world/house.js`: `randomHouse(semilla)` y `createHouse` dan una geometría con el material pintado; estilos piedra, entramado (con piso volado) y mixta; techo a dos aguas, de costado o a un agua; chimenea y puerta; ventanas (marco, vidrio, luz cálida, postigos) pintadas con `aWin`. un barrio de 6 en las zonas de prueba; `tools/house-check.mjs`, `npm run houses` | Hoja de 12 casas distintas | M |
 | ⬜ W22 | Plano de `city_plan.gd`: barrios y calles, casas fusionadas por barrio, LOD lejano | La ciudad entera con menos de 200 llamadas de dibujo | M |
 | ⬜ W23 | Despertar y dormir: la casa tocada pasa a three-avbd, con tope; los escombros quietos se hornean al BVH | Romper 10 casas seguidas sin trabas de más de 30 ms | M |
 | ⬜ W24 | Murallas, puertas, puentes y la plaza (`props.gd`, `poly_props.gd`) | Capturas de la plaza y la muralla | M |

@@ -1,6 +1,7 @@
 // La mira de la alomancia: un punto al centro, un anillo sobre el metal que vas a agarrar (con su nombre, la distancia,
 // qué pasa si lo agarrás y qué clic usar), un rombo chico sobre cada metal a tu alcance y, sin nada apuntado, un círculo
 // donde pegaría la moneda (lleno si se clava al instante). HTML encima del lienzo; el azul es solo de la alomancia.
+// I (o el panel de Escape) muestra u oculta el texto; se recuerda.
 //   const hud = createTargetHud({ camera, steel, coins });   cada cuadro, después de player.update: hud.update()
 import * as THREE from 'three';
 
@@ -30,6 +31,9 @@ export function createTargetHud({ camera, steel, coins }) {
   const marks = Array.from({ length: MAX_MARKS }, () => make('th-mark'));
   dot.hidden = false;
   const p = new THREE.Vector3();
+  let showText = localStorage.getItem('mira.texto') !== '0';
+  const setText = (v) => { showText = v; localStorage.setItem('mira.texto', v ? '1' : '0'); };
+  addEventListener('keydown', (e) => { if (e.code === 'KeyI' && !e.repeat && !e.ctrlKey) setText(!showText); });
 
   /** Pone `el` sobre el punto del mundo; lo esconde si queda detrás de la cámara o fuera de pantalla. */
   function place(el, world, dy = 0) {
@@ -42,13 +46,15 @@ export function createTargetHud({ camera, steel, coins }) {
   const label = (item) => (item.label && item.label !== item.kind ? item.label[0].toUpperCase() + item.label.slice(1) : NAMES[item.kind]);
 
   return {
+    get text() { return showText; },
+    set text(v) { setText(v); },
     update() {
       camera.updateMatrixWorld();
       const aim = steel.aimed;
       if (aim) {
         place(ring, aim.item.position);
         ring.classList.toggle('on', aim.gripping);
-        place(tag, aim.item.position, -68);   // (arriba: abajo tapaba al personaje)
+        if (!showText) tag.hidden = true; else place(tag, aim.item.position, -68);   // (arriba: abajo tapaba al personaje)
         const keys = aim.push && aim.pull ? 'clic izq: tirar · clic der: empujar' : `clic: ${aim.push ? 'empujar' : 'tirar'}`;
         const effect = aim.anchored ? 'te mueve a vos' : aim.item.kind === 'coin' ? 'sale ella' : 'se mueven los dos';
         const text = `${label(aim.item)} · ${Math.round(aim.distance)} m · ${effect}\n${keys}`;

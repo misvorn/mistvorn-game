@@ -66,6 +66,12 @@ export async function agileCheck() {
       const a = steel.aimed;
       const res = { off: off == null, label: a?.item.label, pull: a?.pull, push: a?.push, anchored: a?.anchored,
         ring: !document.querySelector('.th-ring').hidden, tag: document.querySelector('.th-tag').textContent };
+      const tagEl = document.querySelector('.th-tag');
+      await look(0, 0);
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' })); await window.lab.step(1 / 60);
+      res.noText = tagEl.hidden && !document.querySelector('.th-ring').hidden;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' })); await window.lab.step(1 / 60);
+      res.textBack = !tagEl.hidden;
       metals.stopAll(); p.look.set(-0.3, 0, 0); await window.lab.step(1 / 60, 3);
       res.coin = !!coins.preview(); res.coinMark = !document.querySelector('.th-coin').hidden;
       res.ringGone = document.querySelector('.th-ring').hidden;
@@ -80,6 +86,7 @@ export async function agileCheck() {
     t('rebota contra la pared, una sola vez', r.kick.vy > 4.5 && r.kick.vz > 4 && !r.kick.again);
     t('sin metales no apunta a nada', r.aim.off);
     t('con hierro marca el farol antes del clic', r.aim.label === 'farol' && r.aim.pull && !r.aim.push && r.aim.anchored && r.aim.ring && r.aim.tag.includes('tirar'));
+    t('I oculta y muestra el texto, sin sacar el anillo', r.aim.noText && r.aim.textBack);
     t('sin acero ni hierro muestra dónde pega la moneda', r.aim.coin && r.aim.coinMark && r.aim.ringGone);
     t('sin errores en la página', lab.errors.length === 0);
   } finally {

@@ -4,8 +4,7 @@
 // "Una reja empujada tumba un muro": la reja sale volando contra el muro y lo voltea.
 //   const pieces = createMetalPieces({ world, scene, heightAt, registry });   (después de crear el registro)
 //   cada cuadro, DESPUÉS de steel.update (los impulsos entran en este paso):  pieces.update(dt); pieces.draw();
-// Sin WebGPU no hay física: el juego no llama esto (main.js avisa). Por ahora solo con ?fisica (presupuesto sin medir
-// en la ciudad entera; docs/migracion-web.md, sección 2).
+// Sin WebGPU no hay física: el juego no llama esto (main.js avisa).
 //
 // Unidades de la física: metros y toneladas (materials.ts). El registro de metales usa kg.
 import * as THREE from 'three';

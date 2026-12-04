@@ -10,11 +10,9 @@ export const BUDGET = { calls: 200, programs: 64 };
 /** Las vistas que se miden; cada tarea que suma algo pesado suma la suya (la ciudad, la plaza, una pelea...). */
 export const VIEWS = [
   { name: 'inicio', query: '?q=high', steps: 60 },
-  { name: 'cajas', query: '?q=high&demo=cajas', steps: 240 },
-  { name: 'muro', query: '?q=high&demo=muro', steps: 300 },
-  { name: 'materiales', query: '?q=high&demo=materiales', steps: 60 },
   { name: 'rio', query: '?q=high&cam=245,32,5,205,15', steps: 60 },
   { name: 'monigote', query: '?q=high&demo=monigote', steps: 400 },   // (corriendo)
+  { name: 'casas', query: '?q=high&en=-22,50', steps: 60 },
 ];
 
 export async function perf() {

@@ -24,18 +24,16 @@ const TESTS = [
   ['empujar', 'Alomancia', 'Empujar un farol', 'en=6,56', ['steel'], 'Mirá el farol y mantené clic.', 'Te lanza para atrás.'],
   ['saltoacero', 'Alomancia', 'Salto de acero', 'en=0,64', ['steel'], 'Espacio dos veces. Probalo quieto y corriendo.', 'Salís disparado unos 5 m (recarga: 4 s).'],
   ['monedas', 'Alomancia', 'Monedas', 'en=-5,40', [], 'G o clic derecho tira. H suelta una. Caminá hasta ellas.', 'Se clavan y las recogés.'],
-  ['reja', 'Alomancia', 'Reja contra el muro', 'en=22,40&fisica', ['steel'], 'Mirá la reja y mantené clic.', 'La reja tumba el muro.'],
-  ['carro', 'Alomancia', 'Tirar del carro', 'en=28,43&fisica', ['iron'], 'Mirá el carro y mantené clic.', 'Pesa más que vos: te movés vos también.'],
+  ['reja', 'Alomancia', 'Reja contra el muro', 'en=22,40', ['steel'], 'Mirá la reja y mantené clic.', 'La reja tumba el muro.'],
+  ['carro', 'Alomancia', 'Tirar del carro', 'en=28,43', ['iron'], 'Mirá el carro y mantené clic.', 'Pesa más que vos: te movés vos también.'],
   ['peltre', 'Alomancia', 'Peltre', 'en=0,60', ['pewter'], 'Corré, esprintá y rodá. Doble toque y mantener F3 aviva.', 'Mucho más rápido, con neblina roja.'],
   ['resaca', 'Alomancia', 'Resaca de peltre', 'en=0,60&metales=poco', [], 'Doble toque y mantené F3 hasta vaciarlo.', '15 segundos lento y saltando menos.'],
-  ['sentidos', 'Alomancia', 'Estaño y bronce', 'gente&hora=noche&niebla=mucha', ['tin', 'bronze'], 'Mirá hacia las paredes.', 'Humo donde hay gente y pulsos de quien quema.'],
-  ['cobre', 'Alomancia', 'Cobre', 'gente&hora=noche', ['bronze', 'copper'], 'Acercate a las paredes y alejate.', 'Dentro de tu nube el bronce no siente a nadie.'],
+  ['sentidos', 'Alomancia', 'Estaño y bronce', 'en=0,44&hora=noche&niebla=mucha', ['tin', 'bronze'], 'Mirá hacia las paredes.', 'Humo donde hay gente y pulsos de quien quema.'],
+  ['cobre', 'Alomancia', 'Cobre', 'en=0,44&hora=noche', ['bronze', 'copper'], 'Acercate a las paredes y alejate.', 'Dentro de tu nube el bronce no siente a nadie.'],
 
   ['clima', 'Mundo', 'Hora y clima', 'en=0,50', [], 'T cambia la hora, Y el clima, U la niebla.', 'La bruma y la ceniza se leen bien.'],
-  ['libre', 'Mundo', 'Cámara libre', 'libre', [], 'WASD, E sube, Q baja, Shift rápido.', 'El terreno de Luthadel.'],
-  ['rio', 'Mundo', 'El río', 'cam=245,32,5,205,15', [], 'Mirar.', 'El agua.'],
-  ['cajas', 'Mundo', '500 cajas (WebGPU)', 'demo=cajas', [], 'Mirar.', 'Caen y se apilan.'],
-  ['muro', 'Mundo', 'Muro que se derrumba (WebGPU)', 'demo=muro', [], 'B tira una bola.', 'Cae siguiendo la carga.'],
+  ['casas', 'Mundo', 'Casas del kit', 'en=-22,50', [], 'Caminá entre las casas. Con Shift, probá treparlas.', 'No se atraviesan.'],
+  ['portico', 'Mundo', 'Pórtico y carro de hierro', 'en=32,41', ['iron'], 'Mirá el carro o un lingote y mantené clic.', 'Lo podés tirar contra el pórtico.'],
 ];
 
 const url = ([id, , , query]) => `?test=${id}&${query}`;
