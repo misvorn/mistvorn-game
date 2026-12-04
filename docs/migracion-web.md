@@ -235,6 +235,21 @@ Tamaño: **S** cabe holgada en una sesión. **M** usa buena parte de una sesión
 **Orden:** A, B, C y D en orden. Después E y F pueden alternarse, y G a I van en orden. La primera versión jugable
 con destrucción queda en la **W23**.
 
+### Pulido de movimiento (rama `fabri/web-fix`)
+
+| Qué | Cómo se usa | Dónde |
+|---|---|---|
+| Voltereta en el aire sin envión | Q; justo antes de tocar el piso salva el aterrizaje | `character/controller.js` |
+| Golpes: aterrizaje a lo grande, quedar herido, choque | Caer a más de 10,5 m/s, a más de 18 m/s, o perder 13 m/s contra una pared | `controller.js`, `stickman.js` |
+| Balanceo | E sostenida quemando hierro; W toma impulso; pista en x 0, z 108 a 168 | `allomancy/steel-iron.js`, `world/metal-props.js` |
+| Frenar la caída y curvar el vuelo | Espacio sostenido quemando acero; A y D en el aire | `steel-iron.js`, `controller.js` |
+| Pesos | Solo te mueve el metal anclado o tan pesado como vos; lo liviano se mueve él | `allomancy/metals.js` |
+| Piezas de la física sólidas | Muro, pórtico, carro, lingotes, reja y puerta | `controller.js` (`setSolids`) |
+| Pies en el terreno (Foot IK) | Un rayo por talón y punta, la cadera compensa, dos huesos | `stickman.js` |
+| Clips reales | `npm run bake-clips <carpeta assets/meshy de Godot>` | `tools/bake-clips.mjs` |
+
+Cada cosa tiene su prueba en el panel (P) y se mide en `tools/feel-check.mjs`.
+
 ## 7. Licencias
 
 - three.js y three-avbd: MIT. Sus avisos van con la build, como hace Small Magic.
