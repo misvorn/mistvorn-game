@@ -76,6 +76,10 @@ export async function roomsCheck() {
     await page.waitForFunction(() => window.game && !window.game.room && window.game.terrain);
     t('Escape → Salas de práctica: cambia de sala y vuelve a Luthadel', true);
     await page.close();
+    const test = await lab.open('?q=low&debug&test=balanceo&sala=balanceo');
+    await test.waitForFunction(() => window.game);
+    t('la prueba Balanceo del panel P abre la sala, con el hierro encendido', await test.evaluate(() => window.game.room?.id === 'balanceo' && window.game.metals.burningMetals().join() === 'iron'));
+    await test.close();
     t('sin errores en la página', lab.errors.length === 0);
   } finally {
     await lab.close();

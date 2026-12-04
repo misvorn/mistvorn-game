@@ -21,7 +21,6 @@ export const ZONES = [
   ['Pórtico y carro de hierro', 32, 41, 32, 52],
   ['Barrio de casas', -22, 50, -32, 30],
   ['Faroles', 0, 60, 6, 64],
-  ['Balanceo', 0, 180, 0, 150],
   ['Kredik Shaw (rampa)', -4, -214, -4, -280],
   ['Kredik Shaw (salón del trono)', -4, -322, -4, -345],
   ['Puerta Sur (muralla)', -30, 400, -30, 428],

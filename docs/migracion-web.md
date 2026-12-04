@@ -241,7 +241,7 @@ con destrucción queda en la **W23**.
 |---|---|---|
 | Voltereta en el aire sin envión | Q; justo antes de tocar el piso salva el aterrizaje | `character/controller.js` |
 | Golpes: aterrizaje a lo grande, quedar herido, choque | Caer a más de 10,5 m/s, a más de 18 m/s, o perder 13 m/s contra una pared | `controller.js`, `stickman.js` |
-| Balanceo | E sostenida quemando hierro; W toma impulso; pista en x 0, z 108 a 168 | `allomancy/steel-iron.js`, `world/metal-props.js` |
+| Balanceo | E sostenida quemando hierro; W toma impulso; sala de práctica Balanceo (la pista de x 0, z 108 a 168 queda solo para los chequeos) | `allomancy/steel-iron.js`, `world/metal-props.js` |
 | Frenar la caída y curvar el vuelo | Espacio sostenido quemando acero; A y D en el aire | `steel-iron.js`, `controller.js` |
 | Pesos | Solo te mueve el metal anclado o tan pesado como vos; lo liviano se mueve él | `allomancy/metals.js` |
 | Piezas de la física sólidas | Muro, pórtico, carro, lingotes, reja y puerta | `controller.js` (`setSolids`) |
