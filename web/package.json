@@ -16,7 +16,8 @@
     "coins": "node tools/coin-check.mjs",
     "steel": "node tools/steel-check.mjs",
     "pieces": "node tools/pieces-check.mjs",
-    "senses": "node tools/senses-check.mjs"
+    "senses": "node tools/senses-check.mjs",
+    "jump": "node tools/jump-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

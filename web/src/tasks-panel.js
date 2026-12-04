@@ -27,6 +27,8 @@ const TASKS = [
   ['W18', 'Empujar y tirar: F1 acero, F2 hierro; mirá un metal (líneas azules) y mantené clic (con los dos: izquierdo tira, derecho empuja). Doble Espacio con acero: salto de acero (4 s de recarga). Tirar de una moneda suelta la trae a la mano', [
     ['Frente a un farol (tirón)', '?en=6,64&metales=lleno'], ['Al lado de un farol (empujón)', '?en=6,56&metales=lleno'],
     ['Llano para saltar con acero', '?en=0,64&metales=lleno']]],
+  ['Salto', 'Coyote 0,1 s (saltá justo después de pasar el borde de la plataforma, que tiene 2,2 m: subí por la escalera) y buffer 0,12 s (pulsá Espacio un toque antes de aterrizar y salta solo)', [
+    ['Llano para probar buffer', '?en=0,50'], ['Frente a la escalera', '?en=5,38']]],
   ['W16', 'Metales (8, F1–F9 sin F4): tocar enciende/apaga, doble toque y mantener aviva, N apaga todo; Tab o Esc para clicar la lista', [
     ['Reservas llenas', '?metales=lleno'], ['Casi vacías (se acaban)', '?metales=poco'], ['Vacías (no encienden)', '?metales=nada']]],
 ];

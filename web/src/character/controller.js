@@ -9,6 +9,8 @@
 // Rodar (roll en el piso): ROLL_TIME s a ROLL_SPEED hacia donde pulsas (o adelante), con la cápsula a ROLL_HEIGHT.
 // En el aire, roll es un dash: un empujón de DASH_TIME s, uno por salto; y si tocas el piso enseguida, rueda.
 // Deslizarse: crouch corriendo a más de SLIDE_MIN_SPEED; se mueve como la voltereta.
+// Saltar perdona: vale hasta COYOTE s después de salir de un borde (si no saltó), y un salto pulsado hasta JUMP_BUFFER s
+// antes de tocar el piso (o de terminar una voltereta) sale al apoyarse.
 // Nadar: donde el agua (waterAt) cubre más de SWIM_DEPTH, flota con los pies SWIM_FLOAT bajo la superficie y anda a
 // SWIM_SPEED de correr; saltando sale.
 // Bordes: en el aire, yendo contra una pared con un borde a mano (LEDGE_REACH sobre los pies, libre arriba y con lugar
@@ -34,6 +36,7 @@ const SWIM_DEPTH = 1.3, SWIM_FLOAT = 0.1, SWIM_SPEED = 0.4;
 const LEDGE_REACH = [1.6, 2.6], HANG_DROP = 2.0, CLIMB_TIME = 0.65;   // (Godot agarra desde 1 m: colgado, los pies quedaban bajo el piso)
 const SNAP = 0.3;          // bajando un escalón o una loma, sigue pegado al suelo si está a menos de esto
 const STEP_UP = 0.35;      // sube solo un escalón de hasta esto; más alto hay que saltar
+const COYOTE = 0.1, JUMP_BUFFER = 0.12;   // (s) notes/port-web-game-feel.md: no estaban en player.gd
 
 /** Las mallas, juntas en una sola geometría en coordenadas del mundo y con su BVH. Null si no hay ninguna. */
 function buildBVH(meshes) {
@@ -65,6 +68,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   const ext = new THREE.Vector3();
   let shovedT = 0;
   const boost = { speed: 1, jump: 1, roll: 1 };   // W20: lo que suma el peltre (o resta su resaca)
+  let jumpBuf = 0, coyoteT = Infinity, jumped = false;   // salto guardado (s que le quedan), s desde el último piso
   const ledge = { top: new THREE.Vector3(), normal: new THREE.Vector3() }, climbFrom = new THREE.Vector3();
 
   /** Normal del terreno en (x, z), por diferencias. */
@@ -227,7 +231,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   function grab() {
-    hanging = true; climbT = -1;
+    hanging = true; climbT = -1; jumpBuf = 0; coyoteT = Infinity;
     position.copy(ledge.wall).addScaledVector(ledge.normal, RADIUS + 0.07).setY(ledge.top.y - HANG_DROP);
     velocity.set(0, 0, 0);
     dashT = 0; rollT = 0; crouched = false;
@@ -259,6 +263,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     velocity.y = vy * boost.jump;
     hcap = speed;
     onFloor = false;
+    jumped = true; jumpBuf = 0; coyoteT = Infinity;
   }
 
   const move = new THREE.Vector3(), target = new THREE.Vector3();
@@ -316,6 +321,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         input.jump = input.crouch = input.roll = false;
         return;
       }
+      if (input.jump) jumpBuf = JUMP_BUFFER;
+      const wantJump = jumpBuf > 0;
       const top = waterAt(position.x, position.z);
       const wasSwimming = swimming;
       swimming = top != null && top - heightAt(position.x, position.z) > SWIM_DEPTH && position.y < top - 0.05;
@@ -365,7 +372,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         const rs = ROLL_SPEED * boost.roll;
         if (onFloor) { velocity.x = rollDir.x * rs; velocity.z = rollDir.z * rs; }
         hcap = Math.max(hcap, rs);
-        if (input.jump && onFloor) { rollT = 0; jump(move); }
+        if (wantJump && onFloor) { rollT = 0; jump(move); }
       } else if (onFloor || swimming) {
         target.copy(move).multiplyScalar(limit);
         // empujado por un metal: el piso frena poco (se desliza) hasta que se pasa el empujón
@@ -373,7 +380,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         const a = flying ? 0 : GROUND_ACCEL * (shovedT > 0 ? SHOVED_FRICTION : 1) * dt;
         if (d <= a) { velocity.x = target.x; velocity.z = target.z; } else { velocity.x += dx / d * a; velocity.z += dz / d * a; }
         hcap = Math.max(WALK, Math.hypot(velocity.x, velocity.z));
-        if (input.jump) { if (crouched && fits(HEIGHT)) crouched = false; jump(move); swimming = false; }
+        if (wantJump) { if (crouched && fits(HEIGHT)) crouched = false; jump(move); swimming = false; }
+      } else if (wantJump && !jumped && coyoteT < COYOTE && dashT <= 0) {
+        jump(move);   // coyote: recién salido del borde, todavía vale
       } else {
         velocity.x += move.x * AIR_ACCEL * dt;
         velocity.z += move.z * AIR_ACCEL * dt;
@@ -384,6 +393,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       setTall();
       const k = Math.max(1, Math.ceil(dt / SUBSTEP));
       for (let i = 0; i < k; i++) step(dt / k);
+      jumpBuf -= dt;   // (al final: una pulsación vale JUMP_BUFFER s contando desde este cuadro)
+      if (onFloor || swimming) { coyoteT = 0; if (velocity.y <= 0) jumped = false; } else coyoteT += dt;
       const fl = Math.hypot(velocity.x, velocity.z);
       if (fl > 0.3) facing.set(velocity.x / fl, 0, velocity.z / fl);
       // en el aire contra una pared, hacia donde pulsas: ¿hay un borde?
