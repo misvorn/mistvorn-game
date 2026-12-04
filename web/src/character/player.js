@@ -52,7 +52,10 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
 
   // el gesto de un poder: { kind: 'throw'|'push'|'pull', t, at (punto al que va) }; push y pull duran mientras los llamen
   let gesture = null;
-  const THROW_TIME = 0.55;
+  const ONE_SHOT = { throw: 0.55, burn: 1.1 };
+  const VARIANTS = { throw: ['throw', 'throw2', 'throw3'], push: ['push', 'push2', 'push3'], pull: ['pull', 'pull2', 'pull3'] };
+  const BURNS = { pewter: 'shout', zinc: 'flex', brass: 'flex', copper: 'focus', tin: 'reach', bronze: 'reach' };   // el gesto al encender
+  const turns = { throw: 0, push: 0, pull: 0 }, lit = {};
   const pivot = new THREE.Vector3(), back = new THREE.Vector3(), q = new THREE.Quaternion(), probe = new THREE.Vector3();
   let arm = ARM, time = 0;
   // dónde se dibuja: la cápsula sube un escalón de golpe; el cuerpo lo sigue con un resorte (en el aire, enseguida)
@@ -91,10 +94,14 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   const player = {
     ctl, man, fx, look, drive: null, fovOffset: 0, senseFov: 0, shake: null,   // (W18: el FOV y el temblor que pide la alomancia)
     get position() { return ctl.position; },
-    /** Un poder en la mano: tirar moneda (una vez) o empujar y tirar (llamar cada cuadro que dure), hacia `at`. */
-    gesture(kind, at) {
-      if (gesture?.kind === 'throw' && kind !== 'throw' && gesture.t < THROW_TIME * 0.7) return;
-      if (kind === 'throw' || gesture?.kind !== kind) gesture = { kind, t: 0, at: new THREE.Vector3(), held: true };
+    /** Un poder en la mano: tirar moneda (una vez), empujar y tirar (llamar cada cuadro que dure) o encender un metal,
+     * hacia `at`. Cada vez toca la variante siguiente. */
+    gesture(kind, at, clip = null) {
+      if (gesture?.kind === 'throw' && kind !== 'throw' && gesture.t < ONE_SHOT.throw * 0.7) return;
+      if (kind === 'throw' || gesture?.kind !== kind) {
+        const list = VARIANTS[kind];
+        gesture = { kind, clip: clip ?? list[turns[kind]++ % list.length], t: 0, at: new THREE.Vector3(), held: true };
+      }
       gesture.at.copy(at); gesture.held = true;
     },
     update(dt) {
@@ -111,19 +118,30 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       const tr = ctl.traverse;
       // trepando: primero corre pared arriba (o se iza) y al pasar el borde es el clip de saltar un obstáculo
       const up = tr?.kind === 'climb' ? tr.t : ctl.climb, over = up == null ? null : (up - ctl.runUp) / (1 - ctl.runUp);
-      const pose = tr?.kind === 'vault' || over > 0 ? 'vault' : tr ? 'climb' : ctl.hanging || up != null ? 'hang' : ctl.swimming ? 'swim' : ctl.sliding ? 'slide' : null;
+      const pose = tr?.kind === 'vault' || over > 0 ? 'vault' : tr ? 'climb' : ctl.hanging ? 'ledge' : up != null ? 'hang' : ctl.swimming ? 'swim' : ctl.sliding ? 'slide' : null;
+      // lo que se superpone con un clip entero: colgado del borde, resbalón, voltereta del rebote y frenada
+      const skid = ctl.skid, cues = [];
+      if (ctl.ledge) cues.push({ clip: ctl.shimmy ? (ctl.shimmy > 0 ? 'shimmyR' : 'shimmyL') : 'ledge', loop: true, ledge: ctl.ledge });
+      if (ctl.slip != null) cues.push({ clip: 'slip', u: ctl.slip });
+      if (ctl.flip != null && !ctl.onFloor) cues.push({ clip: 'flip', u: ctl.flip });
+      if (skid) cues.push({ clip: 'stop', u: skid.t, dir: skid.dir, weight: 1 - THREE.MathUtils.smoothstep(skid.t, 0.65, 1) });
+      for (const m in BURNS) {
+        const on = (player.allomancy?.strength(m) ?? 0) > 0;
+        if (on && lit[m] === false && !gesture) player.gesture('burn', probe.copy(ctl.position).add(back.set(-Math.sin(look.y) * 4, 1.3, -Math.cos(look.y) * 4)), BURNS[m]);
+        lit[m] = on;
+      }
       const poseT = over > 0 ? 0.2 + 0.75 * over : tr?.t, style = tr?.kind === 'vault' ? tr.style : 'vault';
       shown.x = ctl.position.x; shown.z = ctl.position.z;
       shown.y += (ctl.position.y - shown.y) * (1 - Math.exp(-(ctl.onFloor ? 18 : 60) * dt));
       if (Math.abs(ctl.position.y - shown.y) > 0.5) shown.y = ctl.position.y;   // (lo movieron de lugar)
       if (gesture) {
         gesture.t += dt;
-        if (gesture.kind === 'throw' ? gesture.t >= THROW_TIME : !gesture.held && gesture.t > 0.25) gesture = null; else gesture.held = false;
+        if (ONE_SHOT[gesture.kind] ? gesture.t >= ONE_SHOT[gesture.kind] : !gesture.held && gesture.t > 0.25) gesture = null; else gesture.held = false;
       }
-      const act = gesture && { kind: gesture.kind, at: gesture.at, u: gesture.kind === 'throw' ? gesture.t / THROW_TIME
+      const act = gesture && { kind: gesture.kind, clip: gesture.clip, at: gesture.at, u: ONE_SHOT[gesture.kind] ? gesture.t / ONE_SHOT[gesture.kind]
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
-      man.update(dt, { impact: ctl.impact, gesture: act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
-        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall });
+      man.update(dt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
+        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : null) });
       feel(dt);
       player.view(camera, dt);
       fx.update(dt);

@@ -124,7 +124,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     f.pos.y = THREE.MathUtils.lerp(f.from.y, f.goal.y, k) + Math.sin(Math.PI * s) * lift;
   }
 
-  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null, impact = null, gesture = null, swing: tether = null }) {
+  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null, impact = null, gesture = null, swing: tether = null, cues = [], brace = null, strong = false }) {
     time += dt;
     body.copy(position);
     const vx = velocity.x, vz = velocity.z, flat = Math.hypot(vx, vz);
@@ -323,7 +323,8 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       J[`hand${s}`].copy(J[`elbow${s}`]).addScaledVector(dirF, FORE);
     }
 
-    athlete(dt, { flat, onFloor, vy: velocity.y ?? 0, pose, poseT, style, accel, high: body.y - groundAt(body.x, body.z) });
+    athlete(dt, { flat, onFloor, vy: velocity.y ?? 0, pose, poseT, style, accel, high: body.y - groundAt(body.x, body.z), strong,
+      idle: onFloor && flat < 0.15 && !pose && !gesture && !impact && !crouched && !brace && roll == null });
     tuck(roll, dt);
     for (const name in poseW) {
       // (poses lejos de la de andar: entrar más rápido que esto hacía saltar manos y pies)
@@ -334,6 +335,8 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     flail(dt, flat, velocity.y ?? 0, onFloor || !!pose || !!tether || !!gesture || rolling != null);
     hung(dt, tether, gesture, velocity, onFloor || !!pose || rolling != null);
     power(dt, tether || (gesture?.kind === 'pull' && hangW > 0.05) ? null : gesture);
+    braced(dt, brace);
+    layers(dt, cues);
     blows(dt, impact);
     keep(velocity);
     footIK(dt, onFloor && !pose && rolling == null && dashing < 0.5 && impact?.kind !== 'hurt');
@@ -380,7 +383,26 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
   }
   const swing = (n) => 0.5 - 0.5 * Math.cos((Math.PI * airT) / CLIPS[n].dur);   // ida y vuelta: sin salto al repetir
 
-  function athlete(dt, { flat, onFloor, vy, pose, poseT, style, accel, high }) {
+  // esperando: quieto un rato largo, mira alrededor y cambia de postura; si venía esprintando, primero recupera el aire
+  const WAITS = ['wait1', 'wait2', 'wait3'];
+  let stillT = 0, sprinted = 0, waitClip = null, waitT = 0, waitW = 0, waitGoal = 0, waits = 0, power1 = 0;
+  function waiting(dt, idle, flat) {
+    if (flat > 7) sprinted = Math.min(sprinted + dt, 12); else if (!idle) sprinted = Math.max(sprinted - dt * 0.5, 0);
+    stillT = idle ? stillT + dt : 0;
+    const tired = sprinted > 5 && stillT > 0.7;
+    if (!waitClip && waitW < 0.01 && (tired || stillT > 7)) { waitClip = tired ? 'breath' : WAITS[waits++ % WAITS.length]; waitT = 0; }
+    if (waitClip) {
+      waitT += dt;
+      if (!idle || waitT > CLIPS[waitClip].dur - 0.5) { if (waitClip === 'breath') sprinted = 0; stillT = idle ? 1 : 0; waitClip = null; } else waitLast = waitClip;
+    }
+    waitGoal = approach(waitGoal, waitClip ? 1 : 0, waitClip ? 3.5 : idle ? 3.5 : 10, dt);
+    waitW = approach(waitW, waitGoal, waitClip ? 3.5 : idle ? 3.5 : 10, dt);
+  }
+  let waitLast = 'wait1';
+
+  function athlete(dt, { flat, onFloor, vy, pose, poseT, style, accel, high, idle, strong }) {
+    waiting(dt, idle, flat);
+    power1 = approach(power1, strong ? 1 : 0, 4, dt);
     const free = !pose;   // (la voltereta va encima: debajo siguen los clips, y entrar y salir de ella mezcla con ellos)
     const upright = (1 - low) * (1 - dashing);
     // (dos resortes en cadena: la mezcla arranca de a poco; con uno solo, las manos y los pies pegaban un tirón)
@@ -400,14 +422,15 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     move = approach(move, THREE.MathUtils.smoothstep(pace, 0.1, 1.1), 5.5, dt);
     r = approach(r, THREE.MathUtils.smoothstep(pace, 1.9, 4), 6, dt);
     sp = approach(sp, THREE.MathUtils.smoothstep(pace, 6.3, 8.8), 6, dt);
-    const gaits = [['walk', 1 - r], ['run', r * (1 - sp)], ['sprint', r * sp]];
+    const gaits = [['walk', 1 - r], ['run', r * (1 - sp)], ['sprint', r * sp * (1 - power1)], ['psprint', r * sp * power1]];
     const stride = gaits.reduce((a, [n, w]) => a + CLIPS[n].stride * w, 0) * h;
     if (onFloor) cycle = (cycle + (dt * flat) / stride) % 1;
     const total = onW + airW + vaultW;
     if (total < 0.002) return;
     mix.fill(0);
     if (onW > 0) {
-      addSample('idle', idleT / CLIPS.idle.dur, (onW * (1 - move)) / total, mix);
+      addSample('idle', idleT / CLIPS.idle.dur, (onW * (1 - move) * (1 - waitW)) / total, mix);
+      if (waitW > 0.001) addSample(waitLast, Math.min(waitT / CLIPS[waitLast].dur, 1), (onW * (1 - move) * waitW) / total, mix);
       for (const [n, w] of gaits) if (w > 0) addSample(n, cycle, (onW * move * w) / total, mix);
     }
     const norm = flight(dt, flat, vy, high, onFloor || !!pose);
@@ -469,7 +492,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
   const posed1 = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Vector3()]));
   let hangGoal = 0, hangW = 0, hangClip = 'swing', phaseU = 0.4;
   function hung(dt, tether, gesture, velocity, grounded) {
-    const anchor = tether ?? (gesture && gesture.kind !== 'throw' ? gesture.at : null), on = !!anchor && !grounded;
+    const anchor = tether ?? (gesture?.kind === 'push' || gesture?.kind === 'pull' ? gesture.at : null), on = !!anchor && !grounded;
     pivot1.copy(body).addScaledVector(UP, 0.66 * h);
     if (on) {
       const pushing = !tether && gesture.kind === 'push';
@@ -590,13 +613,75 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     }
   }
 
+  // --- apoyado en una pared: las manos van a la pared, a la altura de los hombros ---
+  let braceW = 0, braceGoal = 0;
+  const braceAt = new THREE.Vector3(), braceN = new THREE.Vector3(0, 0, 1), palm = new THREE.Vector3(), elbowPole = new THREE.Vector3();
+  function braced(dt, brace) {
+    if (brace) { braceAt.copy(brace.point); braceN.copy(brace.normal); }
+    braceGoal = approach(braceGoal, brace ? 1 : 0, 9, dt);
+    braceW = approach(braceW, braceGoal, 9, dt);
+    if (braceW < 0.002) return;
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 'R' : 'L', sd = -side(i), sh = J[`shoulder${s}`], elbow = J[`elbow${s}`], hand = J[`hand${s}`];
+      // el punto de la pared frente a ese hombro, un poco abajo y afuera
+      palm.copy(sh).addScaledVector(right, sd * 0.05 * h);
+      palm.addScaledVector(braceN, -(palm.x - braceAt.x) * braceN.x - (palm.z - braceAt.z) * braceN.z + 0.03);
+      palm.y -= (i ? 0.02 : 0.09) * h;
+      elbowPole.set(0, -1, 0).addScaledVector(right, sd * 0.8);
+      const e0 = elbow.clone(), h0 = hand.clone(), e1 = new THREE.Vector3(), h1 = new THREE.Vector3();
+      twoBone(sh, palm, UPPER, FORE, elbowPole, e1, h1);
+      elbow.copy(e0).lerp(e1, braceW); hand.copy(h0).lerp(h1, braceW);
+    }
+  }
+
+  // --- clips enteros superpuestos (colgado del borde, resbalón, voltereta del rebote, frenada): cada uno entra y sale solo
+  const layered = new Map();
+  const lp = new THREE.Vector3(), lf = new THREE.Vector3(), lr = new THREE.Vector3(), shift = new THREE.Vector3();
+  function layers(dt, cues) {
+    for (const cue of cues) {
+      let L = layered.get(cue.clip);
+      if (!L) layered.set(cue.clip, L = { w: 0, goal: 0, t: 0, u: 0, on: null, dir: new THREE.Vector3(), ledge: null });
+      L.on = cue;
+    }
+    for (const [name, L] of layered) {
+      const cue = L.on; L.on = null;
+      if (cue) {
+        L.t += dt; L.u = cue.loop ? (L.t / CLIPS[name].dur) % 1 : cue.u;
+        if (cue.dir) L.dir.copy(cue.dir);
+        if (cue.ledge) L.ledge = { y: cue.ledge.top.y, wall: cue.ledge.wall, normal: cue.ledge.normal };
+      }
+      const rate = cue ? 16 : 11, want = cue ? cue.weight ?? 1 : 0;
+      L.goal = approach(L.goal, want, rate, dt); L.w = approach(L.w, L.goal, rate, dt);
+      if (!cue && L.w < 0.002) { layered.delete(name); continue; }
+      const q = baked(name, L.u);
+      lf.copy(L.dir.lengthSq() > 0 ? L.dir : L.ledge ? lf.copy(L.ledge.normal).negate() : fwd);
+      lr.crossVectors(lf, UP).normalize();
+      if (right.dot(lr) < 0 && L.dir.lengthSq() === 0) lr.negate();
+      shift.set(0, 0, 0);
+      if (L.ledge) {   // las manos, en el borde y contra la pared
+        const hy = (q[IDX.handL + 1] + q[IDX.handR + 1]) * 0.5 * h, hf = (q[IDX.handL] + q[IDX.handR]) * 0.5 * h;
+        const gap = (L.ledge.wall.x - body.x) * lf.x + (L.ledge.wall.z - body.z) * lf.z;
+        shift.copy(lf).multiplyScalar(gap + 0.04 - hf); shift.y = L.ledge.y + 0.03 - body.y - hy;
+      }
+      for (const joint of JOINTS) {
+        const k = IDX[joint];
+        lp.copy(body).add(shift).addScaledVector(lf, q[k] * h).addScaledVector(UP, q[k + 1] * h).addScaledVector(right, q[k + 2] * h);
+        J[joint].lerp(lp, L.w);
+      }
+    }
+  }
+
   // --- los poderes: el torso y los brazos hacen el gesto, girados hacia el metal; las piernas siguen en lo suyo ---
   const ARMS = ['elbowL', 'elbowR', 'handL', 'handR'], TORSO = ['chest', 'neck', 'head', 'shoulderL', 'shoulderR', ...ARMS];
   let actGoal = 0, actW = 0, actKind = 'push', actU = 0, actYaw = 0, actPitch = 0;
+  const held = new Float64Array(POSE_SIZE);
+  let swap = 1;
   const at2 = new THREE.Vector3(), aimAt = new THREE.Vector3(), f1 = new THREE.Vector3(), r1 = new THREE.Vector3(), mid = new THREE.Vector3();
   function power(dt, gesture) {
     if (gesture) {
-      actKind = gesture.kind; actU = approach(actU, gesture.u, 25, dt); aimAt.copy(gesture.at);
+      const clip = gesture.clip ?? gesture.kind;
+      if (clip !== actKind) { if (actW > 0.01) { held.set(baked(actKind, actU)); swap = 0; } actKind = clip; actU = gesture.u; }
+      actU = approach(actU, gesture.u, 25, dt); aimAt.copy(gesture.at);
       const dx = aimAt.x - body.x, dz = aimAt.z - body.z;
       const turnTo = Math.atan2(dx * right.x + dz * right.z, dx * fwd.x + dz * fwd.z);
       actYaw = approach(actYaw, THREE.MathUtils.clamp(turnTo, -1.9, 1.9), 10, dt);
@@ -609,6 +694,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     f1.copy(fwd).multiplyScalar(c).addScaledVector(right, sn);
     r1.copy(right).multiplyScalar(c).addScaledVector(fwd, -sn);
     const pose1 = baked(actKind, actU), P = IDX.pelvis;
+    if (swap < 1) { swap = Math.min(swap + dt / 0.15, 1); for (let i = 0; i < POSE_SIZE; i++) pose1[i] = held[i] + (pose1[i] - held[i]) * swap; }   // (de una variante a otra, mezclando)
     mid.copy(J.pelvis).addScaledVector(UP, (pose1[IDX.neck + 1] - pose1[P + 1]) * h);
     for (const name of TORSO) {
       const k = IDX[name];

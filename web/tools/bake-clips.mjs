@@ -35,6 +35,31 @@ const CLIPS = {
   prone: { file: 'Vin', clip: 'push_up_to_idle', kind: 'down', range: [0.08, 0.9] },   // (de boca: el ragdoll cae y de ahí se levanta)
   arise: { file: 'Vin', clip: 'Arise', kind: 'down', range: [0, 0.88] },
   hit: { file: 'Vin', clip: 'Hit_Reaction_to_Waist', kind: 'down', range: [0.12, 0.75] },
+  // variantes de poderes (se turnan): tiro por arriba, de revés y desde abajo; empujes y tirones a dos manos o a una
+  throw2: { file: '../mixamo/HeroMixamoXBot', clip: 'frisbee_throw_mx', kind: 'air', range: [0.27, 0.5], hips: 0.5 },
+  throw3: { file: 'Vin', clip: 'Female_Crouch_Pick_Throw_Forward', kind: 'air', range: [0.37, 0.58], hips: 0.5 },
+  push2: { file: 'Vin', clip: 'mage_soell_cast_7', kind: 'air', range: [0.15, 0.5], hips: 0.5 },
+  push3: { file: 'Vin', clip: 'mage_soell_cast_3', kind: 'air', range: [0.12, 0.45], hips: 0.5 },
+  pull2: { file: 'Vin', clip: 'mage_soell_cast_7', kind: 'air', range: [0.12, 0.48], hips: 0.5 },
+  pull3: { file: 'Vin', clip: 'Punch_Forward_with_Both_Fists', kind: 'air', range: [0.18, 0.55], hips: 0.5 },
+  // al encender un metal
+  shout: { file: 'Vin', clip: 'Sword_Shout', kind: 'air', range: [0.1, 0.55], hips: 0.5 },
+  flex: { file: '../mixamo/HeroMixamoXBot', clip: 'taunt_flex_mx', kind: 'air', range: [0.2, 0.75], hips: 0.5 },
+  focus: { file: 'Vin', clip: 'mage_soell_cast_1', kind: 'air', range: [0.2, 0.65], hips: 0.5 },
+  reach: { file: 'Vin', clip: 'mage_soell_cast_8', kind: 'air', hips: 0.5 },
+  // parkour: voltereta del rebote, frenada afirmándose, resbalón, y colgado del borde (quieto y desplazándose)
+  flip: { file: 'Vin', clip: 'Wall_Flip', kind: 'air', range: [0.25, 0.82], hips: 0.55 },
+  stop: { file: 'Vin', clip: 'Sprint_and_Sudden_Stop', kind: 'down', range: [0.2, 0.52] },
+  slip: { file: 'Vin', clip: 'Fall_from_Bar', kind: 'air', range: [0, 0.6], hips: 0.55 },
+  ledge: { file: 'Vin', clip: 'Bar_Hang_Idle', kind: 'air', hips: 0.53, fps: 12 },
+  shimmyL: { file: 'Vin', clip: 'Hang_and_Climb_Left', kind: 'air', hips: 0.53 },
+  shimmyR: { file: 'Vin', clip: 'Hang_and_Climb_Rght', kind: 'air', hips: 0.53 },
+  // esperando (quieto mucho rato) y recuperando el aire después de esprintar; con peltre, el esprint es otro
+  wait1: { file: 'Vin', clip: 'Idle_13', kind: 'idle', fps: 12 },
+  wait2: { file: 'Vin', clip: 'Long_Breathe_and_Look_Around', kind: 'idle', fps: 12 },
+  wait3: { file: 'Vin', clip: 'Idle_14', kind: 'idle', fps: 12 },
+  breath: { file: 'Vin', clip: 'Catching_Breath', kind: 'idle', range: [0.62, 1], fps: 12 },
+  psprint: { file: 'Vin', clip: 'Lean_Forward_Sprint', kind: 'loop', stride: 2.3 },
   // poderes (solo la mitad de arriba)
   throw: { file: '../actionforge/AFClips', clip: 'overhandthrow_adjusted', kind: 'air', range: [0.1, 0.46], hips: 0.5 },
   push: { file: 'Vin', clip: 'Punch_Forward_with_Both_Fists', kind: 'air', range: [0.3, 0.6], hips: 0.5 },
@@ -112,7 +137,7 @@ for (const [name, def] of Object.entries(CLIPS)) {
   const floor = Math.min(rest.toeL.y, rest.toeR.y), height = rest.crown.y - floor;
   const length = Math.max(...anim.samplers.map((s) => model.read(s.input).at(-1)[0]));
   const [a, b] = def.range ?? [0, 1];
-  const count = Math.max(2, Math.round((b - a) * length * FPS) + 1);
+  const count = Math.max(2, Math.round((b - a) * length * (def.fps ?? FPS)) + 1);
   const at = sampler(model, anim);
   let frames = Array.from({ length: count }, (_, k) => {
     const p = at((a + ((b - a) * k) / (count - 1)) * length);

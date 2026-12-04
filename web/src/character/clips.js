@@ -4,7 +4,7 @@ import data from './clips.json';
 
 export const JOINTS = data.joints;
 export const CLIPS = data.clips;
-const LOOPS = ['walk', 'run', 'sprint', 'idle'];
+const LOOPS = ['walk', 'run', 'sprint', 'psprint', 'idle'];
 export const POSE_SIZE = JOINTS.length * 3;
 
 /** Suma la pose de `name` en `u`, pesada por `w`, a `out` (un array de POSE_SIZE). */

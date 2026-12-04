@@ -37,6 +37,11 @@ const SUBSTEP = 1 / 240;   // (a 15 m/s de caída son 6 cm por paso: no cruza un
 const CROUCH_HEIGHT = 1.15, CROUCH_SPEED = 0.2 * RUN;         // CROUCH_SPEED de player.gd
 const ROLL_HEIGHT = 0.9, ROLL_SPEED = 7.5, ROLL_TIME = 0.75;   // roll_speed, roll_duration
 const ROLL_BUFFER = 0.35;
+// frenadas: cambiar de golpe de dirección corriendo, o soltar esprintando, se afirma en el piso
+const SKID = { turn: 0.36, stop: 0.45 }, SKID_TURN_FROM = 5.5, SKID_STOP_FROM = 7.2;
+// contra una pared: de cerca se apoyan las manos (BRACE); esprintando contra una que no se puede trepar, corre unos
+// pasos arriba y resbala. Colgado, A y D se desplazan por el borde (SHIMMY m/s).
+const BRACE = 0.38, SCRAMBLE_UP = 2, SCRAMBLE_TIME = 0.55, SLIP_TIME = 0.8, FLIP_TIME = 0.75, SHIMMY = 1.3;
 // balanceo (como Spider-Man): una cuerda al ancla; se recoge para no rozar el piso, WASD empuja el péndulo y al soltar
 // sales con envión. En el aire, rápido, WASD curva el vuelo sin sumar velocidad (AIR_STEER rad/s).
 const ROPE_AT = 1.2, ROPE_CLEAR = 2, REEL = 9, SWING_ACCEL = 10, SWING_PUMP = 5, SWING_MAX = 21;
@@ -324,6 +329,23 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   let trav = null, kicked = false, styles = 0, blow = null, rope = null;
+  let skid = null, brace = null, slipT = 0, flipT = 0, scrambleCd = 0, shimmy = 0;
+  const tan = new THREE.Vector3(), was3 = new THREE.Vector3();
+  /** Colgado: un paso por el borde hacia `s` (±1 a lo largo de la pared), si sigue habiendo borde. */
+  function sidle(s, dt) {
+    const keep = { top: ledge.top.clone(), normal: ledge.normal.clone(), wall: ledge.wall.clone() };
+    was3.copy(position);
+    position.addScaledVector(tan, s * SHIMMY * dt);
+    if (findLedge(ld.copy(keep.normal).negate()) && Math.abs(ledge.top.y - keep.top.y) < 0.25) { grab(); return true; }
+    position.copy(was3); ledge.top.copy(keep.top); ledge.normal.copy(keep.normal); ledge.wall = keep.wall;
+    return false;
+  }
+  /** ¿Una pared al alcance de las manos, adelante? */
+  function feelWall(dir) {
+    const hit = cast(lo.copy(position).setY(position.y + 1.25), ld.copy(dir).setY(0).normalize(), RADIUS + BRACE);
+    brace = hit && Math.abs(hit.normal.y) < 0.3 && hit.normal.dot(ld) < -0.7
+      ? { point: hit.point.clone(), normal: hit.normal.clone().setY(0).normalize() } : null;
+  }
   const out3 = new THREE.Vector3();
   function release() {
     if (!rope) return;
@@ -382,6 +404,14 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     if (!wall || Math.abs(wall.normal.y) > 0.3) return false;
     const inward = wall.normal.clone().setY(0).normalize().negate();
     if (inward.dot(dir) < 0.6) return false;
+    if (speed > 5 && onFloor && cast(lo.copy(position).setY(position.y + CLIMB_MAX + 0.25), dir, reach + 0.3)) {
+      // demasiado alta: unos pasos pared arriba y resbala
+      if (scrambleCd > 0) return false;
+      const from = position.clone(), at = wall.point.clone().addScaledVector(inward, -RADIUS - 0.05).setY(from.y);
+      trav = { kind: 'scramble', t: 0, dur: SCRAMBLE_TIME, from, to: at.clone().setY(from.y + SCRAMBLE_UP), inward };
+      scrambleCd = 1.6; velocity.set(0, 0, 0); rollT = 0; crouched = false; onFloor = false;
+      return true;
+    }
     const over = wall.point.clone().addScaledVector(inward, 0.12).setY(position.y + CLIMB_MAX + 0.6);
     const top = cast(over, down, CLIMB_MAX + 0.4);
     if (!top || top.normal.y < 0.7) return false;
@@ -419,6 +449,14 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   function stepTraverse(dt) {
+    if (trav.kind === 'scramble') {
+      const k = trav; k.t = Math.min(k.t + dt / k.dur, 1);
+      position.lerpVectors(k.from, k.to, 1 - (1 - k.t) ** 2);
+      if (k.t < 1) return;
+      velocity.copy(k.inward).multiplyScalar(-2.4); facing.copy(k.inward);
+      trav = null; slipT = SLIP_TIME; ledgeCd = 0.8; jumped = false; hcap = 2.4; onFloor = false;
+      return;
+    }
     const k = trav;
     k.t = Math.min(k.t + dt / k.dur, 1);
     const before = position.clone();
@@ -445,6 +483,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       const out = wall.normal.clone().setY(0).normalize();
       if (kicked && out.dot(kickN) > 0.7) return false;
       kicked = true; kickN.copy(out);
+      if (Math.hypot(velocity.x, velocity.z) > 5) flipT = FLIP_TIME;
       velocity.set(out.x * KICK_OUT, KICK_UP, out.z * KICK_OUT);
       facing.copy(out);
       hcap = KICK_OUT; jumped = true; jumpBuf = 0; ledgeCd = 0.15;
@@ -492,6 +531,16 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       if (onFloor) { velocity.y = Math.max(velocity.y, 6); onFloor = false; jumped = false; }
     },
     get swinging() { return rope ? rope.point : null; },
+    /** Frenando de golpe: { kind: 'turn'|'stop', t 0 a 1, dir (hacia donde venía) }, o null. */
+    get skid() { return skid ? { kind: skid.kind, t: skid.t / SKID[skid.kind], dir: skid.dir } : null; },
+    /** La pared a mano, quieto de frente: { point, normal }, o null. */
+    get brace() { return brace; },
+    /** Resbalando de una pared o dando la voltereta del rebote: 0 a 1, o null. */
+    get slip() { return slipT > 0 ? 1 - slipT / SLIP_TIME : null; },
+    get flip() { return flipT > 0 ? 1 - flipT / FLIP_TIME : null; },
+    /** Colgado: el borde ({ top, wall, normal }) y hacia dónde se desplaza (-1, 0, 1 desde su derecha). */
+    get ledge() { return hanging ? ledge : null; },
+    get shimmy() { return shimmy; },
     /** Para medir: cuánto se pasa del largo de la cuerda (m). */
     get stretch() { return rope ? Math.hypot(rope.point.x - position.x, rope.point.y - position.y - ROPE_AT, rope.point.z - position.z) - rope.len : 0; },
     /** El golpe en curso: { kind: 'epic'|'crash'|'hurt', t 0 a 1 }, o null. */
@@ -524,7 +573,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     },
     update(dt, input, yaw) {
       gather();
-      if (position.distanceTo(last) > 3) blow = rope = null;   // lo movieron de lugar
+      if (position.distanceTo(last) > 3) { blow = rope = trav = skid = null; hanging = false; climbT = slipT = flipT = -1; }   // lo movieron de lugar
       last.copy(position);
       if (blow && (blow.t += dt) >= IMPACTS[blow.kind].dur) blow = null;
       if (blow) {
@@ -536,12 +585,21 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       move.set(input.x * Math.cos(yaw) - input.y * Math.sin(yaw), 0, -input.x * Math.sin(yaw) - input.y * Math.cos(yaw));
       if (move.lengthSq() > 1) move.normalize();
       let limit = walkLimit(dt, move.lengthSq() > 0.01, input.walk, input.sprint) * boost.speed;
-      rollCd -= dt; rollBuffer -= dt; ledgeCd -= dt;
+      rollCd -= dt; rollBuffer -= dt; ledgeCd -= dt; slipT -= dt; flipT -= dt; scrambleCd -= dt;
+      brace = null;
+      if (!hanging) shimmy = 0;
       // colgado y trepando: no hay física, solo el borde
       if (hanging && ext.length() > SHOVE_MIN) hanging = false;   // un tirón o un empujón fuerte te suelta del borde
       if (hanging) {
         ext.set(0, 0, 0);
-        if (input.jump || input.y > 0.5) { hanging = false; climbT = 0; climbFrom.copy(position); }
+        shimmy = 0;
+        tan.crossVectors(upv, ledge.normal).negate();   // la derecha del cuerpo, de cara a la pared
+        const along = move.dot(tan);
+        if (input.jump && input.y < -0.5) {   // S + Espacio: se impulsa lejos de la pared, con voltereta
+          hanging = false; velocity.copy(ledge.normal).multiplyScalar(KICK_OUT); velocity.y = KICK_UP;
+          hcap = KICK_OUT; jumped = true; flipT = FLIP_TIME; ledgeCd = 0.5; facing.copy(ledge.normal);
+        } else if (input.jump || input.y > 0.5) { hanging = false; climbT = 0; climbFrom.copy(position); }
+        else if (Math.abs(along) > 0.5) { if (sidle(Math.sign(along), dt)) shimmy = Math.sign(along); }
         else if (input.y < -0.5 || input.roll) { hanging = false; velocity.copy(ledge.normal).multiplyScalar(2); ledgeCd = 0.5; }
         input.jump = input.crouch = input.roll = false;
         return;
@@ -610,10 +668,18 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         if (wantJump && onFloor) { rollT = 0; jump(move); }
       } else if (onFloor || swimming) {
         target.copy(move).multiplyScalar(limit);
+        const run = Math.hypot(velocity.x, velocity.z);
+        if (skid && ((skid.t += dt) >= SKID[skid.kind] || !onFloor || wantJump)) skid = null;
+        if (!skid && onFloor && !swimming && !crouched && shovedT <= 0 && run > SKID_TURN_FROM) {
+          const dot = move.lengthSq() > 0.25 ? (move.x * velocity.x + move.z * velocity.z) / (run * move.length()) : null;
+          const kind = dot != null && dot < -0.35 ? 'turn' : dot == null && run > SKID_STOP_FROM ? 'stop' : null;
+          if (kind) skid = { kind, t: 0, dir: new THREE.Vector3(velocity.x / run, 0, velocity.z / run) };
+        }
         // empujado por un metal: el piso frena poco (se desliza) hasta que se pasa el empujón
         const dx = target.x - velocity.x, dz = target.z - velocity.z, d = Math.hypot(dx, dz);
         const grip = move.lengthSq() > 0.01 ? GROUND_ACCEL : GROUND_BRAKE;
-        const a = flying ? 0 : grip * boost.speed * (shovedT > 0 ? SHOVED_FRICTION : 1) * dt;
+        const dig = skid?.kind === 'turn' ? (skid.t < 0.18 ? 0.75 : 1.5) : 1;   // se afirma y recién ahí sale
+        const a = flying ? 0 : grip * dig * boost.speed * (shovedT > 0 ? SHOVED_FRICTION : 1) * dt;
         if (d <= a) { velocity.x = target.x; velocity.z = target.z; } else { velocity.x += dx / d * a; velocity.z += dz / d * a; }
         hcap = Math.max(WALK, Math.hypot(velocity.x, velocity.z));
         if (wantJump) { if (crouched && fits(HEIGHT)) crouched = false; jump(move); swimming = false; }
@@ -654,6 +720,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         else if (rollBuffer <= 0 && rollT <= 0) { hurt('epic'); velocity.x *= 0.35; velocity.z *= 0.35; }
       } else if (lost >= CRASH) hurt(lost >= CRASH_HURT ? 'hurt' : 'crash');
       last.copy(position);
+      if (onFloor && !swimming && !crouched && rollT <= 0 && Math.hypot(velocity.x, velocity.z) < 2) feelWall(move.lengthSq() > 0.09 ? move : facing);
       jumpBuf -= dt;   // (al final: una pulsación vale JUMP_BUFFER s contando desde este cuadro)
       if (onFloor || swimming) { coyoteT = 0; kicked = false; if (velocity.y <= 0) jumped = false; } else coyoteT += dt;
       const fl = Math.hypot(velocity.x, velocity.z);
