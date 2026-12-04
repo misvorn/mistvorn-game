@@ -64,7 +64,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   }
 
   const player = {
-    ctl, man, drive: null,
+    ctl, man, look, drive: null,
     get position() { return ctl.position; },
     update(dt) {
       let input = player.drive;

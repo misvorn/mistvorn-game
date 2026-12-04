@@ -16,6 +16,8 @@ const TASKS = [
   ['W14a', 'C o Alt agacha, Q rueda (en el aire, dash)', [['Frente a la viga baja', '?en=-9,39']]],
   ['W14b', 'C corriendo se desliza; saltá contra un borde para colgarte (W trepa, S suelta)', [
     ['Frente a la plataforma', '?en=-9,31.5'], ['En el río (nadar)', '?en=225,11'], ['Pista para deslizarse', '?en=0,60']]],
+  ['W17', 'Monedas: clic derecho o G tira una hacia donde mirás (a menos de 25 m se clava al instante; más lejos vuela y se clava donde pega), H suelta una a los pies; pasá cerca de una clavada o apoyada para recogerla (contador abajo a la izquierda)', [
+    ['Frente a la pared', '?en=-5,40'], ['Llano abierto', '?en=0,60'], ['Frente a las columnas', '?en=0,40']]],
   ['W16', 'Metales (8, F1–F9 sin F4): tocar enciende/apaga, doble toque y mantener aviva, N apaga todo; Tab o Esc para clicar la lista', [
     ['Reservas llenas', '?metales=lleno'], ['Casi vacías (se acaban)', '?metales=poco'], ['Vacías (no encienden)', '?metales=nada']]],
 ];

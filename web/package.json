@@ -12,7 +12,8 @@
     "gaps": "node tools/gaps.mjs",
     "anim": "node tools/anim-check.mjs",
     "move": "node tools/move-check.mjs",
-    "metals": "node tools/metal-check.mjs"
+    "metals": "node tools/metal-check.mjs",
+    "coins": "node tools/coin-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

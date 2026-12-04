@@ -12,6 +12,7 @@
 //   ?demo=muro     un muro de piedra soldado que se derrumba siguiendo la carga (W5)
 //   ?demo=materiales  una muestra de cada material pintado (W7)
 //   ?demo=monigote  el monigote anda, corre y salta con su animación procedural
+//   clic derecho o G: tira una moneda (se clava en lo que toca); H suelta una a los pies; pasar cerca la recoge (W17)
 //   ?metales=lleno|poco|nada   reservas al empezar (W16: poco = 12 %, para ver titilar y acabarse un metal)
 import * as THREE from 'three';
 import { flags } from './flags.js';
@@ -32,6 +33,9 @@ import { createTasksPanel } from './tasks-panel.js';
 import { createAllomancy } from './allomancy/allomancy.js';
 import { createMetalKeys } from './allomancy/metal-keys.js';
 import { createMetalList } from './ui/metal-list.js';
+import { createMetalRegistry } from './allomancy/metal-registry.js';
+import { createCoins } from './allomancy/coins.js';
+import { createCoinCounter } from './ui/coin-counter.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
@@ -118,6 +122,13 @@ if (player) {
   keys.attach();
   metalList = createMetalList(metals, keys, { canvas: renderer.domElement });
 }
+// W17: las monedas (clic derecho o G tira, H suelta una a los pies) y el registro de metales que W18 va a empujar y tirar
+let registry = null, coins = null, coinCounter = null;
+if (player) {
+  registry = createMetalRegistry();
+  coins = createCoins({ camera, player, heightAt: terrain.heightAt, registry, scene, canvas: renderer.domElement });
+  coinCounter = createCoinCounter(coins);
+}
 if (terrain) {
   floor.visible = false;
   createWater(scene);
@@ -155,6 +166,8 @@ function frame(real) {
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
+    coins.update(clock.dt);
+    coinCounter.update();
     terrain.follow(camera.position);
   } else if (freecam) {
     freecam.update(clock.dt);
@@ -185,4 +198,4 @@ window.lab = {
   },
 };
 if (!flags.has('capture')) { renderer.setAnimationLoop(() => frame()); createTasksPanel(); }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, paint, post };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, registry, coins, paint, post };

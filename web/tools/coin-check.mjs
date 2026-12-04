@@ -1,0 +1,150 @@
+// Las monedas (W17): primero el registro de metales solo en node, después el juego en el navegador sin pantalla: tirar contra
+// una pared (se clava al instante), la recarga, un tiro lejano que vuela y pega donde apunta la mira (rayos contra el BVH y
+// el terreno), un tiro al cielo que cae y queda apoyado, recoger pasando cerca (menos la que acabás de tirar), el monedero
+// vacío, el tope de monedas en el mundo y el clic derecho. Uso: node tools/coin-check.mjs (después de npm run build).
+// Escribe out/coins/coins.json.
+import { writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import * as THREE from 'three';
+import { createMetalRegistry } from '../src/allomancy/metal-registry.js';
+import { openLab, outDir } from './lab.mjs';
+
+function rules() {
+  const fails = [], t = (name, ok) => { if (!ok) fails.push(name); };
+  const r = createMetalRegistry(), at = (x, y, z) => new THREE.Vector3(x, y, z);
+  const a = r.add({ kind: 'coin', position: at(0, 0, -10) }), b = r.add({ kind: 'coin', position: at(3, 0, -10), anchored: true });
+  const f = r.addFixed(at(0, 5, -30), 'farol');
+  t('3 en el registro, 2 monedas y 1 fija', r.size === 3 && r.list('coin').length === 2 && r.list('fixed').length === 1);
+  t('la fija está anclada y pesa mucho', f.anchored && f.mass > 1e5 && f.metal === 'steel');
+  t('pick: la más alineada con la mira', r.pick(at(0, 0, 0), at(0, 0, -1), { range: 60 }) === a);
+  t('pick: respeta el alcance', r.pick(at(0, 0, 0), at(0, 0, -1), { range: 5 }) === null);
+  t('pick: respeta el cono', r.pick(at(0, 0, 0), at(1, 0, 0), { cone: 0.2 }) === null);
+  t('pick: filtra', r.pick(at(0, 0, 0), at(0, 0, -1), { filter: (i) => i.anchored }) === b || r.pick(at(0, 0, 0), at(0, 0, -1), { filter: (i) => i.anchored }) === f);
+  t('near ordena por cercanía', r.near(at(0, 0, -10), 4)[0] === a && r.near(at(0, 0, -10), 4).length === 2);
+  a.position.set(0, 0, -50);
+  t('la posición es viva (se mueve la moneda, se mueve el registro)', r.near(at(0, 0, -50), 1)[0] === a);
+  r.remove(a);
+  t('remove', r.size === 2);
+  let threw = false; try { r.add({ metal: 'atium', position: at(0, 0, 0) }); } catch { threw = true; }
+  t('el atium está pausado: no entra al registro', threw);
+  threw = false; try { r.add({ kind: 'cosa', position: at(0, 0, 0) }); } catch { threw = true; }
+  t('un tipo desconocido falla', threw);
+  return fails;
+}
+
+export async function coinCheck() {
+  const fails = rules(), lab = await openLab();
+  let r = {};
+  try {
+    const page = await lab.open('?q=low&capture&debug');
+    r = await page.evaluate(async () => {
+      const { player: p, coins, registry, terrain, camera } = window.game, res = {}, DT = 1 / 60;
+      const step = (n = 1) => window.lab.step(DT, n);
+      const put = async (x, z, pitch = 0) => {
+        p.ctl.position.set(x, terrain.heightAt(x, z), z); p.ctl.velocity.set(0, 0, 0);
+        p.drive = { x: 0, y: 0, jump: false, walk: false, crouch: false, roll: false };
+        p.look.set(pitch, 0, 0); await step(30);
+      };
+      const clear = async () => { coins.collect(); await step(40); };   // (pasa la recarga y la de anclar)
+      const dir = () => camera.getWorldDirection(new window.game.camera.position.constructor());
+      const pos = (c) => [+c.pos.x.toFixed(2), +c.pos.y.toFixed(2), +c.pos.z.toFixed(2)];
+
+      // A: contra la pared del patio (-5, 34), de frente: se clava al instante
+      await put(-5, 40, 0); await clear();
+      const held0 = coins.held;
+      const A = coins.throw();
+      res.pared = { instante: coins.events.at(-1)?.instant, estado: A?.state, pos: A && pos(A), normal: A && [A.normal.x, A.normal.y, A.normal.z].map((v) => +v.toFixed(2)),
+        monedero: coins.held, registro: registry.size, anclada: A?.item.anchored };
+      // B: la recarga
+      res.recarga = { inmediata: coins.throw() === null };
+      await step(15);   // 0,25 s: ya pasó la recarga de 0,15 pero no la de anclar (1 s): sale volando y pega en la pared
+      const B = coins.throw();
+      res.recarga.sale = B?.state;
+      await step(20);
+      res.recarga.pega = { estado: B?.state, z: B && +B.pos.z.toFixed(2), monedas: coins.coins.length };
+
+      // C: recoger: no la que acabás de tirar a los pies; sí cuando te alejás y volvés
+      await put(-5, 40, 0); await clear();
+      p.look.set(-1.3, 0, 0); await step(2);
+      const C = coins.throw();
+      const cerca = C && Math.hypot(C.pos.x - p.position.x, C.pos.z - p.position.z);
+      await step(5);
+      const sigue = coins.held === 999;
+      p.ctl.position.set(-5, terrain.heightAt(-5, 44), 44); await step(3);
+      const lejos = coins.held === 999 && C?.left;
+      p.ctl.position.set(C.pos.x, terrain.heightAt(C.pos.x, C.pos.z), C.pos.z); await step(3);
+      res.recoger = { cerca: cerca && +cerca.toFixed(2), noLaRecogeAlTirar: sigue, alejado: lejos, vuelve: coins.held === 1000, registro: registry.size };
+
+      // D: tiro lejano (>25 m): vuela y pega donde apunta la mira (rayo de la cámara contra el BVH y el terreno)
+      await put(0, 90, -0.04); await clear();
+      const d = dir();
+      const mira = coins.castWorld(camera.position, d, 150);
+      const D = coins.throw();
+      res.lejano = { sale: D?.state, instante: coins.events.at(-1)?.instant, mira: mira && pos({ pos: mira.point }), distancia: mira && +mira.point.distanceTo(p.position.clone().setY(p.position.y + 1.2)).toFixed(1) };   // (desde el pecho, que es de donde sale)
+      await step(1); const tramo = D && [D.pos.distanceTo(p.position)];
+      for (let i = 0; i < 180 && D.state === 'flying'; i++) await step();
+      res.lejano.pega = { estado: D.state, pos: pos(D), error: mira && +D.pos.distanceTo(mira.point).toFixed(2) };
+
+      // E: al cielo: vuela derecha 80 m, cae y queda apoyada
+      await put(0, 90, 0.6); await clear();
+      const E = coins.throw();
+      let vuelo = 0;
+      for (let i = 0; i < 60 * 12 && E.state !== 'rest'; i++) { await step(); if (E.state === 'flying') vuelo = Math.max(vuelo, E.pos.distanceTo(p.position)); }
+      res.cielo = { estado: E.state, vueloMax: +vuelo.toFixed(1), y: +(E.pos.y - terrain.heightAt(E.pos.x, E.pos.z)).toFixed(3), anclada: E.item.anchored, monedero: coins.held };
+
+      // F: monedero vacío
+      await put(-5, 40, 0); await clear();
+      coins.held = 0;
+      res.vacio = { tira: coins.throw() };
+      coins.held = 1000;
+
+      // G: el tope de monedas en el mundo y el monedero siempre cuadra
+      await put(0, 90, 0); await clear();
+      for (let i = 0; i < 300; i++) coins.drop();
+      await step(2);
+      res.tope = { enMundo: coins.coins.length, tope: coins.COIN.MAX_WORLD, monedero: coins.held, suma: coins.held + coins.coins.length, registro: registry.size };
+      await clear();
+
+      // H: el registro sabe cuál es la de la mira, y el contador de la pantalla
+      await put(-5, 40, 0); await clear();
+      coins.throw(); await step(2);
+      const mirada = registry.pick(p.position.clone().setY(p.position.y + 1.2), dir(), { range: 60, cone: 0.6 });
+      res.registro = { pick: !!mirada, metal: mirada?.metal, anchored: mirada?.anchored };
+      res.contador = document.body.innerText.match(/Monedas \d+/)?.[0];
+
+      // I: el clic derecho tira una (ya pasó la recarga y la de anclar)
+      await clear();
+      const n0 = coins.coins.length;
+      document.querySelector('canvas').dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
+      res.clicDerecho = { monedas: coins.coins.length - n0 };
+      return res;
+    });
+    const t = (name, ok) => { if (!ok) fails.push(name); };
+    t('pared: se clava al instante', r.pared.instante === true && r.pared.estado === 'stuck');
+    t(`pared: queda en la cara de la pared (z ${r.pared.pos?.[2]})`, r.pared.pos && Math.abs(r.pared.pos[2] - 34.24) < 0.1 && Math.abs(r.pared.pos[0] + 5) < 0.8);
+    t('pared: mirando hacia afuera de la pared (+z)', r.pared.normal && r.pared.normal[2] > 0.95);
+    t('pared: el monedero baja a 999 y el registro suma una anclada', r.pared.monedero === 999 && r.pared.registro === 1 && r.pared.anclada === true);
+    t('recarga: dos tiros juntos son uno', r.recarga.inmediata);
+    t('recarga: pasada la recarga sale volando (la de anclar sigue) y pega en la pared', r.recarga.sale === 'flying' && r.recarga.pega.estado === 'stuck' && Math.abs(r.recarga.pega.z - 34.24) < 0.1);
+    t('recoger: la que tiraste a los pies no se guarda sola', r.recoger.cerca != null && r.recoger.cerca < 0.8 && r.recoger.noLaRecogeAlTirar);
+    t('recoger: alejado no la recoge pero ya puede', r.recoger.alejado);
+    t('recoger: volver la recoge (1000 y registro vacío)', r.recoger.vuelve && r.recoger.registro === 0);
+    t('lejano: sale volando (más de 25 m)', r.lejano.sale === 'flying' && r.lejano.instante === false && r.lejano.distancia > 25);
+    t(`lejano: pega donde apunta la mira (error ${r.lejano.pega.error} m)`, r.lejano.pega.estado === 'stuck' && r.lejano.pega.error < 0.6);
+    t(`cielo: vuela hasta 80 m en línea recta (${r.cielo.vueloMax} m)`, r.cielo.vueloMax > 75 && r.cielo.vueloMax < 86);
+    t('cielo: cae y queda apoyada, suelta (no anclada) y en el piso', r.cielo.estado === 'rest' && r.cielo.y < 0.05 && r.cielo.anclada === false && r.cielo.monedero === 999);
+    t('vacío: sin monedas no tira', r.vacio.tira === null);
+    t(`tope: nunca más de ${r.tope.tope} en el mundo y no se pierde ninguna`, r.tope.enMundo <= r.tope.tope && r.tope.suma === 1000 && r.tope.registro === r.tope.enMundo);
+    t('registro: la moneda de la mira es acero y está anclada', r.registro.pick && r.registro.metal === 'steel' && r.registro.anchored);
+    t(`contador en pantalla (${r.contador})`, r.contador === 'Monedas 999');
+    t('clic derecho tira una', r.clicDerecho.monedas === 1);
+  } finally { await lab.close(); }
+  for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
+  writeFileSync(new URL('coins.json', outDir('coins')), JSON.stringify({ fails, r }, null, 1));
+  console.log(JSON.stringify(r));
+  for (const f of fails) console.log(`  falla ${f}`);
+  console.log(`monedas: ${fails.length ? `${fails.length} fallas` : 'OK'}`);
+  return fails.length === 0;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) process.exit((await coinCheck()) ? 0 : 1);

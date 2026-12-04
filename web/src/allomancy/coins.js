@@ -1,0 +1,207 @@
+// Las monedas (W17), de coin.gd y player.gd (throw_coin, _fixed_hit, COIN_*): se tiran con clic derecho o G, vuelan derechas
+// a COIN_SPEED m/s sin gravedad y la trayectoria se resuelve con rayos: cada cuadro un rayo del punto al próximo contra las
+// mallas (el BVH del controlador) y contra el terreno. Lo que toca, la moneda se clava (anclada, de frente a la superficie).
+// Si lo fijo está a menos de ANCHOR_RANGE, se clava al instante (con ANCHOR_COOLDOWN entre una y otra). Si no vuela hasta
+// MAX_FLIGHT m y cae con gravedad hasta quedar apoyada. Se recoge pasando cerca, salvo la que tiraste hasta que te alejes
+// SHOOTER_CLEAR m o pasen SHOOTER_GRACE s. Cada moneda en el mundo está en el registro de metales (metal-registry.js), que es
+// lo que el acero y el hierro van a empujar y tirar en W18. Solo acero: el atium está pausado y no hay otro metal de moneda.
+//   const coins = createCoins({ camera, player, heightAt, registry, scene, canvas });  cada cuadro: coins.update(dt)
+//   coins.throw()  tira una (null si no hay o no pasó la recarga) · coins.drop()  suelta una a los pies · coins.held
+import * as THREE from 'three';
+
+export const COIN = {
+  SPEED: 60, MAX_FLIGHT: 80, ANCHOR_RANGE: 25, ANCHOR_COOLDOWN: 1.0, COOLDOWN: 0.15, AIM_RANGE: 150,
+  START: 1000, MAX_HELD: 9999, MAX_WORLD: 256, PICKUP: 0.8, SHOOTER_CLEAR: 1.5, SHOOTER_GRACE: 4, GRAVITY: 9.8,
+  DRAG: 2.5, RADIUS: 0.06, THICK: 0.014, CHEST: 1.2, MAX_AIR_TIME: 8,
+};
+
+export function createCoins({ camera, player, heightAt, registry, scene = null, canvas = null }) {
+  const world = { held: COIN.START };
+  const coins = [];   // en el mundo: { pos, vel, state: 'flying' | 'falling' | 'stuck' | 'rest', normal, born, left, item, flown }
+  let time = 0, nextAt = 0, anchorAt = 0;
+  const events = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), look = new THREE.Vector3();
+
+  // --- el dibujo: una sola malla instanciada para todas ---
+  let mesh = null;
+  const dummy = new THREE.Object3D();
+  if (scene) {
+    const g = new THREE.CylinderGeometry(COIN.RADIUS, COIN.RADIUS, COIN.THICK, 14);
+    mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0xb9bec7, metalness: 0.9, roughness: 0.35,
+      emissive: 0x2a3a52, emissiveIntensity: 0.6 }), COIN.MAX_WORLD);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    scene.add(mesh);
+  }
+
+  // --- rayos contra el mundo: mallas (BVH) y terreno ---
+  function terrainNormal(x, z, out) {
+    const e = 0.25;
+    return out.set(heightAt(x - e, z) - heightAt(x + e, z), 2 * e, heightAt(x, z - e) - heightAt(x, z + e)).normalize();
+  }
+  /** Primer choque de un rayo con el terreno: { distance, point, normal } o null. Marcha de a 0,5 m y afina. */
+  function terrainHit(origin, dir, far) {
+    const below = (t) => { const x = origin.x + dir.x * t, z = origin.z + dir.z * t; return origin.y + dir.y * t - heightAt(x, z); };
+    if (below(0) < 0) return { distance: 0, point: origin.clone(), normal: terrainNormal(origin.x, origin.z, new THREE.Vector3()) };
+    let prev = 0;
+    for (let t = 0.5; ; t += 0.5) {
+      const tt = Math.min(t, far);
+      if (below(tt) < 0) {
+        let lo = prev, hi = tt;
+        for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (below(mid) < 0) hi = mid; else lo = mid; }
+        const point = origin.clone().addScaledVector(dir, hi);
+        return { distance: hi, point, normal: terrainNormal(point.x, point.z, new THREE.Vector3()) };
+      }
+      if (tt >= far) return null;
+      prev = tt;
+    }
+  }
+  /** Lo más cerca que toca un rayo, mallas o terreno: { distance, point, normal } o null. */
+  function castWorld(origin, dir, far) {
+    let best = player.ctl.cast(origin, dir, far);
+    const t = terrainHit(origin, dir, far);
+    if (t && (!best || t.distance < best.distance)) best = t;
+    return best;
+  }
+
+  function chest(out) { out.copy(player.position); out.y += COIN.CHEST; return out; }
+
+  // --- una moneda ---
+  function spawn(pos, vel, state, normal = up) {
+    if (coins.length >= COIN.MAX_WORLD) recycle();
+    const coin = { pos: pos.clone(), vel: vel.clone(), state, normal: normal.clone(), born: time, left: false, flown: 0, item: null };
+    coin.item = registry.add({ kind: 'coin', metal: 'steel', position: coin.pos, anchored: state === 'stuck', mass: 0.01, ref: coin });
+    coins.push(coin);
+    world.held--;
+    return coin;
+  }
+  function remove(coin, back = true) {
+    registry.remove(coin.item);
+    coins.splice(coins.indexOf(coin), 1);
+    if (back) world.held = Math.min(COIN.MAX_HELD, world.held + 1);
+  }
+  /** Con más de MAX_WORLD en el mundo, la más vieja de las quietas vuelve al monedero. */
+  function recycle() {
+    const old = coins.find((c) => c.state === 'stuck' || c.state === 'rest') ?? coins[0];
+    remove(old);
+  }
+  function settle(coin, hit, state) {
+    coin.state = state;
+    coin.vel.set(0, 0, 0);
+    coin.normal.copy(hit.normal);
+    coin.pos.copy(hit.point).addScaledVector(hit.normal, state === 'stuck' ? 0.04 : COIN.THICK / 2);
+    coin.item.anchored = state === 'stuck';
+    events.push({ type: state === 'stuck' ? 'stick' : 'land', coin });
+  }
+
+  /** Adónde apunta la cámara: el punto del mundo bajo la mira (lejos si no hay nada) y la dirección de la mira. */
+  function aim(start) {
+    camera.getWorldDirection(look);
+    const hit = castWorld(camera.position, look, COIN.AIM_RANGE);
+    let target = hit ? hit.point.clone() : v1.copy(camera.position).addScaledVector(look, COIN.AIM_RANGE).clone();
+    // un punto detrás de vos (la cámara pegada a un muro): se usa uno lejano en la dirección de la mira
+    if (v2.copy(target).sub(start).dot(look) < 0.5) target = camera.position.clone().addScaledVector(look, COIN.AIM_RANGE);
+    return v3.copy(target).sub(start).normalize().clone();
+  }
+
+  const api = world;
+  Object.assign(api, {
+    coins, events, castWorld, terrainHit, COIN,
+    /** Tira una moneda hacia donde mira la cámara (o hacia `dir`). Null si no hay monedas o no pasó la recarga. */
+    throw(dirOverride = null) {
+      if (api.held <= 0 || time < nextAt) return null;
+      nextAt = time + COIN.COOLDOWN;
+      const start = chest(new THREE.Vector3());
+      const dir = dirOverride ? dirOverride.clone().normalize() : aim(start);
+      if (time >= anchorAt) {
+        const fixed = castWorld(start, dir, COIN.ANCHOR_RANGE);
+        if (fixed) {   // algo fijo al alcance: queda clavada al instante
+          anchorAt = time + COIN.ANCHOR_COOLDOWN;
+          const coin = spawn(fixed.point, v1.set(0, 0, 0), 'stuck', fixed.normal);
+          settle(coin, fixed, 'stuck');
+          events.push({ type: 'throw', coin, instant: true });
+          return coin;
+        }
+      }
+      const coin = spawn(start.addScaledVector(dir, 0.35), dir.clone().multiplyScalar(COIN.SPEED), 'flying');
+      events.push({ type: 'throw', coin, instant: false });
+      return coin;
+    },
+    /** Suelta una a los pies. */
+    drop() {
+      if (api.held <= 0) return null;
+      const coin = spawn(v1.copy(player.position).setY(player.position.y + 0.3), v2.set(0, 0, 0), 'falling');
+      coin.left = false;
+      return coin;
+    },
+    /** Quita todas las del mundo y las devuelve al monedero. */
+    collect() { while (coins.length) remove(coins[0]); },
+    update(dt) {
+      time += dt;
+      const body = chest(v1);
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const coin = coins[i];
+        if (coin.state === 'flying' || coin.state === 'falling') {
+          if (coin.state === 'falling' || coin.flown >= COIN.MAX_FLIGHT) {
+            coin.state = 'falling';   // se le acabó el impulso: pierde fuerza en el aire y cae
+            coin.vel.multiplyScalar(Math.exp(-COIN.DRAG * dt));
+            coin.vel.y -= COIN.GRAVITY * dt;
+          }
+          const step = coin.vel.length() * dt;
+          if (step > 0) {
+            v2.copy(coin.vel).normalize();
+            const hit = castWorld(coin.pos, v2, step);
+            if (hit) settle(coin, hit, coin.state === 'flying' ? 'stuck' : 'rest');
+            else { coin.pos.addScaledVector(coin.vel, dt); coin.flown += step; }
+          }
+          if (time - coin.born > COIN.MAX_AIR_TIME && coin.state !== 'stuck') {   // se le acabó el aire: al piso
+            coin.pos.y = heightAt(coin.pos.x, coin.pos.z) + COIN.THICK / 2;
+            coin.state = 'rest'; coin.vel.set(0, 0, 0); coin.normal.copy(up); coin.item.anchored = false;
+          }
+        }
+        // la moneda que tiraste no se guarda de vuelta hasta que te alejes un poco (o pasen unos segundos)
+        if (!coin.left && (coin.pos.distanceTo(body) > COIN.SHOOTER_CLEAR || time - coin.born > COIN.SHOOTER_GRACE)) coin.left = true;
+        if ((coin.state === 'stuck' || coin.state === 'rest') && coin.left && distToPlayer(coin.pos) < COIN.PICKUP) {
+          events.push({ type: 'pickup', coin });
+          remove(coin);
+        }
+      }
+      if (events.length > 64) events.splice(0, events.length - 64);
+      draw();
+    },
+  });
+
+  /** Distancia de un punto al cuerpo (el segmento de los pies a la cabeza). */
+  function distToPlayer(p) {
+    const a = player.position, y = THREE.MathUtils.clamp(p.y - a.y, 0.1, 1.6);
+    return Math.hypot(p.x - a.x, p.y - (a.y + y), p.z - a.z);
+  }
+
+  function draw() {
+    if (!mesh) return;
+    for (let i = 0; i < coins.length; i++) {
+      const c = coins[i];
+      dummy.position.copy(c.pos);
+      if (c.state === 'flying') dummy.rotation.set(time * 24, time * 17, 0);   // gira en el aire
+      else dummy.quaternion.setFromUnitVectors(up, c.normal);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.count = coins.length;
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  // --- teclas: clic derecho o G tiran una; la "moneda al pie" es la H ---
+  if (canvas) {
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 2) { e.preventDefault(); api.throw(); } });
+    addEventListener('keydown', (e) => {
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.code === 'KeyG') api.throw();
+      else if (e.code === 'KeyH') api.drop();
+    });
+  }
+  return api;
+}
