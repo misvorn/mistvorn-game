@@ -5,10 +5,11 @@
 // Nada acá toca la física ni el monigote: solo lee `ctl` (posición, velocidad, piso) y las articulaciones de `man`.
 import { flags } from '../flags.js';
 import { createSilhouette } from './silhouette.js';
+import { createContactShadow } from './contact-shadow.js';
 
 export function createReadable({ scene, camera, man, ctl, allomancy = () => null }) {
   if (flags.get('legible') === '0') return { update() {}, dispose() {} };
-  const parts = [createSilhouette(man)];
+  const parts = [createSilhouette(man), createContactShadow({ scene, man, ctl })];
   return {
     update(dt) { for (const p of parts) p.update?.(dt); },
     dispose() { for (const p of parts) p.dispose?.(); },
