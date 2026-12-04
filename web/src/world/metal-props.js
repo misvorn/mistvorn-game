@@ -1,0 +1,31 @@
+// Faroles de hierro (W18): anclas fijas del registro de metales para empujar y tirar ("tirón a un farol"). Un poste oscuro
+// de FAROL_HEIGHT m con su farol cálido arriba; el poste choca (va con las mallas del controlador) y su punto de metal, a
+// FAROL_GRIP m del suelo, entra al registro como ancla fija. Sin azul: el azul queda para la alomancia.
+//   const meshes = createMetalProps(scene, heightAt, registry);   (se suman a las mallas del jugador)
+import * as THREE from 'three';
+
+export const FAROL_HEIGHT = 4.5, FAROL_GRIP = 2.6;
+/** Dónde van (x, z): a los costados de la pista de prueba al sur del patio, fuera del camino de los chequeos. */
+export const FAROLES = [[6, 52], [-6, 60], [6, 72]];
+
+export function createMetalProps(scene, heightAt, registry, spots = FAROLES) {
+  const meshes = [];
+  const iron = new THREE.MeshStandardMaterial({ color: 0x34322f, metalness: 0.7, roughness: 0.5 });
+  const lamp = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb860, emissiveIntensity: 1.2 });
+  const poleG = new THREE.CylinderGeometry(0.08, 0.11, FAROL_HEIGHT, 8);
+  const armG = new THREE.BoxGeometry(0.6, 0.06, 0.06), lampG = new THREE.BoxGeometry(0.22, 0.3, 0.22);
+  for (const [x, z] of spots) {
+    const y = heightAt(x, z);
+    const pole = new THREE.Mesh(poleG, iron);
+    pole.position.set(x, y + FAROL_HEIGHT / 2, z);
+    pole.castShadow = true;
+    const arm = new THREE.Mesh(armG, iron);
+    arm.position.set(x + 0.25, y + FAROL_HEIGHT - 0.1, z);
+    const head = new THREE.Mesh(lampG, lamp);
+    head.position.set(x + 0.5, y + FAROL_HEIGHT - 0.3, z);
+    scene.add(pole, arm, head);
+    meshes.push(pole);
+    registry?.addFixed(new THREE.Vector3(x, y + FAROL_GRIP, z), 'farol', 'iron');
+  }
+  return meshes;
+}

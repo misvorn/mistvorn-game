@@ -12,7 +12,9 @@
 //   ?demo=muro     un muro de piedra soldado que se derrumba siguiendo la carga (W5)
 //   ?demo=materiales  una muestra de cada material pintado (W7)
 //   ?demo=monigote  el monigote anda, corre y salta con su animación procedural
-//   clic derecho o G: tira una moneda (se clava en lo que toca); H suelta una a los pies; pasar cerca la recoge (W17)
+//   acero (F1) o hierro (F2) encendido: mantené clic para empujar o tirar del metal de la mira (con los dos: izquierdo tira,
+//   derecho empuja); doble Espacio con acero: salto de acero (W18)
+//   clic derecho (sin acero ni hierro) o G: tira una moneda (se clava en lo que toca); H suelta una a los pies; pasar cerca la recoge (W17)
 //   ?metales=lleno|poco|nada   reservas al empezar (W16: poco = 12 %, para ver titilar y acabarse un metal)
 import * as THREE from 'three';
 import { flags } from './flags.js';
@@ -36,6 +38,8 @@ import { createMetalList } from './ui/metal-list.js';
 import { createMetalRegistry } from './allomancy/metal-registry.js';
 import { createCoins } from './allomancy/coins.js';
 import { createCoinCounter } from './ui/coin-counter.js';
+import { createSteelIron } from './allomancy/steel-iron.js';
+import { createMetalProps } from './world/metal-props.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
@@ -106,8 +110,11 @@ const terrain = flags.has('demo') ? null : createTerrain(scene);
 const free = flags.has('libre') || flags.has('cam') || flags.has('crater');
 const freecam = terrain && free && createFreeCam(camera, renderer.domElement, terrain.heightAt);
 let player = null;
+// W17–W18: el registro de metales (monedas, faroles) que el acero y el hierro empujan y tiran
+const registry = terrain && !free ? createMetalRegistry() : null;
 if (terrain && !free) {
   const meshes = createYard(scene, terrain.heightAt, [0, 34]);
+  meshes.push(...createMetalProps(scene, terrain.heightAt, registry));   // W18: faroles de hierro (anclas fijas)
   const [sx, sz] = (flags.get('en') ?? '0,44').split(',').map(Number);
   player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes,
     start: new THREE.Vector3(sx, terrain.heightAt(sx, sz), sz) });
@@ -123,11 +130,13 @@ if (player) {
   metalList = createMetalList(metals, keys, { canvas: renderer.domElement });
 }
 // W17: las monedas (clic derecho o G tira, H suelta una a los pies) y el registro de metales que W18 va a empujar y tirar
-let registry = null, coins = null, coinCounter = null;
+let coins = null, coinCounter = null, steel = null;
 if (player) {
-  registry = createMetalRegistry();
   coins = createCoins({ camera, player, heightAt: terrain.heightAt, registry, scene, canvas: renderer.domElement });
   coinCounter = createCoinCounter(coins);
+  // W18: empujar (acero) y tirar (hierro) con los clics; doble Espacio con acero: salto de acero
+  steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
+  coins.clickThrows = () => metals.strength('steel') <= 0 && metals.strength('iron') <= 0;   // (con acero o hierro, los clics son suyos)
 }
 if (terrain) {
   floor.visible = false;
@@ -163,6 +172,7 @@ function frame(real) {
   renderer.info.reset();
   while (performance.now() - t0 < lag) { /* ?lag: una máquina lenta */ }
   if (player) {
+    steel.update(clock.dt);   // (antes que el jugador: su aceleración entra en este cuadro)
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
@@ -198,4 +208,4 @@ window.lab = {
   },
 };
 if (!flags.has('capture')) { renderer.setAnimationLoop(() => frame()); createTasksPanel(); }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, registry, coins, paint, post };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, registry, coins, steel, paint, post };

@@ -6,6 +6,7 @@
 //   const coin = registry.add({ kind: 'coin', position, anchored: false, mass: 0.01 });  registry.remove(coin);
 //   registry.addFixed(new THREE.Vector3(x, y, z), 'farol');
 //   registry.pick(origin, dir, { range: 60, cone: 0.35 })   el más alineado con la mira dentro del cono (rad) y el alcance
+//                                                            (range puede ser una función del objeto: el alcance según su masa)
 //   registry.near(point, radius)                             los que están a menos de `radius`
 import * as THREE from 'three';
 import { METALS } from './metals.js';
@@ -44,7 +45,7 @@ export function createMetalRegistry() {
         if (filter && !filter(i)) continue;
         to.copy(i.position).sub(origin);
         const d = to.length();
-        if (d > range || d < 1e-6) continue;
+        if (d > (typeof range === 'function' ? range(i) : range) || d < 1e-6) continue;
         const a = Math.acos(THREE.MathUtils.clamp(to.dot(dir) / d, -1, 1));
         if (a < bestAngle) { bestAngle = a; best = i; }
       }

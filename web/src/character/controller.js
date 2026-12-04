@@ -28,6 +28,7 @@ const SUBSTEP = 1 / 240;   // (a 15 m/s de caída son 6 cm por paso: no cruza un
 const CROUCH_HEIGHT = 1.15, CROUCH_SPEED = 0.2 * RUN;         // CROUCH_SPEED de player.gd
 const ROLL_HEIGHT = 0.9, ROLL_SPEED = 7.5, ROLL_TIME = 0.75;   // roll_speed, roll_duration
 const DASH_SPEED = 8, DASH_TIME = 0.22, ROLL_BUFFER = 0.35;    // air_dash_speed, DASH_TIME, _roll_buffer
+const SHOVED_TIME = 0.35, SHOVE_MIN = 2, SHOVED_FRICTION = 0.25, PUSH_FLY = 4;   // player.gd _shoved, _push_slide y 'accel > 4 vuela' (W18)
 const SLIDE_MIN_SPEED = 4;
 const SWIM_DEPTH = 1.3, SWIM_FLOAT = 0.1, SWIM_SPEED = 0.4;
 const LEDGE_REACH = [1.6, 2.6], HANG_DROP = 2.0, CLIMB_TIME = 0.65;   // (Godot agarra desde 1 m: colgado, los pies quedaban bajo el piso)
@@ -59,6 +60,10 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   let tall = HEIGHT, crouched = false, rollT = 0, rollCd = 0, rollBuffer = 0, dashT = 0, airUsed = false;
   const facing = new THREE.Vector3(0, 0, -1), rollDir = new THREE.Vector3(), dashDir = new THREE.Vector3();
   let sliding = false, swimming = false, hanging = false, climbT = -1, ledgeCd = 0;
+  // W18: la aceleración del acero y el hierro de este cuadro (allomantic) y cuánto queda de "empujado" (player.gd _shoved):
+  // mientras dura, el piso no frena hasta clavarte ni el aire recorta la velocidad
+  const ext = new THREE.Vector3();
+  let shovedT = 0;
   const ledge = { top: new THREE.Vector3(), normal: new THREE.Vector3() }, climbFrom = new THREE.Vector3();
 
   /** Normal del terreno en (x, z), por diferencias. */
@@ -272,6 +277,15 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     get climb() { return climbT >= 0 ? climbT : null; },
     /** Hacia dónde mira colgado: la pared. */
     get wall() { return hanging || climbT >= 0 ? lv.copy(ledge.normal).negate() : null; },
+    /** ¿Lo está moviendo el acero o el hierro (o lo hizo hace menos de SHOVED_TIME s)? */
+    get shoved() { return shovedT > 0; },
+    /** W18: aceleración (m/s²) del acero y el hierro para el próximo update (player.gd add_allomantic_acceleration). */
+    allomantic(accel) { ext.copy(accel); },
+    /** W18: salir lanzado con esta velocidad (salto de acero): el aire no la recorta. */
+    launch(v) {
+      velocity.copy(v); onFloor = false; hcap = Math.max(hcap, Math.hypot(v.x, v.z)); shovedT = SHOVED_TIME;
+      hanging = false; climbT = -1; rollT = 0; crouched = false;
+    },
     update(dt, input, yaw) {
       // (adelante de la cámara es -z girado por yaw)
       move.set(input.x * Math.cos(yaw) - input.y * Math.sin(yaw), 0, -input.x * Math.sin(yaw) - input.y * Math.cos(yaw));
@@ -279,13 +293,16 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       let limit = walkLimit(dt, move.lengthSq() > 0.01, input.walk);
       rollCd -= dt; rollBuffer -= dt; ledgeCd -= dt;
       // colgado y trepando: no hay física, solo el borde
+      if (hanging && ext.length() > SHOVE_MIN) hanging = false;   // un tirón o un empujón fuerte te suelta del borde
       if (hanging) {
+        ext.set(0, 0, 0);
         if (input.jump || input.y > 0.5) { hanging = false; climbT = 0; climbFrom.copy(position); }
         else if (input.y < -0.5 || input.roll) { hanging = false; velocity.copy(ledge.normal).multiplyScalar(2); ledgeCd = 0.5; }
         input.jump = input.crouch = input.roll = false;
         return;
       }
       if (climbT >= 0) {
+        ext.set(0, 0, 0);
         // primero arriba pegado a la pared, después hacia adentro sobre el borde
         climbT = Math.min(climbT + dt / CLIMB_TIME, 1);
         const u = THREE.MathUtils.smoothstep(climbT / 0.6, 0, 1), f = THREE.MathUtils.smoothstep((climbT - 0.5) / 0.5, 0, 1);
@@ -333,6 +350,15 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         velocity.y = THREE.MathUtils.lerp(velocity.y, Math.max(velocity.y, 1), Math.min(10 * dt, 1)) + GRAVITY * 0.65 * dt;
         hcap = Math.max(hcap, Math.hypot(velocity.x, velocity.z));
       }
+      shovedT -= dt;
+      const flying = ext.length() > PUSH_FLY;   // con más de 4 m/s² de metal, el piso no te frena (vas "volando")
+      if (ext.lengthSq() > 0) {
+        if (ext.length() > SHOVE_MIN) shovedT = SHOVED_TIME;
+        velocity.addScaledVector(ext, dt);
+        if (ext.y > 0 && velocity.y > 0) onFloor = false;
+        ext.set(0, 0, 0);
+      }
+      if (shovedT > 0) hcap = Math.max(hcap, Math.hypot(velocity.x, velocity.z));
       if (rollT > 0) {
         rollT -= dt;
         if (onFloor) { velocity.x = rollDir.x * ROLL_SPEED; velocity.z = rollDir.z * ROLL_SPEED; }
@@ -340,7 +366,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         if (input.jump && onFloor) { rollT = 0; jump(move); }
       } else if (onFloor || swimming) {
         target.copy(move).multiplyScalar(limit);
-        const dx = target.x - velocity.x, dz = target.z - velocity.z, d = Math.hypot(dx, dz), a = GROUND_ACCEL * dt;
+        // empujado por un metal: el piso frena poco (se desliza) hasta que se pasa el empujón
+        const dx = target.x - velocity.x, dz = target.z - velocity.z, d = Math.hypot(dx, dz);
+        const a = flying ? 0 : GROUND_ACCEL * (shovedT > 0 ? SHOVED_FRICTION : 1) * dt;
         if (d <= a) { velocity.x = target.x; velocity.z = target.z; } else { velocity.x += dx / d * a; velocity.z += dz / d * a; }
         hcap = Math.max(WALK, Math.hypot(velocity.x, velocity.z));
         if (input.jump) { if (crouched && fits(HEIGHT)) crouched = false; jump(move); swimming = false; }

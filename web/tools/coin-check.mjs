@@ -54,7 +54,7 @@ export async function coinCheck() {
       const held0 = coins.held;
       const A = coins.throw();
       res.pared = { instante: coins.events.at(-1)?.instant, estado: A?.state, pos: A && pos(A), normal: A && [A.normal.x, A.normal.y, A.normal.z].map((v) => +v.toFixed(2)),
-        monedero: coins.held, registro: registry.size, anclada: A?.item.anchored };
+        monedero: coins.held, registro: registry.list('coin').length, anclada: A?.item.anchored };
       // B: la recarga
       res.recarga = { inmediata: coins.throw() === null };
       await step(15);   // 0,25 s: ya pasó la recarga de 0,15 pero no la de anclar (1 s): sale volando y pega en la pared
@@ -73,7 +73,7 @@ export async function coinCheck() {
       p.ctl.position.set(-5, terrain.heightAt(-5, 44), 44); await step(3);
       const lejos = coins.held === 999 && C?.left;
       p.ctl.position.set(C.pos.x, terrain.heightAt(C.pos.x, C.pos.z), C.pos.z); await step(3);
-      res.recoger = { cerca: cerca && +cerca.toFixed(2), noLaRecogeAlTirar: sigue, alejado: lejos, vuelve: coins.held === 1000, registro: registry.size };
+      res.recoger = { cerca: cerca && +cerca.toFixed(2), noLaRecogeAlTirar: sigue, alejado: lejos, vuelve: coins.held === 1000, registro: registry.list('coin').length };
 
       // D: tiro lejano (>25 m): vuela y pega donde apunta la mira (rayo de la cámara contra el BVH y el terreno)
       await put(0, 90, -0.04); await clear();
@@ -102,7 +102,7 @@ export async function coinCheck() {
       await put(0, 90, 0); await clear();
       for (let i = 0; i < 300; i++) coins.drop();
       await step(2);
-      res.tope = { enMundo: coins.coins.length, tope: coins.COIN.MAX_WORLD, monedero: coins.held, suma: coins.held + coins.coins.length, registro: registry.size };
+      res.tope = { enMundo: coins.coins.length, tope: coins.COIN.MAX_WORLD, monedero: coins.held, suma: coins.held + coins.coins.length, registro: registry.list('coin').length };
       await clear();
 
       // H: el registro sabe cuál es la de la mira, y el contador de la pantalla

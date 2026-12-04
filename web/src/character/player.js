@@ -64,7 +64,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   }
 
   const player = {
-    ctl, man, look, drive: null,
+    ctl, man, look, drive: null, fovOffset: 0, shake: null,   // (W18: el FOV y el temblor que pide la alomancia)
     get position() { return ctl.position; },
     update(dt) {
       let input = player.drive;
@@ -98,7 +98,9 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       const free = room(back);
       arm = free < arm ? free : Math.min(free, arm + RETURN * dt);
       cam.position.copy(pivot).addScaledVector(back, arm);
+      if (player.shake) cam.position.add(player.shake);
       cam.quaternion.copy(q);
+      if (cam.fov !== FOV + player.fovOffset) { cam.fov = FOV + player.fovOffset; cam.updateProjectionMatrix(); }
     },
   };
   return player;

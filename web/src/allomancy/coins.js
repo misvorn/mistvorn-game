@@ -6,13 +6,14 @@
 // SHOOTER_CLEAR m o pasen SHOOTER_GRACE s. Cada moneda en el mundo está en el registro de metales (metal-registry.js), que es
 // lo que el acero y el hierro van a empujar y tirar en W18. Solo acero: el atium está pausado y no hay otro metal de moneda.
 //   const coins = createCoins({ camera, player, heightAt, registry, scene, canvas });  cada cuadro: coins.update(dt)
+//   coins.free(coin) / coins.catch(coin)   (W18: la suelta un metal / la trae a la mano)
 //   coins.throw()  tira una (null si no hay o no pasó la recarga) · coins.drop()  suelta una a los pies · coins.held
 import * as THREE from 'three';
 
 export const COIN = {
   SPEED: 60, MAX_FLIGHT: 80, ANCHOR_RANGE: 25, ANCHOR_COOLDOWN: 1.0, COOLDOWN: 0.15, AIM_RANGE: 150,
   START: 1000, MAX_HELD: 9999, MAX_WORLD: 256, PICKUP: 0.8, SHOOTER_CLEAR: 1.5, SHOOTER_GRACE: 4, GRAVITY: 9.8,
-  DRAG: 2.5, RADIUS: 0.06, THICK: 0.014, CHEST: 1.2, MAX_AIR_TIME: 8,
+  DRAG: 2.5, STICK_SPEED: 10, BOUNCE: 0.3, RADIUS: 0.06, THICK: 0.014, CHEST: 1.2, MAX_AIR_TIME: 8,
 };
 
 export function createCoins({ camera, player, heightAt, registry, scene = null, canvas = null }) {
@@ -29,7 +30,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
   if (scene) {
     const g = new THREE.CylinderGeometry(COIN.RADIUS, COIN.RADIUS, COIN.THICK, 14);
     mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0xb9bec7, metalness: 0.9, roughness: 0.35,
-      emissive: 0x2a3a52, emissiveIntensity: 0.6 }), COIN.MAX_WORLD);
+      emissive: 0x3a3836, emissiveIntensity: 0.5 }), COIN.MAX_WORLD);
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.castShadow = true;
@@ -129,6 +130,13 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
       events.push({ type: 'throw', coin, instant: false });
       return coin;
     },
+    /** W18: deja una clavada en `point` (el salto de acero la deja en el piso). Null si no hay monedas. */
+    place(point, normal = up) {
+      if (api.held <= 0) return null;
+      const coin = spawn(point, v2.set(0, 0, 0), 'stuck', normal);
+      settle(coin, { point, normal }, 'stuck');
+      return coin;
+    },
     /** Suelta una a los pies. */
     drop() {
       if (api.held <= 0) return null;
@@ -136,6 +144,17 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
       coin.left = false;
       return coin;
     },
+    /** W18: la suelta (la empujó o la tira un metal): deja de estar anclada y se mueve con su velocidad. */
+    free(coin) {
+      if (coin.state === 'loose') return;
+      coin.state = 'loose'; coin.item.anchored = false; coin.airSince = time;
+    },
+    /** W18: la agarrás en la mano (la trajo el hierro): vuelve al monedero. */
+    catch(coin) { events.push({ type: 'catch', coin }); remove(coin); },
+    /** ¿El clic derecho tira monedas? (W18: no si quemás acero o hierro, que usan los clics) */
+    clickThrows: () => true,
+    /** ¿Esta no se recoge aunque la pises? (W18: la que estás empujando o tirando sigue siendo tu ancla) */
+    keep: () => false,
     /** Quita todas las del mundo y las devuelve al monedero. */
     collect() { while (coins.length) remove(coins[0]); },
     update(dt) {
@@ -143,6 +162,20 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
       const body = chest(v1);
       for (let i = coins.length - 1; i >= 0; i--) {
         const coin = coins[i];
+        if (coin.state === 'loose') {
+          // suelta (W18: la empujó o la tira un metal): gravedad salvo que la estén tirando; rápida se clava, lenta rebota o se apoya
+          if (!coin.pulled) coin.vel.y -= COIN.GRAVITY * dt;
+          coin.pulled = false;
+          const sp = coin.vel.length(), step = sp * dt;
+          if (step > 0) {
+            v2.copy(coin.vel).divideScalar(sp);
+            const hit = castWorld(coin.pos, v2, step);
+            if (!hit) coin.pos.addScaledVector(coin.vel, dt);
+            else if (sp >= COIN.STICK_SPEED) settle(coin, hit, 'stuck');
+            else if (hit.normal.y > 0.5) settle(coin, hit, 'rest');
+            else { coin.vel.addScaledVector(hit.normal, -2 * coin.vel.dot(hit.normal)).multiplyScalar(COIN.BOUNCE); coin.pos.copy(hit.point).addScaledVector(hit.normal, 0.02); }
+          }
+        }
         if (coin.state === 'flying' || coin.state === 'falling') {
           if (coin.state === 'falling' || coin.flown >= COIN.MAX_FLIGHT) {
             coin.state = 'falling';   // se le acabó el impulso: pierde fuerza en el aire y cae
@@ -156,14 +189,14 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
             if (hit) settle(coin, hit, coin.state === 'flying' ? 'stuck' : 'rest');
             else { coin.pos.addScaledVector(coin.vel, dt); coin.flown += step; }
           }
-          if (time - coin.born > COIN.MAX_AIR_TIME && coin.state !== 'stuck') {   // se le acabó el aire: al piso
+          if (time - (coin.airSince ?? coin.born) > COIN.MAX_AIR_TIME && coin.state !== 'stuck' && coin.state !== 'rest') {   // se le acabó el aire: al piso
             coin.pos.y = heightAt(coin.pos.x, coin.pos.z) + COIN.THICK / 2;
             coin.state = 'rest'; coin.vel.set(0, 0, 0); coin.normal.copy(up); coin.item.anchored = false;
           }
         }
         // la moneda que tiraste no se guarda de vuelta hasta que te alejes un poco (o pasen unos segundos)
         if (!coin.left && (coin.pos.distanceTo(body) > COIN.SHOOTER_CLEAR || time - coin.born > COIN.SHOOTER_GRACE)) coin.left = true;
-        if ((coin.state === 'stuck' || coin.state === 'rest') && coin.left && distToPlayer(coin.pos) < COIN.PICKUP) {
+        if ((coin.state === 'stuck' || coin.state === 'rest') && coin.left && distToPlayer(coin.pos) < COIN.PICKUP && !api.keep(coin)) {
           events.push({ type: 'pickup', coin });
           remove(coin);
         }
@@ -196,7 +229,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
   // --- teclas: clic derecho o G tiran una; la "moneda al pie" es la H ---
   if (canvas) {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 2) { e.preventDefault(); api.throw(); } });
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 && api.clickThrows()) { e.preventDefault(); api.throw(); } });
     addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
       if (e.code === 'KeyG') api.throw();
