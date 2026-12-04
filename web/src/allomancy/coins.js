@@ -117,6 +117,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
       nextAt = time + COIN.COOLDOWN;
       const start = chest(new THREE.Vector3());
       const dir = dirOverride ? dirOverride.clone().normalize() : aim(start);
+      player.gesture?.('throw', start.clone().addScaledVector(dir, 5));
       if (time >= anchorAt) {
         const fixed = castWorld(start, dir, COIN.ANCHOR_RANGE);
         if (fixed) {   // algo fijo al alcance: queda clavada al instante

@@ -186,6 +186,8 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     api.lineCount = n;
     // el lazo del agarre: un hilo más grueso y titilante del pecho al metal (y el del salto de acero, un instante)
     const tied = [grips.push.target, grips.pull.target, leapFlash > 0 && leapCoin ? leapCoin.item : null];
+    // el cuerpo hace el gesto hacia el metal que agarra
+    if (tied[1]) player.gesture?.('pull', tied[1].position); else if (tied[0]) player.gesture?.('push', tied[0].position);
     ropes.forEach((m, i) => {
       const item = tied[i];
       m.visible = !!item && registry.list().includes(item);

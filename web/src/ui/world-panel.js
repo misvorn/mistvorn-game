@@ -86,7 +86,7 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
 
   const help = document.createElement('details');
   help.innerHTML = `<summary>Controles</summary><ul>
-    <li>Clic en la pantalla: mirar con el mouse. WASD: correr; Shift esprinta (y trepa lo que tenga adelante); X camina; Espacio salta (un toque salta menos); C o Alt agacha (corriendo, se desliza); Q rueda (en el aire, dash)</li>
+    <li>Clic en la pantalla: mirar con el mouse. WASD: correr; Shift esprinta (y trepa lo que tenga adelante); X camina; Espacio salta (un toque salta menos); C o Alt agacha (corriendo, se desliza); Q rueda (también en el aire; justo antes de tocar el piso salva el aterrizaje)</li>
     <li>Saltá contra un borde para colgarte (W trepa, S suelta); en el río se nada</li>
     <li>F1–F9 (sin F4): quemar metales; doble toque y mantener aviva; N apaga todo; Tab suelta el mouse para clicar la lista</li>
     <li>Monedas: clic derecho o G tira una; H suelta una a los pies; pasá cerca para recogerla</li>

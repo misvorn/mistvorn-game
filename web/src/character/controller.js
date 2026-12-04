@@ -37,6 +37,10 @@ const SUBSTEP = 1 / 240;   // (a 15 m/s de caída son 6 cm por paso: no cruza un
 const CROUCH_HEIGHT = 1.15, CROUCH_SPEED = 0.2 * RUN;         // CROUCH_SPEED de player.gd
 const ROLL_HEIGHT = 0.9, ROLL_SPEED = 7.5, ROLL_TIME = 0.75;   // roll_speed, roll_duration
 const ROLL_BUFFER = 0.35;
+// golpes (m/s): caer a EPIC (unos 6 m) es un aterrizaje a lo grande; a HURT (unos 17 m), o chocar de frente a CRASH_HURT,
+// duele. `lock`: cuánto no responde. Con peltre aguanta un 30 % más; rodar (Q justo antes) salva el aterrizaje.
+const EPIC = 10.5, HURT = 18, CRASH = 13, CRASH_HURT = 20;
+const IMPACTS = { epic: { dur: 0.8, lock: 0.35 }, crash: { dur: 0.8, lock: 0.5 }, hurt: { dur: 2.9, lock: 2.9 } };
 const SHOVED_TIME = 0.35, SHOVE_MIN = 2, SHOVED_FRICTION = 0.25, PUSH_FLY = 4;   // player.gd _shoved, _push_slide y 'accel > 4 vuela' (W18)
 const SLIDE_MIN_SPEED = 4;
 const SWIM_DEPTH = 1.3, SWIM_FLOAT = 0.1, SWIM_SPEED = 0.4;
@@ -313,7 +317,13 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     rollT = 0; crouched = false;
   }
 
-  let trav = null, kicked = false, styles = 0;
+  let trav = null, kicked = false, styles = 0, blow = null;
+  const last = new THREE.Vector3().copy(position);
+  function hurt(kind) {
+    blow = { kind, t: 0 };
+    rollT = 0; rollBuffer = 0; trav = null;
+    if (kind === 'hurt') { velocity.x *= 0.2; velocity.z *= 0.2; }
+  }
   const kickN = new THREE.Vector3();
 
   function fitsAt(p) {
@@ -435,6 +445,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   const move = new THREE.Vector3(), target = new THREE.Vector3();
   const api = {
     position, velocity, groundAt, cast, boost,
+    /** El golpe en curso: { kind: 'epic'|'crash'|'hurt', t 0 a 1 }, o null. */
+    get impact() { return blow ? { kind: blow.kind, t: blow.t / IMPACTS[blow.kind].dur } : null; },
     /** Los cuerpos de la física que son sólidos: [{ body, size, nudge? (kg, si es liviano y se corre) }]. */
     setSolids(list) { solids = list; },
     get onFloor() { return onFloor; },
@@ -458,11 +470,19 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     allomantic(accel) { ext.copy(accel); },
     /** W18: salir lanzado con esta velocidad (salto de acero): el aire no la recorta. */
     launch(v) {
-      velocity.copy(v); onFloor = false; hcap = Math.max(hcap, Math.hypot(v.x, v.z)); shovedT = SHOVED_TIME;
+      blow = null; velocity.copy(v); onFloor = false; hcap = Math.max(hcap, Math.hypot(v.x, v.z)); shovedT = SHOVED_TIME;
       hanging = false; climbT = -1; rollT = 0; crouched = false; jumped = false; trav = null;
     },
     update(dt, input, yaw) {
       gather();
+      if (position.distanceTo(last) > 3) blow = null;   // lo movieron de lugar
+      last.copy(position);
+      if (blow && (blow.t += dt) >= IMPACTS[blow.kind].dur) blow = null;
+      if (blow) {
+        const locked = blow.t < IMPACTS[blow.kind].lock;
+        if (!locked && blow.kind === 'epic' && (input.x || input.y || input.jump)) blow = null;   // moverse corta la pose
+        else if (locked) { input.jump = input.crouch = input.roll = false; input = { x: 0, y: 0 }; jumpBuf = 0; }
+      }
       // (adelante de la cámara es -z girado por yaw)
       move.set(input.x * Math.cos(yaw) - input.y * Math.sin(yaw), 0, -input.x * Math.sin(yaw) - input.y * Math.cos(yaw));
       if (move.lengthSq() > 1) move.normalize();
@@ -559,7 +579,14 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       if (jumped && input.jumpHeld === false && velocity.y > 0 && shovedT <= 0) velocity.y -= GRAVITY * JUMP_CUT * dt;
       setTall();
       const k = Math.max(1, Math.ceil(dt / SUBSTEP));
+      const wasUp = !onFloor && !swimming, fall = -velocity.y, vx = velocity.x, vz = velocity.z;
       for (let i = 0; i < k; i++) step(dt / k);
+      const tough = boost.jump > 1 ? 1.3 : 1, lost = (Math.hypot(vx, vz) - Math.hypot(velocity.x, velocity.z)) / tough;
+      if (wasUp && onFloor && !swimming && fall / tough >= EPIC) {
+        if (fall / tough >= HURT) hurt('hurt');
+        else if (rollBuffer <= 0 && rollT <= 0) { hurt('epic'); velocity.x *= 0.35; velocity.z *= 0.35; }
+      } else if (lost >= CRASH) hurt(lost >= CRASH_HURT ? 'hurt' : 'crash');
+      last.copy(position);
       jumpBuf -= dt;   // (al final: una pulsación vale JUMP_BUFFER s contando desde este cuadro)
       if (onFloor || swimming) { coyoteT = 0; kicked = false; if (velocity.y <= 0) jumped = false; } else coyoteT += dt;
       const fl = Math.hypot(velocity.x, velocity.z);

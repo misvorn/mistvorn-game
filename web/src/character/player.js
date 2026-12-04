@@ -50,6 +50,9 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   addEventListener('blur', () => keys.clear());
   const held = (...codes) => codes.some((c) => keys.has(c));
 
+  // el gesto de un poder: { kind: 'throw'|'push'|'pull', t, at (punto al que va) }; push y pull duran mientras los llamen
+  let gesture = null;
+  const THROW_TIME = 0.55;
   const pivot = new THREE.Vector3(), back = new THREE.Vector3(), q = new THREE.Quaternion(), probe = new THREE.Vector3();
   let arm = ARM, time = 0;
   // dónde se dibuja: la cápsula sube un escalón de golpe; el cuerpo lo sigue con un resorte (en el aire, enseguida)
@@ -88,6 +91,12 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   const player = {
     ctl, man, fx, look, drive: null, fovOffset: 0, senseFov: 0, shake: null,   // (W18: el FOV y el temblor que pide la alomancia)
     get position() { return ctl.position; },
+    /** Un poder en la mano: tirar moneda (una vez) o empujar y tirar (llamar cada cuadro que dure), hacia `at`. */
+    gesture(kind, at) {
+      if (gesture?.kind === 'throw' && kind !== 'throw' && gesture.t < THROW_TIME * 0.7) return;
+      if (kind === 'throw' || gesture?.kind !== kind) gesture = { kind, t: 0, at: new THREE.Vector3(), held: true };
+      gesture.at.copy(at); gesture.held = true;
+    },
     update(dt) {
       let input = player.drive;
       if (!input) {
@@ -107,7 +116,13 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       shown.x = ctl.position.x; shown.z = ctl.position.z;
       shown.y += (ctl.position.y - shown.y) * (1 - Math.exp(-(ctl.onFloor ? 18 : 60) * dt));
       if (Math.abs(ctl.position.y - shown.y) > 0.5) shown.y = ctl.position.y;   // (lo movieron de lugar)
-      man.update(dt, { position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
+      if (gesture) {
+        gesture.t += dt;
+        if (gesture.kind === 'throw' ? gesture.t >= THROW_TIME : !gesture.held && gesture.t > 0.25) gesture = null; else gesture.held = false;
+      }
+      const act = gesture && { kind: gesture.kind, at: gesture.at, u: gesture.kind === 'throw' ? gesture.t / THROW_TIME
+        : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
+      man.update(dt, { impact: ctl.impact, gesture: act, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall });
       feel(dt);
       player.view(camera, dt);

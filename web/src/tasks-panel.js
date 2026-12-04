@@ -11,9 +11,14 @@ const TESTS = [
   ['buffer', 'Movimiento', 'Saltos encadenados', 'en=0,50', [], 'Saltá y volvé a apretar Espacio un toque antes de tocar el piso.', 'Salta apenas aterriza.'],
   ['borde', 'Movimiento', 'Saltar tarde desde un borde', 'en=5,38', [], 'Subí la escalera, corré fuera del descanso y saltá apenas pasás el borde.', 'Salta igual.'],
   ['escalones', 'Movimiento', 'Escalones y rampa', 'en=7,39', [], 'Subí y bajá la escalera (izquierda) y la rampa (derecha).', 'La cámara sube suave, sin golpecitos.'],
-  ['rodar', 'Movimiento', 'Rodar, agacharse y deslizarse', 'en=-9,39', [], 'Q rueda. C agacha. Corriendo, C desliza. Pasá bajo la viga.', 'Pasa bajo la viga sin trabarse.'],
+  ['rodar', 'Movimiento', 'Rodar, agacharse y deslizarse', 'en=-9,39', [], 'Q rueda (probalo en el aire, alternando con saltos). C agacha. Corriendo, C desliza. Pasá bajo la viga.', 'La voltereta en el aire no acelera. Pasa bajo la viga sin trabarse.'],
   ['colgarse', 'Movimiento', 'Colgarse y trepar', 'en=-9,31.5', [], 'Saltá corriendo contra la plataforma. W trepa, S suelta.', 'Se agarra del borde y sube.'],
   ['nadar', 'Movimiento', 'Nadar', 'en=225,11', [], 'Nadá y saltá para salir.', 'Flota y las brazadas se ven bien.'],
+  ['pies', 'Movimiento', 'Pies en el terreno', 'en=5,35', [], 'Quedate quieto en un escalón, en la rampa y sobre la caja baja.', 'Cada pie apoya en su altura: ninguno flota ni se hunde.'],
+
+  ['caidamedia', 'Caídas', 'Caída desde media altura', 'en=0,60&alto=9', [], 'No toques nada. Repetí con R y apretá Q justo antes de tocar el piso.', 'Aterrizaje a lo grande; con Q, cae rodando.'],
+  ['caidaalta', 'Caídas', 'Caída desde muy alto', 'en=0,60&alto=30', [], 'No toques nada.', 'Cae desparramado, se desploma y tarda en levantarse.'],
+  ['choque', 'Caídas', 'Chocar a toda velocidad', 'en=6,68', ['iron'], 'Mirá el farol y mantené clic hasta estrellarte.', 'Si llegás muy rápido, acusa el golpe.'],
 
   ['obstaculos', 'Parkour', 'Pasar obstáculos', 'en=-4,41', [], 'Mantené Shift y corré derecho hacia las cajas y la pared.', 'Las pasa o las trepa sin frenar ni apretar nada.'],
   ['pared', 'Parkour', 'Subir la plataforma', 'en=-9,34', [], 'Mantené Shift y corré hacia la plataforma.', 'Corre pared arriba y queda parado encima.'],
@@ -25,7 +30,9 @@ const TESTS = [
   ['saltoacero', 'Alomancia', 'Salto de acero', 'en=0,64', ['steel'], 'Espacio dos veces. Probalo quieto y corriendo.', 'Salís disparado unos 5 m (recarga: 4 s).'],
   ['monedas', 'Alomancia', 'Monedas', 'en=-5,40', [], 'G o clic derecho tira. H suelta una. Caminá hasta ellas.', 'Se clavan y las recogés.'],
   ['reja', 'Alomancia', 'Reja contra el muro', 'en=22,40', ['steel'], 'Mirá la reja y mantené clic.', 'La reja tumba el muro.'],
-  ['carro', 'Alomancia', 'Tirar del carro', 'en=28,43', ['iron'], 'Mirá el carro y mantené clic.', 'Pesa más que vos: te movés vos también.'],
+  ['carro', 'Alomancia', 'Tirar del carro', 'en=28,43', ['iron'], 'Mirá el carro y mantené clic.', 'Pesa más que vos: vas vos hacia él, y él casi no se mueve.'],
+  ['pesos', 'Alomancia', 'Pesos: liviano y pesado', 'en=32,41', ['iron', 'steel'], 'Tirá y empujá un lingote (25 kg). Después el carro (120 kg).', 'El lingote viene o sale volando y vos no te movés. El carro te mueve a vos.'],
+  ['gestos', 'Alomancia', 'Gestos de los poderes', 'en=6,60', ['steel', 'iron'], 'Mirá el farol: empujá, tirá, y empujá hacia abajo desde el aire. Apagá F1 y F2 y tirá monedas con G.', 'El cuerpo empuja, tira y arroja hacia donde apuntás.'],
   ['peltre', 'Alomancia', 'Peltre', 'en=0,60', ['pewter'], 'Corré, esprintá y rodá. Doble toque y mantener F3 aviva.', 'Mucho más rápido, con neblina roja.'],
   ['resaca', 'Alomancia', 'Resaca de peltre', 'en=0,60&metales=poco', [], 'Doble toque y mantené F3 hasta vaciarlo.', '15 segundos lento y saltando menos.'],
   ['sentidos', 'Alomancia', 'Estaño y bronce', 'en=0,44&hora=noche&niebla=mucha', ['tin', 'bronze'], 'Mirá hacia las paredes.', 'Humo donde hay gente y pulsos de quien quema.'],
@@ -33,7 +40,7 @@ const TESTS = [
 
   ['clima', 'Mundo', 'Hora y clima', 'en=0,50', [], 'T cambia la hora, Y el clima, U la niebla.', 'La bruma y la ceniza se leen bien.'],
   ['casas', 'Mundo', 'Casas del kit', 'en=-22,50', [], 'Caminá entre las casas. Con Shift, probá treparlas.', 'No se atraviesan.'],
-  ['portico', 'Mundo', 'Pórtico y carro de hierro', 'en=32,41', ['iron'], 'Mirá el carro o un lingote y mantené clic.', 'Lo podés tirar contra el pórtico.'],
+  ['portico', 'Mundo', 'Pórtico y carro de hierro', 'en=32,41', ['iron'], 'Caminá contra el pórtico, el carro y los lingotes. Después tiralos con hierro.', 'No se atraviesan; lo liviano se corre.'],
 ];
 
 const url = ([id, , , query]) => `?test=${id}&${query}`;

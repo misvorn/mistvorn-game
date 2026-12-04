@@ -58,6 +58,27 @@ export async function feelCheck() {
         float.sort((a, b) => a - b);
         return { sink: +sinkMax.toFixed(3), float: +float[Math.floor(float.length / 2)].toFixed(3), floatMax: +float.at(-1).toFixed(3) };
       };
+      // los golpes: caer de 3, 9 y 24 m, chocar lanzado contra una pared, y salvar el aterrizaje rodando
+      const drop = async (height, roll = false) => {
+        await put(0, 60); p.ctl.position.y += height; await window.lab.step(1 / 60, 1); drive();
+        let kind = null, falling = null, pressed = false;
+        for (let i = 0; i < 300 && !(p.ctl.onFloor && i > 5); i++) {
+          if (roll && !pressed && p.ctl.position.y - terrain.heightAt(p.ctl.position.x, p.ctl.position.z) < 1.2) { pressed = true; drive({ roll: true }); }
+          await step(); falling = p.man.joints.head.y - p.man.joints.pelvis.y;
+        }
+        await step(); kind = p.ctl.impact?.kind ?? null;
+        const z = p.ctl.position.z; drive({ y: 1 }); await window.lab.step(1 / 60, 50);
+        const moved = Math.abs(z - p.ctl.position.z); drive(); await window.lab.step(1 / 60, 180);
+        return { kind, moved: +moved.toFixed(2), falling: +falling.toFixed(2), up: +(p.man.joints.head.y - p.ctl.position.y).toFixed(2) };
+      };
+      res.blows = { low: await drop(3), mid: await drop(9), high: await drop(24), rolled: await drop(9, true) };
+      await put(-5, 40); p.ctl.launch(new (p.ctl.position.constructor)(0, 5, -24)); await window.lab.step(1 / 60, 30); res.blows.crash = p.ctl.impact?.kind ?? null;
+      await put(0, 60);
+      const J0 = p.man.joints, ahead = () => { const f = new (p.ctl.position.constructor)(0, 0, -1); return (J0.handR.clone().add(J0.handL).multiplyScalar(0.5).sub(J0.chest)).dot(f); };
+      const rest = ahead(); const to = p.ctl.position.clone(); to.z -= 6; to.y += 1.4;
+      for (let i = 0; i < 24; i++) { p.gesture('push', to); await step(); }
+      res.gesture = { rest: +rest.toFixed(2), push: +ahead().toFixed(2) };
+      await window.lab.step(1 / 60, 60);
       res.feet = {};
       for (const [name, x, z] of [['escalon', 5, 35], ['rampa', 9, 33.5], ['plano', 0, 60]]) { await put(x, z); res.feet[name] = await feet(60); }
       await put(5, 37.5); drive({ y: 1, walk: true }); res.feet.subiendo = await feet(180);
@@ -76,6 +97,13 @@ export async function feelCheck() {
     t('salto entero de 1 m y toque bastante menor', Math.abs(r.hold.high - 1) < 0.1 && r.tap.high < 0.65 && r.tap.high > 0.25);
     t('la cámara se hunde al aterrizar', r.hold.dip > 0.04);
     t('en la escalera la cámara no salta', r.stairs.up > 0.9 && r.stairs.jolt < 0.06 && r.stairs.jolt < r.stairs.bodyJolt / 2);
+    const bl = r.blows;
+    t('caer de 3 m no es golpe', bl.low.kind === null);
+    t('caer de 9 m aterriza a lo grande y se puede seguir', bl.mid.kind === 'epic' && bl.mid.moved > 0.5);
+    t('caer de 24 m duele: no responde y se levanta', bl.high.kind === 'hurt' && bl.high.moved < 0.3 && bl.high.up > 1.2);
+    t('rodar justo antes salva el aterrizaje', bl.rolled.kind === null);
+    t('chocar lanzado contra la pared duele', bl.crash === 'crash' || bl.crash === 'hurt');
+    t('empujando, las manos van adelante', r.gesture.push - r.gesture.rest > 0.2);
     t('Foot IK: ningún pie se hunde más de 3 cm (4 subiendo)', Object.entries(r.feet).every(([n, v]) => v.sink <= (n === 'subiendo' ? 0.04 : 0.03)));
     t('Foot IK: parado, el pie más bajo no flota más de 2 cm', ['escalon', 'rampa', 'plano'].every((n) => r.feet[n].floatMax <= 0.02));
     t('Foot IK: subiendo, el apoyo no flota (mediana bajo 3 cm)', r.feet.subiendo.float <= 0.03);

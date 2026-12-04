@@ -11,7 +11,8 @@ const JOINTS = { pelvis: 'Hips', chest: 'Spine', neck: 'neck', head: 'Head', hip
   shoulderR: 'RightArm', elbowL: 'LeftForeArm', elbowR: 'RightForeArm', handL: 'LeftHand', handR: 'RightHand' };
 const NAMES = Object.keys(JOINTS), FPS = 30, TOE = 0.018;
 // kind: 'loop' andar (fase 0 = el pie izquierdo bien adelante) · 'idle' quieto ·
-// 'air' una vez, con la cadera fija a `hips` (el alto lo da la cápsula). [desde, hasta]: el tramo, de 0 a 1.
+// 'air' una vez, con la cadera fija a `hips` (el alto lo da la cápsula) · 'down' una vez en el piso, con su alto real y la
+// cadera sobre la cápsula. [desde, hasta]: el tramo, de 0 a 1.
 const CLIPS = {
   idle: { file: 'Vin', clip: 'Idle_11', kind: 'idle' },
   walk: { file: 'MistbornHood', clip: 'Walking', kind: 'loop' },
@@ -21,6 +22,21 @@ const CLIPS = {
   vault: { file: 'Vin', clip: 'Parkour_Vault_1', kind: 'air', range: [0.15, 0.82], hips: 0.5 },
   vault2: { file: 'Vin', clip: 'Parkour_Vault_2', kind: 'air', range: [0.18, 0.8], hips: 0.5 },
   vault3: { file: 'Vin', clip: 'Parkour_Vault_3', kind: 'air', range: [0.12, 0.62], hips: 0.62 },   // (la pirueta: solo esprintando)
+  // volando: saliendo disparado, de costado a toda velocidad, estirado a más todavía, cayendo de muy alto y planeando
+  rise: { file: 'VinCorregida', clip: 'Vuelo_A', kind: 'air', range: [0.28, 0.45], hips: 0.55 },
+  fly: { file: 'VinCorregida', clip: 'Vuelo_B', kind: 'air', hips: 0.55 },
+  soar: { file: 'VinCorregida', clip: 'Vuelo_Moneda', kind: 'air', range: [0.75, 1], hips: 0.55 },
+  freefall: { file: 'Vin', clip: 'Fall1', kind: 'air', range: [0, 0.5], hips: 0.55 },
+  glide: { file: 'Vin', clip: 'Fall2', kind: 'air', hips: 0.55 },
+  // golpes contra el piso o una pared
+  land: { file: 'Vin', clip: 'Charged_Ground_Slam', kind: 'down', range: [0.57, 0.98] },
+  collapse: { file: 'Vin', clip: 'dying_backwards', kind: 'down', range: [0.22, 0.72] },
+  arise: { file: 'Vin', clip: 'Arise', kind: 'down', range: [0, 0.88] },
+  hit: { file: 'Vin', clip: 'Hit_Reaction_to_Waist', kind: 'down', range: [0.12, 0.75] },
+  // poderes (solo la mitad de arriba)
+  throw: { file: '../actionforge/AFClips', clip: 'overhandthrow_adjusted', kind: 'air', range: [0.1, 0.46], hips: 0.5 },
+  push: { file: 'Vin', clip: 'Punch_Forward_with_Both_Fists', kind: 'air', range: [0.3, 0.6], hips: 0.5 },
+  pull: { file: 'Vin', clip: 'mage_soell_cast_3', kind: 'air', range: [0.05, 0.45], hips: 0.5 },
 };
 
 function load(path) {
@@ -106,11 +122,11 @@ for (const [name, def] of Object.entries(CLIPS)) {
   // adelante y costado: respecto de la cadera (en los lazos, de su promedio: así conserva el vaivén)
   const mean = [0, 2].map((c) => frames.reduce((s, f) => s + f[P][c], 0) / frames.length);
   frames = frames.map((f) => {
-    const [df, dr] = def.kind === 'loop' || def.kind === 'idle' ? mean : [f[P][0], f[P][2]];
+    const [df, dr] = def.kind === 'loop' || def.kind === 'idle' ? mean : [f[P][0], f[P][2]];   // ('air' y 'down': la cadera sobre la cápsula)
     const du = def.kind === 'air' ? f[P][1] - def.hips : 0;
     return f.map(([x, y, z]) => [x - df, y - du, z - dr]);
   });
-  if (def.kind !== 'air') {   // la punta más baja, a la altura de la punta del monigote
+  if (def.kind === 'loop' || def.kind === 'idle') {   // la punta más baja, a la altura de la punta del monigote
     const lows = frames.map((f) => Math.min(f[NAMES.indexOf('toeL')][1], f[NAMES.indexOf('toeR')][1])).sort((x, y) => x - y);
     const lift = TOE - lows[Math.floor(lows.length * 0.1)] - (def.sink ?? 0);
     frames = frames.map((f) => f.map(([x, y, z]) => [x, y + lift, z]));

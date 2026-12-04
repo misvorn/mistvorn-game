@@ -123,7 +123,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     f.pos.y = THREE.MathUtils.lerp(f.from.y, f.goal.y, k) + Math.sin(Math.PI * s) * lift;
   }
 
-  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null }) {
+  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null, impact = null, gesture = null }) {
     time += dt;
     body.copy(position);
     const vx = velocity.x, vz = velocity.z, flat = Math.hypot(vx, vz);
@@ -322,14 +322,16 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       J[`hand${s}`].copy(J[`elbow${s}`]).addScaledVector(dirF, FORE);
     }
 
-    athlete(dt, { flat, onFloor, vy: velocity.y ?? 0, pose, poseT, style, accel });
+    athlete(dt, { flat, onFloor, vy: velocity.y ?? 0, pose, poseT, style, accel, high: body.y - groundAt(body.x, body.z) });
     tuck(roll, dt);
     for (const name in poseW) {
       // (poses lejos de la de andar: entrar más rápido que esto hacía saltar manos y pies)
       poseW[name] = approach(poseW[name], pose === name ? 1 : 0, pose === name ? 6 : 5, dt);
       if (poseW[name] > 0.001) posed(POSES[name](time), smooth(poseW[name]));
     }
-    footIK(dt, onFloor && !pose && rolling == null && dashing < 0.5);
+    power(dt, gesture);
+    blows(dt, impact);
+    footIK(dt, onFloor && !pose && rolling == null && dashing < 0.5 && impact?.kind !== 'hurt');
     draw();
   }
 
@@ -360,7 +362,20 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     }
   }
   let vaultClip = 'vault';
-  function athlete(dt, { flat, onFloor, vy, pose, poseT, style, accel }) {
+  // volando: qué clip toca según la velocidad y el alto (cada uno entra y sale con su resorte)
+  const air1 = { rise: 0, fly: 0, soar: 0, freefall: 0, glide: 0 };
+  let airT = 0;
+  function flight(dt, flat, vy, high, onFloor) {
+    airT += dt;
+    const want = onFloor ? null : high > 6 && vy < -13 && -vy > flat ? 'freefall' : flat > 18 ? 'soar' : flat > 11.5 ? 'fly'
+      : vy > 9 ? 'rise' : high > 3 && vy < -6 ? 'glide' : null;
+    let sum = 0;
+    for (const n in air1) { air1[n] = approach(air1[n], n === want ? 1 : 0, onFloor ? 14 : 4.5, dt); sum += air1[n]; }
+    return Math.max(sum, 1);
+  }
+  const swing = (n) => 0.5 - 0.5 * Math.cos((Math.PI * airT) / CLIPS[n].dur);   // ida y vuelta: sin salto al repetir
+
+  function athlete(dt, { flat, onFloor, vy, pose, poseT, style, accel, high }) {
     const free = !pose;   // (la voltereta va encima: debajo siguen los clips, y entrar y salir de ella mezcla con ellos)
     const upright = (1 - low) * (1 - dashing);
     // (dos resortes en cadena: la mezcla arranca de a poco; con uno solo, las manos y los pies pegaban un tirón)
@@ -390,7 +405,10 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       addSample('idle', idleT / CLIPS.idle.dur, (onW * (1 - move)) / total, mix);
       for (const [n, w] of gaits) if (w > 0) addSample(n, cycle, (onW * move * w) / total, mix);
     }
-    if (airW > 0) addSample(airClip, airClip === 'run' ? leapAt + airU * 0.14 : airU, airW / total, mix);
+    const norm = flight(dt, flat, vy, high, onFloor || !!pose);
+    let flown = 0;
+    for (const n in air1) if (air1[n] > 0.001) { const w = air1[n] / norm; flown += w; if (airW > 0) addSample(n, swing(n), (airW * w) / total, mix); }
+    if (airW > 0) addSample(airClip, airClip === 'run' ? leapAt + airU * 0.14 : airU, (airW * Math.max(1 - flown, 0)) / total, mix);
     // (la valla baja es una zancada abierta del clip de correr)
     if (vaultW > 0) addSample(vaultClip === 'hurdle' ? 'run' : vaultClip, vaultClip === 'hurdle' ? 0.82 + 0.2 * vaultU : vaultU, vaultW / total, mix);
     const w = Math.min(total, 1);
@@ -411,6 +429,59 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       twoBone(hip, target, thigh, shin, knee.copy(fwd).addScaledVector(UP, 0.1), k, a);
     }
     if (Math.abs(bank) > 0.002) for (const name of JOINTS) J[name].sub(body).applyAxisAngle(fwd, -bank * onW).add(body);
+  }
+
+  /** Pone en `out` (posiciones del mundo) la pose horneada `name` en `u`, con el frente `front` y el costado `side1`. */
+  const one = new Float64Array(POSE_SIZE);
+  function baked(name, u) { one.fill(0); addSample(name, u, 1, one); return one; }
+
+  // --- los golpes: aterrizar a lo grande, chocar y quedar tirado (clips enteros, encima de todo) ---
+  let blowGoal = 0, blowW = 0, blowKind = 'epic', blowT = 0;
+  const at1 = new THREE.Vector3();
+  function blows(dt, impact) {
+    if (impact) { blowKind = impact.kind; blowT = impact.t; }
+    blowGoal = approach(blowGoal, impact ? 1 : 0, impact ? 18 : 9, dt);
+    blowW = approach(blowW, blowGoal, impact ? 18 : 9, dt);
+    if (blowW < 0.002) return;
+    // (herido: se desploma el primer 38 % y se levanta con el resto; las dos poses se funden en la juntura)
+    const parts = blowKind === 'hurt' ? [['collapse', blowT / 0.38, 1 - THREE.MathUtils.smoothstep(blowT, 0.38, 0.46)],
+      ['arise', (blowT - 0.42) / 0.58, THREE.MathUtils.smoothstep(blowT, 0.38, 0.46)]] : [[blowKind === 'epic' ? 'land' : 'hit', blowT, 1]];
+    mix.fill(0);
+    for (const [name, u, w] of parts) if (w > 0) addSample(name, u, w, mix);
+    for (const name of JOINTS) {
+      const k = IDX[name];
+      at1.copy(body).addScaledVector(fwd, mix[k] * h).addScaledVector(UP, mix[k + 1] * h).addScaledVector(right, mix[k + 2] * h);
+      J[name].lerp(at1, blowW);
+    }
+  }
+
+  // --- los poderes: el torso y los brazos hacen el gesto, girados hacia el metal; las piernas siguen en lo suyo ---
+  const ARMS = ['elbowL', 'elbowR', 'handL', 'handR'], TORSO = ['chest', 'neck', 'head', 'shoulderL', 'shoulderR', ...ARMS];
+  let actGoal = 0, actW = 0, actKind = 'push', actU = 0, actYaw = 0, actPitch = 0;
+  const aimAt = new THREE.Vector3(), f1 = new THREE.Vector3(), r1 = new THREE.Vector3(), mid = new THREE.Vector3();
+  function power(dt, gesture) {
+    if (gesture) {
+      actKind = gesture.kind; actU = approach(actU, gesture.u, 25, dt); aimAt.copy(gesture.at);
+      const dx = aimAt.x - body.x, dz = aimAt.z - body.z;
+      const turnTo = Math.atan2(dx * right.x + dz * right.z, dx * fwd.x + dz * fwd.z);
+      actYaw = approach(actYaw, THREE.MathUtils.clamp(turnTo, -1.9, 1.9), 10, dt);
+      actPitch = approach(actPitch, THREE.MathUtils.clamp(Math.atan2(aimAt.y - body.y - 0.75 * h, Math.hypot(dx, dz)), -1.2, 1.2), 10, dt);
+    }
+    actGoal = approach(actGoal, gesture ? 1 : 0, gesture ? 14 : 7, dt);
+    actW = approach(actW, actGoal, gesture ? 14 : 7, dt);
+    if (actW < 0.002) return;
+    const c = Math.cos(actYaw), sn = Math.sin(actYaw);
+    f1.copy(fwd).multiplyScalar(c).addScaledVector(right, sn);
+    r1.copy(right).multiplyScalar(c).addScaledVector(fwd, -sn);
+    const pose1 = baked(actKind, actU), P = IDX.pelvis;
+    mid.copy(J.pelvis).addScaledVector(UP, (pose1[IDX.neck + 1] - pose1[P + 1]) * h);
+    for (const name of TORSO) {
+      const k = IDX[name];
+      at1.copy(J.pelvis).addScaledVector(f1, (pose1[k] - pose1[P]) * h).addScaledVector(UP, (pose1[k + 1] - pose1[P + 1]) * h)
+        .addScaledVector(r1, (pose1[k + 2] - pose1[P + 2]) * h);
+      if (ARMS.includes(name)) at1.sub(mid).applyAxisAngle(r1, actPitch).add(mid);   // los brazos apuntan arriba o abajo
+      J[name].lerp(at1, actW);
+    }
   }
 
   // --- Foot IK (como el de UE5), sobre la pose final y con los pies en el piso: un rayo bajo el talón y otro bajo la punta de
