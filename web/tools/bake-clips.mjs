@@ -32,7 +32,7 @@ const CLIPS = {
   swing: { file: 'Vin', clip: 'Grab_Bar_and_Swing_Forward', kind: 'air', range: [0.3, 0.58], hips: 0.55 },
   // golpes contra el piso o una pared
   land: { file: 'Vin', clip: 'Charged_Ground_Slam', kind: 'down', range: [0.57, 0.98] },
-  collapse: { file: 'Vin', clip: 'dying_backwards', kind: 'down', range: [0.22, 0.72] },
+  prone: { file: 'Vin', clip: 'push_up_to_idle', kind: 'down', range: [0.08, 0.9] },   // (de boca: el ragdoll cae y de ahí se levanta)
   arise: { file: 'Vin', clip: 'Arise', kind: 'down', range: [0, 0.88] },
   hit: { file: 'Vin', clip: 'Hit_Reaction_to_Waist', kind: 'down', range: [0.12, 0.75] },
   // poderes (solo la mitad de arriba)

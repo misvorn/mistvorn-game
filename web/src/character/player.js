@@ -23,7 +23,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   // (el agua del río: su nivel es el del suelo sin cauce más WATER_LEVEL, como en water.js)
   const waterAt = (x, z) => groundHeight(x, z, false) + WATER_LEVEL;
   const ctl = createController({ heightAt, waterAt, meshes, start });
-  const man = createStickman({ height: HEIGHT, groundAt: ctl.groundAt });
+  const man = createStickman({ height: HEIGHT, groundAt: ctl.groundAt, cast: ctl.cast });
   scene.add(man.object);
   const fx = createReadable({ scene, camera, man, ctl, allomancy: () => player.allomancy });   // contorno, sombra, estelas, polvo, viñeta
   camera.fov = FOV;

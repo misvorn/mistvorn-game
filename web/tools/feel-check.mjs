@@ -61,15 +61,23 @@ export async function feelCheck() {
       // los golpes: caer de 3, 9 y 24 m, chocar lanzado contra una pared, y salvar el aterrizaje rodando
       const drop = async (height, roll = false) => {
         await put(0, 60); p.ctl.position.y += height; await window.lab.step(1 / 60, 1); drive();
-        let kind = null, falling = null, pressed = false;
+        let kind = null, falling = null, pressed = false, lean = 0;
         for (let i = 0; i < 300 && !(p.ctl.onFloor && i > 5); i++) {
           if (roll && !pressed && p.ctl.position.y - terrain.heightAt(p.ctl.position.x, p.ctl.position.z) < 1.2) { pressed = true; drive({ roll: true }); }
           await step(); falling = p.man.joints.head.y - p.man.joints.pelvis.y;
+          lean = Math.max(lean, -(p.man.joints.head.z - p.man.joints.pelvis.z));
         }
         await step(); kind = p.ctl.impact?.kind ?? null;
+        // tirado: cuánto bajó la cabeza y cuánto se hundió algo bajo el piso
+        let lying = 9, under = 0;
+        if (kind === 'hurt') for (let i = 0; i < 80; i++) {
+          await step();
+          for (const v of Object.values(p.man.joints)) under = Math.max(under, p.ctl.groundAt(v.x, v.z) - v.y);
+          lying = p.man.joints.head.y - p.ctl.position.y;
+        }
         const z = p.ctl.position.z; drive({ y: 1 }); await window.lab.step(1 / 60, 50);
         const moved = Math.abs(z - p.ctl.position.z); drive(); await window.lab.step(1 / 60, 180);
-        return { kind, moved: +moved.toFixed(2), falling: +falling.toFixed(2), up: +(p.man.joints.head.y - p.ctl.position.y).toFixed(2) };
+        return { kind, moved: +moved.toFixed(2), lean: +lean.toFixed(2), lying: +lying.toFixed(2), under: +under.toFixed(3), falling: +falling.toFixed(2), up: +(p.man.joints.head.y - p.ctl.position.y).toFixed(2) };
       };
       res.blows = { low: await drop(3), mid: await drop(9), high: await drop(24), rolled: await drop(9, true) };
       await put(-5, 40); p.ctl.launch(new (p.ctl.position.constructor)(0, 5, -24)); await window.lab.step(1 / 60, 30); res.blows.crash = p.ctl.impact?.kind ?? null;
@@ -124,6 +132,7 @@ export async function feelCheck() {
     t('caer de 3 m no es golpe', bl.low.kind === null);
     t('caer de 9 m aterriza a lo grande y se puede seguir', bl.mid.kind === 'epic' && bl.mid.moved > 0.5);
     t('caer de 24 m duele: no responde y se levanta', bl.high.kind === 'hurt' && bl.high.moved < 0.3 && bl.high.up > 1.2);
+    t('cayendo de muy alto se va de boca y queda tirado, sin hundirse', bl.high.lean > 0.35 && bl.high.lying < 0.45 && bl.high.under < 0.04);
     t('rodar justo antes salva el aterrizaje', bl.rolled.kind === null);
     t('chocar lanzado contra la pared duele', bl.crash === 'crash' || bl.crash === 'hurt');
     t('empujando, las manos van adelante', r.gesture.push - r.gesture.rest > 0.2);

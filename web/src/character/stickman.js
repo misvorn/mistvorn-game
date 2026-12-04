@@ -21,6 +21,7 @@
 //   cada cuadro: man.update(dt, { position, velocity, onFloor, crouch, roll, dash, pose, face })   (position: el punto
 //   del piso bajo el cuerpo; crouch: si va agachado; roll: cuánto lleva de la voltereta, 0 a 1, o null; dash: 1 a 0;
 //   pose: 'slide', 'swim', 'hang' o null; face: hacia dónde mira si no anda, p. ej. colgado de cara a la pared)
+import { createRagdoll } from './ragdoll.js';
 import * as THREE from 'three';
 import { JOINTS, CLIPS, POSE_SIZE, addSample } from './clips.js';
 
@@ -29,7 +30,7 @@ const smooth = (x) => x * x * (3 - 2 * x);
 /** Acerca `v` a `to` con un resorte exponencial de `rate` por segundo. */
 const approach = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
-export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () => 0 } = {}) {
+export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () => 0, cast = null } = {}) {
   const h = height;
   // medidas (fracciones del alto, de un cuerpo promedio)
   const THIGH = 0.245 * h, SHIN = 0.245 * h, LEG = THIGH + SHIN, ANKLE = 0.045 * h, FOOT = 0.12 * h;
@@ -330,9 +331,11 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       if (poseW[name] > 0.001) posed(POSES[name](time), smooth(poseW[name]));
     }
     streamline(dt, flat, onFloor || !!pose);
+    flail(dt, flat, velocity.y ?? 0, onFloor || !!pose || !!tether || !!gesture || rolling != null);
     hung(dt, tether, gesture, velocity, onFloor || !!pose || rolling != null);
     power(dt, tether || (gesture?.kind === 'pull' && hangW > 0.05) ? null : gesture);
     blows(dt, impact);
+    keep(velocity);
     footIK(dt, onFloor && !pose && rolling == null && dashing < 0.5 && impact?.kind !== 'hurt');
     draw();
   }
@@ -502,22 +505,87 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     for (const name of JOINTS) J[name].lerp(posed1[name], hangW);
   }
 
-  // --- los golpes: aterrizar a lo grande, chocar y quedar tirado (clips enteros, encima de todo) ---
-  let blowGoal = 0, blowW = 0, blowKind = 'epic', blowT = 0;
-  const at1 = new THREE.Vector3();
+  // --- cayendo de muy alto: pierde el equilibrio, bracea y patalea mientras se va yendo de boca ---
+  let flailGoal = 0, flailW = 0, flailT = 0;
+  const up1 = new THREE.Vector3(), front1 = new THREE.Vector3(), bone = new THREE.Vector3(), wild = new THREE.Vector3();
+  function flail(dt, flat, vy, off) {
+    const falling = !off && vy < -13 && -vy > flat * 0.8 && body.y - groundAt(body.x, body.z) > 3;
+    if (falling) flailT += dt; else if (off || vy > -9) flailT = 0;
+    flailGoal = approach(flailGoal, falling && flailT > 0.25 ? 1 : 0, falling ? 5 : 10, dt);
+    flailW = approach(flailW, flailGoal, falling ? 7 : 12, dt);
+    if (flailW < 0.002) return;
+    const pitch = Math.min(0.15 + flailT * 0.9, 1.35);   // cada vez más de boca
+    up1.copy(UP).applyAxisAngle(right, -pitch); front1.copy(fwd).applyAxisAngle(right, -pitch);
+    const to = (name, from, dir, len, sideW = 0) => {
+      bone.copy(dir).addScaledVector(right, sideW).normalize();
+      wild.copy(from).addScaledVector(bone, len);
+      J[name].lerp(wild, flailW);
+    };
+    J.pelvis.lerp(wild.copy(body).addScaledVector(UP, 0.55 * h), flailW);
+    to('chest', J.pelvis, up1, SPINE); to('neck', J.chest, up1, NECK); to('head', J.neck, up1, HEAD * 1.1);
+    const d1 = new THREE.Vector3();
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 'R' : 'L', sd = -side(i), spin = flailT * 11 + i * Math.PI, kick = Math.sin(flailT * 8.5 + i * Math.PI);
+      J[`hip${s}`].lerp(wild.copy(J.pelvis).addScaledVector(right, sd * HIP_W), flailW);
+      J[`shoulder${s}`].lerp(wild.copy(J.chest).addScaledVector(right, sd * SHOULDER_W), flailW);
+      d1.copy(up1).multiplyScalar(Math.cos(spin)).addScaledVector(front1, Math.sin(spin));
+      to(`elbow${s}`, J[`shoulder${s}`], d1, UPPER, sd * 0.55);
+      d1.copy(up1).multiplyScalar(Math.cos(spin + 0.9)).addScaledVector(front1, Math.sin(spin + 0.9));
+      to(`hand${s}`, J[`elbow${s}`], d1, FORE, sd * 0.35);
+      d1.copy(up1).negate().applyAxisAngle(right, 0.75 * kick);
+      to(`knee${s}`, J[`hip${s}`], d1, THIGH, sd * 0.2);
+      d1.applyAxisAngle(right, -(0.55 + 0.5 * Math.abs(Math.cos(flailT * 8.5 + i * Math.PI))));
+      to(`ankle${s}`, J[`knee${s}`], d1, SHIN, sd * 0.08);
+      to(`toe${s}`, J[`ankle${s}`], front1, FOOT);
+    }
+  }
+
+  // --- los golpes: aterrizar a lo grande, chocar y quedar tirado (encima de todo) ---
+  // Herido es un ragdoll desde la pose y la velocidad que traía; a mitad se funde con el clip de levantarse que corresponde
+  // a cómo quedó (de boca o de espaldas), girado hacia donde cayó el cuerpo.
+  const doll = createRagdoll({ names: JOINTS, groundAt, cast });
+  const lastPose = Object.fromEntries(JOINTS.map((n) => [n, new THREE.Vector3()])), lastVel = new THREE.Vector3();
+  let blowGoal = 0, blowW = 0, blowKind = 'epic', blowT = 0, hurting = false, rise = null, riseYaw = 0;
+  const at1 = new THREE.Vector3(), spin1 = new THREE.Vector3(), push1 = new THREE.Vector3();
+  function keep(velocity) {
+    for (const n of JOINTS) lastPose[n].copy(J[n]);
+    lastVel.set(velocity.x, velocity.y ?? 0, velocity.z);
+  }
+  function startDoll() {
+    const flat = Math.hypot(lastVel.x, lastVel.z), fell = -lastVel.y > flat * 0.7;
+    if (fell) { push1.copy(lastVel).multiplyScalar(0.6).addScaledVector(fwd, 2.5); push1.y = -5; spin1.copy(right).multiplyScalar(-3.5); }
+    else { push1.copy(lastVel).multiplyScalar(-0.2); push1.y = 2.5; spin1.copy(right).multiplyScalar(3); }   // rebota y cae de espaldas
+    doll.start(lastPose, push1, spin1);
+    rise = null;
+  }
   function blows(dt, impact) {
+    const isHurt = impact?.kind === 'hurt';
+    if (isHurt && (!hurting || impact.t < blowT)) startDoll();
+    hurting = isHurt;
     if (impact) { blowKind = impact.kind; blowT = impact.t; }
     blowGoal = approach(blowGoal, impact ? 1 : 0, impact ? 18 : 9, dt);
     blowW = approach(blowW, blowGoal, impact ? 18 : 9, dt);
+    if (blowKind === 'hurt' && blowT < 0.56 && isHurt) doll.step(dt, body);
     if (blowW < 0.002) return;
-    // (herido: se desploma el primer 38 % y se levanta con el resto; las dos poses se funden en la juntura)
-    const parts = blowKind === 'hurt' ? [['collapse', blowT / 0.38, 1 - THREE.MathUtils.smoothstep(blowT, 0.38, 0.46)],
-      ['arise', (blowT - 0.42) / 0.58, THREE.MathUtils.smoothstep(blowT, 0.38, 0.46)]] : [[blowKind === 'epic' ? 'land' : 'hit', blowT, 1]];
     mix.fill(0);
-    for (const [name, u, w] of parts) if (w > 0) addSample(name, u, w, mix);
+    let up = 1, yaw = 0;
+    if (blowKind === 'hurt') {
+      up = THREE.MathUtils.smoothstep(blowT, 0.47, 0.6);
+      if (!rise && blowT >= 0.47) {
+        rise = doll.faceDown() ? 'prone' : 'arise';
+        const dx = doll.at.neck.x - doll.at.pelvis.x, dz = doll.at.neck.z - doll.at.pelvis.z;
+        const lies = Math.atan2(dx * right.x + dz * right.z, dx * fwd.x + dz * fwd.z);   // hacia dónde quedó la cabeza
+        riseYaw = lies - (rise === 'prone' ? 0 : Math.PI);
+        riseYaw = Math.atan2(Math.sin(riseYaw), Math.cos(riseYaw));
+      }
+      if (up > 0) addSample(rise, (blowT - 0.52) / 0.48, 1, mix);
+      yaw = riseYaw * (1 - THREE.MathUtils.smoothstep(blowT, 0.65, 0.95));
+    } else addSample(blowKind === 'epic' ? 'land' : 'hit', blowT, 1, mix);
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
     for (const name of JOINTS) {
-      const k = IDX[name];
-      at1.copy(body).addScaledVector(fwd, mix[k] * h).addScaledVector(UP, mix[k + 1] * h).addScaledVector(right, mix[k + 2] * h);
+      const k = IDX[name], f = mix[k] * c - mix[k + 2] * sn, r = mix[k] * sn + mix[k + 2] * c;
+      at1.copy(body).addScaledVector(fwd, f * h).addScaledVector(UP, mix[k + 1] * h).addScaledVector(right, r * h);
+      if (up < 1) at1.lerp(doll.at[name], 1 - up);
       J[name].lerp(at1, blowW);
     }
   }

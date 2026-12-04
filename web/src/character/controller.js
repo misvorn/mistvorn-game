@@ -46,7 +46,7 @@ const FLING = 1.05, FLING_UP = 1.5, FLING_VY = 9, AIR_STEER = 1.8, STEER_FROM = 
 // golpes (m/s): caer a EPIC (unos 6 m) es un aterrizaje a lo grande; a HURT (unos 17 m), o chocar de frente a CRASH_HURT,
 // duele. `lock`: cuánto no responde. Con peltre aguanta un 30 % más; rodar (Q justo antes) salva el aterrizaje.
 const EPIC = 10.5, HURT = 18, CRASH = 13, CRASH_HURT = 20;
-const IMPACTS = { epic: { dur: 0.8, lock: 0.35 }, crash: { dur: 0.8, lock: 0.5 }, hurt: { dur: 2.9, lock: 2.9 } };
+const IMPACTS = { epic: { dur: 0.8, lock: 0.35 }, crash: { dur: 0.8, lock: 0.5 }, hurt: { dur: 3.2, lock: 3.2 } };
 const SHOVED_TIME = 0.35, SHOVE_MIN = 2, SHOVED_FRICTION = 0.25, PUSH_FLY = 4;   // player.gd _shoved, _push_slide y 'accel > 4 vuela' (W18)
 const SLIDE_MIN_SPEED = 4;
 const SWIM_DEPTH = 1.3, SWIM_FLOAT = 0.1, SWIM_SPEED = 0.4;
