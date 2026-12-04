@@ -28,6 +28,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
   const rain = createFall({ count: 5000, box: [56, 28, 56], speed: [0.8, -25, 0.4], size: 0.7, maxPx: 48, color: srgb(0.72, 0.77, 0.88), alpha: 0.32, streak: 1 });
   scene.add(ash.points, rain.points);
   const sunDir = new THREE.Vector3();
+  const base = {};   // la niebla, la bruma y la exposición sin estaño
 
   function apply() {
     const { day } = state, rainy = state.weather === 'lluvia', ashy = state.weather === 'ceniza';
@@ -79,6 +80,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     paint.mist.value = state.mist ? (day ? 0.04 : 0.11) * (noFog ? 1 : fogMult) * (rainy || ashy ? 1.25 : 1) : 0;
     paint.mistColor.value.copy(day ? srgb(0.05, 0.035, 0.03) : srgb(0.015, 0.015, 0.02));
     paint.ash.value = ashy ? 1 : 0;
+    Object.assign(base, { fog: scene.fog.density, mist: paint.mist.value, exposure: renderer.toneMappingExposure });
     ash.points.visible = ashy;
     rain.points.visible = rainy;
   }
@@ -97,9 +99,15 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
   return {
     state,
     apply,
+    sense: 0,   // W20: cuánto estaño (0 apagado, 1 quemando, 2 avivando)
     /** Cada cuadro: el cielo, la sombra del sol y lo que cae siguen a la cámara (`screen`: alto del lienzo en px). */
     update(time, camera, screen) {
       const c = camera.position;
+      // estaño (tin_senses.gd): aparta niebla y bruma (nunca más allá de DRAW_FAR) y aclara
+      const curve = (burn, flare) => (this.sense <= 1 ? THREE.MathUtils.lerp(1, burn, this.sense) : THREE.MathUtils.lerp(burn, flare, this.sense - 1));
+      scene.fog.density = Math.max(base.fog * curve(0.35, 0.08), Math.min(base.fog, 3.9 / DRAW_FAR));
+      paint.mist.value = base.mist * curve(0.35, 0.08);
+      renderer.toneMappingExposure = base.exposure * (state.day ? curve(1.15, 1.3) : curve(1.5, 2.2));   // (de día, menos: se lavaba)
       sky.mesh.position.copy(c);
       paint.time.value = time;
       // la sombra cubre ±40 m alrededor de la cámara; corrida de a 4 m para que no titile al moverse

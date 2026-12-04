@@ -16,6 +16,7 @@
 //   derecho empuja); doble Espacio con acero: salto de acero (W18)
 //   clic derecho (sin acero ni hierro) o G: tira una moneda (se clava en lo que toca); H suelta una a los pies; pasar cerca la recoge (W17)
 //   ?fisica: piezas despiertas de metal (reja, puerta, carro) que el acero y el hierro mueven, y un muro viejo que se cae (W19, WebGPU)
+//   peltre (F3), estaño (F8), bronce (F7) y cobre (F6) hacen lo suyo solo por estar encendidos (W20); ?gente: monigotes de prueba
 //   ?metales=lleno|poco|nada   reservas al empezar (W16: poco = 12 %, para ver titilar y acabarse un metal)
 import * as THREE from 'three';
 import { flags } from './flags.js';
@@ -42,6 +43,8 @@ import { createCoinCounter } from './ui/coin-counter.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createMetalPieces } from './world/metal-pieces.js';
 import { createMetalProps } from './world/metal-props.js';
+import { createSenses } from './allomancy/senses.js';
+import { createDummies } from './world/dummies.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
@@ -145,6 +148,9 @@ if (player) {
 // W19: piezas despiertas de metal (con ?fisica y WebGPU): el acero y el hierro las mueven con impulsos
 const pieces = player && physics && wantPieces ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 if (wantPieces && !physics) say(`Sin piezas despiertas: ${missing}`);
+// W20: peltre, estaño, bronce y cobre (y con ?gente, monigotes a quienes sentir)
+const people = player && flags.has('gente') ? createDummies({ scene, heightAt: terrain.heightAt }) : [];
+const senses = player ? createSenses({ player, camera, allomancy: metals, weather, scene, people }) : null;
 if (terrain) {
   floor.visible = false;
   createWater(scene);
@@ -180,6 +186,8 @@ function frame(real) {
   while (performance.now() - t0 < lag) { /* ?lag: una máquina lenta */ }
   if (player) {
     steel.update(clock.dt);   // (antes que el jugador: su aceleración entra en este cuadro)
+    for (const p of people) p.update(clock.dt);
+    senses.update(clock.dt, clock.paused ? 0 : clock.real);
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
@@ -216,4 +224,4 @@ window.lab = {
   },
 };
 if (!flags.has('capture')) { renderer.setAnimationLoop(() => frame()); createTasksPanel(); }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, registry, coins, steel, pieces, paint, post };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, paint, post };

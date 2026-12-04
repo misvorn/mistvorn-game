@@ -64,6 +64,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   // mientras dura, el piso no frena hasta clavarte ni el aire recorta la velocidad
   const ext = new THREE.Vector3();
   let shovedT = 0;
+  const boost = { speed: 1, jump: 1, roll: 1 };   // W20: lo que suma el peltre (o resta su resaca)
   const ledge = { top: new THREE.Vector3(), normal: new THREE.Vector3() }, climbFrom = new THREE.Vector3();
 
   /** Normal del terreno en (x, z), por diferencias. */
@@ -255,14 +256,14 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     const hs = THREE.MathUtils.lerp(JUMP_DIST[0], JUMP_DIST[1], run) * GRAVITY / (2 * vy);
     const speed = Math.max(hs, flat);
     if (move.lengthSq() > 0.01) { velocity.x = move.x * speed; velocity.z = move.z * speed; }
-    velocity.y = vy;
+    velocity.y = vy * boost.jump;
     hcap = speed;
     onFloor = false;
   }
 
   const move = new THREE.Vector3(), target = new THREE.Vector3();
   const api = {
-    position, velocity, groundAt, cast,
+    position, velocity, groundAt, cast, boost,
     get onFloor() { return onFloor; },
     get crouched() { return crouched; },
     /** Cuánto lleva de la voltereta (0 a 1), o null si no rueda. */
@@ -290,7 +291,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       // (adelante de la cámara es -z girado por yaw)
       move.set(input.x * Math.cos(yaw) - input.y * Math.sin(yaw), 0, -input.x * Math.sin(yaw) - input.y * Math.cos(yaw));
       if (move.lengthSq() > 1) move.normalize();
-      let limit = walkLimit(dt, move.lengthSq() > 0.01, input.walk);
+      let limit = walkLimit(dt, move.lengthSq() > 0.01, input.walk) * boost.speed;
       rollCd -= dt; rollBuffer -= dt; ledgeCd -= dt;
       // colgado y trepando: no hay física, solo el borde
       if (hanging && ext.length() > SHOVE_MIN) hanging = false;   // un tirón o un empujón fuerte te suelta del borde
@@ -332,7 +333,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         startRoll(move); sliding = true; input.crouch = false;
       }
       if (input.crouch && rollT <= 0) crouched = !crouched;
-      if (crouched) limit = Math.min(limit, CROUCH_SPEED);
+      if (crouched) limit = Math.min(limit, CROUCH_SPEED * boost.speed);
       if (input.roll && rollCd <= 0 && !swimming) {
         if (onFloor) { startRoll(move); sliding = false; }
         else {
@@ -361,8 +362,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       if (shovedT > 0) hcap = Math.max(hcap, Math.hypot(velocity.x, velocity.z));
       if (rollT > 0) {
         rollT -= dt;
-        if (onFloor) { velocity.x = rollDir.x * ROLL_SPEED; velocity.z = rollDir.z * ROLL_SPEED; }
-        hcap = Math.max(hcap, ROLL_SPEED);
+        const rs = ROLL_SPEED * boost.roll;
+        if (onFloor) { velocity.x = rollDir.x * rs; velocity.z = rollDir.z * rs; }
+        hcap = Math.max(hcap, rs);
         if (input.jump && onFloor) { rollT = 0; jump(move); }
       } else if (onFloor || swimming) {
         target.copy(move).multiplyScalar(limit);
