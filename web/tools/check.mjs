@@ -17,9 +17,13 @@ import { houseCheck } from './house-check.mjs';
 import { feelCheck } from './feel-check.mjs';
 import { agileCheck } from './agile-check.mjs';
 import { roomsCheck } from './rooms-check.mjs';
+import { cityCheck } from './city-check.mjs';
+import { wallCheck } from './wall-check.mjs';
+import { kredikCheck } from './kredik-check.mjs';
+import { buildingsCheck } from './buildings-check.mjs';
 
 let ok = true;
-for (const [name, run] of [['suelo', groundCheck], ['screens', screens], ['perf', perf], ['gaps', gaps], ['estructuras', structureCheck], ['costos', cost], ['animaciones', animCheck], ['movimiento', moveCheck], ['metales', metalCheck], ['monedas', coinCheck], ['empujar y tirar', steelCheck], ['piezas despiertas', piecesCheck], ['sentidos', sensesCheck], ['salto que perdona', jumpCheck], ['casas', houseCheck], ['sensación', feelCheck], ['parkour y apuntado', agileCheck], ['salas de práctica', roomsCheck]]) {
+for (const [name, run] of [['suelo', groundCheck], ['screens', screens], ['perf', perf], ['gaps', gaps], ['estructuras', structureCheck], ['costos', cost], ['animaciones', animCheck], ['movimiento', moveCheck], ['metales', metalCheck], ['monedas', coinCheck], ['empujar y tirar', steelCheck], ['piezas despiertas', piecesCheck], ['sentidos', sensesCheck], ['salto que perdona', jumpCheck], ['casas', houseCheck], ['ciudad', cityCheck], ['muralla', wallCheck], ['Kredik Shaw', kredikCheck], ['edificios', buildingsCheck], ['sensación', feelCheck], ['parkour y apuntado', agileCheck], ['salas de práctica', roomsCheck]]) {
   const passed = await run();
   console.log(`${passed ? 'OK   ' : 'FALLA'} ${name}`);
   ok &&= passed;

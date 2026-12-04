@@ -11,7 +11,7 @@ export const RIVER_WIDTH = 30, RIVER_DEPTH = 3;
 /** El agua queda tanto por debajo del suelo de la orilla (CityPlan.WATER_LEVEL). */
 export const WATER_LEVEL = -1;
 // La muralla (CityPlan.WALL), en orden.
-const WALL = [
+export const WALL = [
   [-4, -473], [107, -454], [193, -406], [257, -335], [301, -250], [344, -111], [351, 32], [351, 160], [353, 267],
   [328, 346], [221, 397], [103, 435], [-164, 421], [-264, 349], [-329, 253], [-360, 146], [-369, 46], [-367, -168],
   [-337, -264], [-275, -357], [-185, -421], [-93, -460],
@@ -20,7 +20,7 @@ const NORTH_RISE = 14, BANK_RISE = 3;
 
 const smoothstep = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 
-function distToRiver(x, z) {
+export function distToRiver(x, z) {
   let best = Infinity;
   for (let i = 0; i + 1 < RIVER.length; i++) {
     const [ax, az] = RIVER[i], abx = RIVER[i + 1][0] - ax, abz = RIVER[i + 1][1] - az;
@@ -49,9 +49,7 @@ const FLATS = [
 ].map((f) => [...f, rawGround(f[1], distToRiver(f[0], f[1]))]);
 
 /** La altura del suelo en (x, z), con el cauce del río (sin él: `river` = false, CityPlan.ground). */
-export function groundHeight(x, z, river = true) {
-  // shortcut: sin el foso de ceniza (AshPit.depth: terrazas, rampas y picos con ruido de Godot), al oeste fuera de la
-  // muralla; portarlo cuando se juegue ahí.
+export function groundHeight(x, z, river = true, pit = true) {
   const d = distToRiver(x, z), half = RIVER_WIDTH / 2;
   let h = rawGround(z, d);
   for (const [cx, cz, hw, hd, a, margin, height] of FLATS) {
@@ -64,7 +62,76 @@ export function groundHeight(x, z, river = true) {
   if (!river) return h;
   if (d <= half) h -= RIVER_DEPTH;
   else if (d < half + 3) h -= RIVER_DEPTH * (1 - (d - half) / 3);
-  return h;
+  return pit ? h - pitDepth(x, z) : h;
+}
+
+// El foso de ceniza (AshPit.depth, W26): un pozo de trabajo forzado al oeste de la muralla, de cuatro paredes de 10 m con
+// terrazas y una rampa por pared que baja en espiral, espolones que cortan algunas terrazas, picos de roca del fondo y
+// lomas afuera. Es el último parámetro de groundHeight (`pit`): las fixtures de Godot son sin foso.
+// shortcut: el ruido es un ruido de valor propio, no el FastNoiseLite de Godot: la forma sale igual, no punto por punto.
+export const PIT = { x: -580, z: 330, rim: 100, drop: 10, wall: 8, bench: 9, walls: 4, rampLen: 52, rampGap: 0.35, wobble: 6, camp: 165 };
+const PIT_SPURS = [[0, 2.6, 7.0], [0, 4.7, 6.0], [1, 0.4, 7.0], [1, 5.6, 6.0], [2, 5.2, 8.0]];
+const PIT_PEAKS = [[-12, 10, 13, 52], [15, -12, 9, 30], [-38, -45, 8, 24]];
+const PIT_HILLS = [[1.4, 215, 45, 16], [2.1, 235, 55, 22], [2.9, 210, 40, 12], [3.6, 240, 60, 26], [4.3, 220, 42, 14], [5.0, 230, 50, 18]];
+const hash2 = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7 + 4242) * 43758.5453; return s - Math.floor(s); };
+/** Ruido de valor suave en [-1, 1]. */
+const vnoise = (x, z) => {
+  const ix = Math.floor(x), iz = Math.floor(z), fx = smoothstep(0, 1, x - ix), fz = smoothstep(0, 1, z - iz);
+  const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  return (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) * 2 - 1;
+};
+const pitNoise = (x, z) => vnoise(x * 0.035, z * 0.035);
+export const pitRim = (a) => PIT.rim * (1 + 0.07 * Math.sin(2 * a + 1) + 0.05 * Math.sin(3 * a + 2.3) + 0.03 * Math.sin(5 * a + 0.7));
+const TAU = Math.PI * 2, fpos = (a, b) => ((a % b) + b) % b;
+let pitRamps = null;
+/** Dónde está la rampa de esa pared en ese ángulo: 0 arriba, 1 abajo, -1 si no cae en ella. */
+function rampT(wall, angle) {
+  if (!pitRamps) {
+    pitRamps = [];
+    let a = 0.6;
+    for (let k = 0; k < PIT.walls; k++) {
+      const width = PIT.rampLen / (PIT.rim - k * (PIT.wall + PIT.bench) - PIT.wall / 2);
+      pitRamps.push([a, width]);
+      a += width + PIT.rampGap;
+    }
+  }
+  const t = fpos(angle - pitRamps[wall][0], TAU) / pitRamps[wall][1];
+  return t <= 1 ? t : -1;
+}
+/** Cuánto baja el suelo en (x, z) por el foso (0 lejos; negativo en las lomas de afuera, que suben). */
+export function pitDepth(x, z) {
+  const lx = x - PIT.x, lz = z - PIT.z, r = Math.hypot(lx, lz);
+  if (r > 320) return 0;
+  const a = Math.atan2(lz, lx), band = pitRim(a) - r + pitNoise(x, z) * PIT.wobble;
+  if (band <= 0) {
+    let h = 0;
+    for (const [ang, dist, rad, hh] of PIT_HILLS) {
+      const q = Math.hypot(x - PIT.x - Math.cos(ang) * dist, z - PIT.z - Math.sin(ang) * dist) / (rad * (1 + 0.2 * vnoise(x * 0.5, z * 0.5)));
+      if (q < 1) h = Math.max(h, hh * smoothstep(1, 0, q));
+    }
+    return -h;
+  }
+  const { drop, wall, bench, walls } = PIT, k = Math.floor(band / (wall + bench));
+  let d;
+  if (k >= walls) d = drop * walls;
+  else {
+    const s = band - k * (wall + bench);
+    if (s >= wall) {
+      d = drop * (k + 1);
+      for (const [wk, ang, w] of PIT_SPURS) {
+        const diff = Math.atan2(Math.sin(a - ang), Math.cos(a - ang));
+        if (wk === k && Math.abs(diff) * r < w * 0.5 * (1 + 0.4 * vnoise(x * 0.105, z * 0.105))) d = drop * k;
+      }
+    } else {
+      const t = rampT(k, a);
+      d = t >= 0 ? drop * (k + t) : drop * k + drop * smoothstep(0, wall, s);
+    }
+  }
+  for (const [px, pz, rad, top] of PIT_PEAKS) {
+    const q = Math.hypot(x - PIT.x - px, z - PIT.z - pz) / rad;
+    if (q < 1) d = Math.min(d, drop * walls - top * (1 - q) ** 1.4 * (0.85 + 0.15 * vnoise(x * 0.14, z * 0.14)));
+  }
+  return d;
 }
 
 /** Si (x, z) queda dentro de la muralla (CityPlan.inside sin margen). */

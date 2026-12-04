@@ -15,13 +15,25 @@ import { Structure } from '../physics/structure/structure.ts';
 /** [nombre, x, z, mirando hacia (x, z)] */
 export const ZONES = [
   ['Inicio', 0, 44, 0, 0],
+  ['Plaza central (fuente)', 8, -10, 0, -2],
   ['Patio de movimiento', 0, 42, 0, 30],
   ['Reja contra el muro viejo', 22, 40, 22, 30],
   ['Pórtico y carro de hierro', 32, 41, 32, 52],
   ['Barrio de casas', -22, 50, -32, 30],
   ['Faroles', 0, 60, 6, 64],
   ['Balanceo', 0, 180, 0, 150],
+  ['Kredik Shaw (rampa)', -4, -214, -4, -280],
+  ['Kredik Shaw (salón del trono)', -4, -322, -4, -345],
+  ['Puerta Sur (muralla)', -30, 400, -30, 428],
   ['Río (nadar)', 225, 11, 205, 15],
+  ['Avenida principal', -150, -61, -50, -61],
+  ['Distrito Skaa', -100, 172, -21, 172],
+  ['Mercado', 70, -135, 70, -165],
+  ['Foso de ceniza (borde)', -455, 330, -580, 330],
+  ['Taller de Clubs (puerta)', -60, 172, -60, 189],
+  ['Mansión Venture (entrada)', -222, -228, -222, -277],
+  ['Aldea del sur (puerta norte)', -20, 580, -20, 715],
+  ['Distrito de Forja', -180, 40, -300, 90],
 ];
 
 // El barrio: 6 casas del kit en dos hileras, al oeste del patio (la plaza es plana a 9,5 m).

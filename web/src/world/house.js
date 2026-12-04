@@ -43,8 +43,10 @@ export function sheetHouses() {
 
 const shade = (r, c, v) => { const k = 1 - v / 2 + r() * v; return c.map((x) => +(x * k).toFixed(3)); };
 
-/** La geometría de una casa: position, normal, color, aMat y aWin, sin índices (lista para mergeGeometries). */
-export function createHouse(h) {
+/** (`lite`: la de lejos, W22: sin vigas del entramado, puerta, zócalo ni remates; paredes, techo y chimenea con las
+ *  ventanas pintadas igual, unos 100–200 triángulos en vez de hasta 2000.)
+ *  La geometría de una casa: position, normal, color, aMat y aWin, sin índices (lista para mergeGeometries). */
+export function createHouse(h, { lite = false } = {}) {
   const parts = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
   // Una pieza: geometría, dónde va (centro y giro), material y color; `win`: la grilla de ventanas de esa pared.
@@ -84,7 +86,7 @@ export function createHouse(h) {
     const timber = h.style === 'entramado' || (h.style === 'mixta' && f > 0);
     if (f > 0 && timber) {
       D += 2 * h.jetty;
-      for (const sz of [1, -1]) for (let x = -W / 2 + 0.3; x < W / 2 - 0.1; x += 0.6) {   // cabezas de las vigas del volado
+      if (!lite) for (const sz of [1, -1]) for (let x = -W / 2 + 0.3; x < W / 2 - 0.1; x += 0.6) {   // cabezas de las vigas del volado
         add(box(0.16, 0.18, h.jetty + 0.2), MAT.WOOD, h.wood, [x, y0 - 0.09, sz * (D / 2 - h.jetty / 2 - 0.1)]);
       }
     }
@@ -94,7 +96,7 @@ export function createHouse(h) {
     add(box(W, H, WALL), kind, color, [0, mid, -D / 2 + WALL / 2], [0, 0, 0], { ...front, seed: seed(f + 2) });
     add(box(WALL, H, D - 2 * WALL), kind, color, [W / 2 - WALL / 2, mid, 0], [0, 0, 0], side);
     add(box(WALL, H, D - 2 * WALL), kind, color, [-W / 2 + WALL / 2, mid, 0], [0, 0, 0], { ...side, seed: seed(f + 7) });
-    if (f === 0) {
+    if (f === 0 && !lite) {
       // la puerta tapa una de las ventanas de la planta baja (está en el centro de una celda de la grilla)
       const doorAt = front.start + h.spacing * (Math.min(front.count - 1, Math.floor((h.door * 0.5 + 0.5) * front.count)) + 0.5);
       add(box(1.1, 2.35, 0.12), MAT.WOOD, h.wood, [doorAt, 1.175, D / 2 + 0.04]);
@@ -103,7 +105,7 @@ export function createHouse(h) {
         add(box(W + 0.08, 0.5, D + 0.08), MAT.STONE, h.stone, [0, 0.25, 0]);
       }
     }
-    if (timber) {   // el entramado: postes en las esquinas y entre ventanas, soleras arriba y abajo y un riel bajo las ventanas
+    if (timber && !lite) {   // el entramado: postes en las esquinas y entre ventanas, soleras arriba y abajo y un riel bajo las ventanas
       const out = 0.05;
       for (const [len, along, at] of [[W, 'x', D / 2], [W, 'x', -D / 2], [D, 'z', W / 2], [D, 'z', -W / 2]]) {
         const g = along === 'x' ? front : side, sgn = Math.sign(at), place = (a, y, sa, sy) => along === 'x'
@@ -152,7 +154,7 @@ export function createHouse(h) {
   if (h.chimney) {
     const cx = W / 2 - 1.2, cz = -D / 4, top = y0 + rise + 1.0;
     add(box(0.8, top, 0.8), MAT.STONE, h.stone.map((c) => c * 0.8), [cx, top / 2, cz]);
-    add(box(1.0, 0.2, 1.0), MAT.STONE, h.stone, [cx, top + 0.1, cz]);
+    if (!lite) add(box(1.0, 0.2, 1.0), MAT.STONE, h.stone, [cx, top + 0.1, cz]);
   }
   return mergeGeometries(parts);
 }

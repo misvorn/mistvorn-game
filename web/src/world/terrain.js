@@ -2,10 +2,11 @@
 // sola malla de anillos alrededor de la cámara las lee en el vértice. Cada anillo tiene el doble de separación que el
 // de adentro. La malla se corre de a SNAP metros, así cada vértice cae siempre sobre el mismo texel y nada "nada".
 // Cavar (dig) es escribir en esa textura: la malla no cambia. El color es el pintado (paint.js): empedrado dentro de
-// la muralla, tierra afuera y roca en lo empinado, con la luz calculada por píxel desde las alturas.
+// la muralla (en calles y plazas; entre ellas, tierra apisonada), tierra afuera y roca en lo empinado, con la luz calculada por píxel desde las alturas.
 //   const terrain = createTerrain(scene);  terrain.follow(camera.position);  terrain.dig(x, z, 6, 3);
 import * as THREE from 'three';
 import { groundHeight, insideWall } from './ground.js';
+import { pave } from './city-plan.js';
 import { createPaint, MAT } from '../paint.js';
 
 const HALF = 1024, SPACING = 2, N = (HALF * 2) / SPACING;
@@ -20,14 +21,17 @@ export function createTerrain(scene) {
     for (let ix = 0; ix < N; ix++) {
       const x = -HALF + ix * SPACING, z = -HALF + iz * SPACING;
       heights[iz * N + ix] = groundHeight(x, z);
-      city[iz * N + ix] = insideWall(x, z) ? 255 : 0;
+      // tierra afuera de la muralla; adentro, tierra apisonada entre las calles (85) y empedrado en calles y plazas (255)
+      city[iz * N + ix] = insideWall(x, z) ? Math.round(85 + 170 * pave(x, z)) : 0;
     }
   }
   const texture = new THREE.DataTexture(heights, N, N, THREE.RedFormat, THREE.FloatType);
   const cityTexture = new THREE.DataTexture(city, N, N, THREE.RedFormat, THREE.UnsignedByteType);
   texture.needsUpdate = cityTexture.needsUpdate = true;
 
-  const uniforms = { uHeight: { value: texture }, uCity: { value: cityTexture }, uOrigin: { value: new THREE.Vector2() } };
+  const holes = [];   // huecos para sótanos: [x0, z0, x1, z1, y]; el suelo se ve a través y el jugador cae hasta y
+  const uHoles = Array.from({ length: 4 }, () => new THREE.Vector4());
+  const uniforms = { uHeight: { value: texture }, uCity: { value: cityTexture }, uOrigin: { value: new THREE.Vector2() }, uHoles: { value: uHoles } };
   const texel = /* glsl */ `
     uniform sampler2D uHeight; uniform sampler2D uCity;
     ivec2 tAt(vec2 w) { return clamp(ivec2(floor((w + ${HALF.toFixed(1)}) / ${SPACING.toFixed(1)} + 0.5)), ivec2(0), ivec2(${N - 1})); }
@@ -54,6 +58,7 @@ export function createTerrain(scene) {
     shader.fragmentShader = '#define PAINT_NORMAL tN\n' + shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
         ${texel}
+        uniform vec4 uHoles[4];
         vec3 tNormalAt(ivec2 t) {
           ivec2 m = ivec2(${N - 1});
           float l = texelFetch(uHeight, clamp(t - ivec2(1, 0), ivec2(0), m), 0).r, r = texelFetch(uHeight, clamp(t + ivec2(1, 0), ivec2(0), m), 0).r;
@@ -66,7 +71,7 @@ export function createTerrain(scene) {
           return normalize(mix(mix(tNormalAt(t), tNormalAt(t + ivec2(1, 0)), f.x),
                                mix(tNormalAt(t + ivec2(0, 1)), tNormalAt(t + ivec2(1, 1)), f.x), f.y));
         }`)
-      .replace('#include <color_fragment>', 'vec3 tN = terrainNormal(vWPos.xz);\n#include <color_fragment>')
+      .replace('#include <color_fragment>', 'for (int k = 0; k < 4; k++) if (vWPos.x > uHoles[k].x && vWPos.x < uHoles[k].z && vWPos.z > uHoles[k].y && vWPos.z < uHoles[k].w) discard;\nvec3 tN = terrainNormal(vWPos.xz);\n#include <color_fragment>')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize((viewMatrix * vec4(tN, 0.0)).xyz); vec3 nonPerturbedNormal = normal;');
   } });
 
@@ -85,11 +90,18 @@ export function createTerrain(scene) {
     },
     /** La altura en (x, z), interpolada entre texels. */
     heightAt(x, z) {
+      for (const h of holes) if (x > h[0] && x < h[2] && z > h[1] && z < h[3]) return h[4];
       const fx = Math.min(Math.max((x + HALF) / SPACING, 0), N - 1), fz = Math.min(Math.max((z + HALF) / SPACING, 0), N - 1);
       const ix = Math.min(Math.floor(fx), N - 2), iz = Math.min(Math.floor(fz), N - 2), tx = fx - ix, tz = fz - iz;
       const i = iz * N + ix;
       const a = heights[i] + (heights[i + 1] - heights[i]) * tx, b = heights[i + N] + (heights[i + N + 1] - heights[i + N]) * tx;
       return a + (b - a) * tz;
+    },
+    inHole: (x, z) => holes.some((h) => x > h[0] && x < h[2] && z > h[1] && z < h[3]),
+    /** Un hueco rectangular en el suelo (sótano): no se dibuja y el piso queda a `y`. Hasta 4. */
+    hole(x0, z0, x1, z1, y) {
+      holes.push([x0, z0, x1, z1, y]);
+      uHoles[holes.length - 1].set(x0, z0, x1, z1);
     },
     /** Un cráter en forma de cuenco: hasta `depth` m en el centro, nada a `radius` m. */
     dig(x, z, radius, depth) {

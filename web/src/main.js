@@ -25,6 +25,16 @@ import { createYard } from './world/yard.js';
 import { createWorldPanel } from './ui/world-panel.js';
 import { createTasksPanel } from './tasks-panel.js';
 import { createHouseRow, createPortico } from './world/test-zones.js';
+import { createCity } from './world/city.js';
+import { createPlaza } from './world/plaza.js';
+import { createWall } from './world/wall.js';
+import { createKredik } from './world/kredik.js';
+import { createMarket } from './world/market.js';
+import { createPit } from './world/pit.js';
+import { createWorkshop } from './world/workshop.js';
+import { createManor } from './world/manor.js';
+import { createVillage } from './world/village.js';
+import { TEST_AREA } from './world/city-plan.js';
 import { createAllomancy } from './allomancy/allomancy.js';
 import { createMetalKeys } from './allomancy/metal-keys.js';
 import { createMetalList } from './ui/metal-list.js';
@@ -101,11 +111,15 @@ if (playing && !physics) say(`Sin destrucción: ${missing}`);
 const sala = playing && ROOMS.some(([id]) => id === flags.get('sala')) ? flags.get('sala') : null;
 // El suelo de Luthadel (W6) y el jugador al sur de la Plaza Central mirando a Kredik Shaw, entre las zonas de prueba
 const terrain = demo ? null : sala ? { heightAt: flat, follow() {} } : createTerrain(scene);
+const city = terrain && !sala ? createCity({ scene, reserved: [TEST_AREA] }) : null;   // W22: las casas de Luthadel, por barrio y calle
 const freecam = free && createFreeCam(camera, renderer.domElement, terrain.heightAt);
 let player = null;
 // W17–W18: el registro de metales (monedas, faroles) que el acero y el hierro empujan y tiran
 const registry = playing ? createMetalRegistry() : null;
 let houses = null, room = null;
+// Los elementos de prueba (patio, pista de balanceo, pórtico, piezas de metal y monigotes) solo salen con ?capture (los
+// chequeos) o en una prueba del panel P (?test=): en el juego no están
+const tests = flags.has('capture') || flags.has('test');
 if (playing) {
   let meshes, start;
   if (sala) {
@@ -113,15 +127,21 @@ if (playing) {
     meshes = room.meshes;
     start = room.start;
   } else {
-    meshes = createYard(scene, terrain.heightAt, [0, 34]);
+    meshes = tests ? [...createYard(scene, terrain.heightAt, [0, 34]), ...createSwingCourse(scene, terrain.heightAt, registry)] : [];
     meshes.push(...createMetalProps(scene, terrain.heightAt, registry));   // W18: faroles de hierro (anclas fijas)
-    meshes.push(...createSwingCourse(scene, terrain.heightAt, registry));   // anclas altas para balancearse
     houses = createHouseRow(scene, terrain.heightAt);   // W21: el barrio de casas
     meshes.push(houses);
+    meshes.push(...createPlaza({ scene, heightAt: terrain.heightAt }));   // W23: la Plaza Central con su fuente
+    meshes.push(...createWall({ scene, heightAt: terrain.heightAt }).meshes);   // W24: muralla, puertas y puentes
+    meshes.push(...createKredik({ scene, heightAt: terrain.heightAt }).meshes);   // W25: Kredik Shaw, por fuera y por dentro
+    meshes.push(...createMarket({ scene, heightAt: terrain.heightAt }), ...createPit({ scene, heightAt: terrain.heightAt }));   // W26: el mercado y el foso de ceniza
+    meshes.push(...createWorkshop({ scene, terrain }).meshes);   // W27a: el taller de Clubs con sótano
+    meshes.push(...createManor({ scene, heightAt: terrain.heightAt }).meshes, ...createVillage({ scene, heightAt: terrain.heightAt }).meshes);   // W27b: la mansión Venture y la aldea del sur
     start = [0, 44];
   }
   const [sx, sz] = flags.get('en')?.split(',').map(Number) ?? start;
-  player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes, water: sala ? () => null : null,
+  player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes,
+    water: sala ? () => null : null, dry: terrain.inHole,
     start: new THREE.Vector3(sx, terrain.heightAt(sx, sz) + (Number(flags.get('alto')) || 0), sz) });
   const thrown = Number(flags.get('lanzado')) || 0;   // (pruebas: salir lanzado hacia el norte a esa velocidad)
   if (thrown) player.ctl.launch(new THREE.Vector3(0, 5, -thrown));
@@ -149,7 +169,7 @@ if (player) {
 }
 const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
-const pieces = sala ? room.pieces : player && physics ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
+const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces && !sala ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 if (portico) await portico.settle();
 if (sala) player.ctl.setSolids(room.solids);
@@ -157,7 +177,7 @@ else if (pieces) player.ctl.setSolids([...pieces.solids, ...portico.solids]);
 // al entrar a una sala, sus metales ya encendidos
 for (const m of room?.burn ?? []) metals.toggleBurn(m);
 // W20: peltre, estaño, bronce y cobre, y monigotes a quienes sentir
-const people = sala ? room.people : player ? createDummies({ scene, heightAt: terrain.heightAt }) : [];
+const people = sala ? room.people : player && tests ? createDummies({ scene, heightAt: terrain.heightAt }) : [];
 const senses = player ? createSenses({ player, camera, allomancy: metals, weather, scene, people }) : null;
 if (terrain && !sala) {
   floor.visible = false;
@@ -203,6 +223,7 @@ function frame(real) {
   } else if (demo?.view) {
     demo.view(camera);
   }
+  city?.update(camera.position);
   weather.update(clock.time, camera, renderer.domElement.height);
   sky.bake(renderer, clock.time, clock.frame);
   if (demo) { demo.update(clock.dt); demo.draw(); }
@@ -227,4 +248,4 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, houses, portico, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post };

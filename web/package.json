@@ -22,7 +22,11 @@
     "agile": "node tools/agile-check.mjs",
     "rooms": "node tools/rooms-check.mjs",
     "houses": "node tools/house-check.mjs",
-    "bake-clips": "node tools/bake-clips.mjs"
+    "bake-clips": "node tools/bake-clips.mjs",
+    "city": "node tools/city-check.mjs",
+    "wall": "node tools/wall-check.mjs",
+    "kredik": "node tools/kredik-check.mjs",
+    "buildings": "node tools/buildings-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",
