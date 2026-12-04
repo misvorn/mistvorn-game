@@ -11,7 +11,7 @@ export const RIVER_WIDTH = 30, RIVER_DEPTH = 3;
 /** El agua queda tanto por debajo del suelo de la orilla (CityPlan.WATER_LEVEL). */
 export const WATER_LEVEL = -1;
 // La muralla (CityPlan.WALL), en orden.
-const WALL = [
+export const WALL = [
   [-4, -473], [107, -454], [193, -406], [257, -335], [301, -250], [344, -111], [351, 32], [351, 160], [353, 267],
   [328, 346], [221, 397], [103, 435], [-164, 421], [-264, 349], [-329, 253], [-360, 146], [-369, 46], [-367, -168],
   [-337, -264], [-275, -357], [-185, -421], [-93, -460],
@@ -20,7 +20,7 @@ const NORTH_RISE = 14, BANK_RISE = 3;
 
 const smoothstep = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 
-function distToRiver(x, z) {
+export function distToRiver(x, z) {
   let best = Infinity;
   for (let i = 0; i + 1 < RIVER.length; i++) {
     const [ax, az] = RIVER[i], abx = RIVER[i + 1][0] - ax, abz = RIVER[i + 1][1] - az;

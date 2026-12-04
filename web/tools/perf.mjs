@@ -13,6 +13,9 @@ export const VIEWS = [
   { name: 'rio', query: '?q=high&cam=245,32,5,205,15', steps: 60 },
   { name: 'monigote', query: '?q=high&demo=monigote', steps: 400 },   // (corriendo)
   { name: 'casas', query: '?q=high&en=-22,50', steps: 60 },
+  { name: 'ciudad', query: '?q=high&cam=-20,300,170,-20,60&niebla=ninguna&bruma=0', steps: 90 },   // (el peor: desde el aire, sin niebla)
+  { name: 'calle skaa', query: '?q=high&en=-100,172&niebla=ninguna&bruma=0', steps: 90 },
+  { name: 'ciudad centro', query: '?q=high&cam=-60,100,120,-60,60&niebla=ninguna&bruma=0', steps: 90 },
 ];
 
 export async function perf() {

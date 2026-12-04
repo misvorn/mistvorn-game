@@ -2,10 +2,11 @@
 // sola malla de anillos alrededor de la cámara las lee en el vértice. Cada anillo tiene el doble de separación que el
 // de adentro. La malla se corre de a SNAP metros, así cada vértice cae siempre sobre el mismo texel y nada "nada".
 // Cavar (dig) es escribir en esa textura: la malla no cambia. El color es el pintado (paint.js): empedrado dentro de
-// la muralla, tierra afuera y roca en lo empinado, con la luz calculada por píxel desde las alturas.
+// la muralla (en calles y plazas; entre ellas, tierra apisonada), tierra afuera y roca en lo empinado, con la luz calculada por píxel desde las alturas.
 //   const terrain = createTerrain(scene);  terrain.follow(camera.position);  terrain.dig(x, z, 6, 3);
 import * as THREE from 'three';
 import { groundHeight, insideWall } from './ground.js';
+import { pave } from './city-plan.js';
 import { createPaint, MAT } from '../paint.js';
 
 const HALF = 1024, SPACING = 2, N = (HALF * 2) / SPACING;
@@ -20,7 +21,8 @@ export function createTerrain(scene) {
     for (let ix = 0; ix < N; ix++) {
       const x = -HALF + ix * SPACING, z = -HALF + iz * SPACING;
       heights[iz * N + ix] = groundHeight(x, z);
-      city[iz * N + ix] = insideWall(x, z) ? 255 : 0;
+      // tierra afuera de la muralla; adentro, tierra apisonada entre las calles (85) y empedrado en calles y plazas (255)
+      city[iz * N + ix] = insideWall(x, z) ? Math.round(85 + 170 * pave(x, z)) : 0;
     }
   }
   const texture = new THREE.DataTexture(heights, N, N, THREE.RedFormat, THREE.FloatType);

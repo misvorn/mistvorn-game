@@ -14,6 +14,9 @@ export const SHOTS = [
   { name: 'monigote', query: '?q=high&demo=monigote', steps: 400 },   // (corriendo)
   { name: 'casas', query: '?q=high&en=-22,50&niebla=ninguna&bruma=0', steps: 60 },
   { name: 'casas-noche', query: '?q=high&en=-22,50&hora=noche&niebla=ninguna', steps: 60 },
+  { name: 'ciudad', query: '?q=high&cam=-20,250,90,-20,60&niebla=ninguna&bruma=0', steps: 90 },   // (desde el aire, mirando al norte)
+  { name: 'calle-skaa', query: '?q=high&en=-100,172&niebla=ninguna&bruma=0', steps: 90 },
+  { name: 'avenida', query: '?q=high&en=-150,-61&hora=noche&niebla=poca', steps: 90 },
   { name: 'zonas-metal', query: '?q=high&en=27,40&niebla=ninguna&bruma=0', steps: 240 },   // (la reja, el pórtico y el carro, ya asentados)
 ];
 
