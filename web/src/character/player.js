@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { createStickman } from './stickman.js';
 import { createController, HEIGHT } from './controller.js';
+import { createReadable } from './readable.js';
 import { groundHeight, WATER_LEVEL } from '../world/ground.js';
 
 const LOOK = 0.0025;   // mouse_sensitivity
@@ -23,6 +24,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   const ctl = createController({ heightAt, waterAt, meshes, start });
   const man = createStickman({ height: HEIGHT, groundAt: ctl.groundAt });
   scene.add(man.object);
+  const fx = createReadable({ scene, camera, man, ctl, allomancy: () => player.allomancy });   // contorno, sombra, estelas, polvo, viñeta
   camera.fov = FOV;
   camera.updateProjectionMatrix();
 
@@ -64,7 +66,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   }
 
   const player = {
-    ctl, man, look, drive: null, fovOffset: 0, senseFov: 0, shake: null,   // (W18: el FOV y el temblor que pide la alomancia)
+    ctl, man, fx, look, drive: null, fovOffset: 0, senseFov: 0, shake: null,   // (W18: el FOV y el temblor que pide la alomancia)
     get position() { return ctl.position; },
     update(dt) {
       let input = player.drive;
@@ -83,6 +85,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       man.update(dt, { position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, dash: ctl.dash, pose, face: ctl.wall });
       player.view(camera, dt);
+      fx.update(dt);
     },
     /** Para medir (tools/move-check.mjs): tiempo, estado y dónde está cada articulación. */
     probe() {
