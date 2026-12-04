@@ -1,9 +1,9 @@
 // El cuerpo del jugador: una cápsula cinemática (sin física de cuerpos) que camina, corre, salta y cae contra el suelo
 // (heightAt del terreno) y contra lo que no se atraviesa (mallas fijas, juntas en un BVH de three-mesh-bvh). Los números
-// son los de scripts/player/player.gd: arranque caminando que pasa a correr, aceleración en el suelo y en el aire,
+// salen de scripts/player/player.gd: correr y esprintar, aceleración en el suelo y en el aire,
 // saltos con altura y distancia según la velocidad, y pendientes de más de 45° que no sostienen.
 //   const ctl = createController({ heightAt, meshes, start });
-//   ctl.update(dt, { x, y, jump, walk, crouch, roll }, yaw)   (x: derecha, y: adelante, respecto de la cámara;
+//   ctl.update(dt, { x, y, jump, jumpHeld, walk, sprint, crouch, roll }, yaw)   (x: derecha, y: adelante, respecto de la cámara;
 //     jump, crouch y roll son pulsaciones: se consumen)
 // Agacharse (crouch alterna): la cápsula baja a CROUCH_HEIGHT y anda a CROUCH_SPEED; no se para si no hay lugar.
 // Rodar (roll en el piso): ROLL_TIME s a ROLL_SPEED hacia donde pulsas (o adelante), con la cápsula a ROLL_HEIGHT.
@@ -22,8 +22,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const RADIUS = 0.3, HEIGHT = 1.7;
 const GRAVITY = 9.8;
-const RUN = 6, WALK = 1.6, WALK_START = 0.6, TROT_RAMP = 0.5, WALK_RESET = 0.3;   // walk_speed y _walk_limit
-const GROUND_ACCEL = 45, AIR_ACCEL = 8;
+const RUN = 6, SPRINT = 9, WALK = 1.6, TROT_RAMP = 0.3, WALK_RESET = 0.3;   // walk_speed y _walk_limit
+const GROUND_ACCEL = 30, GROUND_BRAKE = 22, AIR_ACCEL = 8;   // (con peso: frenar de correr lleva 0,27 s)
+const JUMP_CUT = 1.8;   // soltando el salto mientras sube, esta gravedad de más: un toque salta mucho menos
 const JUMP_HEIGHT = [1.0, 1.5], JUMP_DIST = [2.0, 3.0];   // parado y corriendo
 const FLOOR = Math.cos(THREE.MathUtils.degToRad(45));      // floor_max_angle
 const SUBSTEP = 1 / 240;   // (a 15 m/s de caída son 6 cm por paso: no cruza una pared de 30 cm)
@@ -244,12 +245,11 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     crouched = false;
   }
 
-  /** player.gd _walk_limit: arranca caminando (WALK) y a los WALK_START s pasa a correr en TROT_RAMP s. */
-  function walkLimit(dt, moving, walk) {
+  /** Arranca desde el paso (WALK) y en TROT_RAMP s llega a correr, o a esprintar con `sprint`. */
+  function walkLimit(dt, moving, walk, sprint) {
     if (moving && onFloor) { stillT = 0; walkT += dt; } else if (onFloor && (stillT += dt) > WALK_RESET) walkT = 0;
     if (walk) return WALK;
-    const k = THREE.MathUtils.smoothstep(walkT, WALK_START, WALK_START + TROT_RAMP);
-    return THREE.MathUtils.lerp(WALK, RUN, k);
+    return THREE.MathUtils.lerp(WALK, sprint ? SPRINT : RUN, THREE.MathUtils.smoothstep(walkT, 0, TROT_RAMP));
   }
 
   /** player.gd _ground_jump: más alto y más lejos cuanto más rápido iba; conserva la velocidad que traía. */
@@ -290,13 +290,13 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     /** W18: salir lanzado con esta velocidad (salto de acero): el aire no la recorta. */
     launch(v) {
       velocity.copy(v); onFloor = false; hcap = Math.max(hcap, Math.hypot(v.x, v.z)); shovedT = SHOVED_TIME;
-      hanging = false; climbT = -1; rollT = 0; crouched = false;
+      hanging = false; climbT = -1; rollT = 0; crouched = false; jumped = false;
     },
     update(dt, input, yaw) {
       // (adelante de la cámara es -z girado por yaw)
       move.set(input.x * Math.cos(yaw) - input.y * Math.sin(yaw), 0, -input.x * Math.sin(yaw) - input.y * Math.cos(yaw));
       if (move.lengthSq() > 1) move.normalize();
-      let limit = walkLimit(dt, move.lengthSq() > 0.01, input.walk) * boost.speed;
+      let limit = walkLimit(dt, move.lengthSq() > 0.01, input.walk, input.sprint) * boost.speed;
       rollCd -= dt; rollBuffer -= dt; ledgeCd -= dt;
       // colgado y trepando: no hay física, solo el borde
       if (hanging && ext.length() > SHOVE_MIN) hanging = false;   // un tirón o un empujón fuerte te suelta del borde
@@ -377,7 +377,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         target.copy(move).multiplyScalar(limit);
         // empujado por un metal: el piso frena poco (se desliza) hasta que se pasa el empujón
         const dx = target.x - velocity.x, dz = target.z - velocity.z, d = Math.hypot(dx, dz);
-        const a = flying ? 0 : GROUND_ACCEL * (shovedT > 0 ? SHOVED_FRICTION : 1) * dt;
+        const grip = move.lengthSq() > 0.01 ? GROUND_ACCEL : GROUND_BRAKE;
+        const a = flying ? 0 : grip * boost.speed * (shovedT > 0 ? SHOVED_FRICTION : 1) * dt;
         if (d <= a) { velocity.x = target.x; velocity.z = target.z; } else { velocity.x += dx / d * a; velocity.z += dz / d * a; }
         hcap = Math.max(WALK, Math.hypot(velocity.x, velocity.z));
         if (wantJump) { if (crouched && fits(HEIGHT)) crouched = false; jump(move); swimming = false; }
@@ -390,6 +391,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         if (s > hcap) { velocity.x *= hcap / s; velocity.z *= hcap / s; }
       }
       input.jump = input.crouch = input.roll = false;
+      // salto variable (jumpHeld === false: soltó; sin el dato, como en los chequeos, salta entero)
+      if (jumped && input.jumpHeld === false && velocity.y > 0 && shovedT <= 0 && dashT <= 0) velocity.y -= GRAVITY * JUMP_CUT * dt;
       setTall();
       const k = Math.max(1, Math.ceil(dt / SUBSTEP));
       for (let i = 0; i < k; i++) step(dt / k);

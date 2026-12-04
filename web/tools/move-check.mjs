@@ -24,7 +24,7 @@ const RUNS = [
     expect: (r) => r.end.z < 35 && r.speed <= 1.25 },
   { name: 'pararse bajo la viga', from: [-9, 37.5], drive: [[0.05, { crouch: true }], [1.4, { y: 1 }], [0.05, { crouch: true }], [0.5, {}]],
     expect: (r) => r.crouched && r.height < 1.2 },
-  { name: 'rodar', from: [0, 50], drive: [[0.05, { roll: true }], [1, {}]], expect: (r) => Math.abs(50 - r.end.z - 6.2) < 0.4 },   // (5,6 m rodando y 0,6 frenando)
+  { name: 'rodar', from: [0, 50], drive: [[0.05, { roll: true }], [1, {}]], expect: (r) => Math.abs(50 - r.end.z - 6.9) < 0.4 },   // (5,6 m rodando y 1,3 frenando)
   { name: 'rodar bajo la viga', from: [-9, 40], drive: [[0.05, { y: 1, roll: true }], [1, { y: 1 }]], expect: (r) => r.end.z < 35.6 },
   { name: 'dash', from: [0, 50], drive: [[0.05, { jump: true }], [0.2, {}], [0.05, { y: 1, roll: true }], [1.5, {}]],
     expect: (r) => r.end.z < 48.5 && r.dashes === 1 },

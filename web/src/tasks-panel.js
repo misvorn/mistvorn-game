@@ -1,74 +1,94 @@
-// El panel de pruebas: P lo abre y lo cierra. Un botón por cosa para probar de cada tarea (docs/migracion-web.md);
-// cada uno recarga la página con sus banderas, así no hay que escribir rutas. La tarea actual queda marcada.
-const TASKS = [
-  ['W1–W3', 'El juego, la calidad y el contador', [['Inicio', ''], ['Calidad baja', '?q=low'], ['Calidad alta', '?q=high'], ['PC lenta (auto baja)', '?lag=30']]],
-  ['W4', 'Física de destrucción (WebGPU)', [['500 cajas', '?demo=cajas']]],
-  ['W5', 'Estructuras', [['Muro que se derrumba', '?demo=muro']]],
-  ['W6', 'Terreno de Luthadel (cámara libre: WASD, E/Q, Shift, C cava)', [['Cámara libre', '?libre'], ['Cráter', '?crater']]],
-  ['W7', 'Material pintado', [['Muestra de materiales', '?demo=materiales']]],
-  ['W8', 'Cielo, clima y bruma (T, Y y U los cambian)', [['Noche', '?hora=noche&bruma=0'], ['Bruma', '?hora=noche&niebla=mucha'],
-    ['Ceniza', '?clima=ceniza'], ['Lluvia', '?clima=lluvia']]],
-  ['W9', 'Pasada final (tono, brillo, viñeta)', [['Alta', '?q=high'], ['Baja', '?q=low']]],
-  ['W10', 'Agua del río', [['Ver el río', '?cam=245,32,5,205,15']]],
-  ['W12b', 'Monigote con animación propia', [['Recorrido solo', '?demo=monigote']]],
-  ['W13', 'Jugador: WASD, Shift camina, Espacio salta', [['Patio de prueba', ''], ['Frente a la escalera', '?en=5,38'],
-    ['Frente a la rampa', '?en=9,41']]],
-  ['W14a', 'C o Alt agacha, Q rueda (en el aire, dash)', [['Frente a la viga baja', '?en=-9,39']]],
-  ['W14b', 'C corriendo se desliza; saltá contra un borde para colgarte (W trepa, S suelta)', [
-    ['Frente a la plataforma', '?en=-9,31.5'], ['En el río (nadar)', '?en=225,11'], ['Pista para deslizarse', '?en=0,60']]],
-  ['W17', 'Monedas: clic derecho o G tira una hacia donde mirás (a menos de 25 m se clava al instante; más lejos vuela y se clava donde pega), H suelta una a los pies; pasá cerca de una clavada o apoyada para recogerla (contador abajo a la izquierda)', [
-    ['Frente a la pared', '?en=-5,40'], ['Llano abierto', '?en=0,60'], ['Frente a las columnas', '?en=0,40']]],
-  ['W20', 'F3 peltre (más rápido), F8 estaño (ves en la bruma y a la gente tras las paredes), F7 bronce (pulsos de quien quema), F6 cobre (tu nube los apaga)', [
-    ['Gente tras las paredes', '?gente&metales=lleno'], ['De noche con bruma', '?gente&hora=noche&niebla=mucha&metales=lleno'],
-    ['Peltre casi vacío (resaca)', '?metales=poco']]],
-  ['W19', 'Piezas despiertas (WebGPU: Chrome o Edge): F1 y empujá la reja contra el muro viejo (lo tumba); la puerta de hierro gira en sus bisagras; F2 y tirá del carro (pesa más que vos: te acerca a vos también)', [
-    ['Frente a la reja y el muro', '?en=22,40&fisica&metales=lleno'], ['Frente a la puerta', '?en=16,40&fisica&metales=lleno'],
-    ['Frente al carro', '?en=28,43&fisica&metales=lleno']]],
-  ['W18', 'Empujar y tirar: F1 acero, F2 hierro; mirá un metal (líneas azules) y mantené clic (con los dos: izquierdo tira, derecho empuja). Doble Espacio con acero: salto de acero (4 s de recarga). Tirar de una moneda suelta la trae a la mano', [
-    ['Frente a un farol (tirón)', '?en=6,64&metales=lleno'], ['Al lado de un farol (empujón)', '?en=6,56&metales=lleno'],
-    ['Llano para saltar con acero', '?en=0,64&metales=lleno']]],
-  ['Salto', 'Coyote 0,1 s (subí la escalera, corré fuera del descanso y pulsá Espacio apenas pasás el borde) y buffer 0,12 s (pulsá Espacio un toque antes de aterrizar y salta solo)', [
-    ['Llano para probar buffer', '?en=0,50'], ['Frente a la escalera', '?en=5,38']]],
-  ['W16', 'Metales (8, F1–F9 sin F4): tocar enciende/apaga, doble toque y mantener aviva, N apaga todo; Tab o Esc para clicar la lista', [
-    ['Reservas llenas', '?metales=lleno'], ['Casi vacías (se acaban)', '?metales=poco'], ['Vacías (no encienden)', '?metales=nada']]],
+// El panel de pruebas: P abre la lista, una prueba por botón. Cada prueba recarga la página en el lugar justo, con sus
+// metales ya encendidos, y muestra una tarjeta con qué hacer y qué mirar. R la reinicia, coma y punto pasan a la
+// anterior y a la siguiente. Una prueba nueva es una línea en TESTS.
+//   createTasksPanel({ metals });
+import { flags } from './flags.js';
+
+// [id, grupo, título, banderas, metales encendidos, qué hacer, qué tenés que ver]
+const TESTS = [
+  ['correr', 'Movimiento', 'Correr, esprintar y frenar', 'en=0,60', [], 'Corré con WASD. Mantené Shift. Soltá todo. X pasa a caminar.', 'Arranca rápido, el sprint abre la cámara y al frenar se desliza un poquito.'],
+  ['salto', 'Movimiento', 'Salto corto y largo', 'en=0,50', [], 'Dale un toque a Espacio. Después mantenelo apretado.', 'El toque salta la mitad. Al caer la cámara se hunde.'],
+  ['buffer', 'Movimiento', 'Saltos encadenados', 'en=0,50', [], 'Saltá y volvé a apretar Espacio un toque antes de tocar el piso.', 'Salta apenas aterriza.'],
+  ['borde', 'Movimiento', 'Saltar tarde desde un borde', 'en=5,38', [], 'Subí la escalera, corré fuera del descanso y saltá apenas pasás el borde.', 'Salta igual.'],
+  ['escalones', 'Movimiento', 'Escalones y rampa', 'en=7,39', [], 'Subí y bajá la escalera (izquierda) y la rampa (derecha).', 'La cámara sube suave, sin golpecitos.'],
+  ['rodar', 'Movimiento', 'Rodar, agacharse y deslizarse', 'en=-9,39', [], 'Q rueda. C agacha. Corriendo, C desliza. Pasá bajo la viga.', 'Pasa bajo la viga sin trabarse.'],
+  ['colgarse', 'Movimiento', 'Colgarse y trepar', 'en=-9,31.5', [], 'Saltá corriendo contra la plataforma. W trepa, S suelta.', 'Se agarra del borde y sube.'],
+  ['nadar', 'Movimiento', 'Nadar', 'en=225,11', [], 'Nadá y saltá para salir.', 'Flota y las brazadas se ven bien.'],
+
+  ['tirar', 'Alomancia', 'Tirar de un farol', 'en=6,64', ['iron'], 'Mirá el farol y mantené clic.', 'Te lleva hacia él.'],
+  ['empujar', 'Alomancia', 'Empujar un farol', 'en=6,56', ['steel'], 'Mirá el farol y mantené clic.', 'Te lanza para atrás.'],
+  ['saltoacero', 'Alomancia', 'Salto de acero', 'en=0,64', ['steel'], 'Espacio dos veces. Probalo quieto y corriendo.', 'Salís disparado unos 5 m (recarga: 4 s).'],
+  ['monedas', 'Alomancia', 'Monedas', 'en=-5,40', [], 'G o clic derecho tira. H suelta una. Caminá hasta ellas.', 'Se clavan y las recogés.'],
+  ['reja', 'Alomancia', 'Reja contra el muro', 'en=22,40&fisica', ['steel'], 'Mirá la reja y mantené clic.', 'La reja tumba el muro.'],
+  ['carro', 'Alomancia', 'Tirar del carro', 'en=28,43&fisica', ['iron'], 'Mirá el carro y mantené clic.', 'Pesa más que vos: te movés vos también.'],
+  ['peltre', 'Alomancia', 'Peltre', 'en=0,60', ['pewter'], 'Corré, esprintá y rodá. Doble toque y mantener F3 aviva.', 'Mucho más rápido, con neblina roja.'],
+  ['resaca', 'Alomancia', 'Resaca de peltre', 'en=0,60&metales=poco', [], 'Doble toque y mantené F3 hasta vaciarlo.', '15 segundos lento y saltando menos.'],
+  ['sentidos', 'Alomancia', 'Estaño y bronce', 'gente&hora=noche&niebla=mucha', ['tin', 'bronze'], 'Mirá hacia las paredes.', 'Humo donde hay gente y pulsos de quien quema.'],
+  ['cobre', 'Alomancia', 'Cobre', 'gente&hora=noche', ['bronze', 'copper'], 'Acercate a las paredes y alejate.', 'Dentro de tu nube el bronce no siente a nadie.'],
+
+  ['clima', 'Mundo', 'Hora y clima', 'en=0,50', [], 'T cambia la hora, Y el clima, U la niebla.', 'La bruma y la ceniza se leen bien.'],
+  ['libre', 'Mundo', 'Cámara libre', 'libre', [], 'WASD, E sube, Q baja, Shift rápido.', 'El terreno de Luthadel.'],
+  ['rio', 'Mundo', 'El río', 'cam=245,32,5,205,15', [], 'Mirar.', 'El agua.'],
+  ['cajas', 'Mundo', '500 cajas (WebGPU)', 'demo=cajas', [], 'Mirar.', 'Caen y se apilan.'],
+  ['muro', 'Mundo', 'Muro que se derrumba (WebGPU)', 'demo=muro', [], 'B tira una bola.', 'Cae siguiendo la carga.'],
 ];
 
-export function createTasksPanel() {
-  const panel = document.createElement('div');
-  panel.style.cssText = 'position:fixed;top:12px;right:12px;width:340px;max-height:calc(100vh - 24px);overflow:auto;'
-    + 'font:13px system-ui,sans-serif;color:#f0e6d8;background:rgba(20,16,14,.9);border:1px solid #6b5a4a;'
-    + 'border-radius:6px;padding:10px 12px;display:none;z-index:10';
-  const here = location.search.replace(/[?&](capture|debug)\b/g, '');
-  panel.innerHTML = '<div style="font-weight:600;margin-bottom:6px">Probar tareas <span style="opacity:.6;font-weight:400">'
-    + '(P cierra)</span></div>';
-  for (const [id, text, tries] of TASKS) {
-    const row = document.createElement('div');
-    row.style.cssText = 'margin:8px 0 0';
-    row.innerHTML = `<div><b>${id}</b> <span style="opacity:.75">${text}</span></div>`;
-    for (const [label, query] of tries) {
-      const b = document.createElement('button');
-      b.textContent = label;
-      const on = query === here || (query === '' && here === '');
-      b.style.cssText = `margin:4px 4px 0 0;padding:3px 8px;font:inherit;cursor:pointer;border-radius:4px;color:inherit;`
-        + `border:1px solid ${on ? '#e0b070' : '#6b5a4a'};background:${on ? '#5a4330' : '#2e2520'}`;
-      b.addEventListener('click', () => { location.search = query; });
-      row.appendChild(b);
-    }
-    panel.appendChild(row);
-  }
-  document.body.appendChild(panel);
+const url = ([id, , , query]) => `?test=${id}&${query}`;
+const BOX = 'position:fixed;right:12px;font:13px/1.4 system-ui,sans-serif;color:#f0e6d8;background:rgba(20,16,14,.9);'
+  + 'border:1px solid #6b5a4a;border-radius:6px;padding:10px 12px;width:320px;z-index:10';
 
-  const hint = document.createElement('div');
-  hint.textContent = 'P: probar tareas';
-  hint.style.cssText = 'position:fixed;right:12px;bottom:12px;font:12px system-ui,sans-serif;color:#f0e6d8;'
-    + 'background:rgba(0,0,0,.45);padding:3px 8px;border-radius:4px;pointer-events:none';
-  document.body.appendChild(hint);
+function button(label, onClick, on = false) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.style.cssText = 'margin:4px 4px 0 0;padding:4px 9px;font:inherit;cursor:pointer;border-radius:4px;color:inherit;'
+    + `border:1px solid ${on ? '#e0b070' : '#6b5a4a'};background:${on ? '#5a4330' : '#2e2520'}`;
+  b.addEventListener('click', () => { b.blur(); onClick(); });   // (sin foco: Espacio es saltar, no repetir el botón)
+  return b;
+}
+
+function add(parent, tag, text, css = '') {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.style.cssText = css;
+  parent.appendChild(el);
+  return el;
+}
+
+export function createTasksPanel({ metals } = {}) {
+  const at = TESTS.findIndex(([id]) => id === flags.get('test'));
+  const go = (i) => { location.search = url(TESTS[(i + TESTS.length) % TESTS.length]); };
+
+  const list = add(document.body, 'div', '', `${BOX};top:12px;max-height:calc(100vh - 48px);overflow:auto;display:none;z-index:11;background:#14100e`);
+  add(list, 'div', 'Pruebas (P cierra)', 'font-weight:600');
+  let group = null;
+  TESTS.forEach((t, i) => {
+    if (t[1] !== group) add(list, 'div', group = t[1], 'margin-top:10px;opacity:.65');
+    list.appendChild(button(t[2], () => go(i), i === at));
+  });
+
+  const hint = add(document.body, 'div', 'P: pruebas', 'position:fixed;right:12px;bottom:12px;font:12px system-ui,sans-serif;'
+    + 'color:#f0e6d8;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:4px;pointer-events:none');
+
+  if (at >= 0) {
+    const [, , title, , burn, todo, see] = TESTS[at];
+    for (const m of burn) metals?.toggleBurn(m);
+    const card = add(document.body, 'div', '', `${BOX};top:12px`);
+    add(card, 'div', `${at + 1}/${TESTS.length} · ${title}`, 'font-weight:600');
+    add(card, 'div', `Hacé: ${todo}`, 'margin-top:6px');
+    add(card, 'div', `Mirá: ${see}`, 'margin-top:4px;color:#e0b070');
+    const row = add(card, 'div', '', 'margin-top:6px');
+    row.append(button('◀ (,)', () => go(at - 1)), button('Reiniciar (R)', () => go(at)), button('Siguiente (.) ▶', () => go(at + 1)));
+  }
 
   addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyP' || e.repeat) return;
-    const open = panel.style.display === 'none';
-    panel.style.display = open ? 'block' : 'none';
-    hint.style.display = open ? 'none' : 'block';
-    if (open) document.exitPointerLock?.();   // (para poder usar el mouse en el panel)
+    if (e.repeat || e.ctrlKey) return;
+    if (e.code === 'KeyP') {
+      const open = list.style.display === 'none';
+      list.style.display = open ? 'block' : 'none';
+      hint.style.display = open ? 'none' : 'block';
+      if (open) document.exitPointerLock?.();   // (para poder usar el mouse en el panel)
+    } else if (at >= 0 && e.code === 'KeyR') go(at);
+    else if (at >= 0 && e.code === 'Comma') go(at - 1);
+    else if (at >= 0 && e.code === 'Period') go(at + 1);
   });
 }

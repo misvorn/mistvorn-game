@@ -223,5 +223,5 @@ window.lab = {
     if (demo) { demo.draw(); renderer.info.reset(); post.render(scene, camera); }
   },
 };
-if (!flags.has('capture')) { renderer.setAnimationLoop(() => frame()); createTasksPanel(); }
+if (!flags.has('capture')) { renderer.setAnimationLoop(() => frame()); createTasksPanel({ metals }); }
 if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, paint, post };
