@@ -15,6 +15,7 @@
 //   acero (F1) o hierro (F2) encendido: mantené clic para empujar o tirar del metal de la mira (con los dos: izquierdo tira,
 //   derecho empuja); doble Espacio con acero: salto de acero (W18)
 //   clic derecho (sin acero ni hierro) o G: tira una moneda (se clava en lo que toca); H suelta una a los pies; pasar cerca la recoge (W17)
+//   ?fisica: piezas despiertas de metal (reja, puerta, carro) que el acero y el hierro mueven, y un muro viejo que se cae (W19, WebGPU)
 //   ?metales=lleno|poco|nada   reservas al empezar (W16: poco = 12 %, para ver titilar y acabarse un metal)
 import * as THREE from 'three';
 import { flags } from './flags.js';
@@ -39,6 +40,7 @@ import { createMetalRegistry } from './allomancy/metal-registry.js';
 import { createCoins } from './allomancy/coins.js';
 import { createCoinCounter } from './ui/coin-counter.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
+import { createMetalPieces } from './world/metal-pieces.js';
 import { createMetalProps } from './world/metal-props.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
@@ -98,8 +100,10 @@ function say(text) {
 // Las demos de la física: cada una arma lo suyo y se mueve con update(dt) y draw().
 const DEMOS = { cajas: createBoxes, muro: createWall };
 const makeDemo = DEMOS[flags.get('demo')];
-const physics = makeDemo ? await createPhysics() : null;
-const demo = physics ? makeDemo(physics, scene, camera)
+// W19: ?fisica también despierta la física en el mundo del jugador (reja, puerta, carro y un muro que se cae)
+const wantPieces = flags.has('fisica') && !flags.has('demo') && !['libre', 'cam', 'crater'].some((f) => flags.has(f));
+const physics = makeDemo || wantPieces ? await createPhysics() : null;
+const demo = physics && makeDemo ? makeDemo(physics, scene, camera)
   : flags.get('demo') === 'materiales' ? createSwatches(scene) : flags.get('demo') === 'monigote' ? createMonigote(scene) : null;
 if (makeDemo && !physics) say(`Sin destrucción: ${missing}`);
 if (flags.get('demo') !== 'cajas') pillar.visible = false; // (solo las cajas lo usan)
@@ -138,6 +142,9 @@ if (player) {
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
   coins.clickThrows = () => metals.strength('steel') <= 0 && metals.strength('iron') <= 0;   // (con acero o hierro, los clics son suyos)
 }
+// W19: piezas despiertas de metal (con ?fisica y WebGPU): el acero y el hierro las mueven con impulsos
+const pieces = player && physics && wantPieces ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
+if (wantPieces && !physics) say(`Sin piezas despiertas: ${missing}`);
 if (terrain) {
   floor.visible = false;
   createWater(scene);
@@ -193,6 +200,7 @@ function frame(real) {
   weather.update(clock.time, camera, renderer.domElement.height);
   sky.bake(renderer, clock.time, clock.frame);
   if (demo) { demo.update(clock.dt); demo.draw(); }
+  if (pieces) { pieces.update(clock.dt); pieces.draw(); }   // (después de steel.update: sus impulsos entran en este paso)
   if (clock.frame % quality.set.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   post.render(scene, camera);
   stats(clock.real, performance.now() - t0);
@@ -208,4 +216,4 @@ window.lab = {
   },
 };
 if (!flags.has('capture')) { renderer.setAnimationLoop(() => frame()); createTasksPanel(); }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, registry, coins, steel, paint, post };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, weather, player, metals, metalList, registry, coins, steel, pieces, paint, post };

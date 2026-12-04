@@ -1,6 +1,7 @@
 // El registro de metales (W17): todo lo que el acero y el hierro pueden empujar o tirar (W18): monedas en el aire,
 // clavadas o en el piso, y anclas fijas del mundo (faroles, rejas; se suman con addFixed). Es una lista de objetos con
-//   { id, kind: 'coin' | 'fixed', metal, position (Vector3 vivo), anchored, mass (kg), label, ref }
+//   { id, kind: 'coin' | 'fixed' | 'body', metal, position (Vector3 vivo), anchored, mass (kg), label, ref }
+// ('body', W19: una pieza despierta de la física, como una reja o un carro; ref = { body, mass (t), size })
 // `metal` es siempre uno de los 8 de metals.js (el atium está pausado: no existe, y agregar uno así falla).
 //   const registry = createMetalRegistry();
 //   const coin = registry.add({ kind: 'coin', position, anchored: false, mass: 0.01 });  registry.remove(coin);
@@ -21,7 +22,7 @@ export function createMetalRegistry() {
   const registry = {
     add({ kind = 'coin', metal = 'steel', position, anchored = false, mass = 0.01, label = kind, ref = null }) {
       if (!(metal in METALS)) throw new Error(`metal desconocido (¿atium? está pausado): ${metal}`);
-      if (kind !== 'coin' && kind !== 'fixed') throw new Error(`tipo desconocido: ${kind}`);
+      if (kind !== 'coin' && kind !== 'fixed' && kind !== 'body') throw new Error(`tipo desconocido: ${kind}`);
       const item = { id: nextId++, kind, metal, position, anchored, mass, label, ref };
       items.add(item);
       return item;

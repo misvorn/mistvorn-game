@@ -10,9 +10,10 @@ import { moveCheck } from './move-check.mjs';
 import { metalCheck } from './metal-check.mjs';
 import { coinCheck } from './coin-check.mjs';
 import { steelCheck } from './steel-check.mjs';
+import { piecesCheck } from './pieces-check.mjs';
 
 let ok = true;
-for (const [name, run] of [['suelo', groundCheck], ['screens', screens], ['perf', perf], ['gaps', gaps], ['estructuras', structureCheck], ['costos', cost], ['animaciones', animCheck], ['movimiento', moveCheck], ['metales', metalCheck], ['monedas', coinCheck], ['empujar y tirar', steelCheck]]) {
+for (const [name, run] of [['suelo', groundCheck], ['screens', screens], ['perf', perf], ['gaps', gaps], ['estructuras', structureCheck], ['costos', cost], ['animaciones', animCheck], ['movimiento', moveCheck], ['metales', metalCheck], ['monedas', coinCheck], ['empujar y tirar', steelCheck], ['piezas despiertas', piecesCheck]]) {
   const passed = await run();
   console.log(`${passed ? 'OK   ' : 'FALLA'} ${name}`);
   ok &&= passed;

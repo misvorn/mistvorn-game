@@ -18,6 +18,9 @@ const TASKS = [
     ['Frente a la plataforma', '?en=-9,31.5'], ['En el río (nadar)', '?en=225,11'], ['Pista para deslizarse', '?en=0,60']]],
   ['W17', 'Monedas: clic derecho o G tira una hacia donde mirás (a menos de 25 m se clava al instante; más lejos vuela y se clava donde pega), H suelta una a los pies; pasá cerca de una clavada o apoyada para recogerla (contador abajo a la izquierda)', [
     ['Frente a la pared', '?en=-5,40'], ['Llano abierto', '?en=0,60'], ['Frente a las columnas', '?en=0,40']]],
+  ['W19', 'Piezas despiertas (WebGPU: Chrome o Edge): F1 y empujá la reja contra el muro viejo (lo tumba); la puerta de hierro gira en sus bisagras; F2 y tirá del carro (pesa más que vos: te acerca a vos también)', [
+    ['Frente a la reja y el muro', '?en=22,40&fisica&metales=lleno'], ['Frente a la puerta', '?en=16,40&fisica&metales=lleno'],
+    ['Frente al carro', '?en=28,43&fisica&metales=lleno']]],
   ['W18', 'Empujar y tirar: F1 acero, F2 hierro; mirá un metal (líneas azules) y mantené clic (con los dos: izquierdo tira, derecho empuja). Doble Espacio con acero: salto de acero (4 s de recarga). Tirar de una moneda suelta la trae a la mano', [
     ['Frente a un farol (tirón)', '?en=6,64&metales=lleno'], ['Al lado de un farol (empujón)', '?en=6,56&metales=lleno'],
     ['Llano para saltar con acero', '?en=0,64&metales=lleno']]],

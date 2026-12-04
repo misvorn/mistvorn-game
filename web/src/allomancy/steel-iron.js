@@ -41,10 +41,10 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     pull: { name: 'pull', metal: 'iron', sign: -1, input: false, target: null, held: 0 },
   };
   const chest = new THREE.Vector3(), camDir = new THREE.Vector3(), to = new THREE.Vector3(), acc = new THREE.Vector3();
-  const tmp = new THREE.Vector3(), zero = { x: 0, y: 0, z: 0 };
+  const tmp = new THREE.Vector3(), bodyVel = new THREE.Vector3(), zero = { x: 0, y: 0, z: 0 };
   let time = 0, fov = 0, fovVel = 0, trauma = 0, leapCd = 0, leapFlash = 0, leapCoin = null, lastSpace = -1;
   const shake = new THREE.Vector3();
-  const stats = { grabs: 0, leaps: 0, catches: 0 };
+  const stats = { grabs: 0, leaps: 0, catches: 0, kicks: 0 };
 
   // --- qué se puede agarrar ---
   const anchoredFor = (item, sign) => {
@@ -89,7 +89,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   function stepGrip(grip, dt) {
     const strength = allomancy.strength(grip.metal);
     if (!grip.input || strength <= 0) { if (grip.target) drop(grip); return; }
-    if (grip.target && (!registry.list().includes(grip.target) || !visible(grip.target)
+    if (grip.target && (!registry.list().includes(grip.target) || (grip.target.kind === 'body' && !grip.target.ref.body.alive) || !visible(grip.target)
       || chest.distanceTo(grip.target.position) > reachFor(grip.target, strength, grip.sign) * 1.1)) drop(grip);
     if (!grip.target) { const item = pick(grip, strength); if (item) grab(grip, item); else return; }
     const item = grip.target, c = item.kind === 'coin' ? item.ref : null;
@@ -106,9 +106,13 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
       c.vel.addScaledVector(tmp, l > a ? a / l : 1);
       return;
     }
+    // W19: una pieza despierta de la física (reja, puerta, carro): su velocidad leída y un impulso en el próximo paso
+    const pb = item.kind === 'body' ? item.ref : null;
     const target = {
-      center: item.position, mass: anchored ? 0 : item.mass, velocity: c ? c.vel : zero,
-      impulse: c ? (dv) => { coins.free(c); c.vel.x += dv.x; c.vel.y += dv.y; c.vel.z += dv.z; } : null,
+      center: item.position, mass: anchored ? 0 : item.mass,
+      velocity: c ? c.vel : pb ? bodyVel.fromArray(pb.body.velocity) : zero,
+      impulse: c ? (dv) => { coins.free(c); c.vel.x += dv.x; c.vel.y += dv.y; c.vel.z += dv.z; }
+        : pb ? (dv) => { pb.body.applyImpulse([dv.x * pb.mass, dv.y * pb.mass, dv.z * pb.mass]); stats.kicks++; } : null,
     };
     const a = pushPull(chest, STEEL.USER_MASS, target, s, grip.sign, dt, effectiveReach(target.mass, senseRange(strength)));
     acc.x += a.x; acc.y += a.y; acc.z += a.z;

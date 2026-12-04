@@ -164,7 +164,7 @@ Tamaño: **S** cabe holgada en una sesión. **M** usa buena parte de una sesión
 | ✅ W16 | Metales, reservas, quemar y avivar, F1–F9 (`allomancy.gd`, `metals.gd`); lista de metales en HTML. Son 8: F4 queda libre porque el atium está pausado (decisión de Fabrizio, 4/12). `src/allomancy/` y `src/ui/metal-list.js`; `tools/metal-check.mjs` (`npm run metals`). El contador pasa a Ctrl+F3 | Reservas que bajan; el HUD responde | M |
 | ✅ W17 | Monedas: tirar (clic derecho o G; H suelta una), trayectoria con rayos al BVH y al terreno, registro de metales (`src/allomancy/coins.js`, `metal-registry.js`, `src/ui/coin-counter.js`; `tools/coin-check.mjs`, `npm run coins`). Solo acero; el registro rechaza el atium | Una moneda se clava y se recoge | S |
 | ✅ W18 | Empujar y tirar de anclas, monedas y del propio jugador (`src/allomancy/steel-iron.js`; faroles en `src/world/metal-props.js`): 1800 N, alcance 40 m (según la masa), rampa de 0,12 s, FOV +4°/−2,5°, salto de acero (doble Espacio), líneas azules aditivas; `tools/steel-check.mjs`, `npm run steel` | Salto de acero y tirón a un farol | M |
-| ⬜ W19 | Empujar y tirar de piezas despiertas (`applyImpulse`): puertas, rejas, carros | Una reja empujada tumba un muro | S |
+| ✅ W19 | Empujar y tirar de piezas despiertas (`applyImpulse`): puertas, rejas, carros (`src/world/metal-pieces.js`, con `?fisica`; el registro suma `kind: 'body'`): reja de 60 kg, puerta con bisagras (dos rótulas al mundo), carro de 150 kg y un muro viejo de ladrillo; `tools/pieces-check.mjs`, `npm run pieces`. El jugador todavía no choca con los cuerpos despiertos | Una reja empujada tumba un muro | S |
 | ⬜ W20 | Peltre, estaño (`tin_vision`), sentido del bronce y cobre base | Cada uno con su efecto visible | M |
 
 ### E. Luthadel por código
