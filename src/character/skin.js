@@ -1,0 +1,520 @@
+// Vin's rigged mesh in place of the stickman. On the ground (standing, walking, running, sprinting, sneaking) she plays
+// her own clips on her own skeleton. For everything else (jumps, parkour, flight, ragdoll, powers) each bone is turned
+// to follow the stickman's joints. The two are blended. The stickman stays as the diagnostic view.
+//   const skin = createSkin({ scene, man, height });  skin.toggle() / V key;  skin.update() after man.update
+// vin.glb is made by tools/pack-hero.mjs from the godot branch's assets/meshy/Vin.glb (Meshy; licence not yet audited).
+// shortcut: forearm twist, fingers and dash after-images still follow the rest pose / the stickman; fix when art asks.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import url from './vin.glb?url';
+import { createMoves, MOVE_CLIPS, WATCH_TIME } from './moves.js';
+
+/** Bone -> [joint it starts at, joint it points to]. Torso, neck and head are handled apart. */
+const LIMBS = {};
+for (const [side, s] of [['Left', 'L'], ['Right', 'R']]) {
+  Object.assign(LIMBS, {
+    [`${side}Arm`]: [`shoulder${s}`, `elbow${s}`], [`${side}ForeArm`]: [`elbow${s}`, `hand${s}`],
+    [`${side}UpLeg`]: [`hip${s}`, `knee${s}`], [`${side}Leg`]: [`knee${s}`, `ankle${s}`], [`${side}Foot`]: [`ankle${s}`, `toe${s}`],
+  });
+}
+/** Two-bone chains whose end must land on the stickman's joint although Vin's lengths differ: the legs always, the arms
+ * only while the hands hold on to something. Free arms just copy the directions, or the elbows would bend to make up. */
+const CHAINS = ['L', 'R'].flatMap((s) => {
+  const side = s === 'L' ? 'Left' : 'Right';
+  return [[`${side}Arm`, `${side}ForeArm`, `${side}Hand`, `elbow${s}`, `hand${s}`, true], [`${side}UpLeg`, `${side}Leg`, `${side}Foot`, `knee${s}`, `ankle${s}`]];
+});
+/** The clips she plays herself, and the stickman states they replace. */
+const NATIVE = { idle: 'Idle_11', walk: 'Walking', run: 'Running', sprint: 'Lean_Forward_Sprint', sneak: 'Sneaky_Walk' };
+const GROUND = new Set(['quieto', 'caminar', 'correr', 'agachado']);
+const UP = new THREE.Vector3(0, 1, 0);
+const SPRINT_STRIDE = 3.1;   // longer than the clip's own (2.55 m): shorter steps at 9 m/s looked frantic and weak
+/** How much of the chest's turn (against the hips') each torso bone takes. */
+const TORSO = { Hips: 0, Spine: 0.33, Spine1: 0.66, Spine2: 1 };
+/** Upper arm -> its joints, to roll it so the mesh's elbow folds the way the stickman's does. */
+const HINGE = { LeftArm: ['shoulderL', 'elbowL', 'handL'], RightArm: ['shoulderR', 'elbowR', 'handR'] };
+const GRIP = new Set(['colgado', 'trepar']);
+const FORWARD = new THREE.Vector3(0, 0, 1);   // in the rest pose the elbows fold forwards
+const REST = { pelvis: 'Hips', neck: 'Neck', hipL: 'LeftUpLeg', hipR: 'RightUpLeg', shoulderL: 'LeftArm', shoulderR: 'RightArm',
+  kneeL: 'LeftLeg', kneeR: 'RightLeg', ankleL: 'LeftFoot', ankleR: 'RightFoot', toeL: 'LeftToeBase', toeR: 'RightToeBase',
+  elbowL: 'LeftForeArm', elbowR: 'RightForeArm', handL: 'LeftHand', handR: 'RightHand' };
+
+const x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), m = new THREE.Matrix4();
+/** The orientation of a body part from its up axis and its left-to-right line. */
+function frame(out, from, to, left, right) {
+  y.subVectors(to, from).normalize();
+  x.subVectors(right, left).addScaledVector(y, -x.dot(y)).normalize();
+  return out.setFromRotationMatrix(m.makeBasis(x, y, z.crossVectors(x, y)));
+}
+
+export function createSkin({ scene, man, height, on = false }) {
+  const root = new THREE.Group();
+  root.visible = false;
+  scene.add(root);
+  let rig = null, wanted = on;
+
+  // a half-loaded Vin must never take the frame loop down: on any failure the stickman stays
+  const fail = (e) => { rig = null; api.ready = false; api.error = e.message ?? String(e); console.error('vin.glb', e); show(); };
+  new GLTFLoader().load(url, (gltf) => { try { wearModel(gltf); } catch (e) { fail(e); } }, undefined, fail);
+
+  function wearModel(gltf) {
+    const model = gltf.scene;
+    root.add(model);
+    model.updateMatrixWorld(true);
+    const bones = [];
+    model.traverse((o) => {
+      if (o.isBone) bones.push(o);
+      if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; }
+    });
+    const byName = Object.fromEntries(bones.map((b) => [b.name, b]));
+    const need = [...Object.values(REST), ...Object.keys(TORSO), 'Head', 'HeadTop_End'];
+    const lost = need.filter((n) => !byName[n]);
+    if (lost.length) throw new Error(`vin.glb is missing bones: ${lost}`);
+    const at = (n) => byName[n].getWorldPosition(new THREE.Vector3());
+    // the same measure bake-clips.mjs uses: crown to the lowest toe is the stickman's height
+    model.scale.multiplyScalar(height / (at('HeadTop_End').y - Math.min(at('LeftToeBase').y, at('RightToeBase').y)));
+    model.updateMatrixWorld(true);
+    const rest = Object.fromEntries(Object.entries(REST).map(([j, b]) => [j, at(b)]));
+    rest.head = at('Head').lerp(at('HeadTop_End'), 0.4);
+    const list = bones.map((bone) => ({ bone, local: bone.quaternion.clone(), world: bone.getWorldQuaternion(new THREE.Quaternion()),
+      now: new THREE.Quaternion(), delta: new THREE.Quaternion(), clipQ: bone.quaternion.clone(),
+      shownQ: bone.quaternion.clone(), fromQ: bone.quaternion.clone() }));
+    const entry = new Map(list.map((e) => [e.bone, e]));
+    for (const e of list) {
+      e.parent = entry.get(e.bone.parent) ?? null;
+      e.above = e.parent ? null : e.bone.parent.getWorldQuaternion(new THREE.Quaternion());
+      e.twin = entry.get(byName[e.bone.name.replace(/^(Left|Right)/, (s) => (s === 'Left' ? 'Right' : 'Left'))]);
+      e.posed = new THREE.Quaternion();
+      e.turned = new THREE.Quaternion();
+    }
+    for (const s of ['Left', 'Right']) {   // which way each hand's fingers point, in the hand's own axes
+      const e = entry.get(byName[`${s}Hand`]);
+      e.finger = byName[`${s}Hand`].getWorldPosition(new THREE.Vector3()).sub(byName[`${s}ForeArm`].getWorldPosition(new THREE.Vector3())).normalize()
+        .applyQuaternion(e.world.clone().invert());
+    }
+    rig = {
+      list, rest, byName, floor: Math.min(rest.toeL.y, rest.toeR.y),
+      pelvis0: frame(new THREE.Quaternion(), rest.pelvis, rest.neck, rest.hipL, rest.hipR).invert(),
+      chest0: frame(new THREE.Quaternion(), rest.pelvis, rest.neck, rest.shoulderL, rest.shoulderR).invert(),
+    };
+    rig.hipsRest = byName.Hips.position.clone();
+    rig.hipsAt = new THREE.Vector3();
+    rig.clips = Object.fromEntries(Object.entries(NATIVE).map(([key, name]) => [key, prepare(gltf.animations.find((a) => a.name === name), name)]));
+    rig.moves = Object.fromEntries(MOVE_CLIPS.map((name) => [name, prepare(gltf.animations.find((a) => a.name === name), name)]));
+    api.ready = true;
+    show();
+    api.update();
+  }
+
+  const pelvis = new THREE.Quaternion(), chest = new THREE.Quaternion(), swing = new THREE.Quaternion(), inv = new THREE.Quaternion();
+  const from = new THREE.Vector3(), to = new THREE.Vector3();
+
+  const bent = {};   // bone -> direction solved by reach()
+  const start = new THREE.Vector3(), mid = new THREE.Vector3(), end = new THREE.Vector3(), dir = new THREE.Vector3(), pole = new THREE.Vector3();
+
+  /** Two-bone IK: where the knee or elbow goes so the chain ends on its joint, bending towards the stickman's. */
+  function reach([upper, lower, tip, midJoint, endJoint], joints = man.joints) {
+    rig.byName[upper].getWorldPosition(start);
+    const a = start.distanceTo(rig.byName[lower].getWorldPosition(mid)), b = mid.distanceTo(rig.byName[tip].getWorldPosition(end));
+    dir.subVectors(joints[endJoint], start);
+    const d = THREE.MathUtils.clamp(dir.length(), Math.abs(a - b) + 1e-4, a + b - 1e-4);
+    dir.normalize();
+    pole.subVectors(joints[midJoint], start);
+    pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    const along = (a * a + d * d - b * b) / (2 * d);
+    mid.copy(start).addScaledVector(dir, along).addScaledVector(pole, Math.sqrt(Math.max(a * a - along * along, 0)));
+    end.copy(start).addScaledVector(dir, d);
+    (bent[upper] ??= new THREE.Vector3()).subVectors(mid, start).normalize();
+    (bent[lower] ??= new THREE.Vector3()).subVectors(end, mid).normalize();
+  }
+
+  /** Turns `delta` the least needed so the rest direction a->b ends up pointing along `toward` (or the joints a->b). */
+  function aim(delta, a, b, toward) {
+    from.subVectors(rig.rest[b], rig.rest[a]).normalize().applyQuaternion(delta);
+    if (toward) to.copy(toward); else to.subVectors(man.joints[b], man.joints[a]);
+    if (to.lengthSq() > 1e-8) delta.premultiply(swing.setFromUnitVectors(from, to.normalize()));
+    return delta;
+  }
+
+  const axis = new THREE.Vector3(), fold = new THREE.Vector3(), have = new THREE.Vector3(), want = new THREE.Vector3();
+  /** Turns the upper arm about itself so its elbow hinge matches the stickman's; fades out as the arm straightens. */
+  function roll(delta, shoulder, elbow, hand) {
+    const J = man.joints;
+    axis.subVectors(J[elbow], J[shoulder]).normalize();
+    want.crossVectors(axis, fold.subVectors(J[hand], J[elbow]).normalize());
+    const weight = THREE.MathUtils.smoothstep(want.length(), 0.15, 0.6);   // sine of the elbow's fold
+    if (!weight) return;
+    have.subVectors(rig.rest[elbow], rig.rest[shoulder]).normalize().cross(FORWARD).applyQuaternion(delta);
+    have.addScaledVector(axis, -have.dot(axis)).normalize();
+    want.normalize();
+    const turn = Math.atan2(axis.dot(fold.crossVectors(have, want)), have.dot(want));
+    delta.premultiply(swing.setFromAxisAngle(axis, turn * weight));
+  }
+
+  const sample = new THREE.Quaternion(), spot = new THREE.Vector3();
+  /** Adds `clip` at the fraction `u` of its length, weighted, into each bone's `clipQ` and into `hipsAt` (armature space). */
+  function add(clip, u, weight, sum) {
+    const t = (((u % 1) + 1) % 1) * clip.duration, k = weight / (sum + weight);
+    for (const track of clip.tracks) {
+      const v = track.interpolant.evaluate(t);
+      if (track.position) rig.hipsAt.lerp(spot.fromArray(v), k); else track.entry.clipQ.slerp(sample.fromArray(v), k);
+    }
+    return sum + weight;
+  }
+
+  /** Reads a clip's tracks and measures it on Vin: how far one cycle travels, where it starts and how high it stands. */
+  function prepare(anim, name) {
+    if (!anim) throw new Error(`vin.glb is missing the clip ${name}`);
+    const tracks = [];
+    for (const track of anim.tracks) {
+      const [bone, property] = track.name.split('.'), e = rig.list.find((x) => x.bone.name === bone);
+      if (!e || property === 'scale' || (property === 'position' && bone !== 'Hips')) continue;
+      tracks.push({ entry: e, position: property === 'position', interpolant: track.createInterpolant() });
+    }
+    const clip = { duration: anim.duration, tracks };
+    const hips = rig.byName.Hips, toes = ['LeftToeBase', 'RightToeBase'].map((n) => rig.byName[n]), N = 90;
+    const frames = Array.from({ length: N }, (_, i) => {
+      rig.hipsAt = new THREE.Vector3();
+      add(clip, i / N, 1, 0);
+      for (const t of tracks) if (!t.position) t.entry.bone.quaternion.copy(t.entry.clipQ);
+      hips.position.copy(rig.hipsAt);
+      root.position.set(0, 0, 0);
+      root.updateMatrixWorld(true);
+      const h = hips.getWorldPosition(new THREE.Vector3());
+      return { hips: h, toes: toes.map((b) => b.getWorldPosition(new THREE.Vector3()).sub(new THREE.Vector3(0, 0, h.z))) };
+    });
+    const lows = frames.map((f) => Math.min(f.toes[0].y, f.toes[1].y)).sort((a, b) => a - b);
+    clip.lift = rig.floor - lows[Math.floor(N * 0.1)];
+    const back = [];
+    for (const side of [0, 1]) {
+      const low = Math.min(...frames.map((f) => f.toes[side].y));
+      frames.forEach((f, i) => {
+        const g = frames[(i + 1) % N];
+        if (f.toes[side].y < low + 0.04 && g.toes[side].y < low + 0.04 && g.toes[side].z < f.toes[side].z) back.push((f.toes[side].z - g.toes[side].z) * N);
+      });
+    }
+    back.sort((a, b) => a - b);
+    clip.stride = back[back.length >> 1] ?? 1;   // metres per cycle
+    clip.start = frames.reduce((best, f, i) => (f.toes[0].z > frames[best].toes[0].z ? i : best), 0) / N;
+    const high = (f) => Math.max(f.toes[0].y, f.toes[1].y);
+    clip.hold = frames.reduce((best, f, i) => (high(f) < high(frames[best]) ? i : best), 0) / N;   // both feet down
+    hips.position.copy(rig.hipsRest);
+    return clip;
+  }
+
+  const director = createMoves(), log = new Set();
+  const smooth = { move: 0, run: 0, sprint: 0, sneak: 0, yaw: 0 };
+  let cycle = 0, idleTime = 0, sneakAt = 0;
+  const towards = (key, goal, rate, dt) => (smooth[key] += (goal - smooth[key]) * (1 - Math.exp(-rate * dt)));
+  const turn = new THREE.Quaternion(), local = new THREE.Quaternion(), side = new THREE.Vector3(), ahead = new THREE.Vector3();
+  const hipsTo = new THREE.Vector3(), hands = new THREE.Vector3(), hand = new THREE.Vector3();
+  // inertial blend: when the source of the pose changes, what was on screen fades out over the new one, whatever both are
+  let key = 'follow', fade = 0, fadeRate = 10;
+  const shownHips = new THREE.Vector3(), fromHips = new THREE.Vector3();
+
+  /** Writes into the bones the clips summed in `clipQ` and `hipsAt`, with her hips at the world point `place(clipHips)`. */
+  function wear(place) {
+    const hips = rig.byName.Hips, above = entryOf(hips).above;
+    turn.setFromAxisAngle(UP, smooth.yaw);
+    for (const e of rig.list) e.bone.quaternion.copy(e.clipQ);
+    hips.quaternion.copy(local.copy(above).invert().multiply(turn).multiply(above).multiply(entryOf(hips).clipQ));
+    hips.position.copy(rig.hipsAt);
+    root.position.set(0, 0, 0);
+    root.updateMatrixWorld(true);
+    const at = hips.getWorldPosition(new THREE.Vector3());   // the clip's hips, in its own space
+    hips.position.copy(rig.hipsRest);
+    root.updateMatrixWorld(true);
+    root.position.add(place(at).sub(hips.getWorldPosition(spot)));
+    root.updateMatrixWorld(true);
+  }
+
+  const reset = () => { for (const e of rig.list) e.clipQ.copy(e.local); rig.hipsAt.set(0, 0, 0); };
+
+  /** Idle, walk, run, sprint and sneak, mixed by speed, with the feet in step with the distance covered. */
+  function ground(dt, { body, speed, crouch }) {
+    towards('move', THREE.MathUtils.smoothstep(speed, 0.1, 1.1), 8, dt);
+    towards('run', THREE.MathUtils.smoothstep(speed, 1.9, 4), 8, dt);
+    towards('sprint', THREE.MathUtils.smoothstep(speed, 6.3, 8.8), 6, dt);
+    towards('sneak', crouch ? 1 : 0, 8, dt);
+    const { clips } = rig, { move, run, sprint, sneak } = smooth, up = 1 - sneak;
+    const gaits = [[clips.walk, up * (1 - run)], [clips.run, up * run * (1 - sprint)], [clips.sprint, up * run * sprint], [clips.sneak, sneak]];
+    const stride = gaits.reduce((a, [clip, w]) => a + (clip === clips.sprint ? SPRINT_STRIDE : clip.stride) * w, 0);
+    cycle = (cycle + (speed * dt) / stride) % 1;
+    idleTime += dt;
+    // stopped while sneaking, she settles on the frame with both feet down instead of freezing mid-step
+    const gap = (speed > 0.15 ? clips.sneak.start + cycle : clips.sneak.hold) - sneakAt;
+    sneakAt += (gap - Math.round(gap)) * (1 - Math.exp(-(speed > 0.15 ? 14 : 5) * dt));
+    reset();
+    let sum = 0, lift = 0;
+    const mix = [[clips.idle, idleTime / clips.idle.duration, up * (1 - move)],
+      ...gaits.map(([clip, w]) => (clip === clips.sneak ? [clip, sneakAt, w] : [clip, clip.start + cycle, w * move]))];
+    for (const [clip, u, w] of mix) if (w > 0.001) { sum = add(clip, u, w, sum); lift += clip.lift * w; }
+    lift /= sum;
+    wear((at) => hipsTo.set(at.x, at.y + lift, 0).applyAxisAngle(UP, smooth.yaw).add(body));
+  }
+
+  /** Left for right: each bone takes its twin's turn from the rest pose, reflected across her middle. */
+  function mirror() {
+    for (const e of rig.list) {   // (parents come first)
+      e.posed.multiplyQuaternions(e.parent ? e.parent.posed : e.above, e.clipQ);
+      e.turned.copy(e.posed).multiply(inv.copy(e.world).invert());
+    }
+    for (const e of rig.list) {
+      const t = e.twin.turned;
+      e.posed.set(t.x, -t.y, -t.z, t.w).multiply(e.world);
+      e.clipQ.copy(inv.copy(e.parent ? e.parent.posed : e.above).invert()).multiply(e.posed);
+    }
+  }
+
+  const bq = new THREE.Quaternion(), pq = new THREE.Quaternion(), rq = new THREE.Quaternion(), none = new THREE.Quaternion();
+  /** Turns a bone in world space by `delta`, as much as `w`. */
+  function twist(name, delta, w) {
+    const bone = rig.byName[name];
+    bone.parent.getWorldQuaternion(pq);
+    bone.getWorldQuaternion(bq).premultiply(rq.copy(none).slerp(delta, w));
+    bone.quaternion.copy(pq.invert().multiply(bq));
+    bone.updateMatrixWorld(true);
+  }
+
+  /** Waiting: she raises her left wrist, reads it, looks around, reads it again, taps a foot and lets it down. */
+  const aimed = { elbow: new THREE.Vector3(), wrist: new THREE.Vector3() }, swung = new THREE.Quaternion();
+  function watch(t) {
+    const ease = THREE.MathUtils.smoothstep;
+    const w = ease(t, 0, 0.6) * (1 - ease(t, WATCH_TIME - 0.8, WATCH_TIME - 0.05)), away = ease(t, 1.7, 2.1) * (1 - ease(t, 2.8, 3.2));
+    const s = height / 1.7, ahead = new THREE.Vector3(0, 0, 1).applyAxisAngle(UP, smooth.yaw), left = new THREE.Vector3(1, 0, 0).applyAxisAngle(UP, smooth.yaw);
+    const chestAt = rig.byName.Spine2.getWorldPosition(new THREE.Vector3());
+    // forearm level across the body, below the chest, so she has to look down at it
+    aimed.wrist.copy(chestAt).addScaledVector(ahead, 0.3 * s).addScaledVector(left, -0.04 * s).addScaledVector(UP, -0.14 * s);
+    aimed.elbow.copy(chestAt).addScaledVector(left, 0.5 * s).addScaledVector(UP, -0.2 * s);
+    reach(['LeftArm', 'LeftForeArm', 'LeftHand', 'elbow', 'wrist'], aimed);
+    for (const [bone, child] of [['LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftHand']]) {
+      const now = rig.byName[child].getWorldPosition(new THREE.Vector3()).sub(rig.byName[bone].getWorldPosition(new THREE.Vector3())).normalize();
+      twist(bone, swung.setFromUnitVectors(now, bent[bone]), w);
+    }
+    for (const bone of ['Neck', 'Head']) {
+      twist(bone, swung.setFromAxisAngle(left, 0.27 * (1 - away) - 0.08 * away), w);
+      twist(bone, swung.setFromAxisAngle(UP, 0.12 * (1 - away) - 0.42 * away), w);
+    }
+    if (t > 2 && t < 4) twist('RightFoot', swung.setFromAxisAngle(left, -0.35 * Math.max(Math.sin(t * 13), 0)), w);
+  }
+
+  const LEGS = ['LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'];
+  let raised = 0;
+  /** Over an obstacle whose top is at `lip`, raises her as much as this pose needs for hips and legs to pass above it. */
+  function clear(move, lip, dt) {
+    const hips = rig.byName.Hips.getWorldPosition(new THREE.Vector3()).y;
+    const below = Math.max(0.24, hips - Math.min(...LEGS.map((b) => rig.byName[b].getWorldPosition(spot).y)));
+    const over = THREE.MathUtils.smoothstep(move.p, 0.04, 0.32) * (move.kind === 'mantle' ? 1 : 1 - THREE.MathUtils.smoothstep(move.p, 0.68, 0.96));
+    const need = THREE.MathUtils.clamp(lip + below + 0.07 - hips, -0.4, 1) * over;
+    raised = move.time <= dt ? need : raised + (need - raised) * (1 - Math.exp(-22 * dt));
+    root.position.y += raised;
+    root.updateMatrixWorld(true);
+  }
+
+  /** One of the actions of moves.js, fitted to where the stickman (and so the controller) really is. */
+  function action(move, { body, lip }, dt) {
+    const watching = move.name === 'watch', clip = watching ? rig.clips.idle : rig.moves[move.name];
+    let u = move.u ?? move.time / clip.duration;
+    if (move.whole && (watching ? move.time >= WATCH_TIME : u >= 0.99)) director.rest();
+    if (move.loop || watching) u %= 1;
+    log.add(`${move.kind}:${move.name}${move.mirror ? ':mirror' : ''}`);
+    reset();
+    add(clip, Math.min(u, 0.999), 1, 0);
+    if (move.mirror) mirror();
+    const J = man.joints;
+    wear((at) => (move.anchor === 'floor' ? hipsTo.set(0, at.y, 0).applyAxisAngle(UP, smooth.yaw).add(body)
+      // 'path': her hips ride the controller's own arc, not the stickman's pose, which wobbles over obstacles
+      : move.anchor === 'path' ? hipsTo.set(body.x, body.y + 0.53 * height, body.z) : hipsTo.copy(J.pelvis)));
+    if (move.anchor === 'path' && lip != null) clear(move, lip, dt);
+    if (move.anchor === 'hands') {   // slide the whole body so her hands are where the real grip is
+      hands.addVectors(J.handL, J.handR);
+      hands.sub(rig.byName.LeftHand.getWorldPosition(hand)).sub(rig.byName.RightHand.getWorldPosition(hand)).multiplyScalar(0.5);
+      root.position.add(hands);
+      root.updateMatrixWorld(true);
+    }
+    if (watching) watch(move.time);
+  }
+
+  const wall = { point: new THREE.Vector3(), normal: new THREE.Vector3(), rise: null, keep: false };
+  let touch = 0;
+  const HAND_GAP = 0.06, FOOT_GAP = 0.07, BODY_GAP = 0.15;
+  /** Nothing of hers goes into the wall she is against; braced or sliding, her palms lie flat on it. */
+  function offWall(dt, contact) {
+    if (contact) { wall.point.copy(contact.point); wall.normal.copy(contact.normal).setY(0).normalize(); wall.rise = contact.rise ?? null; wall.keep = !!contact.keep; }
+    touch += ((contact ? 1 : 0) - touch) * (1 - Math.exp(-18 * dt));
+    if (touch < 0.02) return;
+    const n = wall.normal, where = (name) => rig.byName[name].getWorldPosition(new THREE.Vector3());
+    const gap = (v) => v.clone().sub(wall.point).dot(n);
+    // hanging from a ledge: the body moves out, the hands go back to where they were holding
+    const held = wall.keep && { Left: where('LeftHand'), Right: where('RightHand') };
+    const body = Math.min(...['Hips', 'Spine2', 'Head', 'LeftLeg', 'RightLeg'].map((b) => gap(where(b))));
+    if (body < BODY_GAP) { root.position.addScaledVector(n, (BODY_GAP - body) * touch); root.updateMatrixWorld(true); }
+    const chestAt = where('Spine2');
+    for (const side of ['Left', 'Right']) {
+      for (const [upper, lower, tip, least, grips] of [[`${side}Arm`, `${side}ForeArm`, `${side}Hand`, HAND_GAP, wall.rise != null], [`${side}UpLeg`, `${side}Leg`, `${side}Foot`, FOOT_GAP, false]]) {
+        const from0 = where(upper), at = where(tip), out = from0.clone().sub(chestAt).setY(0);
+        out.addScaledVector(n, -out.dot(n));   // sideways, along the wall
+        if (held && upper.endsWith('Arm')) aimed.wrist.copy(held[side]);
+        else if (grips) {
+          aimed.wrist.copy(from0).addScaledVector(n, least - gap(from0)).addScaledVector(out, 0.35);
+          aimed.wrist.y = from0.y + wall.rise;
+        } else if (gap(at) < least) aimed.wrist.copy(at).addScaledVector(n, least - gap(at));
+        else continue;
+        // elbows and knees bend away from the wall
+        aimed.elbow.copy(where(lower)).addScaledVector(n, 0.35).addScaledVector(out, 0.5);
+        if (upper.endsWith('Arm')) aimed.elbow.y -= 0.25;
+        reach([upper, lower, tip, 'elbow', 'wrist'], aimed);
+        for (const [bone, child] of [[upper, lower], [lower, tip]]) twist(bone, swung.setFromUnitVectors(where(child).sub(where(bone)).normalize(), bent[bone]), touch);
+        if (upper.endsWith('Arm') && !held) {
+          const hand = rig.byName[tip], finger = entryOf(hand).finger.clone().applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion()));
+          twist(tip, swung.setFromUnitVectors(finger, new THREE.Vector3(0, 1, 0).addScaledVector(n, 0.05).normalize()), touch);
+        }
+      }
+    }
+  }
+
+  const feet = ['Left', 'Right'].map((side) => ({ side, down: false, spent: false, lock: new THREE.Vector3(), off: new THREE.Vector3(), ahead: 0, hip: new THREE.Vector3(), foot: new THREE.Vector3(), reach: 0 }));
+  const PLANT = 0.04, LIFT_OFF = 0.07, DRAG = 0.4, SOFT = 0.985, SWING = 0.4;   // toe height, metres a pinned foot may lag, m/s
+  let sunk = 0;
+  /** On the ground a foot that touches down stays on that spot of the floor until the clip lifts it (or it is left too
+   * far behind): her clips' strides never match the controller's speed exactly, and without this the soles skate.
+   * Her hips sink as much as needed so the pinned leg never locks straight. */
+  function plant(dt, body, grounded) {
+    let drop = 0;
+    ahead.set(0, 0, 1).applyAxisAngle(UP, smooth.yaw);
+    for (const f of feet) {
+      const toe = rig.byName[`${f.side}ToeBase`].getWorldPosition(new THREE.Vector3()), high = toe.y - body.y - rig.floor;
+      rig.byName[`${f.side}UpLeg`].getWorldPosition(f.hip);
+      rig.byName[`${f.side}Foot`].getWorldPosition(f.foot);
+      const knee = rig.byName[`${f.side}Leg`].getWorldPosition(new THREE.Vector3());
+      f.reach = (f.hip.distanceTo(knee) + knee.distanceTo(f.foot)) * SOFT;
+      // swinging: lifted, or travelling forwards under her (a shuffling sneak step barely leaves the floor)
+      const along = spot.subVectors(toe, body).dot(ahead), swing = dt > 0 && (along - f.ahead) / dt > SWING;
+      f.ahead = along;
+      if (!grounded || high > LIFT_OFF || swing) f.down = f.spent = false;
+      else if (!f.down && !f.spent && high < PLANT) { f.down = true; f.lock.copy(toe).add(f.off).setY(body.y + rig.floor); }
+      if (f.down) {
+        const rise = f.off.y + (f.lock.y - toe.y - f.off.y) * (1 - Math.exp(-30 * dt));
+        f.off.subVectors(f.lock, toe).setY(rise);
+        const goal = spot.copy(f.foot).add(f.off), flat = Math.hypot(goal.x - f.hip.x, goal.z - f.hip.z);
+        if (Math.hypot(f.off.x, f.off.z) > DRAG || flat > f.reach * 0.93) { f.down = false; f.spent = true; }   // not again until it lifts
+        else drop = Math.max(drop, f.hip.y - goal.y - Math.sqrt(f.reach * f.reach - flat * flat));
+      }
+      if (!f.down) f.off.multiplyScalar(Math.exp(-7 * dt));
+    }
+    sunk += (Math.min(drop, 0.12) - sunk) * (1 - Math.exp(-(drop > sunk ? 25 : 8) * dt));
+    root.position.y -= sunk;
+    root.updateMatrixWorld(true);
+    for (const f of feet) {
+      if (f.off.lengthSq() < 1e-6 && sunk < 1e-3) continue;
+      const upper = `${f.side}UpLeg`, lower = `${f.side}Leg`, tip = `${f.side}Foot`;
+      const where = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3()), flat = rig.byName[tip].getWorldQuaternion(new THREE.Quaternion());
+      const hip = where(upper);
+      aimed.wrist.copy(f.foot).add(f.off).sub(hip);   // from where the foot was before the hips sank
+      if (aimed.wrist.length() > f.reach) aimed.wrist.setLength(f.reach);
+      aimed.wrist.add(hip);
+      aimed.elbow.copy(where(lower)).addScaledVector(ahead, 0.03);   // keeps the knee's own plane, only breaking a dead straight leg
+      reach([upper, lower, tip, 'elbow', 'wrist'], aimed);
+      for (const [bone, child] of [[upper, lower], [lower, tip]]) twist(bone, swung.setFromUnitVectors(where(child).sub(where(bone)).normalize(), bent[bone]), 1);
+      const foot = rig.byName[tip];   // the sole keeps the angle the clip gave it
+      foot.quaternion.copy(foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(flat));
+      foot.updateMatrixWorld(true);
+    }
+  }
+
+  /** Lays her own clips over the pose that follows the stickman (already worn), blending from what was shown before. */
+  function own(dt, state) {
+    const J = man.joints, { body } = state;
+    side.subVectors(J.hipR, J.hipL).setY(0);
+    if (side.lengthSq() > 1e-6) { ahead.crossVectors(UP, side); smooth.yaw = Math.atan2(ahead.x, ahead.z); }
+    // knocked down (or getting up): the stickman's ragdoll knows where every limb is
+    const low = !state.crouch && state.roll == null && state.onFloor && J.pelvis.y - body.y < 0.36 * height;
+    let move = director.pick(dt, { ...state, busy: state.busy || low });
+    if (move?.kind === 'ground' && !GROUND.has(man.state) && state.onFloor) move = null;
+    // against a wall (sliding down it, or flipping off it) she faces the wall, whatever the stickman does
+    if (state.wall && (move?.kind === 'wallSlide' || move?.kind === 'kick')) smooth.yaw = Math.atan2(-state.wall.x, -state.wall.z);
+    // over an obstacle she faces the way she is going, straight
+    if (state.heading && ['vault', 'hurdle', 'mantle', 'wallUp'].includes(move?.kind)) smooth.yaw = Math.atan2(state.heading.x, state.heading.z);
+    if (move?.kind === 'ground') ground(dt, state); else if (move) action(move, state, dt);
+    const next = move?.key ?? 'follow';
+    if (next !== key) {
+      for (const e of rig.list) e.fromQ.copy(e.shownQ);
+      fromHips.copy(shownHips);
+      fadeRate = next.startsWith('land') || next.startsWith('roll') || next.startsWith('slide') ? 16 : 11;
+      fade = 1; key = next;
+    }
+    fade *= Math.exp(-fadeRate * dt);
+    const hips = rig.byName.Hips;
+    hips.getWorldPosition(spot).sub(body);
+    if (fade > 0.01) {
+      for (const e of rig.list) e.bone.quaternion.slerp(e.fromQ, fade);
+      spot.lerp(fromHips, fade);
+      root.updateMatrixWorld(true);
+      root.position.add(spot.clone().add(body).sub(hips.getWorldPosition(hipsTo)));
+      root.updateMatrixWorld(true);
+    }
+    offWall(dt, state.contact);
+    shownHips.copy(spot);
+    for (const e of rig.list) e.shownQ.copy(e.bone.quaternion);
+    plant(dt, body, move?.kind === 'ground' && !state.contact);   // last, so a pinned leg never feeds the next blend
+  }
+
+  const entryOf = (bone) => rig.list.find((e) => e.bone === bone);
+
+  function show() {
+    root.visible = wanted && !!rig;
+    man.object.visible = !root.visible;
+  }
+
+  const api = {
+    object: root, ready: false, error: null,
+    get on() { return wanted; },
+    toggle(value = !wanted) { wanted = value; show(); api.update(); },
+    /** Where a bone is in the world (for the checks). */
+    bone(name) { return rig?.byName[name]?.getWorldPosition(new THREE.Vector3()) ?? null; },
+    /** `state`: what the controller is doing (see player.js); without it (a toggle) she just follows the stickman. */
+    update(move) {
+      if (!rig || !wanted) return;
+      const J = man.joints;
+      frame(pelvis, J.pelvis, J.neck, J.hipL, J.hipR).multiply(rig.pelvis0);
+      frame(chest, J.pelvis, J.neck, J.shoulderL, J.shoulderR).multiply(rig.chest0);
+      pose({});
+      // the hips go where the stickman's pelvis is; everything else hangs from them
+      root.updateMatrixWorld(true);
+      root.position.add(to.subVectors(J.pelvis, rig.byName.Hips.getWorldPosition(from)));
+      root.updateMatrixWorld(true);
+      for (const name in bent) delete bent[name];
+      const grip = GRIP.has(man.state);
+      for (const chain of CHAINS) if (grip || !chain[5]) reach(chain);
+      pose(bent);
+      root.updateMatrixWorld(true);
+      if (move) own(move.dt, move);
+    },
+    /** Metres her clips travel per cycle, as measured on her (for the checks). */
+    strides() { return Object.fromEntries(Object.entries(rig?.clips ?? {}).map(([k, c]) => [k, +c.stride.toFixed(2)])); },
+    /** What is playing (for the checks): 'follow', 'ground' or 'kind#n'. */
+    get move() { return key; },
+    /** Every 'kind:clip' played so far (for the checks). */
+    played: () => [...log],
+  };
+
+  function pose(solved) {
+    for (const e of rig.list) {   // (parents come first)
+      const name = e.bone.name, above = e.parent ? e.parent.now : e.above;
+      if (name in TORSO) e.delta.copy(pelvis).slerp(chest, TORSO[name]);
+      else if (LIMBS[name]) {
+        aim(e.delta.copy(e.parent.delta), ...LIMBS[name], solved[name]);
+        if (HINGE[name]) roll(e.delta, ...HINGE[name]);
+      }
+      else if (name === 'Neck') aim(e.delta.copy(chest), 'neck', 'head');
+      else {   // clavicles, head, hands, fingers: rigid with their parent
+        e.delta.copy(e.parent ? e.parent.delta : pelvis);
+        e.now.multiplyQuaternions(above, e.local);
+        e.bone.quaternion.copy(e.local);
+        continue;
+      }
+      e.now.multiplyQuaternions(e.delta, e.world);
+      e.bone.quaternion.multiplyQuaternions(inv.copy(above).invert(), e.now);
+    }
+  }
+  return api;
+}

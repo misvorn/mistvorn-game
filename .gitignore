@@ -17,3 +17,19 @@ Thumbs.db
 desktop.ini
 # Python
 __pycache__/
+# Restos locales de Godot (el juego vive en la rama godot): no deben volver a develop
+/assets/
+/addons/
+/scenes/
+/scripts/
+/shaders/
+/terrain/
+project.godot
+*.import
+*.uid
+~*.dll
+textures.rar
+# Web
+node_modules/
+dist/
+out/

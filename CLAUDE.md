@@ -1,31 +1,40 @@
-# Mistborn (Godot 4.7)
+# Mistvorn (web: Vite + three.js)
 
-Responder en español rioplatense. Repo `gaybi07/mistborn`; no commitear ni pushear sin que se pida, y nunca
-`textures.rar`. Otras sesiones y un amigo editan `model_rig.gd`, `player.gd`, `humanoid_rig.gd`, `npc.gd` y
-`metal_bar.gd`: cambios puntuales, sin reescribir.
+Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
 
-Godot: `/c/Users/gabih/Downloads/Godot/Godot_v4.7.2-stable_win64_console.exe`. Abrirlo modifica `project.godot`:
-después de cada corrida, `git checkout -- project.godot`.
+## Antes de trabajar
 
-## Animaciones
+- Leer `docs/SISTEMA_DE_TRABAJO.md` (tareas, ramas, aprobación, merge) y, para el tema de la tarea, la sección que
+  corresponda de `docs/PLANIFICACION_DESARROLLO.md` (producto y prioridades). Mandan sobre cualquier otra cosa.
+- El agente del proyecto es `.claude/agents/mistvorn.md` (sesión por defecto vía `.claude/settings.json`).
 
-1. **Solo clips reales** (Meshy, Mixamo, ActionForge), retocados: tramo, velocidad, pose fija, Adjust o rotaciones en
-   ActionForge. Nada generado por código. Preferir los de Meshy (mismo esqueleto que los héroes); los FBX de Mixamo
-   bajados aparte quedan con los codos abiertos. Bajar algo nuevo pide permiso.
-2. **Probar sobre el personaje elegido** (Vin): forzar `Art.player_model = "vin"` en las pruebas, si no se carga el
-   guardado (el encapuchado). No llamar `change_character` en pruebas: guarda la elección del jugador.
-3. **Medir antes y después** con `tools/anim_check/` (ver su README):
-   - saltos de pose: ningún hueso a más del doble que en los cuadros vecinos (`saltos.py`);
-   - pies: suela a ±2 cm del piso; el pie apoyado patina menos de 0,3 m/s (`feet_check.gd`);
-   - golpes: lo que pega está adelante y a su alcance en el cuadro del impacto (`strike_check.gd`).
-4. **Toda transición mezcla**: entrar rápido (0,08–0,16 s), salir más lento (~0,3 s). Ojo con dos estados que usan
-   el mismo clip (salto/aire/aterrizaje): `_play` cree que no cambió y no mezcla.
-5. **Zancada medida** de cada clip de locomoción en `ModelRig.ANIM_STRIDE`; un clip que habría que acelerar más de
-   2,2× no sirve para esa velocidad.
-6. **Golpes**: el daño cae en el pico de velocidad de la mano (`HeroClips.CUTS`, tercer valor) y donde está de verdad
-   el puño, la hoja o el pie (`ModelRig.strike_points`).
-7. **Revisión visual**: sin capa (tapa el cuerpo), en hojas de cuadros, con las cuatro armas (puños, dagas, espada,
-   espada y escudo) y todos los casos: quieto, caminar, correr, agacharse, saltar, caer, rodar, combo, poderes.
-8. **Registro**: al cambiar un clip, comentar en `hero_clips.gd` por qué, y regenerar
-   `docs/BIBLIOTECA_ANIMACIONES.md` con `python tools/anim_library.py`.
-9. No subir trabajo de animación hasta que el usuario lo pruebe.
+## Repo y ramas
+
+- Único repo: `misvorn/mistvorn-game` (remoto `origin`).
+- `develop`: rama de integración, solo la web. Cada tarea sale de `develop` en su propia rama y vuelve a `develop`.
+- `godot`: el juego en Godot, congelado como referencia. No se mergea ni se modifica. Se lee desde un worktree al
+  lado: `git worktree add ../mistborn-godot godot` (ahí están `assets/meshy`, `scripts/progression/skill_tree.gd`,
+  `HeroClips.SKILLS`, `scripts/fx/telegraph.gd` y los documentos viejos).
+- No commitear ni pushear fuera del flujo de tareas, y nunca `textures.rar`.
+
+## Comandos
+
+- `npm run dev`: servidor en http://localhost:5173.
+- `npm run check`: build y todos los chequeos sin pantalla (`tools/check.mjs`). Tiene que pasar antes de mergear.
+- Chequeos sueltos: `npm run <move|metals|coins|steel|jump|rooms|houses|...>` (ver `package.json`).
+- `node tools/bake-clips.mjs ../mistborn-godot/assets/meshy`: hornea los clips reales de Meshy en
+  `src/character/clips.json`.
+
+## Parámetros de la URL
+
+- `?sala=<id>`: abre una sala de práctica (también desde Escape → Salas de práctica). Las salas de Fabri son fijas;
+  las que crea una tarea para probar se borran al mergearla.
+- `?en=x,z`: arranca en ese punto del mundo. `?debug`: expone `window.game`.
+- `?test`: muestra los elementos de prueba. `?capture`: lo mismo, más `?cam=` y `?demo=` para los chequeos.
+
+## Código
+
+- `src/`: `allomancy/` (metales, monedas, empujar y tirar), `character/` (jugador, monigote, clips), `physics/`,
+  `world/` (Luthadel, edificios, salas), `ui/`.
+- Los personajes son monigotes con animación procedural más clips reales horneados desde Godot.
+- `tools/`: chequeos (`*-check.mjs`), herramientas de Blender (`tools/blender`), ActionForge y koloss.

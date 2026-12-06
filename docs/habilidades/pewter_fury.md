@@ -1,0 +1,43 @@
+---
+id: pewter_fury
+nombre: Furia
+metal: peltre
+tipo: activa
+alcance: activa (a confirmar)
+nivel_godot: 20
+lógica:
+gesto:
+vfx:
+integración:
+---
+# Furia (`pewter_fury`)
+
+## Qué hacía en Godot
+
+> Un toque: durante 8 s el peltre arde avivado sin gastar metal, y pegas un 30 % más fuerte. Al terminar quedas sin aliento un momento.
+> Recarga: 45 s.
+
+## Antecedente en la rama `godot`
+
+- Árbol: nace de `pewter_charge` y `pewter_slam`. Se desbloqueaba con el metal en nivel 20 (`legacy_level`).
+- Gesto: clave `fury` → `["roar_mx", 0.15, 0.85, 0.35]` (clip, desde, hasta, golpe…)
+- Constantes (`scripts/progression/skill_tree.gd`, en nivel 1):
+  - `FURY_TIME = 8.0`
+  - `FURY_COOLDOWN = 45.0`
+
+## En la web
+
+Sin implementar.
+
+## Componentes
+
+| Parte | Tarea | Resolución |
+|---|---|---|
+| Lógica (L) | | pendiente |
+| Gesto (F) | | pendiente |
+| VFX (G) | | pendiente |
+
+Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
+por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
+
+## Notas

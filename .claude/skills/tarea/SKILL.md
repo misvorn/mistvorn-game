@@ -1,107 +1,117 @@
 ---
 name: tarea
-description: Empezar, terminar o consultar una tarea del proyecto con su propia rama de git. Usar cuando Gabi o Lucho dicen "empiezo la L3", "arranco una tarea nueva", "terminé la G2", "cerrá la tarea", "subí la tarea a develop", "¿por cuál va Lucho?" o "¿cómo vamos?". Crea la rama desde develop, la sube, la mergea a develop resolviendo conflictos, borra la rama y deja todo anotado en docs/TAREAS.md y docs/REGISTRO.md.
+description: Empezar, terminar o consultar tareas del equipo (Lucho, Fabri, Gabi) con su rama de git desde develop. Usar cuando alguien dice "empiezo la L3", "arranco la F2", "terminé", "cerrá la tarea", "qué sigo", "cómo vamos", "creale una tarea a Gabi", "anotá en la G4" o "proponé el backlog". Crea la rama, la mergea a develop con los chequeos en verde, borra la rama y deja todo anotado en docs/tareas/.
 ---
 
-# Tareas con rama propia
+# Tareas
 
-Cada tarea vive en `docs/TAREAS.md` (L… de Lucho, G… de Gabi) y se hace en su propia rama. Al terminarla se mergea a
-`develop`, se borra la rama y queda anotada en `docs/REGISTRO.md`. Así cada uno ve en qué anda el otro.
+Las reglas completas están en `docs/SISTEMA_DE_TRABAJO.md`; esto es el procedimiento. Si algo choca, manda ese
+documento.
 
-Pedir esta skill ya es el permiso para commitear y pushear lo de la tarea. Nada más: si aparece otro trabajo sin
-commitear que no es de la tarea, preguntar antes de incluirlo.
+## Quién sos
 
-## Quién soy
+Sale de `git config user.name`:
 
-`git config user.name`: `Gabi` → Gabi (prefijo `gabi/`, tareas G). Cualquier otro nombre: preguntar una vez si es
-Lucho y, si lo es, usar prefijo `lucho/` y tareas L. Nunca tocar el estado de una tarea del otro, salvo que lo pida.
+| user.name | Persona | Letra |
+|---|---|---|
+| Luciano Galvarini | Lucho | L |
+| FabriOrtiz40 | Fabri | F |
+| Gabi | Gabi | G |
 
-## Estados en TAREAS.md
+Las tareas de integración son del equipo y usan la letra **E** (propuesta, sin confirmar por los tres). Si el nombre
+no está en la tabla, preguntar quién es antes de seguir.
 
-| Estado | Cómo se escribe la línea |
-|---|---|
-| Pendiente | `- [ ] **L3. Ventana K, lista.** …` |
-| En curso | `- [ ] 🔄 **L3. Ventana K, lista.** … — *en curso: Lucho, rama `lucho/l3-ventana-lista`, desde 2026-11-10*` |
-| Falta revisar | `- [x] 🧪 **L3. Ventana K, lista.** … — *en develop 2026-11-12, rama `lucho/l3-ventana-lista` (borrada), merge `abc1234`; falta revisar (ronda 1)*` |
-| Verificada | `- [x] ✅ **L3. Ventana K, lista.** … — *verificada 2026-11-12, rama `lucho/l3-ventana-lista` (borrada), merge `abc1234`*` |
+## Archivos de tarea
 
-🧪 = mergeada a develop sin que nadie la jugara. Va a la **ronda de revisión** abierta en `docs/TAREAS.md` (sección
-"Ronda de revisión") con una lista de qué jugar. Pasa a ✅ recién cuando se juega la ronda y anda.
+Un archivo por tarea: `docs/tareas/<id>.md`. El número es el siguiente libre de esa letra (mirar los archivos que
+ya hay; nunca reutilizar uno).
 
-Arriba de todo, la tabla **En curso** dice qué tiene abierto cada uno: se actualiza al empezar y al terminar.
-
-## Empezar una tarea
-
-1. `git status`: si hay cambios sin commitear, preguntar qué hacer con ellos (guardarlos con `git stash`, incluirlos
-   en la tarea o dejarlos). No arrancar con cambios ajenos mezclados.
-2. Actualizar develop: `git checkout develop`, `git pull --ff-only origin develop`.
-3. Ubicar la tarea en `docs/TAREAS.md`. Si es nueva, agregarla en la sección que corresponda con el número
-   siguiente (L… o G…), en una línea con qué es y cuándo está lista.
-4. Rama: `<prefijo>/<id en minúscula>-<dos o tres palabras>`, por ejemplo `gabi/g2-foso-ceniza`.
-   `git checkout -b <rama>`.
-5. Marcarla 🔄 con quién, rama y fecha, y ponerla en la tabla **En curso**. Commit
-   `Empieza <ID>: <nombre>` y `git push -u origin <rama>`. Así el otro la ve en curso aunque no haya código todavía.
-6. Decir en una línea: la rama, y que al terminar se pida "terminé la <ID>".
-
-## Mientras se trabaja
-
-- Commits chicos en la rama, con mensajes en castellano que digan qué cambió.
-- `git push` de la rama cuando se pida subir o al cerrar el día, para que quede en remoto.
-- Si la tarea toca `player.gd`, `model_rig.gd`, `humanoid_rig.gd`, `npc.gd` o `metal_bar.gd`: cambios puntuales
-  (ver `CLAUDE.md`).
-
-## Terminar una tarea
-
-1. **Probar.** Correr lo que la tarea dice en "listo cuando" y las pruebas que toque (`tools/anim_check/`). Después de
-   abrir Godot, `git checkout -- project.godot`. Si es animación, no se cierra hasta que el usuario la haya jugado
-   (`CLAUDE.md`): preguntar.
-2. **Commit final en la rama.** Nunca agregar `textures.rar`, los `.import` de Effekseer
-   (`assets/effects/effekseer/Textures/*.png.import`) ni los `~*.dll` de `addons/`. Revisar `git status` antes:
-   nada de `__pycache__`, `.godot/` ni videos.
-3. `git push origin <rama>`.
-4. `git checkout develop` y `git pull --ff-only origin develop`.
-5. `git merge --no-ff <rama>` con el mensaje `Merge <rama>: <ID> <nombre>`.
-6. **Conflictos:** resolverlos entendiendo los dos lados; si un lado es del compañero y no está claro cuál va,
-   preguntar. Después, correr el juego sin ventana para ver que no haya errores de script:
-   `timeout 180 <godot> --headless --path . --quit-after 300 > log 2>&1` y buscar `ERROR`/`Parse Error`; luego
-   `git checkout -- project.godot`.
-7. **Anotar** (en develop, antes de pushear):
-   - `docs/TAREAS.md`: la tarea pasa a `- [x] ✅` con fecha, rama (borrada) y el hash corto del merge; sacarla de
-     **En curso**. Si el usuario no la jugó (pidió seguir sin probar), va `- [x] 🧪` y se suma a la ronda de revisión
-     abierta con qué hay que jugar, en casillas; el commit es `Registro: <ID> en develop, falta revisar`.
-   - `docs/REGISTRO.md`: una entrada nueva arriba de todo (formato abajo).
-   - Si la tarea venía de `docs/PERSONAJES.md` (P…, Y…), tacharla también ahí.
-   - Commit `Registro: <ID> verificada` en develop.
-8. `git push origin develop`.
-9. Borrar la rama: `git branch -d <rama>` y `git push origin --delete <rama>`. Solo después de que el push de develop
-   salió bien; si algo falló, la rama se queda.
-10. Contar en dos líneas: qué se mergeó, si hubo conflictos y cómo se resolvieron, y qué tarea sigue para esa persona.
-
-Si el merge sale mal y no se quiere seguir: `git merge --abort` y avisar. Nunca `push --force` a develop.
-
-## Revisar una ronda ("revisemos la ronda 1")
-
-1. Desde develop actualizado, abrir el juego y recorrer las casillas de la ronda con el usuario.
-2. Lo que anda: tildar la casilla. Lo que no: anotarlo debajo y arreglarlo en una rama `<prefijo>/ronda<N>-arreglos`
-   (flujo normal de tarea).
-3. Cuando todas las casillas de una tarea están tildadas, la tarea pasa de 🧪 a ✅ ("verificada <fecha>") y en
-   `docs/REGISTRO.md` su estado a ✅. Con todas, la ronda se cierra (queda tachada) y la próxima tarea sin jugar abre la
-   ronda siguiente. Commit `Registro: ronda <N> revisada`.
-
-## Formato de REGISTRO.md
-
-```markdown
-### 2026-11-12 · L3 · Ventana K, lista · Lucho
-- **Rama:** `lucho/l3-ventana-lista` (borrada) · **Merge:** `abc1234`
-- **Qué se hizo:** botones + y − por poder, indicador 0/5, motivo cuando no se puede subir.
-- **Archivos:** `scripts/ui/skill_tree_window.gd`, `scripts/progression/progression.gd`
-- **Cómo se probó:** progression_check pasa; subir y bajar desde K.
-- **Conflictos:** ninguno.
-- **Pendiente o pedidos:** pedido de animación para Furia (ver TAREAS.md).
+```
+---
+id: L7
+dueño: Lucho
+tipo: lógica | gesto | vfx | integración | otra
+habilidad: steel_push        # opcional, el skill_id
+prioridad: alta | media | baja
+estado: no hecho             # individuales: no hecho | hecho. Integración: sin hacer | hecho | testeado
+relacionadas: [F3, G5]
+---
+## Qué hay que hacer
+## Cuándo está hecha
+## Notas
+- 2026-12-05 — Lucho — texto de la nota
 ```
 
-## "¿Por cuál va?" / "¿Cómo vamos?"
+No agregar campos al frontmatter ni estados nuevos (no hay "en curso" ni "bloqueada": eso va en Notas).
 
-`git fetch origin`, leer la tabla **En curso** de `docs/TAREAS.md` en `origin/develop` y las ramas remotas
-(`git branch -r`). Contar, por persona: tarea en curso con su rama y fecha, la última verificada y cuántas faltan.
-Si hay una rama remota que no figura en curso, mencionarla.
+## empezar <id>
+
+1. `git status --porcelain`. Si hay algo, **frenar** y mostrar la lista: con `git add .` se colaría en la tarea.
+   Preguntar qué hacer (commitearlo aparte, descartarlo o dejarlo); no decidir solo.
+2. `git checkout develop` y `git pull --ff-only origin develop`.
+3. Leer `docs/tareas/<id>.md` (si no existe, ofrecer crearla con el formato de arriba) y sus relacionadas. Avisar si
+   alguna relacionada dice que ya dejó algo listo para esta.
+4. `git checkout -b <id>-<dos-o-tres-palabras>` (el nombre de la tarea es su id más una descripción corta, ej.
+   `L7-steel-push`).
+   Si la tarea necesita mirar Godot y no existe `../mistborn-godot`, crearlo: `git worktree add ../mistborn-godot godot`.
+5. Trabajar. Si la prueba es compleja, crear una sala temporal (`src/world/rooms.js`) y anotarlo en Notas para
+   borrarla al cerrar. Si alcanza con Luthadel o una sala fija, no crear sala.
+
+## terminar
+
+Solo con la aprobación del dueño de la tarea, que la probó a mano. Si no lo dijo, preguntar.
+
+1. Borrar la sala temporal si la tarea creó una.
+2. Marcar la tarea `estado: hecho` y agregar una nota con lo que se hizo.
+3. `git add .` y commit (conventional commits, en español; el id en el asunto, ej. `feat(alomancia): L7 empuje de acero`).
+4. `git fetch origin` y `git merge origin/develop`. Conflictos: resolver lo obvio; si toca trabajo de otro y no está
+   claro qué lado va, preguntar. Si el merge cambió algo, pedirle al dueño que pruebe de nuevo.
+5. `npm run check`. Si falla algo, **no mergear**: decir qué falló y arreglarlo dentro de la tarea.
+6. `git push -u origin <rama>`, `git checkout develop`, `git merge --ff-only <rama>` (si no avanza rápido, volver al
+   paso 4) y `git push origin develop`.
+7. Avisos en las tareas relacionadas (otro commit en develop, mismo mensaje con `docs:`): en cada una, una nota
+   "mi parte (<id>) ya está en develop". No cambiar su estado ni su contenido.
+8. Si la tarea tiene `habilidad:`, mirar en `docs/habilidades/<skill_id>.md` si con esta quedan resueltas las tres
+   partes: lógica (L), gesto (F) y VFX (G). Una parte está resuelta si su tarea está `hecho`, o si el registro dice
+   explícitamente que reutiliza otra habilidad o que no aplica (acordado por su dueño). Si están las tres, crear la
+   integración `E<n>` con `estado: sin hacer`, `dueño: equipo`, las tareas en `relacionadas` y, en Notas, cómo se
+   resolvió cada parte. No inventar tareas para partes que no aplican.
+9. `git branch -d <rama>` y `git push origin --delete <rama>`.
+10. Verificar con `git log origin/develop -1` y `git ls-remote --heads origin` antes de decir que quedó.
+
+Nunca force push, nunca reescribir historia, nunca mergear con chequeos en rojo.
+
+## Integración (E)
+
+Se hacen en sesiones de los tres; la resuelve quien comparte pantalla, con el mismo flujo. Al mergearla queda
+`hecho`. Cuando los tres la jugaron y la aprueban, pasa a `testeado` (commit `docs:` directo en develop). Si después
+falla, vuelve a `sin hacer` con una nota.
+
+## qué sigo / estado
+
+`git pull --ff-only origin develop` y leer `docs/tareas/`. Mostrar:
+- las tareas `no hecho` de la persona, ordenadas por prioridad, con una recomendación y por qué;
+- lo que otros ya le dejaron listo (notas recientes en sus tareas);
+- integraciones `sin hacer` o `hecho` esperando sesión del equipo.
+
+Recomendar: primero la tarea de la rama actual si es de esa persona; después por prioridad; a igual prioridad, la
+que desbloquea a otro y, si no, el número más bajo. Criterios finos: `.claude/agents/mistvorn.md` (sección 3).
+
+"cómo vamos" sin persona: lo mismo para los tres, en una tabla corta.
+
+## crear para <persona>
+
+"La propia" es la tarea de la rama actual; si no se está en una rama de tarea, preguntar para cuál es. Preguntar
+prioridad y qué hace falta si no se dijo. Crear `docs/tareas/<letra><n>.md` con dueño esa persona, enlazarla en
+`relacionadas` de ambas y anotar en la propia "pedí <id> a <persona>". No bloquea: la tarea propia sigue con un placeholder. Si se está dentro de una rama de
+tarea, el archivo entra con ella; si no, commit `docs:` directo en develop y push.
+
+## nota <id> <texto>
+
+Agregar `- <fecha> — <persona> — <texto>` al final de Notas. Mismo criterio de commit que crear.
+
+## proponer backlog
+
+Comparar la rama `godot` (worktree `../mistborn-godot`) con la web y con `docs/PLANIFICACION_DESARROLLO.md`, y
+proponer tareas en una lista (id tentativo, dueño, tipo, prioridad, una línea de qué). **No crear archivos hasta
+que los tres aprueben**; después crear solo las aprobadas.

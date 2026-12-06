@@ -1,0 +1,44 @@
+---
+id: bronze_counter
+nombre: Contrapulso
+metal: bronce
+tipo: activa
+alcance: activa (a confirmar)
+nivel_godot: 20
+lógica:
+gesto:
+vfx:
+integración:
+---
+# Contrapulso (`bronze_counter`)
+
+## Qué hacía en Godot
+
+> Un toque: una onda que les apaga todos los metales durante 4 s a los alománticos enemigos a 12 m. Se quedan sin poderes y trastabillan.
+> Recarga: 60 s.
+
+## Antecedente en la rama `godot`
+
+- Árbol: nace de `bronze_rhythm` y `bronze_resonance`. Se desbloqueaba con el metal en nivel 20 (`legacy_level`).
+- Gesto: clave `mass_yank` → `["magic_pull_blast_mx", 0.15, 0.52, 0.48]` (clip, desde, hasta, golpe…) (compartido con otras habilidades)
+- Constantes (`scripts/progression/skill_tree.gd`, en nivel 1):
+  - `BRONZE_COUNTER_TIME = 4.0`
+  - `BRONZE_COUNTER_RADIUS = 12.0`
+  - `BRONZE_COUNTER_COOLDOWN = 60.0`
+
+## En la web
+
+Sin implementar.
+
+## Componentes
+
+| Parte | Tarea | Resolución |
+|---|---|---|
+| Lógica (L) | | pendiente |
+| Gesto (F) | | pendiente |
+| VFX (G) | | pendiente |
+
+Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
+por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
+
+## Notas

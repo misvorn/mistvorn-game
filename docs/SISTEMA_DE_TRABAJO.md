@@ -1,7 +1,12 @@
 # Sistema de trabajo colaborativo (Lucho, Fabri, Gabi)
 
-**Estado (2026-12-05): diseñado y acordado por los tres, sin implementar.** Nada de lo que sigue existe todavía en
-el repo. Este documento es el punto de partida para la sesión (humana o con agente) que tome la fase 0.
+**Estado (2026-12-05): acordado por los tres; fase 0 en curso.** El avance de L1–L5 está en `docs/tareas/` y la
+skill `tarea` (`.claude/skills/tarea/SKILL.md`) es el procedimiento de cada tarea.
+
+**Ramas (cambio del 2026-12-05, al empezar L1):** la rama de integración pasó a ser `develop`, con el código de
+la web. El juego en Godot vive en la rama `godot` (copia del `develop` anterior, congelada). `web-migration` y
+`gabi/g31-generador-habilidades` se borraron. Quien tenga un clon viejo: `git fetch --prune` y
+`git checkout develop && git reset --hard origin/develop` (el `develop` remoto se reescribió).
 
 ## Contexto: cómo se llegó acá
 
@@ -11,19 +16,19 @@ el repo. Este documento es el punto de partida para la sesión (humana o con age
   Lo construido con él (Luthadel, mercado, foso, taller, mansión Venture, aldea del sur, salas de práctica de Fabri)
   se queda; lo que se descarta es la numeración y el documento como guía.
 - El único repo es `misvorn/mistvorn-game` (remoto `origin`). `gaybi07/mistborn` ya no importa.
-- `web-migration` es la rama de integración. `develop` es el juego en Godot: queda congelado como referencia, no se
-  mergea. Tiene 13 commits que `web-migration` no tiene (generador G31–G32, tareas F1–F7 viejas, feruquimia,
+- `develop` es la rama de integración. `godot` es el juego en Godot: queda congelado como referencia, no se
+  mergea. Tiene 13 commits que `develop` no tiene (generador G31–G32, tareas F1–F7 viejas, feruquimia,
   anim_room, gestos de zinc y latón, campo, carretas, aldea, ceniza, 51 personajes rigify, props, animales): se
   consultan ahí cuando haga falta migrar algo.
-- Las skills y documentos viejos (`tarea`, `docs/TAREAS.md`, `docs/REGISTRO.md`) apuntan a `develop` y al plan
+- Las skills y documentos viejos (`tarea`, `docs/TAREAS.md`, `docs/REGISTRO.md`) apuntan a la rama de Godot y al plan
   anterior: **no usarlos**; se reemplazan en la fase 0.
 
 ## Decisiones
 
 | # | Tema | Decisión |
 |---|---|---|
-| 1 | Repo | Solo `misvorn/mistvorn-game`; todo se integra en `web-migration`. |
-| 2 | develop | Congelado. Se lee desde un worktree al lado: `git worktree add ../mistborn-godot develop`. |
+| 1 | Repo | Solo `misvorn/mistvorn-game`; todo se integra en `develop`. |
+| 2 | godot | Congelado. Se lee desde un worktree al lado: `git worktree add ../mistborn-godot godot`. |
 | 3 | Plan W | Descartado. |
 | 4 | Numeración | Arranca de nuevo: L1 (Lucho), F1 (Fabri), G1 (Gabi). |
 | 5 | Identidad | Sale de `git config user.name`: "Luciano Galvarini" es L, "FabriOrtiz40" es F, "Gabi" es G. |
@@ -31,33 +36,33 @@ el repo. Este documento es el punto de partida para la sesión (humana o con age
 | 7 | Dependencias | No bloquean. Cada parte se hace por su cuenta; al mergear, el agente anota en la tarea del otro "mi parte ya está". |
 | 8 | Estados | Tareas individuales: `no hecho` / `hecho`. Integración: `sin hacer` / `hecho` (mergeada) / `testeado` (los tres la jugaron y la aprueban). |
 | 9 | Prioridad | Cada tarea tiene prioridad alta, media o baja. El agente sugiere la próxima; cada uno elige. |
-| 10 | Rama | Se crea desde `web-migration` con el nombre de la tarea (ej. `L7-steel-push`). |
-| 11 | Arranque | El agente hace pull de `web-migration`. Si hay archivos modificados sin commitear, frena y pregunta. |
+| 10 | Rama | Se crea desde `develop` con el nombre de la tarea (ej. `L7-steel-push`). |
+| 11 | Arranque | El agente hace pull de `develop`. Si hay archivos modificados sin commitear, frena y pregunta. |
 | 12 | Push | Solo al final, con la tarea aprobada. |
 | 13 | Aprobación | El dueño de la tarea, probándola a mano. |
 | 14 | Commit | `git add .` (lo que tocó el agente es parte de la tarea), con un `.gitignore` que deja afuera lo regenerado. |
 | 15 | Chequeos | `npm run check` tiene que pasar entero antes de mergear. Sin Action en GitHub. |
-| 16 | Conflictos | El agente trae `web-migration` a la rama y resuelve lo obvio; si toca trabajo de otro y no está claro qué lado va, pregunta. Si cambió algo, se vuelve a probar. |
-| 17 | Merge | Directo a `web-migration`, sin PR. Después se borra la rama local y la remota. |
+| 16 | Conflictos | El agente trae `develop` a la rama y resuelve lo obvio; si toca trabajo de otro y no está claro qué lado va, pregunta. Si cambió algo, se vuelve a probar. |
+| 17 | Merge | Directo a `develop`, sin PR. Después se borra la rama local y la remota. |
 | 18 | Habilidades | Cada poder se reparte en lógica (L, Lucho), gesto (F, Fabri) y VFX (G, Gabi). Un archivo por habilidad en el registro. |
 | 19 | Contratos | Tablas por `skill_id` más eventos `cast:start`, `cast:hit`, `cast:end`, `impact`. Si falta una entrada, placeholder (postura neutra, destello genérico). |
 | 20 | Integración | Cuando se mergea la tercera parte de un poder, el agente crea sola la tarea de integración. Es del equipo: se resuelve en sesiones de los tres, la hace el que comparte pantalla. |
 | 21 | Salas de prueba | Una tarea crea sala solo si la prueba es compleja (si alcanza con Luthadel o algo ya hecho, no). La sala se borra al mergear. Igual para integración. Las salas de práctica de Fabri (`?sala=`) quedan como salas fijas; más adelante se harán más salas fijas. |
-| 22 | Limpieza | Se borra de `web-migration` todo lo de Godot y lo que la web no usa (assets, scripts, addons, escenas, docs viejos). Para ver Godot, develop. |
+| 22 | Limpieza | Se borra de `develop` todo lo de Godot y lo que la web no usa (assets, scripts, addons, escenas, docs viejos). Para ver Godot, la rama `godot`. |
 | 23 | Estructura | `web/` pasa a la raíz del repo. |
 | 24 | Skill | Se rehacen las skills: una sola, `tarea`, con acciones. El backlog inicial lo propone el agente y lo aprueban los tres. |
 
 ## Arquitectura propuesta
 
 ```
-mistvorn-game/            (web-migration; lo que hoy es web/ pasa a la raíz)
+mistvorn-game/            (develop; lo que hoy es web/ pasa a la raíz)
   src/  allomancy/ character/ physics/ ui/ world/ ...
   tools/                  chequeos (npm run check), bake-clips.mjs
   docs/tareas/            L1.md, F1.md, G1.md, E1.md ...
   docs/habilidades/       <skill_id>.md (48 habilidades de 8 metales + 6 de atium)
   .claude/skills/tarea/   la skill nueva
   CLAUDE.md  .gitignore  .gitattributes
-../mistborn-godot/        worktree de develop (solo lectura)
+../mistborn-godot/        worktree de godot (solo lectura)
 ```
 
 - **Contratos.** La lógica emite eventos con el `skill_id`. El gesto es una tabla `skill_id → clip, tramo, cuadro
@@ -69,14 +74,14 @@ mistvorn-game/            (web-migration; lo que hoy es web/ pasa a la raíz)
 
 ## Flujo de Git de una tarea
 
-1. Pull de `web-migration`. Si hay archivos sueltos, frenar y preguntar.
+1. Pull de `develop`. Si hay archivos sueltos, frenar y preguntar.
 2. Crear la rama con el nombre de la tarea.
 3. El agente implementa. Si la prueba es compleja, crea una sala temporal.
 4. El dueño prueba a mano.
 5. Aprobada: se borra la sala temporal, `git add .`, commit.
-6. Traer `web-migration` a la rama y resolver conflictos (si cambió algo, volver a probar).
+6. Traer `develop` a la rama y resolver conflictos (si cambió algo, volver a probar).
 7. `npm run check` tiene que pasar todo.
-8. Push de la rama, merge a `web-migration`, push.
+8. Push de la rama, merge a `develop`, push.
 9. Actualizar tareas: marcarla hecha, anotar en las relacionadas, crear la de integración si ya están las tres partes.
 10. Borrar la rama local y la remota.
 
@@ -101,7 +106,7 @@ Propuesta sin confirmar: las tareas de integración usan el prefijo **E** (equip
 
 ## Registro de habilidades
 
-`docs/habilidades/<skill_id>.md`, uno por habilidad, sembrado por el agente leyendo develop:
+`docs/habilidades/<skill_id>.md`, uno por habilidad, sembrado por el agente leyendo godot:
 - metal y nivel de desbloqueo (`scripts/progression/skill_tree.gd`, niveles 1, 4, 8, 12, 16, 20);
 - constantes de `skill_tree.gd`;
 - gesto que tenía en Godot (`HeroClips.SKILLS`: clip, desde, hasta, golpe);
@@ -116,7 +121,7 @@ Propuesta sin confirmar: las tareas de integración usan el prefijo **E** (equip
 | `terminar` | Pasos 5 a 10 del flujo. |
 | `qué sigo` / `estado` | Tareas del usuario por prioridad, más lo que otros ya le dejaron listo. |
 | `crear para <persona>` | Crea la tarea del otro y la enlaza con la propia. |
-| `proponer backlog` | Compara develop con la web y propone tareas; los tres aprueban. |
+| `proponer backlog` | Compara godot con la web y propone tareas; los tres aprueban. |
 | `nota` | Agrega una nota a una tarea. |
 
 ## Plan por fases
@@ -124,8 +129,8 @@ Propuesta sin confirmar: las tareas de integración usan el prefijo **E** (equip
 **Fase 0: puesta en marcha.** Toca casi todo el repo: hacerla sin otras ramas abiertas. Va a mano siguiendo el
 flujo, porque la skill todavía no existe.
 - **L1:** borrar Godot y lo que la web no usa; `.gitignore` y `.gitattributes`.
-- **L2:** mover `web/` a la raíz; CLAUDE.md nuevo (reemplaza al actual, que habla de Godot); worktree de develop.
-- **L3:** skill `tarea` (reemplaza la vieja, que apunta a develop).
+- **L2:** mover `web/` a la raíz; CLAUDE.md nuevo (reemplaza al actual, que habla de Godot); worktree de godot.
+- **L3:** skill `tarea` (reemplaza la vieja, que apunta a godot).
 - **L4:** sembrar el registro de habilidades.
 - **L5:** proponer el backlog para que lo aprueben los tres.
 
@@ -147,8 +152,8 @@ Las ids dicen L porque el plan las asignó a Lucho; si la toma otro, renumerar c
   recomendado).
 - Sin push hasta aprobar: si se rompe la máquina, se pierde la tarea en curso.
 - Sin revisión de otra persona: solo mira el dueño; los chequeos son la única red.
-- Datos de develop con huecos: la tabla de pedidos cita `bronze_disrupt` y `bronze_track`, que no existen; faltan
+- Datos de godot con huecos: la tabla de pedidos cita `bronze_disrupt` y `bronze_track`, que no existen; faltan
   gestos para brass_peace, cobre ×3, bronce ×3 y atium ×2; las claves de gestos no coinciden con los `skill_id`, así
   que el registro tiene que mapearlas.
-- Las F1–F7 viejas de develop chocan de nombre con las nuevas; solo confunde al leer develop.
+- Las F1–F7 viejas de godot chocan de nombre con las nuevas; solo confunde al leer godot.
 - `gh` no está instalado en la máquina de Lucho; sin PR no hace falta.

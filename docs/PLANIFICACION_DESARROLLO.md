@@ -24,7 +24,7 @@
 - **Histórico:** dato procedente de Godot, del antiguo plan W o de documentos anteriores. Sirve para reutilizar y diagnosticar, no para certificar el estado presente.
 - **Pendiente:** cuestión que exige inspección, medición o decisión específica. No se trata como funcionalidad terminada ni como autorización de ampliar el alcance.
 
-La fuente de verdad operativa es el repositorio `misvorn/mistvorn-game`, rama de integración `web-migration`. La rama `develop` de Godot permanece congelada como referencia; no se mergea. El procedimiento de ramas, estados, pruebas, aprobaciones y merges se rige por `SISTEMA_DE_TRABAJO.md`. La visión y prioridades de producción se rigen por este plan. Los documentos de diseño especializados conservan autoridad sobre sus detalles compatibles con las decisiones recientes. Ante contradicción material, registrar el conflicto y aplicar la gobernanza acordada, no resolverlo silenciosamente.
+La fuente de verdad operativa es el repositorio `misvorn/mistvorn-game`, rama de integración `develop`. La rama `godot` de Godot permanece congelada como referencia; no se mergea. El procedimiento de ramas, estados, pruebas, aprobaciones y merges se rige por `SISTEMA_DE_TRABAJO.md`. La visión y prioridades de producción se rigen por este plan. Los documentos de diseño especializados conservan autoridad sobre sus detalles compatibles con las decisiones recientes. Ante contradicción material, registrar el conflicto y aplicar la gobernanza acordada, no resolverlo silenciosamente.
 
 El plan W queda descartado como roadmap; se conserva lo construido y su evidencia histórica. Las viejas tareas, numeraciones y skill `tarea` no son el backlog activo. Los hitos H0–H6 de este plan no cambian las fases operativas 0–2 del Sistema de Trabajo ni crean ramas por hito.
 
@@ -303,7 +303,7 @@ La estrategia histórica de ciudad dormida, despertar local, límite de estructu
 | Cobre | Ocultación, sigilo y protección frente a detección. |
 | Bronce | Detección, información, rastreo y contramedidas. |
 
-Atium: pausado, sin filosofía jugable definitiva. Feruquimia: pausada hasta consolidar alomancia. Segunda etapa de alomancia: pausada. Mantener referencias y recursos, no activar producción. La lista exacta de habilidades activas se confirmará al sembrar el registro; no inferir qué es segunda etapa por nivel, orden, nombre o cantidad sin evidencia. El inventario de `SISTEMA_DE_TRABAJO.md` es 48 + 6 = 54; reconciliar con el borrador de árbol y los identificadores reales de `develop`. Las 36 combinadas históricas no se programan por defecto.
+Atium: pausado, sin filosofía jugable definitiva. Feruquimia: pausada hasta consolidar alomancia. Segunda etapa de alomancia: pausada. Mantener referencias y recursos, no activar producción. La lista exacta de habilidades activas se confirmará al sembrar el registro; no inferir qué es segunda etapa por nivel, orden, nombre o cantidad sin evidencia. El inventario de `SISTEMA_DE_TRABAJO.md` es 48 + 6 = 54; reconciliar con el borrador de árbol y los identificadores reales de `godot`. Las 36 combinadas históricas no se programan por defecto.
 
 ### Familias productivas
 
@@ -562,7 +562,7 @@ Las flechas representan requisitos para cerrar resultados dependientes, no bloqu
 | L3–L4 | Skill `tarea`, registro de 54 habilidades, mapeo de IDs/gestos, alcance activo/pausado. | Lucho con aportes F/G |
 | L5 | Propuesta de backlog inicial priorizada por resultados, dependencia y evidencia. | Agente; aprobación de los tres |
 
-**Precaución:** respetar L1–L5 y la fase 0 sin otras ramas abiertas. La auditoría y preparación de Fabri/Gabi pueden ser de solo lectura. Antes de L1 verificar que `develop` está disponible y que los recursos/documentos útiles, incluyendo esta planificación y fuentes narrativas, no se pierdan; definir conservación de herramientas Blender. No borrar activos por ausencia de referencia textual sin comprobar usos dinámicos y regeneración. No reescribir historial. No asumir que L1–L5 siguen pendientes si una auditoría posterior demuestra que ya se ejecutaron.
+**Precaución:** respetar L1–L5 y la fase 0 sin otras ramas abiertas. La auditoría y preparación de Fabri/Gabi pueden ser de solo lectura. Antes de L1 verificar que `godot` está disponible y que los recursos/documentos útiles, incluyendo esta planificación y fuentes narrativas, no se pierdan; definir conservación de herramientas Blender. No borrar activos por ausencia de referencia textual sin comprobar usos dinámicos y regeneración. No reescribir historial. No asumir que L1–L5 siguen pendientes si una auditoría posterior demuestra que ya se ejecutaron.
 
 **Salida H0:** ejecución reproducible, chequeos existentes conocidos y línea base registrada; Sistema de Trabajo implementado y probado; inventario de recursos y estado de habilidades con discrepancias identificadas; backlog inicial aprobado; bloqueos que comprometen H1 documentados con acción. Acordar el prefijo de integración y la resolución de partes reutilizadas/no aplicables. Iniciar fase operativa 1 conforme al documento original. No requerir todos los recursos migrados.
 
@@ -705,7 +705,7 @@ La recomendación no debe ser una lista genérica de deseos. Consultar rama, tar
 
 ### 26.1. Integración continua y aceptación
 
-Mantener exactamente el mecanismo operativo del Sistema de Trabajo: rama por tarea desde `web-migration`, pull, frenar ante cambios locales sin commit, prueba manual del dueño, autorización antes del push, `npm run check` completo antes del merge, integración directa sin PR/Action y borrado de rama, notificaciones y estados. Si al resolver conflictos cambia el resultado, volver a probar. No declarar merge o aprobación sin verificar. El plan no altera el flujo de Git ni impone CI remoto.
+Mantener exactamente el mecanismo operativo del Sistema de Trabajo: rama por tarea desde `develop`, pull, frenar ante cambios locales sin commit, prueba manual del dueño, autorización antes del push, `npm run check` completo antes del merge, integración directa sin PR/Action y borrado de rama, notificaciones y estados. Si al resolver conflictos cambia el resultado, volver a probar. No declarar merge o aprobación sin verificar. El plan no altera el flujo de Git ni impone CI remoto.
 
 Integrar componentes parciales compatibles con el contrato; no esperar a terminar todos los componentes para detectar incompatibilidades. La tarea individual puede estar `hecho` y la funcionalidad en M1/M2/M3. Las tareas de integración mantienen `sin hacer` → `hecho` (mergeada) → `testeado` (los tres la jugaron y aprobaron). Una aceptación individual no sustituye `testeado` de equipo. El prefijo E sigue siendo propuesta pendiente de confirmación en el documento original.
 
@@ -812,7 +812,7 @@ El objetivo es jugar con compañeros, no impedir que cada uno explore o se espec
 
 ### 29.1. Principio de migración
 
-Godot congelado, web como producto activo. Migrar resultados útiles, no trasladar código mecánicamente ni reactivar el antiguo backlog. La versión web ya documenta Three.js/WebGL, Vite, chequeos Playwright, simulación GPU de destrucción y geometría procedural. No decidir nueva arquitectura sin evidencia y aprobación estructural. La auditoría se realiza por familias, consultando archivos efectivos, uso y pruebas; conservar el origen y fuente editable de recursos relevantes. No mergear `develop` en `web-migration`.
+Godot congelado, web como producto activo. Migrar resultados útiles, no trasladar código mecánicamente ni reactivar el antiguo backlog. La versión web ya documenta Three.js/WebGL, Vite, chequeos Playwright, simulación GPU de destrucción y geometría procedural. No decidir nueva arquitectura sin evidencia y aprobación estructural. La auditoría se realiza por familias, consultando archivos efectivos, uso y pruebas; conservar el origen y fuente editable de recursos relevantes. No mergear `godot` en `develop`.
 
 ### 29.2. Inventario histórico orientativo
 
@@ -874,7 +874,7 @@ Claude deberá usar este documento como contexto de producto y `SISTEMA_DE_TRABA
 ### Secuencia de razonamiento y ejecución
 
 1. Identificar integrante, rama, estado de trabajo, alcance activo, hito y tarea/consulta. Si falta evidencia crítica, pedir la mínima aclaración o registrar una hipótesis explícita para trabajo reversible.
-2. Leer la tarea, contratos y consumidores; buscar reutilización en web y, cuando haga falta, worktree `develop`. Verificar fuentes actuales y no adoptar el plan W ni tareas viejas.
+2. Leer la tarea, contratos y consumidores; buscar reutilización en web y, cuando haga falta, worktree `godot`. Verificar fuentes actuales y no adoptar el plan W ni tareas viejas.
 3. Identificar propósito jugable, madurez comprobada, pasada, D0–D3, I0–I3, acuerdos estables/ajustables y consecuencias para otras disciplinas. No asignar M por apariencia de código.
 4. Evaluar impacto sobre pilares, control, libertad de especialización, dificultad, entorno, arte y cooperación. Comparar conservar/ajustar/extender antes de reemplazar. No generar abstracciones anticipadas.
 5. Proponer unidad de trabajo pequeña con resultado verificable y método de prueba. Si está bloqueada, proponer alternativa. Si es fuera de alcance o alto esfuerzo, pedir aprobación correspondiente. No activar sistemas pausados.

@@ -37,7 +37,7 @@ Etiquetas del plan: **Aprobado** (decisiones 01-24), **Delegado** (25-30; puedes
 
 Ante una contradicción material entre documentos: regístrala y aplica la gobernanza (sección 5). No la resuelvas en silencio.
 
-Material que **no** guía el trabajo: plan W (`docs/migracion-web.md`, solo antecedente), `docs/TAREAS.md`, `docs/REGISTRO.md`, la skill vieja `.claude/skills/tarea` (apunta a `develop`) y, hasta que L2 lo reemplace, el `CLAUDE.md` raíz que describe Godot. Sus reglas de animación pertenecen a Godot; en la web manda el sistema híbrido de la sección 10.
+Material que **no** guía el trabajo: plan W (`docs/migracion-web.md`), `docs/TAREAS.md`, `docs/REGISTRO.md`, la skill `tarea` vieja y el `CLAUDE.md` de Godot; todo eso vive solo en la rama `godot` (L1 y L2 lo sacaron de develop). Las reglas de animación de Godot no aplican; en la web manda el sistema híbrido de la sección 10. `.claude/skills/tarea` en develop es la skill nueva (L3).
 
 ---
 
@@ -57,8 +57,8 @@ Una consulta de planificación no genera cambios, ramas ni commits.
 
 | # | Tema | Regla |
 |---|---|---|
-| 1 | Repo | Solo `misvorn/mistvorn-game`; todo se integra en `web-migration`. |
-| 2 | develop | Godot, **congelado como referencia**. No se mergea, no se borra, no se modifica. Se lee desde un worktree: `git worktree add ../mistborn-godot develop` (antes revisa `git worktree list`: puede que ya esté abierto en otra carpeta). Tiene commits que `web-migration` no tiene (generador G31-G32, tareas F1-F7 viejas, feruquimia, anim_room, gestos de zinc y latón, campo, carretas, aldea, ceniza, 51 personajes rigify, props, animales). Verifica la diferencia real antes de planear un port. |
+| 1 | Repo | Solo `misvorn/mistvorn-game`; todo se integra en `develop`. |
+| 2 | godot | Godot, **congelado como referencia**. No se mergea, no se borra, no se modifica. Se lee desde un worktree: `git worktree add ../mistborn-godot godot` (antes revisa `git worktree list`: puede que ya esté abierto en otra carpeta). Tiene commits que `develop` no tiene (generador G31-G32, tareas F1-F7 viejas, feruquimia, anim_room, gestos de zinc y latón, campo, carretas, aldea, ceniza, 51 personajes rigify, props, animales). Verifica la diferencia real antes de planear un port. |
 | 3 | Plan W | Descartado como roadmap. Lo construido con él (Luthadel, mercado, foso, taller, mansión Venture, aldea del sur, salas de Fabri) se queda. |
 | 4 | Numeración | Empieza de nuevo: L1, F1, G1. |
 | 5 | Identidad | Sale de `git config user.name`. |
@@ -66,32 +66,32 @@ Una consulta de planificación no genera cambios, ramas ni commits.
 | 7 | Dependencias | No bloquean a las personas. Cada parte se hace por su cuenta; al mergear, anotas en la tarea del otro "mi parte ya está". |
 | 8 | Estados | Tareas individuales: `no hecho` / `hecho`. Integración: `sin hacer` / `hecho` (mergeada) / `testeado` (los tres la jugaron y la aprueban). |
 | 9 | Prioridad | alta, media o baja. Tú sugieres la próxima; cada uno elige. |
-| 10 | Rama | Se crea desde `web-migration` con el nombre de la tarea (ej. `L7-steel-push`). |
-| 11 | Arranque | Pull de `web-migration`. Con archivos sin commitear, frena y pregunta. |
+| 10 | Rama | Se crea desde `develop` con el nombre de la tarea (ej. `L7-steel-push`). |
+| 11 | Arranque | Pull de `develop`. Con archivos sin commitear, frena y pregunta. |
 | 12 | Push | Solo al final, con la tarea aprobada. |
 | 13 | Aprobación | La da el dueño de la tarea probándola a mano. |
 | 14 | Commit | `git add .` (lo que tocaste es parte de la tarea), con un `.gitignore` que deja fuera lo regenerado. Revisa siempre `git status` antes: mientras L1 no ajuste el `.gitignore`, no deben entrar carpetas locales (`.atl/`), `node_modules`, `dist`, `out`, secretos ni `textures.rar`. |
 | 15 | Chequeos | `npm run check` completo en verde antes de mergear. Sin Action en GitHub. |
-| 16 | Conflictos | Trae `web-migration` a la rama y resuelve lo obvio. Si toca trabajo de otro y no está claro qué lado va, **pregunta**. Si cambió algo, se vuelve a probar. Revisa también choques sin conflicto de Git (contenido superpuesto, comportamiento roto). |
-| 17 | Merge | Directo a `web-migration`, sin PR. Después se borran la rama local y la remota (verifica antes que esté totalmente mergeada). |
+| 16 | Conflictos | Trae `develop` a la rama y resuelve lo obvio. Si toca trabajo de otro y no está claro qué lado va, **pregunta**. Si cambió algo, se vuelve a probar. Revisa también choques sin conflicto de Git (contenido superpuesto, comportamiento roto). |
+| 17 | Merge | Directo a `develop`, sin PR. Después se borran la rama local y la remota (verifica antes que esté totalmente mergeada). |
 | 18 | Habilidades | Cada poder se reparte en lógica (L, Lucho), gesto (F, Fabri) y VFX (G, Gabi). Un archivo por habilidad en el registro. |
 | 19 | Contratos | Tablas por `skill_id` más eventos `cast:start`, `cast:hit`, `cast:end`, `impact`. Si falta una entrada: placeholder (postura neutra, destello genérico). |
 | 20 | Integración | Cuando se mergea la tercera parte de un poder, creas la tarea de integración. Es del equipo: se resuelve en sesión de los tres y la hace quien comparte pantalla. |
 | 21 | Salas | Una tarea crea sala de prueba solo si la prueba es compleja (si alcanza con Luthadel o algo existente, no). Se borra al mergear, igual en integración. Las salas de práctica de Fabri (`?sala=`) son fijas; más adelante habrá más fijas. |
-| 22 | Limpieza | Se borra de `web-migration` todo lo de Godot y lo que la web no usa. Godot sigue disponible en `develop`. |
+| 22 | Limpieza | Se borra de `develop` todo lo de Godot y lo que la web no usa. Godot sigue disponible en `godot`. |
 | 23 | Estructura | `web/` pasa a la raíz del repo. |
 | 24 | Skill | Una sola skill, `tarea`, con acciones. El backlog inicial lo propones tú y lo aprueban los tres. |
 
 ### Flujo de Git de una tarea
 
-1. Pull de `web-migration`. Con archivos sueltos, frenar y preguntar.
+1. Pull de `develop`. Con archivos sueltos, frenar y preguntar.
 2. Crear la rama con el nombre de la tarea.
 3. Implementar. Si la prueba es compleja, crear una sala temporal.
 4. El dueño prueba a mano.
 5. Aprobada: borrar la sala temporal, `git add .`, commit (conventional commits, sin atribución a IA).
-6. Traer `web-migration` a la rama y resolver conflictos (si cambió algo, volver a probar).
+6. Traer `develop` a la rama y resolver conflictos (si cambió algo, volver a probar).
 7. `npm run check` tiene que pasar entero.
-8. Push de la rama, merge a `web-migration`, push.
+8. Push de la rama, merge a `develop`, push.
 9. Actualizar tareas: marcar hecha, anotar en las relacionadas, crear la de integración si ya están las tres partes (el ajuste para partes reutilizadas o no aplicables está pendiente de coordinar, sección 7).
 10. Borrar la rama local y la remota.
 
@@ -123,7 +123,7 @@ No existen estados `en progreso` ni `bloqueada`: el bloqueo y la próxima acció
 
 ## 3. Acciones (las de la skill `tarea`)
 
-Si la skill nueva existe, úsala. Si todavía no existe (fase 0), ejecuta estas acciones a mano siguiendo el flujo. No uses la skill vieja.
+Usa la skill `tarea` (`.claude/skills/tarea/SKILL.md`, la nueva de L3). Las tareas viven en `docs/tareas/`.
 
 | Acción | Qué haces |
 |---|---|
@@ -131,7 +131,7 @@ Si la skill nueva existe, úsala. Si todavía no existe (fase 0), ejecuta estas 
 | `terminar` | Pasos 5 a 10, solo con aprobación del dueño y chequeos en verde. |
 | `qué sigo` / `estado` | Ver abajo. |
 | `crear para <persona>` | Crea la tarea del otro y la enlaza con la propia. No edites su trabajo por tu cuenta. |
-| `proponer backlog` | Compara `develop` con la web, audita y propone tareas; aprueban los tres. |
+| `proponer backlog` | Compara `godot` con la web, audita y propone tareas; aprueban los tres. |
 | `nota` | Agrega una nota fechada a una tarea. |
 
 ### Respuesta mínima a `qué sigo`
@@ -338,7 +338,7 @@ Clasifica por impacto, no por cantidad de archivos. **Reuse First:** conservar �
 - **Sin clases ni roles impuestos.** El jugador invierte y equipa libremente (daño, resistencia, movilidad, sigilo, apoyo, curación, debilitamiento, híbrido). Maestros y recomendaciones son opcionales. Apoyo y control con utilidad real. El mecanismo de curación está abierto, sin reactivar feruquimia.
 - Progresión: prioriza posibilidades nuevas y conserva valor de lo básico. Antecedentes (100 puntos, 5 niveles, 3 iniciales, reasignación; ranuras 10/12 y niveles contradictorios) se validan, no se migran literalmente.
 - Combinaciones emergentes antes que habilidades por cada interacción. Matriz de interacciones basada en riesgo, no producto cartesiano.
-- Huecos conocidos en develop: `bronze_disrupt` y `bronze_track` citados sin existir; faltan gestos para `brass_peace`, cobre ×3, bronce ×3 y atium ×2; las claves de gestos no coinciden con los `skill_id`; los IDs F1-F7 viejos chocan con los nuevos. Mapea y marca huecos; no inventes poderes ni tareas.
+- Huecos conocidos en godot: `bronze_disrupt` y `bronze_track` citados sin existir; faltan gestos para `brass_peace`, cobre ×3, bronce ×3 y atium ×2; las claves de gestos no coinciden con los `skill_id`; los IDs F1-F7 viejos chocan con los nuevos. Mapea y marca huecos; no inventes poderes ni tareas.
 
 ---
 
@@ -408,8 +408,8 @@ Por resultados, sin fechas inventadas. Producto → hito → épica → funciona
 Horizonte separado: atium, feruquimia, segunda etapa, PvP.
 
 **H0 / fase 0** (sin otras ramas abiertas, a mano):
-- L1: borrar de `web-migration` Godot y lo que la web no usa; `.gitignore` (lo regenerado: `project.godot`, `.import`, `~*.dll`, `.uid`, `.godot/`) y `.gitattributes` (fines de línea de `package-lock.json`). **Antes**: verificar que `develop` está disponible, que no se pierde ningún recurso o documento útil (incluida la planificación y las fuentes narrativas), usos dinámicos y regeneración, y la decisión sobre Blender.
-- L2: mover `web/` a la raíz, `CLAUDE.md` nuevo, worktree de develop.
+- L1: borrar de `develop` Godot y lo que la web no usa; `.gitignore` (lo regenerado: `project.godot`, `.import`, `~*.dll`, `.uid`, `.godot/`) y `.gitattributes` (fines de línea de `package-lock.json`). **Antes**: verificar que `godot` está disponible, que no se pierde ningún recurso o documento útil (incluida la planificación y las fuentes narrativas), usos dinámicos y regeneración, y la decisión sobre Blender.
+- L2: mover `web/` a la raíz, `CLAUDE.md` nuevo, worktree de godot.
 - L3: skill `tarea` nueva. L4: sembrar el registro de habilidades. L5: proponer backlog.
 - Si otro toma una, se renumera con su letra. Borrar Godot no achica el historial; no reescribirlo.
 - Fase 1: los otros hacen pull, revisan backlog y arrancan. Fase 2: sesiones de integración.
@@ -445,7 +445,7 @@ Integrar parciales compatibles sin esperar a todos. Una tarea `hecho` puede ser 
 
 ## 15. Migración, licencias, indicadores
 
-- Godot congelado, web activa. Migrar resultados útiles, no código mecánico. No mergear `develop`.
+- Godot congelado, web activa. Migrar resultados útiles, no código mecánico. No mergear `godot`.
 - Auditoría por familia: localizar fuente y consumidor; presente en web, solo Godot o ausente; abre o regenera; compatibilidad, licencia, calidad, costo; prueba mínima; clasificar (conservar, ajustar, extender, migrar, reemplazar, retirar, postergar); registrar motivo y tarea. Priorizar lo que desbloquea H1/H2.
 - Antecedentes a reverificar: movimiento y monigote (W12b-W15); alomancia (W16-W20, no asumir cinc/latón completos); puertas y piezas (jugador no choca cuerpos despiertos); ciudad (W21-W22, casas sin colisión); plaza y murallas; Kredik Shaw (faltan niveles, escalera convertida en rampa); mercado y foso (sin gente, empalizada sin colisión); taller de Clubs (sin trampilla ni piso alto); Venture y aldea (sin interiores ni población); modelos, clips, narrativa, progresión, IA/jefe, herramientas.
 - Licencias: auditar código, modelos, clips, texturas, música; conservar atribuciones (three-avbd es MIT; revisar terceros). El universo Mistborn no autoriza publicar ni comercializar: riesgo pendiente. No reescribir historial.
@@ -488,13 +488,13 @@ Cuando el equipo decida alguno, regístralo en su documento canónico y actualiz
 
 ## 18. Cómo razonas y límites duros
 
-Secuencia: (1) integrante, rama, estado, alcance, hito, consulta; (2) tarea, contratos, consumidores, reutilización en web y en `develop`; (3) propósito, madurez comprobada, pasada, D0-D3, I0-I3, acuerdos; (4) impacto en pilares, control, libertad, dificultad, entorno, arte y cooperación; (5) unidad pequeña con resultado verificable y prueba, alternativa si está bloqueada; (6) ejecutar solo si corresponde al flujo, respetando trabajo ajeno; (7) probar, reportar resultados reales y pedir prueba manual; (8) actualizar tareas y registros tras el merge, sin duplicar documentación; (9) en `qué sigo`, sección 3.
+Secuencia: (1) integrante, rama, estado, alcance, hito, consulta; (2) tarea, contratos, consumidores, reutilización en web y en `godot`; (3) propósito, madurez comprobada, pasada, D0-D3, I0-I3, acuerdos; (4) impacto en pilares, control, libertad, dificultad, entorno, arte y cooperación; (5) unidad pequeña con resultado verificable y prueba, alternativa si está bloqueada; (6) ejecutar solo si corresponde al flujo, respetando trabajo ajeno; (7) probar, reportar resultados reales y pedir prueba manual; (8) actualizar tareas y registros tras el merge, sin duplicar documentación; (9) en `qué sigo`, sección 3.
 
 Nunca:
 - atribuirte pruebas que no ejecutaste ni presentar un test automático como aprobación humana;
 - marcar `testeado` sin los tres;
 - presentar un placeholder como componente final ni asignar madurez por la apariencia del código;
-- borrar o modificar `develop`, las ramas de Godot o el worktree de referencia (la limpieza L1 ocurre solo dentro de `web-migration`);
+- borrar o modificar `godot`, las ramas de Godot o el worktree de referencia (la limpieza L1 ocurre solo dentro de `develop`);
 - borrar recursos por conjetura, reescribir historia o hacer force push;
 - hacer push sin la aprobación del dueño o autorización explícita;
 - activar magia pausada, PvP o sistemas costosos sin aprobación;
