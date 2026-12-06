@@ -36,6 +36,7 @@ import { createManor } from './world/manor.js';
 import { createVillage } from './world/village.js';
 import { TEST_AREA } from './world/city-plan.js';
 import { createAllomancy } from './allomancy/allomancy.js';
+import { METALS } from './allomancy/metals.js';
 import { createMetalKeys } from './allomancy/metal-keys.js';
 import { createMetalList } from './ui/metal-list.js';
 import { createMetalRegistry } from './allomancy/metal-registry.js';
@@ -85,7 +86,7 @@ quality.onChange((set) => {
   sun.shadow.map = null;
   renderer.shadowMap.needsUpdate = true;
 });
-const stats = createStats(renderer, quality);
+const stats = createStats(renderer, quality, devInfo);
 const weather = createWeather({ scene, sun, ambient, sky, renderer });
 const post = createPost(renderer, quality);
 
@@ -249,3 +250,21 @@ if (player && !lab) {
   createTasksPanel({ metals });
 }
 if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post };
+
+// L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
+function devInfo() {
+  if (!player) return '';
+  const c = player.ctl, v = c.velocity, p = player.position;
+  const state = c.swimming ? 'nadando' : c.ledge ? 'colgado' : c.traverse ? (c.traverse.kind === 'vault' ? 'saltando obstáculo' : 'trepando') : c.roll != null ? 'rodando'
+    : c.swinging ? 'balanceo' : c.onFloor ? (c.crouched ? 'agachado' : 'suelo') : 'aire';
+  let text = `${state}  ${Math.hypot(v.x, v.z).toFixed(1)} m/s  vy ${v.y.toFixed(1)}  alto ${(p.y - c.groundAt(p.x, p.z)).toFixed(1)} m`;
+  const burning = metals ? Object.keys(metals.state).filter((m) => metals.isBurning(m)) : [];
+  if (burning.length) text += `\nquemando ${burning.map((m) => `${METALS[m].label}${metals.isFlaring(m) ? ' (avivando)' : ''}`).join(', ')}`;
+  if (steel) {
+    for (const g of Object.values(steel.grips)) {
+      if (g.target) text += `\n${g.name === 'push' ? 'empuja' : 'tira'} ${g.target.label} a ${g.target.position.distanceTo(p).toFixed(1)} m`;
+    }
+    if (steel.accel > 0) text += `\nfuerza ${steel.accel.toFixed(1)} m/s²`;
+  }
+  return text;
+}
