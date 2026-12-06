@@ -1,7 +1,7 @@
 # Sistema de trabajo colaborativo (Lucho, Fabri, Gabi)
 
-**Estado (2026-12-05): diseñado y acordado por los tres, sin implementar.** Nada de lo que sigue existe todavía en
-el repo. Este documento es el punto de partida para la sesión (humana o con agente) que tome la fase 0.
+**Estado (2026-12-05): acordado por los tres; fase 0 en curso.** El avance de L1–L5 está en `docs/tareas/` y la
+skill `tarea` (`.claude/skills/tarea/SKILL.md`) es el procedimiento de cada tarea.
 
 **Ramas (cambio del 2026-12-05, al empezar L1):** la rama de integración pasó a ser `develop`, con el código de
 la web. El juego en Godot vive en la rama `godot` (copia del `develop` anterior, congelada). `web-migration` y

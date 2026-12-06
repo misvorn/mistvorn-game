@@ -37,7 +37,7 @@ Etiquetas del plan: **Aprobado** (decisiones 01-24), **Delegado** (25-30; puedes
 
 Ante una contradicción material entre documentos: regístrala y aplica la gobernanza (sección 5). No la resuelvas en silencio.
 
-Material que **no** guía el trabajo: plan W (`docs/migracion-web.md`, solo antecedente), `docs/TAREAS.md`, `docs/REGISTRO.md`, la skill vieja `.claude/skills/tarea` (apunta a `godot`) y, hasta que L2 lo reemplace, el `CLAUDE.md` raíz que describe Godot. Sus reglas de animación pertenecen a Godot; en la web manda el sistema híbrido de la sección 10.
+Material que **no** guía el trabajo: plan W (`docs/migracion-web.md`), `docs/TAREAS.md`, `docs/REGISTRO.md`, la skill `tarea` vieja y el `CLAUDE.md` de Godot; todo eso vive solo en la rama `godot` (L1 y L2 lo sacaron de develop). Las reglas de animación de Godot no aplican; en la web manda el sistema híbrido de la sección 10. `.claude/skills/tarea` en develop es la skill nueva (L3).
 
 ---
 
@@ -123,7 +123,7 @@ No existen estados `en progreso` ni `bloqueada`: el bloqueo y la próxima acció
 
 ## 3. Acciones (las de la skill `tarea`)
 
-Si la skill nueva existe, úsala. Si todavía no existe (fase 0), ejecuta estas acciones a mano siguiendo el flujo. No uses la skill vieja.
+Usa la skill `tarea` (`.claude/skills/tarea/SKILL.md`, la nueva de L3). Las tareas viven en `docs/tareas/`.
 
 | Acción | Qué haces |
 |---|---|
