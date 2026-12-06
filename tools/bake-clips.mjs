@@ -1,7 +1,7 @@
 // Hornea los clips reales del proyecto Godot (Meshy, mismo esqueleto que los héroes) a posiciones de las articulaciones
-// del monigote: web/src/character/clips.json. Cada cuadro: [adelante, arriba, derecha] de cada articulación de JOINTS,
+// del monigote: src/character/clips.json. Cada cuadro: [adelante, arriba, derecha] de cada articulación de JOINTS,
 // en fracciones del alto del modelo, respecto del punto del piso bajo el cuerpo (el juego mueve la cápsula).
-// Uso: node tools/bake-clips.mjs <carpeta assets/meshy de Godot>   (--look <clip> imprime la cadera cuadro a cuadro)
+// Uso: node tools/bake-clips.mjs <carpeta assets/meshy del worktree godot, ej. ../mistborn-godot/assets/meshy>   (--look <clip> imprime la cadera cuadro a cuadro)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
@@ -126,7 +126,7 @@ function sampler(model, anim) {
 
 const models = {};
 const dir = process.argv[2];
-if (!dir) throw new Error('uso: node tools/bake-clips.mjs <carpeta assets/meshy de Godot>');
+if (!dir) throw new Error('uso: node tools/bake-clips.mjs <carpeta assets/meshy del worktree godot, ej. ../mistborn-godot/assets/meshy>');
 const look = process.argv[3] === '--look' ? process.argv[4] : null;
 const out = {};
 for (const [name, def] of Object.entries(CLIPS)) {

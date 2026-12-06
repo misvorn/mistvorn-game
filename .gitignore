@@ -29,3 +29,7 @@ project.godot
 *.uid
 ~*.dll
 textures.rar
+# Web
+node_modules/
+dist/
+out/

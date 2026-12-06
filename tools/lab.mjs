@@ -15,7 +15,7 @@ const BROWSERS = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ];
 
-/** Carpeta de resultados (web/out/<name>), creada si falta. */
+/** Carpeta de resultados (out/<name>), creada si falta. */
 export function outDir(name) {
   const dir = new URL(`../out/${name}/`, import.meta.url);
   mkdirSync(dir, { recursive: true });
