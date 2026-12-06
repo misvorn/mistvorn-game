@@ -1,0 +1,43 @@
+---
+id: iron_disarm
+nombre: Desarme
+metal: hierro
+tipo: activa
+alcance: activa (a confirmar)
+nivel_godot: 12
+lógica:
+gesto:
+vfx:
+integración:
+---
+# Desarme (`iron_disarm`)
+
+## Qué hacía en Godot
+
+> Un toque apuntando a un enemigo con arma metálica: el arma sale despedida y cae al piso a mitad de camino entre él y tú; durante 8 s ese enemigo pega un 70 % menos. Con hierro puedes tirar del arma que cayó.
+> Recarga: 8 s.
+
+## Antecedente en la rama `godot`
+
+- Árbol: nace de `iron_drag`. Se desbloqueaba con el metal en nivel 12 (`legacy_level`).
+- Gesto: clave `disarm` → `["rope_pull_mx", 0.17, 0.32, 0.28]` (clip, desde, hasta, golpe…)
+- Constantes (`scripts/progression/skill_tree.gd`, en nivel 1):
+  - `DISARM_COOLDOWN = 8.0`
+  - `DISARM_SECONDS = 8.0`
+
+## En la web
+
+Sin implementar.
+
+## Componentes
+
+| Parte | Tarea | Resolución |
+|---|---|---|
+| Lógica (L) | | pendiente |
+| Gesto (F) | | pendiente |
+| VFX (G) | | pendiente |
+
+Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
+por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
+
+## Notas

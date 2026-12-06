@@ -1,0 +1,44 @@
+---
+id: copper_ghost
+nombre: Fantasma
+metal: cobre
+tipo: activa
+alcance: activa (a confirmar)
+nivel_godot: 20
+lógica:
+gesto:
+vfx:
+integración:
+---
+# Fantasma (`copper_ghost`)
+
+## Qué hacía en Godot
+
+> Un toque: 10 s en que ningún NPC te ve; pasás entre guardias y koloss. Atacar lo termina, y ese golpe es un crítico (doble de daño).
+> Recarga: 60 s.
+
+## Antecedente en la rama `godot`
+
+- Árbol: nace de `copper_ambush` y `copper_closed_mind`. Se desbloqueaba con el metal en nivel 20 (`legacy_level`).
+- Gesto: clave `burn_focus` → `["mage_soell_cast_6", 0.1, 0.45, 0.35]` (clip, desde, hasta, golpe…) (compartido con otras habilidades)
+- Constantes (`scripts/progression/skill_tree.gd`, en nivel 1):
+  - `COPPER_GHOST_TIME = 10.0`
+  - `COPPER_GHOST_COOLDOWN = 60.0`
+  - `COPPER_GHOST_STRIKE = 2.0` — crítico
+
+## En la web
+
+Sin implementar.
+
+## Componentes
+
+| Parte | Tarea | Resolución |
+|---|---|---|
+| Lógica (L) | | pendiente |
+| Gesto (F) | | pendiente |
+| VFX (G) | | pendiente |
+
+Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
+por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
+
+## Notas

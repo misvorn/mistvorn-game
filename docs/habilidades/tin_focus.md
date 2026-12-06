@@ -1,0 +1,43 @@
+---
+id: tin_focus
+nombre: Foco
+metal: estaño
+tipo: activa
+alcance: activa (a confirmar)
+nivel_godot: 4
+lógica:
+gesto:
+vfx:
+integración:
+---
+# Foco (`tin_focus`)
+
+## Qué hacía en Godot
+
+> Un toque: durante 5 s la cámara hace zoom (el campo de visión baja un 40 %) y tienes un 25 % más de probabilidad de crítico.
+> Recarga: 20 s.
+
+## Antecedente en la rama `godot`
+
+- Árbol: nace de `tin_senses`. Se desbloqueaba con el metal en nivel 4 (`legacy_level`).
+- Gesto: clave `tin_focus` → `["thinking_mx", 0.10, 0.66, 0.25]` (clip, desde, hasta, golpe…)
+- Constantes (`scripts/progression/skill_tree.gd`, en nivel 1):
+  - `FOCUS_TIME = 5.0`
+  - `FOCUS_COOLDOWN = 20.0`
+
+## En la web
+
+Sin implementar.
+
+## Componentes
+
+| Parte | Tarea | Resolución |
+|---|---|---|
+| Lógica (L) | | pendiente |
+| Gesto (F) | | pendiente |
+| VFX (G) | | pendiente |
+
+Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
+por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
+
+## Notas

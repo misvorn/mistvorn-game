@@ -1,0 +1,41 @@
+---
+id: bronze_rhythm
+nombre: Ritmo
+metal: bronce
+tipo: pasiva
+alcance: activa (a confirmar)
+nivel_godot: 8
+lógica:
+gesto:
+vfx:
+integración:
+---
+# Ritmo (`bronze_rhythm`)
+
+## Qué hacía en Godot
+
+> Pasiva: si le pegás a alguien en el momento que avisa Anticipar (hasta un poco después de su golpe), tu contraataque es un crítico.
+
+## Antecedente en la rama `godot`
+
+- Árbol: nace de `bronze_foresee`. Se desbloqueaba con el metal en nivel 8 (`legacy_level`).
+- Gesto: Pasiva: sin gesto propio (al encender el metal, el gesto general `burn_focus` o `pewter_flex`).
+- Constantes (`scripts/progression/skill_tree.gd`, en nivel 1):
+  - `BRONZE_RHYTHM_WINDOW = 0.4` — después del aviso de Anticipar y del golpe, todavía vale
+
+## En la web
+
+Sin implementar.
+
+## Componentes
+
+| Parte | Tarea | Resolución |
+|---|---|---|
+| Lógica (L) | | pendiente |
+| Gesto (F) | | pendiente |
+| VFX (G) | | pendiente |
+
+Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
+por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
+
+## Notas

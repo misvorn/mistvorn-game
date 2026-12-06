@@ -1,0 +1,44 @@
+---
+id: brass_yield
+nombre: Rendición
+metal: latón
+tipo: activa
+alcance: activa (a confirmar)
+nivel_godot: 12
+lógica:
+gesto:
+vfx:
+integración:
+---
+# Rendición (`brass_yield`)
+
+## Qué hacía en Godot
+
+> Un toque apuntando a un enemigo con menos del 30 % de vida: se rinde. Suelta el arma y su botín, y te da la mitad de su experiencia sin morir. Los jefes no se rinden.
+> Recarga: 20 s.
+
+## Antecedente en la rama `godot`
+
+- Árbol: nace de `brass_dishearten`. Se desbloqueaba con el metal en nivel 12 (`legacy_level`).
+- Gesto: clave `brass_yield` → `["spell_simple_enter", 0.0, 1.0, 0.8, 0.7]` (clip, desde, hasta, golpe…)
+- Constantes (`scripts/progression/skill_tree.gd`, en nivel 1):
+  - `BRASS_YIELD_HEALTH = 0.3`
+  - `BRASS_YIELD_XP = 0.5`
+  - `BRASS_YIELD_COOLDOWN = 20.0`
+
+## En la web
+
+Sin implementar.
+
+## Componentes
+
+| Parte | Tarea | Resolución |
+|---|---|---|
+| Lógica (L) | | pendiente |
+| Gesto (F) | | pendiente |
+| VFX (G) | | pendiente |
+
+Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
+por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
+
+## Notas
