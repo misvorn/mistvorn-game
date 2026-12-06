@@ -30,9 +30,9 @@ export async function agileCheck() {
         return res;
       };
     });
-    r.box = await page.evaluate(() => window.run(-4, 41, 0.9));
+    r.box = await page.evaluate(() => window.run(-4, 41, 1.15));
     r.wall = await page.evaluate(() => window.run(-5, 36.2, 1.1));
-    r.platform = await page.evaluate(() => window.run(-9, 33, 0.85));
+    r.platform = await page.evaluate(() => window.run(-9, 33, 1.1));
     await page.evaluate(async () => { await window.run(-9, 33, 1, 'climb'); await window.lab.step(1 / 60, 6); });
     await shot(page, 'climb');
     await page.evaluate(async () => { await window.run(-4, 41, 1, 'vault'); await window.lab.step(1 / 60, 8); });

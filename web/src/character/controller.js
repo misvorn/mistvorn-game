@@ -27,9 +27,14 @@ const RUN = 6, SPRINT = 9, WALK = 1.6, TROT_RAMP = 0.3, WALK_RESET = 0.3;   // w
 const GROUND_ACCEL = 30, GROUND_BRAKE = 22, AIR_ACCEL = 8;   // (con peso: frenar de correr lleva 0,27 s)
 // Parkour (esprintando contra algo): hasta VAULT_MAX se salta por encima sin frenar; hasta CLIMB_MAX se corre pared
 // arriba y se sube. En el aire contra una pared, saltar rebota (uno por pared hasta volver a pisar).
-const VAULT_TIMES = { hurdle: 0.28, vault: 0.34, vault2: 0.4, vault3: 0.5 };
+const VAULT_TIMES = { hurdle: 0.46, vault: 0.56, vault2: 0.64, vault3: 0.72 };   // (más lentos que en Godot: que se vea el salto)
 const RUN_UP = 0.42, MANTLE_FROM = 1.05;   // trepando: la parte que corre pared arriba, y a cuánto bajo el borde pasa a izarse
 const VAULT_MIN = 0.36, VAULT_MAX = 1.35, CLIMB_MAX = 3.8, KICK_OUT = 6, KICK_UP = 5.6, KICK_REACH = 0.35;
+// en el aire, empujando contra una pared mientras cae, se afirma y baja a WALL_SLIDE; saltar desde ahí rebota (Mario)
+const WALL_SLIDE = 2, SLIDE_REACH = 0.15;
+// trepando: soltar Shift antes de izarse la deja colgada (si la pared da para colgar); soltarlo justo antes de
+// llegar todavía corre pared arriba durante CLIMB_GRACE s
+const CLIMB_GRACE = 0.6;
 const JUMP_CUT = 1.8;   // soltando el salto mientras sube, esta gravedad de más: un toque salta mucho menos
 const JUMP_HEIGHT = [1.0, 1.5], JUMP_DIST = [2.0, 3.0];   // parado y corriendo
 const FLOOR = Math.cos(THREE.MathUtils.degToRad(45));      // floor_max_angle
@@ -55,7 +60,7 @@ const IMPACTS = { epic: { dur: 0.8, lock: 0.35 }, crash: { dur: 0.8, lock: 0.5 }
 const SHOVED_TIME = 0.35, SHOVE_MIN = 2, SHOVED_FRICTION = 0.25, PUSH_FLY = 4;   // player.gd _shoved, _push_slide y 'accel > 4 vuela' (W18)
 const SLIDE_MIN_SPEED = 4;
 const SWIM_DEPTH = 1.3, SWIM_FLOAT = 0.1, SWIM_SPEED = 0.4;
-const LEDGE_REACH = [1.6, 2.6], HANG_DROP = 2.0, CLIMB_TIME = 0.65;   // (Godot agarra desde 1 m: colgado, los pies quedaban bajo el piso)
+const LEDGE_REACH = [1.6, 2.6], HANG_DROP = 2.0, CLIMB_TIME = 0.85;   // (Godot agarra desde 1 m: colgado, los pies quedaban bajo el piso)
 const SNAP = 0.3;          // bajando un escalón o una loma, sigue pegado al suelo si está a menos de esto
 const STEP_UP = 0.35;      // sube solo un escalón de hasta esto; más alto hay que saltar
 const COYOTE = 0.1, JUMP_BUFFER = 0.12;   // (s) notes/port-web-game-feel.md: no estaban en player.gd
@@ -322,14 +327,15 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   function grab() {
-    hanging = true; climbT = -1; jumpBuf = 0; coyoteT = Infinity;
+    hanging = true; upHeld = true; climbT = -1; jumpBuf = 0; coyoteT = Infinity;
     position.copy(ledge.wall).addScaledVector(ledge.normal, RADIUS + 0.07).setY(ledge.top.y - HANG_DROP);
     velocity.set(0, 0, 0);
     rollT = 0; crouched = false;
   }
 
   let trav = null, kicked = false, styles = 0, blow = null, rope = null;
-  let skid = null, brace = null, slipT = 0, flipT = 0, scrambleCd = 0, shimmy = 0;
+  let skid = null, brace = null, onWall = false, upHeld = false, sprintT = 0, slipT = 0, flipT = 0, scrambleCd = 0, shimmy = 0;
+  const wallN = new THREE.Vector3(), wallAt = new THREE.Vector3(), slipN = new THREE.Vector3(), slipAt = new THREE.Vector3();
   const tan = new THREE.Vector3(), was3 = new THREE.Vector3();
   /** Colgado: un paso por el borde hacia `s` (±1 a lo largo de la pared), si sigue habiendo borde. */
   function sidle(s, dt) {
@@ -396,7 +402,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   /** ¿Hay algo adelante para pasarle por encima o treparlo? Si lo hay, arranca el movimiento. */
-  function tryTraverse(move) {
+  function tryTraverse(move, sprinting) {
     const dir = new THREE.Vector3().copy(move).setY(0).normalize(), speed = Math.hypot(velocity.x, velocity.z);
     const reach = RADIUS + 0.25 + speed * 0.07;
     let wall = null;
@@ -406,9 +412,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     if (inward.dot(dir) < 0.6) return false;
     if (speed > 5 && onFloor && cast(lo.copy(position).setY(position.y + CLIMB_MAX + 0.25), dir, reach + 0.3)) {
       // demasiado alta: unos pasos pared arriba y resbala
-      if (scrambleCd > 0) return false;
+      if (scrambleCd > 0 || !sprinting) return false;
       const from = position.clone(), at = wall.point.clone().addScaledVector(inward, -RADIUS - 0.05).setY(from.y);
-      trav = { kind: 'scramble', t: 0, dur: SCRAMBLE_TIME, from, to: at.clone().setY(from.y + SCRAMBLE_UP), inward };
+      trav = { kind: 'scramble', t: 0, dur: SCRAMBLE_TIME, from, to: at.clone().setY(from.y + SCRAMBLE_UP), inward, wall: wall.point.clone() };
       scrambleCd = 1.6; velocity.set(0, 0, 0); rollT = 0; crouched = false; onFloor = false;
       return true;
     }
@@ -417,6 +423,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     if (!top || top.normal.y < 0.7) return false;
     const h = top.point.y - position.y;
     if (h < VAULT_MIN || h > CLIMB_MAX) return false;
+    const hangs = h >= HANG_DROP + 0.1;
+    if (!sprinting && (!hangs || speed < 4)) return false;
     let to = null, over2 = false;
     if (h <= VAULT_MAX) {
       // ¿angosto? se cae del otro lado
@@ -434,7 +442,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       : wall.point.clone().setY(top.point.y + 0.3);
     const edge = wall.point.clone().addScaledVector(inward, -0.12).setY(top.point.y + 0.12);
     const style = climbing ? null : h < 0.6 ? 'hurdle' : speed > 7.5 && styles % 3 === 2 ? (styles++, 'vault3') : ['vault', 'vault2'][styles++ % 2];
-    trav = { kind: climbing ? 'climb' : 'vault', style, edge, t: 0, dur: climbing ? 0.28 + h * 0.11 : VAULT_TIMES[style], from: position.clone(), via, to, inward,
+    trav = { kind: climbing ? 'climb' : 'vault', style, edge, t: 0, dur: climbing ? 0.36 + h * 0.13 : VAULT_TIMES[style], from: position.clone(), via, to, inward,
+      hangs: climbing && hangs, top: top.point.clone(), wall: wall.point.clone(),
       exit: climbing ? 3 : Math.max(speed, 5), lands: over2 || climbing };
     onFloor = false; jumped = true; jumpBuf = 0; crouched = false; rollT = 0; hanging = false;
     return true;
@@ -448,18 +457,27 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     position.lerpVectors(m0, m1, k);
   }
 
-  function stepTraverse(dt) {
+  function stepTraverse(dt, sprinting) {
     if (trav.kind === 'scramble') {
       const k = trav; k.t = Math.min(k.t + dt / k.dur, 1);
       position.lerpVectors(k.from, k.to, 1 - (1 - k.t) ** 2);
       if (k.t < 1) return;
       velocity.copy(k.inward).multiplyScalar(-2.4); facing.copy(k.inward);
+      slipN.copy(k.inward).negate(); slipAt.copy(k.wall);
       trav = null; slipT = SLIP_TIME; ledgeCd = 0.8; jumped = false; hcap = 2.4; onFloor = false;
       return;
     }
     const k = trav;
     k.t = Math.min(k.t + dt / k.dur, 1);
     const before = position.clone();
+    if (k.hangs && k.t >= RUN_UP && !k.decided) {
+      k.decided = true;
+      if (!sprinting) {   // soltó Shift: queda colgada del borde
+        ledge.top.copy(k.top); ledge.normal.copy(k.inward).negate(); ledge.wall = k.wall;
+        trav = null; grab();
+        return;
+      }
+    }
     if (k.kind === 'vault') {
       // una curva por arriba del borde
       const a = k.from.clone().lerp(k.via, k.t), b = k.via.clone().lerp(k.to, k.t);
@@ -474,19 +492,24 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     }
   }
 
+  /** Sale despedida de una pared que mira hacia `out`, con la mortal. */
+  function kickOff(out) {
+    flipT = FLIP_TIME; slipT = 0;
+    kicked = true; kickN.copy(out);
+    velocity.set(out.x * KICK_OUT, KICK_UP, out.z * KICK_OUT);
+    facing.copy(out);
+    hcap = KICK_OUT; jumped = true; jumpBuf = 0; ledgeCd = 0.15; onFloor = false;
+  }
+
   /** Rebote contra una pared en el aire. */
-  function wallKick(move) {
-    for (const dir of [move, facing]) {
+  function wallKick(move, sliding) {
+    for (const dir of [sliding ? wallN.clone().negate() : move, move, facing]) {
       if (dir.lengthSq() < 0.01) continue;
       const wall = cast(lo.copy(position).setY(position.y + 1), ld.copy(dir).setY(0).normalize(), RADIUS + KICK_REACH);
       if (!wall || Math.abs(wall.normal.y) > 0.3) continue;
       const out = wall.normal.clone().setY(0).normalize();
       if (kicked && out.dot(kickN) > 0.7) return false;
-      kicked = true; kickN.copy(out);
-      if (Math.hypot(velocity.x, velocity.z) > 5) flipT = FLIP_TIME;
-      velocity.set(out.x * KICK_OUT, KICK_UP, out.z * KICK_OUT);
-      facing.copy(out);
-      hcap = KICK_OUT; jumped = true; jumpBuf = 0; ledgeCd = 0.15;
+      kickOff(out);
       return true;
     }
     return false;
@@ -541,6 +564,19 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     /** Colgado: el borde ({ top, wall, normal }) y hacia dónde se desplaza (-1, 0, 1 desde su derecha). */
     get ledge() { return hanging ? ledge : null; },
     get shimmy() { return shimmy; },
+    /** Resbalando pegada a una pared, o dando la mortal al salir de ella: hacia dónde mira la pared, o null. */
+    get wallSlide() { return onWall ? wallN : null; },
+    /** La pared que está tocando: { point, normal, rise? (con `rise`, las manos van apoyadas a esa altura del hombro) }. */
+    get contact() {
+      if (hanging) return { point: ledge.wall, normal: ledge.normal, keep: true };   // `keep`: las manos no se sueltan del borde
+      if (onWall) return { point: wallAt, normal: wallN, rise: 0.22 };
+      if (brace) return { point: brace.point, normal: brace.normal, rise: -0.1 };
+      if (trav?.kind === 'scramble') return { point: trav.wall, normal: slipN.copy(trav.inward).negate() };
+      return slipT > 0 && !onFloor ? { point: slipAt, normal: slipN } : null;
+    },
+    /** La altura del borde que está pasando (saltando un obstáculo o izándose), o null. */
+    get lip() { return trav?.top ? trav.top.y : climbT >= 0 ? ledge.top.y : null; },
+    get kickWall() { return flipT > 0 ? kickN : null; },
     /** Para medir: cuánto se pasa del largo de la cuerda (m). */
     get stretch() { return rope ? Math.hypot(rope.point.x - position.x, rope.point.y - position.y - ROPE_AT, rope.point.z - position.z) - rope.len : 0; },
     /** El golpe en curso: { kind: 'epic'|'crash'|'hurt', t 0 a 1 }, o null. */
@@ -587,6 +623,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       let limit = walkLimit(dt, move.lengthSq() > 0.01, input.walk, input.sprint) * boost.speed;
       rollCd -= dt; rollBuffer -= dt; ledgeCd -= dt; slipT -= dt; flipT -= dt; scrambleCd -= dt;
       brace = null;
+      const wasOnWall = onWall;
+      onWall = false;
       if (!hanging) shimmy = 0;
       // colgado y trepando: no hay física, solo el borde
       if (hanging && ext.length() > SHOVE_MIN) hanging = false;   // un tirón o un empujón fuerte te suelta del borde
@@ -597,10 +635,11 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         const along = move.dot(tan);
         if (input.jump && input.y < -0.5) {   // S + Espacio: se impulsa lejos de la pared, con voltereta
           hanging = false; velocity.copy(ledge.normal).multiplyScalar(KICK_OUT); velocity.y = KICK_UP;
-          hcap = KICK_OUT; jumped = true; flipT = FLIP_TIME; ledgeCd = 0.5; facing.copy(ledge.normal);
-        } else if (input.jump || input.y > 0.5) { hanging = false; climbT = 0; climbFrom.copy(position); }
+          hcap = KICK_OUT; jumped = true; flipT = FLIP_TIME; ledgeCd = 0.5; facing.copy(ledge.normal); kickN.copy(ledge.normal);
+        } else if (input.jump || (input.y > 0.5 && (!upHeld || input.sprint))) { hanging = false; climbT = 0; climbFrom.copy(position); }
         else if (Math.abs(along) > 0.5) { if (sidle(Math.sign(along), dt)) shimmy = Math.sign(along); }
         else if (input.y < -0.5 || input.roll) { hanging = false; velocity.copy(ledge.normal).multiplyScalar(2); ledgeCd = 0.5; }
+        if (input.y <= 0.5) upHeld = false;   // trepar pide volver a apretar W: quedarse apretando la deja colgada
         input.jump = input.crouch = input.roll = false;
         return;
       }
@@ -620,9 +659,15 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         input.jump = input.crouch = input.roll = false;
         return;
       }
+      // demasiado alta para treparla: corriendo pared arriba o resbalando, saltar todavía la despide
+      if (input.jump && !swimming && (trav?.kind === 'scramble' || (slipT > 0 && !onFloor))) {
+        kickOff(trav ? slipN.copy(trav.inward).negate() : slipN);
+        trav = null; input.jump = false;
+      }
       if (trav && ext.length() > SHOVE_MIN) trav = null;   // el metal manda
-      if (!trav && input.sprint && move.lengthSq() > 0.25 && !swimming && !crouched && rollT <= 0 && ext.lengthSq() === 0) tryTraverse(move);
-      if (trav) { stepTraverse(dt); input.jump = input.crouch = input.roll = false; return; }
+      sprintT = input.sprint ? CLIMB_GRACE : sprintT - dt;
+      if (!trav && sprintT > 0 && move.lengthSq() > 0.25 && !swimming && !crouched && rollT <= 0 && ext.lengthSq() === 0) tryTraverse(move, !!input.sprint);
+      if (trav) { stepTraverse(dt, input.sprint); input.jump = input.crouch = input.roll = false; return; }
       if (rope && input.jump) { release(); input.jump = false; }
       if (input.jump) jumpBuf = JUMP_BUFFER;
       const wantJump = jumpBuf > 0;
@@ -690,7 +735,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         const s = velocity.length();
         if (input.y > 0 && s > 1 && s < PUMP_TO && velocity.y < 0) velocity.multiplyScalar(1 + SWING_PUMP * dt / s);
         hcap = Math.max(hcap, Math.hypot(velocity.x, velocity.z));
-      } else if (!(wantJump && wallKick(move))) {
+      } else if (!(wantJump && wallKick(move, wasOnWall))) {
         const fast = Math.hypot(velocity.x, velocity.z);
         if (fast > STEER_FROM && move.lengthSq() > 0.25) {   // curvar: gira la velocidad, no la agranda ni la frena
           const diff = Math.atan2(velocity.z * move.x - velocity.x * move.z, velocity.x * move.x + velocity.z * move.z);
@@ -727,6 +772,15 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       if (fl > 0.3) facing.set(velocity.x / fl, 0, velocity.z / fl);
       // en el aire contra una pared, hacia donde pulsas: ¿hay un borde?
       if (!onFloor && !swimming && ledgeCd <= 0 && move.lengthSq() > 0.25 && findLedge(ld.copy(move).normalize())) grab();
+      if (!hanging && !onFloor && !swimming && !rope && rollT <= 0 && velocity.y < 0 && move.lengthSq() > 0.25) {
+        const wall = cast(lo.copy(position).setY(position.y + 1), ld.copy(move).normalize(), RADIUS + SLIDE_REACH);
+        if (wall && Math.abs(wall.normal.y) < 0.3) {
+          wallN.copy(wall.normal).setY(0).normalize();
+          if (-wallN.dot(ld) > 0.6 && !(kicked && wallN.dot(kickN) > 0.7) && position.y - groundAt(position.x, position.z) > 0.5) {
+            onWall = true; wallAt.copy(wall.point); flipT = 0; velocity.y = Math.max(velocity.y, -WALL_SLIDE); facing.copy(wallN).negate();
+          }
+        }
+      }
     },
     /** ¿La cápsula está metida en alguna malla? (para el chequeo: la profundidad máxima en m) */
     inside() {

@@ -96,7 +96,8 @@ export function createTrails({ scene, camera, man, ctl }) {
     update(dt) {
       const flat = Math.hypot(ctl.velocity.x, ctl.velocity.z);
       const air = !ctl.onFloor && !ctl.swimming && !ctl.hanging && ctl.climb == null;
-      const emit = !ctl.swimming && !ctl.hanging && (air || flat >= MIN_SPEED);
+      // (the motion trails follow the stickman's joints: with Vin's mesh on, only the steel ones show)
+      const emit = (man.object.visible || steel > 0) && !ctl.swimming && !ctl.hanging && (air || flat >= MIN_SPEED);
       const fade = Math.exp(-4.5 * dt);
       const gain = air ? 0.85 : Math.min(1, (flat - MIN_SPEED + 0.6) / 1.4);
       color.copy(MOTION).lerp(STEEL, THREE.MathUtils.clamp(steel, 0, 1));
@@ -131,7 +132,7 @@ export function createTrails({ scene, camera, man, ctl }) {
       aTint.needsUpdate = true;
 
       // imagen residual: una foto de palos y bolitas cada GHOST_GAP s, que se queda y se desvanece
-      if (emit) {
+      if (emit && man.object.visible) {   // (the after-images are copies of the stickman)
         ghostT += dt;
         if (ghostT >= GHOST_GAP) {
           ghostT = 0;

@@ -22,7 +22,7 @@ const TEXT = {
   acero: 'F1 acero: mantené clic para empujar. Doble Espacio: salto de acero. Las cajas livianas vuelan, las pesadas te empujan.',
   detectar: 'F8 estaño ve a través de las paredes; F7 bronce siente quién quema metal (al que quema cobre, no).',
   sigilo: 'Llegá al aro dorado sin que te vean. Agachado (C) te ven menos. Quemar metal sin cobre (F6) te delata.',
-  parkour: 'Shift contra obstáculos: saltarlos y treparlos. Colgado: A/D se desplaza, S+Espacio salta atrás. La pared alta no se trepa.',
+  parkour: 'Shift contra obstáculos: saltarlos y treparlos; soltá Shift trepando para quedar colgada (W o Espacio suben). Colgado: A/D se desplaza, S+Espacio salta atrás. En el aire contra una pared: te deslizás y Espacio rebota. La pared alta no se trepa.',
   lanzamiento: 'Clic derecho o G tira monedas a los blancos. Acero empuja las cajas.',
   balanceo: 'F2 hierro: saltá y mantené E; soltá en la subida.',
   vuelo: 'F1 acero: doble Espacio salta; empujá monedas y anclas. Espacio sostenido cayendo frena.',

@@ -9,11 +9,15 @@ import * as THREE from 'three';
 import { createStickman } from './stickman.js';
 import { createController, HEIGHT } from './controller.js';
 import { createReadable } from './readable.js';
+import { createSkin } from './skin.js';
+import { flags } from '../flags.js';
 import { groundHeight, WATER_LEVEL, pitDepth } from '../world/ground.js';
 
 const LOOK = 0.0025;   // mouse_sensitivity
 const PITCH = [THREE.MathUtils.degToRad(-89), THREE.MathUtils.degToRad(60)];
 const EYE = 1.6, SHOULDER = 0.55, ARM = 3.8, MARGIN = 0.3, RETURN = 2.5;   // yaw_pivot, CAMERA_SHOULDER, spring_arm, CAMERA_RETURN
+const NEAR = [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]], UPWARD = new THREE.Vector3(0, 1, 0);
+const SQUEEZED = 1.3, LIFT = 1.25, TILT = 1.12;   // closer than SQUEEZED m, the camera climbs up to LIFT m and tips TILT rad
 const FOV = 75, SPEED_FOV = 5, SPEED_FOV_FROM = 6, SPEED_FOV_TO = 9;    // la cámara se abre al esprintar
 const DIP = 0.4, DIP_K = 120, DIP_DAMP = 18;                             // y se hunde al aterrizar (un resorte)
 /** Las articulaciones que miden los chequeos, con los nombres de los huesos de siempre (como demos/monigote.js). */
@@ -27,6 +31,8 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   const man = createStickman({ height: HEIGHT, groundAt: ctl.groundAt, cast: ctl.cast });
   scene.add(man.object);
   const fx = createReadable({ scene, camera, man, ctl, allomancy: () => player.allomancy });   // contorno, sombra, estelas, polvo, viñeta
+  // V swaps the stickman for Vin's mesh (remembered); ?skin=vin forces it
+  const skin = createSkin({ scene, man, height: HEIGHT, on: flags.get('skin') === 'vin' || (!flags.has('capture') && localStorage.getItem('skin') === 'vin') });
   camera.fov = FOV;
   camera.updateProjectionMatrix();
 
@@ -46,6 +52,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
     if (e.code === 'KeyC' || e.code.startsWith('Alt')) keyInput.crouch = true;
     if (e.code === 'KeyQ') keyInput.roll = true;
     if (e.code === 'KeyX') keyInput.walk = !keyInput.walk;
+    if (e.code === 'KeyV') { skin.toggle(); localStorage.setItem('skin', skin.on ? 'vin' : 'stickman'); }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
@@ -58,7 +65,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   const BURNS = { pewter: 'shout', zinc: 'flex', brass: 'flex', copper: 'focus', tin: 'reach', bronze: 'reach' };   // el gesto al encender
   const turns = { throw: 0, push: 0, pull: 0 }, lit = {};
   const pivot = new THREE.Vector3(), back = new THREE.Vector3(), q = new THREE.Quaternion(), probe = new THREE.Vector3();
-  let arm = ARM, time = 0;
+  let arm = ARM, squeeze = 0, time = 0;
   // dónde se dibuja: la cápsula sube un escalón de golpe; el cuerpo lo sigue con un resorte (en el aire, enseguida)
   const shown = ctl.position.clone();
   // la cámara: su altura sigue a la cápsula con un resorte (sin saltos en los escalones), se hunde al caer y se abre al correr
@@ -83,8 +90,10 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   /** Cuánto se puede alejar la cámara del pivote hacia `dir` sin meterse en una malla ni bajo el suelo. */
   function room(dir) {
     let free = ARM;
-    const hit = ctl.cast(pivot, dir, ARM + MARGIN);
-    if (hit) free = Math.max(0, hit.distance - MARGIN);
+    for (const [x, y] of NEAR) {   // a few rays, not one: a corner beside the centre ray would cut the view
+      const hit = ctl.cast(probe.set(x, y, 0).applyQuaternion(q).add(pivot), dir, ARM + MARGIN);
+      if (hit) free = Math.min(free, Math.max(0, hit.distance - MARGIN));
+    }
     for (let d = 0.25; d <= free; d += 0.25) {
       probe.copy(pivot).addScaledVector(dir, d);
       if (probe.y < heightAt(probe.x, probe.z) + MARGIN) { free = Math.max(0, d - 0.25); break; }
@@ -93,7 +102,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   }
 
   const player = {
-    ctl, man, fx, look, drive: null, fovOffset: 0, senseFov: 0, shake: null,   // (W18: el FOV y el temblor que pide la alomancia)
+    ctl, man, skin, fx, look, drive: null, fovOffset: 0, senseFov: 0, shake: null,   // (W18: el FOV y el temblor que pide la alomancia)
     get position() { return ctl.position; },
     /** Un poder en la mano: tirar moneda (una vez), empujar y tirar (llamar cada cuadro que dure) o encender un metal,
      * hacia `at`. Cada vez toca la variante siguiente. */
@@ -143,6 +152,12 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
       man.update(dt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : null) });
+      // what Vin plays her own clips for (character/moves.js); powers, swinging, swimming and the ragdoll stay with the stickman
+      skin.update({ dt, body: shown, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
+        contact: ctl.contact, lip: ctl.lip, heading: ctl.wall, low: tr?.style === 'hurdle', onFloor: ctl.onFloor || ctl.climb != null || !!tr, busy: !!gesture || !!ctl.swinging || ctl.swimming || !!ctl.brace || !!ctl.shoved,
+        ledge: !!ctl.ledge, shimmy: ctl.shimmy, slip: ctl.slip, flip: ctl.flip, roll: ctl.roll, sliding: ctl.sliding, skid: skid ? skid.t : null,
+        wallSlide: !!ctl.wallSlide, wall: ctl.wallSlide ?? ctl.kickWall, vault: tr?.kind === 'vault' ? tr.t : null, mantle: over > 0 ? over : null,
+        wallUp: up != null && !(over > 0) ? Math.min(up / ctl.runUp, 1) : tr?.kind === 'climb' ? tr.t : null });
       feel(dt);
       player.view(camera, dt);
       fx.update(dt);
@@ -156,13 +171,25 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
     view(cam, dt = 0) {
       q.setFromEuler(look);
       pivot.copy(ctl.position).y = camY + dip + EYE;
-      pivot.add(back.set(SHOULDER, 0, 0).applyQuaternion(q));
+      // the shoulder offset stops at walls: past one, the camera would look from the other side
+      const side = ctl.cast(pivot, back.set(1, 0, 0).applyQuaternion(q), SHOULDER + MARGIN);
+      const shoulder = side ? Math.max(0, side.distance - MARGIN) : SHOULDER;
+      pivot.addScaledVector(back, shoulder);
       back.set(0, 0, 1).applyQuaternion(q);
       const free = room(back);
       arm = free < arm ? free : Math.min(free, arm + RETURN * dt);
       cam.position.copy(pivot).addScaledVector(back, arm);
-      if (player.shake) cam.position.add(player.shake);
+      // pinned with her back to a wall there is no room behind: rise above her head and look down at her
+      const pinned = THREE.MathUtils.clamp((SQUEEZED - arm) / SQUEEZED, 0, 1);
+      squeeze = dt ? squeeze + (pinned - squeeze) * (1 - Math.exp(-8 * dt)) : pinned;
       cam.quaternion.copy(q);
+      if (squeeze > 0.001) {
+        cam.position.addScaledVector(back.set(1, 0, 0).applyQuaternion(q), -shoulder * squeeze);
+        const up = ctl.cast(cam.position, UPWARD, LIFT + MARGIN), rise = Math.min(LIFT * squeeze, up ? Math.max(0, up.distance - MARGIN) : LIFT);
+        cam.position.y += rise;
+        cam.rotateX(-TILT * (rise / LIFT));
+      }
+      if (player.shake) cam.position.add(player.shake);
       const fov = FOV + player.fovOffset + player.senseFov + speedFov;
       if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
     },

@@ -2,7 +2,7 @@
 // dibuja. Hay una sola ruta (localhost:5173/): Luthadel con el jugador y las zonas de prueba (world/test-zones.js);
 // Escape abre el panel del mundo (ui/world-panel.js): hora, clima, niebla, bruma, metales, ir a una zona, reiniciar.
 // P abre las pruebas guiadas (tasks-panel.js).
-//   T, Y y U cambian la hora, el clima y la niebla (W8). WASD, Shift esprinta, X camina, Espacio salta, C o Alt agacha, Q rueda (W13–W14)
+//   T, Y y U cambian la hora, el clima y la niebla (W8). WASD, Shift esprinta, X camina, Espacio salta, C o Alt agacha, Q rueda (W13–W14), V monigote/Vin (F1)
 //   F1–F9 (sin F4): metales; doble toque y mantener aviva; N apaga todo (W16). Clic derecho o G tira una moneda; H suelta
 //   una a los pies (W17). Acero (F1) o hierro (F2): mantené clic para empujar o tirar; doble Espacio, salto de acero (W18)
 // Banderas para las pruebas sin pantalla (tools/), no son escenas para jugar:
