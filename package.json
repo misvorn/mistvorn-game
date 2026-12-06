@@ -26,7 +26,8 @@
     "city": "node tools/city-check.mjs",
     "wall": "node tools/wall-check.mjs",
     "kredik": "node tools/kredik-check.mjs",
-    "buildings": "node tools/buildings-check.mjs"
+    "buildings": "node tools/buildings-check.mjs",
+    "red": "node tools/net-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

@@ -37,6 +37,7 @@ import { createVillage } from './world/village.js';
 import { TEST_AREA } from './world/city-plan.js';
 import { createAllomancy } from './allomancy/allomancy.js';
 import { METALS } from './allomancy/metals.js';
+import { createNet } from './net.js';
 import { createMetalKeys } from './allomancy/metal-keys.js';
 import { createMetalList } from './ui/metal-list.js';
 import { createMetalRegistry } from './allomancy/metal-registry.js';
@@ -180,6 +181,7 @@ for (const m of room?.burn ?? []) metals.toggleBurn(m);
 // W20: peltre, estaño, bronce y cobre, y monigotes a quienes sentir
 const people = sala ? room.people : player && tests ? createDummies({ scene, heightAt: terrain.heightAt }) : [];
 const senses = player ? createSenses({ player, camera, allomancy: metals, weather, scene, people }) : null;
+const net = player && flags.has('red') ? createNet({ scene, player }) : null;   // L10: experimento de red
 if (terrain && !sala) {
   floor.visible = false;
   createWater(scene);
@@ -213,6 +215,7 @@ function frame(real) {
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
+    net?.update();
     coins.update(clock.dt);
     coinCounter.update();
     targetHud.update();
@@ -249,7 +252,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {
@@ -266,5 +269,6 @@ function devInfo() {
     }
     if (steel.accel > 0) text += `\nfuerza ${steel.accel.toFixed(1)} m/s²`;
   }
+  if (net) text += `\nred: ${net.peers.size + 1} jugadores, ping ${net.rtt == null ? '…' : `${net.rtt.toFixed(0)} ms`}`;
   return text;
 }

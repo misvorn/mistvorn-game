@@ -1,10 +1,12 @@
 import { defineConfig } from 'vite';
+import { redRelay } from './tools/red-relay.mjs';
 
 const at = (path) => new URL(path, import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
 
 // Rutas relativas: dist/ tiene que andar servido desde cualquier carpeta.
 export default defineConfig({
   base: './',
+  plugins: [redRelay()],   // L10: experimento de red (/red/stream y /red/send)
   resolve: {
     alias: [
       // three-avbd copiado (vendor/three-avbd/VENDOR.md), y lo único que usaría de three/webgpu
