@@ -137,6 +137,8 @@ export function createVialBelt(model, byName) {
     /** F9: saca del cinturón el último frasco; devuelve cuál era (-1 si no queda). */
     take() { held = Math.min(count, SLOT_ANGLES.length) - 1; refresh(); return held; },
     putBack() { held = -1; refresh(); },
+    /** F9: un frasco suelto igual al del lugar `i`, para la mano. */
+    make(i) { return vial(i); },
   };
 }
 

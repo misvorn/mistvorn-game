@@ -6,7 +6,7 @@ tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 20
 lógica:
-gesto:
+gesto: F19
 vfx:
 integración:
 ---
@@ -35,7 +35,7 @@ Sin implementar.
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | | pendiente |
-| Gesto (F) | | pendiente |
+| Gesto (F) | F19 | `mage_soell_cast_6` 0.1-0.45, golpe 0.35 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

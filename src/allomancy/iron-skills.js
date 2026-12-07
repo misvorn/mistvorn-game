@@ -10,7 +10,7 @@
 // - Imán de monedas: las monedas a 15 m en el abanico hacia la mira (crece con el nivel) vuelan hacia vos 2,5 s y se
 //   guardan al tocarte. Con el Campo magnético puesto vienen todas, se juntan contra el campo y rebotan hacia afuera
 //   con daño: el campo se rompe en una onda de choque.
-// Sin gesto ni efecto propios todavía (F14, G13): el gesto de tirar, una soga y un arma caída de prueba.
+// El gesto lo pone F14 con cast:start (main.js). Sin efecto propio todavía (G13): una soga y un arma caída de prueba.
 //   const ironSkills = createIronSkills({ player, camera, coins, allomancy, progress, slots, vitals, steel, steelSkills,
 //     registry, scene, now });   cada cuadro: ironSkills.update(dt)
 import * as THREE from 'three';
@@ -62,8 +62,6 @@ export function createIronSkills({ player, camera, coins, allomancy, progress, s
     drags = drags.filter((d) => d.npc !== npc);
     drags.push({ npc, until: now() + I.DRAG_TIME, stop, stun });
   }
-  /** El gesto (placeholder: el de tirar) hacia `at`. */
-  const gesture = (at) => player.gesture?.('throw', at.clone());
 
   // --- el Gancho ---
   function startHook() {
@@ -73,7 +71,6 @@ export function createIronSkills({ player, camera, coins, allomancy, progress, s
     const anchor = coins.place(hit.point.clone().addScaledVector(hit.normal, 0.04), hit.normal);
     if (anchor) anchor.left = false;   // (no se recoge: se deshace a los 5 s)
     hook = { point: hit.point.clone(), until: now() + I.HOOK_TIME, anchor, gone: now() + I.HOOK_COIN_LIFE };
-    gesture(hit.point);
     if (ctl.onFloor) ctl.velocity.y = Math.max(ctl.velocity.y, 4);
     events.push({ type: 'hook', point: hook.point });
     slots.emit('cast:hit', 'iron_hook');
@@ -147,7 +144,6 @@ export function createIronSkills({ player, camera, coins, allomancy, progress, s
     if (!list.length) return false;
     for (const coin of list) coins.free(coin);
     gather = { coins: list, until: now() + I.GATHER_TIME, blastAt: blast ? now() + I.BLAST_WAIT : 0 };
-    gesture(c.clone().addScaledVector(base, 3));
     events.push({ type: 'gather', count: list.length, blast });
     slots.emit('cast:hit', 'iron_coin_magnet');
     return true;
@@ -186,7 +182,6 @@ export function createIronSkills({ player, camera, coins, allomancy, progress, s
       const npc = aimTarget();
       if (!npc || !canYank(npc)) return false;
       beginDrag(npc, I.DRAG_STOP, I.DRAG_STUN);
-      gesture(npc.position.clone().setY(npc.position.y + 1.2));
       events.push({ type: 'drag', npc });
       slots.emit('cast:hit', 'iron_drag');
       slots.emit('impact', 'iron_drag', { target: npc, damage: 0 });
@@ -198,7 +193,6 @@ export function createIronSkills({ player, camera, coins, allomancy, progress, s
       const got = registry.list('npc').map((i) => i.ref).filter((npc) => npc && npc.position.distanceTo(ctl.position) <= I.YANK_RADIUS && canYank(npc));
       if (!got.length) return false;
       for (const npc of got) { beginDrag(npc, I.YANK_STOP, I.YANK_STUN); slots.emit('impact', 'iron_mass_yank', { target: npc, damage: 0 }); }
-      gesture(chest().addScaledVector(look(), 3));
       events.push({ type: 'yank', count: got.length });
       slots.emit('cast:hit', 'iron_mass_yank');
       return true;
@@ -211,7 +205,6 @@ export function createIronSkills({ player, camera, coins, allomancy, progress, s
       if (!npc || !npc.isArmed()) return false;
       npc.disarm(I.DISARM_SECONDS);
       dropWeapon(npc);
-      gesture(npc.position.clone().setY(npc.position.y + 1.2));
       events.push({ type: 'disarm', npc });
       slots.emit('cast:hit', 'iron_disarm');
       slots.emit('impact', 'iron_disarm', { target: npc, damage: 0 });

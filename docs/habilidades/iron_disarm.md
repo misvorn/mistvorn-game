@@ -6,7 +6,7 @@ tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 12
 lógica: L32
-gesto:
+gesto: F14
 vfx:
 integración:
 ---
@@ -34,7 +34,7 @@ Sí (L32, `src/allomancy/iron-skills.js`). Un toque: al enemigo armado bajo la m
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L32 | hecha |
-| Gesto (F) | | pendiente |
+| Gesto (F) | F14 | `rope_pull_mx` 0.17-0.32, golpe 0.28 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

@@ -6,7 +6,7 @@ tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 3
 lógica: L31
-gesto:
+gesto: F13
 vfx:
 integración:
 ---
@@ -41,7 +41,7 @@ Sí (L31, `src/allomancy/steel-skills.js`). Se apunta: mantener la tecla y solta
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L31 | hecha |
-| Gesto (F) | | pendiente |
+| Gesto (F) | F13 | `frisbee_throw_mx` 0.27-0.47, golpe 0.44 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

@@ -6,7 +6,7 @@ tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 4
 lógica:
-gesto:
+gesto: F16
 vfx:
 integración:
 ---
@@ -34,7 +34,7 @@ Sin implementar.
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | | pendiente |
-| Gesto (F) | | pendiente |
+| Gesto (F) | F16 | `thinking_mx` 0.1-0.66, golpe 0.25 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

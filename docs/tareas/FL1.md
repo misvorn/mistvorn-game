@@ -1,0 +1,18 @@
+---
+id: FL1
+dueño: Lucho
+tipo: lógica
+prioridad: baja
+estado: no hecho
+relacionadas: [F9, L20]
+---
+## Qué hay que hacer
+Como en Godot: una voltereta antes de que el frasco llegue a la boca cancela el trago y no gasta el frasco
+(`src/character/vials.js`, `vials.drinking`). El gesto ya contempla el corte: si termina antes de los 0,5 s, el frasco
+vuelve al cinturón (`sip` en `src/character/skin.js`); falta que la lógica lo corte y que el gesto se suelte.
+
+## Cuándo está hecha
+Beber y rodar enseguida no gasta el frasco ni recupera metal.
+
+## Notas
+- 2026-12-07 — Fabri — Creada al cerrar F9.

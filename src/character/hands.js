@@ -16,6 +16,7 @@ export const HAND = {
   claw: [0.45, 0.5, 0.58, 0.66, 0.72, 0.15],   // drawing it in
   pinch: [0.6, 0, 0.02, 0.9, 1, -0.08],        // the card grip: two fingers straight, the other two folded
   flung: [0, 0, 0.02, 0.22, 0.3, 0.28],        // let go
+  fist: [0.75, 1, 1, 1, 1, -0.05],
 };
 
 /** `model`: the loaded mesh, still in its bind pose (arms out, palms down). */

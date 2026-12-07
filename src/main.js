@@ -210,6 +210,11 @@ if (player) {
     cooldown: coins.anchorCooldown,
   });
   slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
+  // F14-F20: the gesture of the powers of the other metals, once their logic casts them (steel times its own)
+  slots.on('cast:start', ({ skill_id }) => {
+    if (skill_id.startsWith('steel_') || !player) return;
+    player.skill(skill_id, player.position.clone().add({ x: -Math.sin(player.look.y) * 5, y: 1.3, z: -Math.cos(player.look.y) * 5 }));
+  });
 }
 const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
@@ -288,8 +293,9 @@ if (vitals) {
   ctl.spend = vitals.spend;
   ctl.landed = vitals.impact;
   vitals.on((e) => {
-    if (e.type === 'died') player.drive = { x: 0, y: 0 };
-    else if (e.type === 'respawn') { ctl.position.copy(home); ctl.velocity.set(0, 0, 0); player.drive = null; }
+    if (e.type === 'hurt') player.hurt(e.amount);
+    else if (e.type === 'died') { player.drive = { x: 0, y: 0 }; player.die(); }
+    else if (e.type === 'respawn') { ctl.position.copy(home); ctl.velocity.set(0, 0, 0); player.drive = null; player.revive(); }
   });
 }
 // L16: la barra inferior de Godot; L22: con los efectos que te afectan encima
@@ -304,6 +310,7 @@ const hudCorner = vials ? createHudCorner({ vials, coins }) : null;   // L21: fr
 const cityMap = player ? createCityMap({ renderer, scene, city, player }) : null;   // L23: minimapa y brújula
 if (vials) {
   vials.onChange = inventory.refresh;
+  vials.on((e) => { if (e.type === 'start') player?.gesture('drink', player.position, 'drink'); });   // F9
   addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !slots?.blocked && !document.querySelector('.wp.open')) vials.drink(); });
 }
 const net = player && flags.has('red') ? createNet({ scene, player }) : null;   // L10: experimento de red

@@ -139,7 +139,7 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
 
   let tabAt = -1e9;
   addEventListener('keydown', (e) => {
-    if (e.code === 'Tab' || e.code === 'KeyP' || e.code === 'KeyK') tabAt = performance.now();   // (P y K sueltan el mouse para su propio panel)
+    if (e.code === 'Tab' || e.code === 'KeyP' || e.code === 'KeyK' || e.code === 'KeyO') tabAt = performance.now();   // (P y K sueltan el mouse para su propio panel; O, la pantalla completa)
     if (e.code !== 'Escape' || e.repeat) return;
     if (root.classList.contains('open')) close(); else open();
   });
@@ -147,6 +147,8 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
     if (document.pointerLockElement === canvas) return close();
     if (performance.now() - tabAt > 400) open();   // (soltado por Escape, no por Tab)
   });
+  // entrar o salir de pantalla completa también suelta el mouse, y no es para abrir el menú (F26)
+  document.addEventListener('fullscreenchange', () => { tabAt = performance.now(); });
   root.addEventListener('click', (e) => { if (e.target === root) close(); });
   return { open, close, root };
 }

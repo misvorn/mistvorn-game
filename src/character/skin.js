@@ -13,7 +13,7 @@ import cloakUrl from './mistcloak.glb?url';
 import { flags } from '../flags.js';
 import { createCloak } from './cloak.js';
 import { createVialBelt } from './vial-belt.js';
-import { createMoves, MOVE_CLIPS, WATCH_TIME, GET_UP } from './moves.js';
+import { createMoves, timed, MOVES, MOVE_CLIPS, WATCH_TIME, GET_UP } from './moves.js';
 import { GESTURES, SKILL_OF } from './gestures.js';
 import { createHands, HAND } from './hands.js';
 
@@ -404,12 +404,13 @@ export function createSkin({ scene, man, height, on = false }) {
   }
 
   const lie = { at: 0, faceDown: false };
-  /** While the ragdoll falls: which way it ends up and whether on its front (the get-up clip has to match). */
+  /** While she is down: which way she lies and whether on her front (the get-up clip has to match). */
   function lying({ impact }) {
     if (impact?.kind !== 'hurt' || impact.t > GET_UP) return;
-    const J = man.joints, spine = new THREE.Vector3().subVectors(J.neck, J.pelvis);
+    const at = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3());
+    const spine = at('Neck').sub(at('Hips'));
     lie.at = Math.atan2(spine.x, spine.z);
-    lie.faceDown = spine.cross(new THREE.Vector3().subVectors(J.shoulderR, J.shoulderL)).y < 0;
+    lie.faceDown = spine.cross(at('RightArm').sub(at('LeftArm'))).y < 0;
   }
 
   /** One of the actions of moves.js, fitted to where the stickman (and so the controller) really is. */
@@ -430,7 +431,7 @@ export function createSkin({ scene, man, height, on = false }) {
     reset();
     add(clip, u, 1, 0);
     if (flipped) mirror();
-    wear((at) => (rising ? hipsTo.set(THREE.MathUtils.lerp(J.pelvis.x, body.x, move.p), body.y + at.y, THREE.MathUtils.lerp(J.pelvis.z, body.z, move.p))
+    wear((at) => (rising ? hipsTo.set(body.x, body.y + at.y, body.z)
       : move.anchor === 'floor' ? hipsTo.set(0, at.y, 0).applyAxisAngle(UP, smooth.yaw).add(body)
       // 'path': her hips ride the controller's own arc, not the stickman's pose, which wobbles over obstacles
       : move.anchor === 'path' ? hipsTo.set(body.x, body.y + 0.53 * height, body.z) : hipsTo.copy(J.pelvis)));
@@ -510,6 +511,21 @@ export function createSkin({ scene, man, height, on = false }) {
     }
     if (swimming) root.position.y += 0.05 * Math.sin(snag.t * 2.4);   // the water lifts and drops her
     root.updateMatrixWorld(true);
+  }
+
+  const flank = new THREE.Vector3(), grope = new THREE.Quaternion();
+  let sliding = 0;
+  /** F22, sliding down a wall: she judders, her feet scrabble for a hold and she looks down past her shoulder. */
+  function scrape(dt, on) {
+    if (!on) { sliding = 0; return; }
+    sliding += dt;
+    root.position.y += 0.008 * Math.sin(sliding * 31);
+    root.updateMatrixWorld(true);
+    flank.set(Math.cos(smooth.yaw), 0, -Math.sin(smooth.yaw));
+    const w = THREE.MathUtils.smoothstep(sliding, 0.05, 0.35);
+    for (const [leg, phase] of [['Left', 0], ['Right', Math.PI]]) twist(`${leg}UpLeg`, grope.setFromAxisAngle(flank, -0.2 * Math.max(Math.sin(sliding * 7 + phase), 0)), w);
+    twist('Neck', grope.setFromAxisAngle(UP, 0.45), w);
+    twist('Head', grope.setFromAxisAngle(flank, 0.4), w);
   }
 
   /** Hanging still: each hand exactly on the ledge it holds (the clip alone leaves them a few centimetres off). */
@@ -722,6 +738,7 @@ export function createSkin({ scene, man, height, on = false }) {
     }
   }
 
+  const LAUNCH = { ...GESTURES.steel_light_push, hands: 1, arm: 'Right' };
   const power = { w: 0, t: 0, skill: null, at: new THREE.Vector3(), turn: 0, side: 'Right', arm: { Left: 0, Right: 0 } };
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const WIND = 0.03, SNAP = 0.07, OUT = 0.2;   // seconds: the coin leaves at once, so the snap has to be there with it
@@ -762,12 +779,14 @@ export function createSkin({ scene, man, height, on = false }) {
 
   /** A power's gesture on the arms, over whatever the rest of her is doing, within what a body can do: the torso turns
    * at most 50 degrees (shared along the spine) and an arm never reaches across or behind her back. */
-  function cast(dt, { gesture: g, body }) {
-    const fresh = g && (!power.on || g.t < power.t);
-    if (g) { power.skill = GESTURES[SKILL_OF[g.kind]]; power.t = g.t; power.at.copy(g.at); power.variant = Math.max(0, ['throw', 'throw2', 'throw3'].indexOf(g.clip)); }
-    power.on = !!g;
+  function cast(dt, { gesture: g, body, launch }) {
+    let skill = g && GESTURES[SKILL_OF[g.kind]];   // no entry: neutral pose (the contract), not a crash
+    if (launch) skill = LAUNCH;   // one hand down at what throws her, instead of both fists forward
+    const fresh = skill && (!power.on || g.t < power.t);
+    if (skill) { power.skill = skill; power.t = g.t; power.at.copy(g.at); power.variant = Math.max(0, ['throw', 'throw2', 'throw3'].indexOf(g.clip)); }
+    power.on = !!skill;
     const ease = (rate) => 1 - Math.exp(-rate * dt);
-    power.w += ((g ? 1 : 0) - power.w) * ease(!g ? 9 : power.skill.flicks ? 45 : 18);
+    power.w += ((skill ? 1 : 0) - power.w) * ease(!skill ? 9 : power.skill.flicks ? 45 : 18);
     if (!power.skill || power.w < 0.01) { power.turn = 0; power.arm.Left = power.arm.Right = 0; return; }
     const { clip, from, hit, hands, aim, flicks } = power.skill;
     const dx = power.at.x - body.x, dz = power.at.z - body.z;
@@ -777,7 +796,7 @@ export function createSkin({ scene, man, height, on = false }) {
     // (right behind her the side would flicker: keep the last one)
     if (!flicks && Math.abs(off) > 0.35 && Math.abs(off) < 2.7) power.side = off > 0 ? 'Left' : 'Right'; else if (!flicks && Math.abs(off) <= 0.35 && hands === 1) power.side = 'Right';
     const round = Math.abs(off) > 2.7 ? (power.side === 'Left' ? 1 : -1) * Math.abs(off) : off;
-    const casting = (side) => !aim || side === power.side || (hands === 2 && Math.abs(off) < 1);
+    const casting = (side) => power.skill.arm ? side === power.skill.arm : !aim || side === power.side || (hands === 2 && Math.abs(off) < 1);
     for (const side of ['Left', 'Right']) power.arm[side] += ((casting(side) ? 1 : 0) - power.arm[side]) * ease(10);
     const { tracks, duration } = clip ? rig.moves[clip] : { tracks: [], duration: 0 };
     const u = from + (hit - from) * Math.min(power.t / 0.22, 1);
@@ -803,19 +822,83 @@ export function createSkin({ scene, man, height, on = false }) {
     }
   }
 
+  /** `w` of a clip's frame on the bones `which` picks, over whatever the rest of her is doing. */
+  function layer(name, u, w, which) {
+    const { tracks, duration } = rig.moves[name];
+    for (const track of tracks) if (!track.position && which.test(track.entry.bone.name)) track.entry.bone.quaternion.slerp(sample.fromArray(track.interpolant.evaluate(u * duration)), w);
+    root.updateMatrixWorld(true);
+  }
+
+  /** A blow taken: her torso and head jolt with it while the rest carries on. A fall or a crash has its own. */
+  function flinch({ hit, impact, dead }) {
+    if (!hit || impact || dead != null) return;
+    const [name, from, to] = MOVES.flinch.list[hit.n % MOVES.flinch.list.length];
+    // hard in at once, eased out; a scratch (a blocked blow) barely moves her
+    const w = THREE.MathUtils.smoothstep(hit.t, 0, 0.07) * (1 - THREE.MathUtils.smoothstep(hit.t, 0.25, 0.55)) * THREE.MathUtils.clamp(hit.amount / 12, 0.3, 1);
+    layer(name, THREE.MathUtils.lerp(from, to, Math.min(hit.t / 0.55, 1)), w, /^(Spine|Neck|Head)/);
+  }
+
+  /** A blow or a power on the move: the same clip from the waist up, her legs keep going. */
+  function jab(move, { gesture: g }) {
+    const own = timed(g);
+    if (!own || move?.kind === own[0]) return;
+    const p = g.t / g.dur;
+    layer(own[1], own[2], THREE.MathUtils.smoothstep(p, 0, 0.15) * (1 - THREE.MathUtils.smoothstep(p, 0.75, 1)), /^(Spine|Neck|Head|(Left|Right)(Shoulder|Arm|ForeArm|Hand))/);
+  }
+
+  // The hand-made blows, as in `flicks`: hand then elbow from the shoulder (forward, out to its side, up) in arm
+  // lengths, wound up, landing and following through. `turn` and `lean`: what the torso does winding up and landing.
+  const CHIN = [0.3, -0.12, 0.05, 0.08, 0.18, -0.5];
+  const BLOWS = {
+    2: { side: 'Left', turn: [0.55, -0.65], lean: [0.05, 0.1],   // hook: elbow level with the shoulder, the fist sweeps across
+      wind: [0.15, 0.55, -0.05, -0.15, 0.5, -0.2], hit: [0.62, -0.18, 0.05, 0.3, 0.48, 0.03], out: [0.25, -0.55, 0, 0.4, 0.15, 0] },
+    3: { side: 'Right', turn: [0.6, -0.55], lean: [0.38, 0],   // uppercut: crouches over the fist and drives it up
+      wind: [0.15, 0.2, -0.72, -0.22, 0.28, -0.5], hit: [0.76, -0.14, 0.12, 0.42, 0.08, -0.38], out: [0.58, -0.18, 0.68, 0.48, 0.1, 0.08] },
+  };
+  function blow({ gesture: g }) {
+    const key = g?.kind === 'strike' && BLOWS[g.n];
+    if (!key) return;
+    const p = g.t / g.dur, ease = (a, b, t = p) => THREE.MathUtils.smoothstep(t, a, b), out = key.side === 'Left' ? 1 : -1;
+    const w = ease(0, 0.12) * (1 - ease(0.8, 1));
+    // guard, wound up, landing (at 0.4, as melee deals it), follow through, guard; `t` lets the elbow lead the hand
+    const at = (from, wind, hit, follow, t) => {
+      const l = THREE.MathUtils.lerp;
+      return l(l(l(l(from, wind, ease(0, 0.22, t)), hit, ease(0.24, 0.4, t)), follow, ease(0.4, 0.55, t)), from, ease(0.68, 1, t));
+    };
+    const turned = out * at(0, key.turn[0], key.turn[1], key.turn[1], p), leant = at(0, key.lean[0], key.lean[1], key.lean[1], p);
+    ahead.set(Math.sin(smooth.yaw), 0, Math.cos(smooth.yaw));
+    const left = new THREE.Vector3(ahead.z, 0, -ahead.x);
+    for (const bone of ['Spine', 'Spine1', 'Spine2']) {
+      twist(bone, swung.setFromAxisAngle(UP, turned / 3), w);
+      twist(bone, swung.setFromAxisAngle(left, leant / 3), w);
+    }
+    const where = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3());
+    const [upper, lower, tip] = [`${key.side}Arm`, `${key.side}ForeArm`, `${key.side}Hand`];
+    const shoulder = where(upper), length = shoulder.distanceTo(where(lower)) + where(lower).distanceTo(where(tip));
+    const mix = (i) => at(CHIN[i], key.wind[i], key.hit[i], key.out[i], i > 2 ? p + 0.05 : p) * length;
+    for (const [v, i] of [[aimed.wrist, 0], [aimed.elbow, 3]]) {
+      v.copy(shoulder).addScaledVector(ahead, mix(i)).addScaledVector(left, out * mix(i + 1)).y += mix(i + 2);
+    }
+    reach([upper, lower, tip, 'elbow', 'wrist'], aimed);
+    for (const [bone, child] of [[upper, lower], [lower, tip]]) twist(bone, swung.setFromUnitVectors(where(child).sub(where(bone)).normalize(), bent[bone]), w);
+  }
+
   /** What each hand is doing: casting, holding on, running or hanging loose. */
-  function handsFor(dt, move, { speed }) {
+  function handsFor(dt, move, { speed, gesture }) {
     const idle = move?.anchor === 'hands' ? HAND.grip : speed > 3.5 && move?.kind === 'ground' ? HAND.run : HAND.rest;
     const pose = (side) => {
+      if (gesture?.kind === 'strike') return HAND.fist;
       if (!power.on || !power.skill || power.arm[side] < 0.4) return idle;
       const { flicks, hands } = power.skill, t = power.t;
       if (flicks) return side !== power.side || t > OUT + 0.08 ? idle : t < SNAP + 0.03 ? HAND.pinch : HAND.flung;
+      if (power.skill.vial) return HAND.pinch;
       return hands === 2 ? HAND.push : t < 0.18 ? HAND.reach : HAND.claw;
     };
     fingers.update(dt, pose('Left'), pose('Right'), power.on && power.skill?.flicks ? 38 : 14);
   }
 
   /** Lays her own clips over the pose that follows the stickman (already worn), blending from what was shown before. */
+  let struck = null;   // the move of the last frame
   function own(dt, state) {
     const J = man.joints, { body } = state;
     // grabbing a ledge puts her somewhere else in one frame: the pose being blended from must not move along with it
@@ -830,9 +913,11 @@ export function createSkin({ scene, man, height, on = false }) {
     // on the rope she faces where she hooked on, all the way through (the stickman turns about as it swings)
     if (state.swing && toAnchor == null) toAnchor = Math.atan2(state.swing.x - body.x, state.swing.z - body.z);
     if (!state.swing) toAnchor = null;
-    if (!backed) smooth.yaw += THREE.MathUtils.clamp(wrap((toAnchor ?? heading) - smooth.yaw), -TURN * dt, TURN * dt);
-    lying(state);
+    // she faces who she hits only while the blow has her whole body: running, she goes past the point and would turn back
+    const foe = struck && timed(state.gesture)?.[0] === struck ? Math.atan2(state.gesture.at.x - body.x, state.gesture.at.z - body.z) : null;
+    if (!backed) smooth.yaw += THREE.MathUtils.clamp(wrap((toAnchor ?? foe ?? heading) - smooth.yaw), -TURN * dt, TURN * dt);
     const move = director.pick(dt, { ...state, faceDown: lie.faceDown });
+    struck = move?.kind;
     // against a wall (sliding down it, or flipping off it) she faces the wall, whatever the stickman does
     if (state.wall && (move?.kind === 'wallSlide' || move?.kind === 'kick')) smooth.yaw = Math.atan2(-state.wall.x, -state.wall.z);
     // a backflip off a wall lands facing it: no twirl in mid-air to follow the stickman around
@@ -842,6 +927,7 @@ export function createSkin({ scene, man, height, on = false }) {
     if (move?.kind === 'ground') ground(dt, state);
     else if (move?.kind === 'fly' || move?.kind === 'swim' || move?.kind === 'swing') carried(dt, move, state);
     else if (move) action(move, state, dt);
+    lying(state);   // read off the pose just applied: for next frame's choice of get-up
     if (move?.kind !== 'swing' && roped.angleTo(level) > 0.01) {   // letting go, she comes upright instead of snapping
       roped.slerp(level, 1 - Math.exp(-9 * dt));
       const pivot = rig.byName.Hips.getWorldPosition(new THREE.Vector3());
@@ -854,7 +940,8 @@ export function createSkin({ scene, man, height, on = false }) {
       for (const e of rig.list) e.fromQ.copy(e.shownQ);
       fromHips.copy(shownHips);
       fadeRate = next.startsWith('land') || next.startsWith('roll') || next.startsWith('slide') ? 16 : 11;
-      fade = 1; key = next;
+      // coming back she is somewhere else already: no fading from the corpse (face down to on her back goes through upright)
+      fade = next.startsWith('revive') ? 0 : 1; key = next;
     }
     fade *= Math.exp(-fadeRate * dt);
     const hips = rig.byName.Hips;
@@ -872,7 +959,11 @@ export function createSkin({ scene, man, height, on = false }) {
     if (hanging) hold(state.grip, THREE.MathUtils.smoothstep(snag.t, 0, 0.12));   // the hands stay put while the body gives
     shownHips.copy(spot);
     for (const e of rig.list) e.shownQ.copy(e.bone.quaternion);
+    scrape(dt, move?.kind === 'wallSlide');   // after the snapshot: it must not pile up in the blend
     gaze(dt, state, (move?.kind === 'ground' || move?.kind === 'breathe') && !state.contact && !state.gesture);
+    jab(move, state);
+    blow(state);
+    flinch(state);
     cast(dt, state);   // after the blend snapshot: it fades by its own weight
     handsFor(dt, move, state);
     support(move, state);   // before tuck: the legs are checked where the swing leaves them
@@ -883,6 +974,51 @@ export function createSkin({ scene, man, height, on = false }) {
     plant(dt, body, standing, state.cast, standing ? dip + gather : 0);   // after the blend, so a pinned leg never feeds the next one
     aboveGround(dt, body, !!move && state.onFloor && move.anchor !== 'path' && move.anchor !== 'hands' && !state.swim);
     stance = lead();
+    sip(dt, state);
+  }
+
+  const TAKE = 0.16, AT_MOUTH = 0.46, DRUNK = 0.5, TOSS = 0.8;   // seconds into the gesture
+  let vial = null, seen = 0;   // the one in her hand
+  const empties = [];
+  /** Drinking: her left hand takes a vial off the belt, tips it into her mouth and throws it away empty. */
+  function sip(dt, { gesture, body }) {
+    for (let i = empties.length - 1; i >= 0; i--) {
+      const e = empties[i];
+      if (e.mesh.position.y > e.floor) { e.speed.y -= 9.8 * dt; e.mesh.position.addScaledVector(e.speed, dt); e.mesh.rotateX(7 * dt); e.mesh.position.y = Math.max(e.mesh.position.y, e.floor); }
+      if ((e.life -= dt) <= 0) { scene.remove(e.mesh); empties.splice(i, 1); }
+    }
+    const g = gesture?.kind === 'drink' ? gesture : null;
+    if (vial && (!g || g.t >= TOSS)) {
+      if (seen < DRUNK) scene.remove(vial);   // cut short: back on the belt, nothing spent
+      else {
+        vial.getObjectByName('vial_liquid').visible = false;
+        empties.push({ mesh: vial, floor: body.y + 0.02, life: 8, speed: new THREE.Vector3(Math.cos(smooth.yaw), 0.6, -Math.sin(smooth.yaw)).multiplyScalar(1.4) });
+      }
+      belt.putBack();
+      vial = null;
+    }
+    if (!g || g.t >= TOSS + 0.35) return;
+    seen = g.t;
+    const where = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3());
+    ahead.set(0, 0, 1).applyAxisAngle(UP, smooth.yaw);
+    const left = side.set(1, 0, 0).applyAxisAngle(UP, smooth.yaw);
+    const raise = THREE.MathUtils.smoothstep(g.t, TAKE, AT_MOUTH), w = THREE.MathUtils.smoothstep(g.t, 0, TAKE) * (1 - THREE.MathUtils.smoothstep(g.t, TOSS, TOSS + 0.3));
+    const tipping = THREE.MathUtils.smoothstep(g.t, AT_MOUTH - 0.08, DRUNK + 0.1) * (1 - THREE.MathUtils.smoothstep(g.t, TOSS - 0.08, TOSS + 0.1));
+    twist('Head', swung.setFromAxisAngle(left, -0.45 * tipping), 1);
+    const mouth = where('Head').addScaledVector(ahead, 0.1);
+    mouth.y += 0.05;
+    if (vial == null && g.t >= TAKE && g.t < TOSS) { const i = belt.take(); if (i >= 0) { vial = belt.make(i); scene.add(vial); } }
+    const hip = where('Hips').addScaledVector(left, 0.17).addScaledVector(ahead, 0.08);
+    const [upper, lower, tip] = ['LeftArm', 'LeftForeArm', 'LeftHand'];
+    aimed.wrist.copy(hip).lerp(mouth.clone().addScaledVector(left, 0.09).addScaledVector(ahead, 0.07).setY(mouth.y - 0.07), raise);
+    aimed.elbow.copy(where(upper)).addScaledVector(left, 0.16).addScaledVector(ahead, 0.12).y -= 0.34;
+    reach([upper, lower, tip, 'elbow', 'wrist'], aimed);
+    for (const [bone, child] of [[upper, lower], [lower, tip]]) twist(bone, swung.setFromUnitVectors(where(child).sub(where(bone)).normalize(), bent[bone]), w);
+    if (!vial) return;
+    const hand = where(tip), held = hand.lerp(where('LeftHandMiddle1'), 0.8);
+    const neck = new THREE.Vector3().copy(UP).lerp(mouth.clone().sub(held).normalize(), tipping).normalize();
+    vial.quaternion.setFromUnitVectors(UP, neck);
+    vial.position.copy(held).addScaledVector(neck, -0.04);
   }
 
   const tilt = new THREE.Quaternion(), tipped = new THREE.Vector3();

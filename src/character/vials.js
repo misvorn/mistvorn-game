@@ -1,7 +1,7 @@
 // Frascos de metal (L20), migrados de Godot tal como estaban (items.gd, player.gd drink_vial): llevás un tipo de frasco en
 // el cinturón con algunas cargas; T bebe uno y, cuando el frasco llega a la boca, recupera `refill` de cada metal menos el
 // atium. Por ahora solo hay frascos: el resto del equipo (capa, ropa, armas) llega más adelante.
-// shortcut: sin gesto de beber (lo hace Fabri); el frasco se toma DRINK_AT s después de apretar T, sin animación.
+// El gesto (F9, solo en Vin) está en skin.js: la mano llega a la boca a los DRINK_AT segundos.
 //   const vials = createVials({ allomancy, vitals });   cada cuadro: vials.update(dt) · vials.on(e => ...) para gesto y VFX
 import { METAL_IDS } from '../allomancy/metals.js';
 

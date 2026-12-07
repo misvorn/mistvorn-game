@@ -6,7 +6,7 @@ tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 20
 lógica: L31
-gesto:
+gesto: F13
 vfx:
 integración:
 ---
@@ -36,7 +36,7 @@ Sí (L31, `src/allomancy/steel-skills.js`). Se apunta: al soltar (a los 0,51 s d
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L31 | hecha |
-| Gesto (F) | | pendiente |
+| Gesto (F) | F13 | `mage_soell_cast_3` 0.1-0.6, golpe 0.27 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

@@ -6,6 +6,7 @@
 //   const player = createPlayer({ scene, camera, canvas, heightAt, meshes, start, yaw });  cada cuadro: player.update(dt)
 //   player.drive = { x, y, jump, walk, sprint, crouch, roll }   maneja sin teclado (los chequeos); null vuelve al teclado
 import * as THREE from 'three';
+import { SKILLS } from './gestures.js';
 import { DOUBLE_TAP_MS } from '../allomancy/metal-keys.js';
 import { createStickman } from './stickman.js';
 import { createController, HEIGHT } from './controller.js';
@@ -66,7 +67,8 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
 
   // el gesto de un poder: { kind: 'throw'|'push'|'pull', t, at (punto al que va) }; push y pull duran mientras los llamen
   let gesture = null;
-  const ONE_SHOT = { throw: 0.55, burn: 1.1 };
+  let dead = null, risen = null, hit = null, hits = 0;   // F10: seconds dead, since coming back, and since the last blow
+  const ONE_SHOT = { throw: 0.55, burn: 1.1, drink: 1.2 };
   // (strike, el golpe de L28: sin clips de golpe en la web, usa los de empujar con los puños; los de verdad, Fabri)
   const VARIANTS = { throw: ['throw', 'throw2', 'throw3'], push: ['push', 'push2', 'push3'], pull: ['pull', 'pull2', 'pull3'], strike: ['push2', 'push3'] };
   const BURNS = { pewter: 'shout', zinc: 'flex', brass: 'flex', copper: 'focus', tin: 'reach', bronze: 'reach' };   // el gesto al encender
@@ -114,11 +116,23 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
     get position() { return ctl.position; },
     /** Un poder en la mano: tirar moneda (una vez), empujar y tirar (llamar cada cuadro que dure) o encender un metal,
      * hacia `at`. Cada vez toca la variante siguiente. `dur`: un gesto de una vez de esa duración (el golpe). */
-    gesture(kind, at, clip = null, dur = null) {
+    /** F10, from vitals: a blow taken, dying and coming back. */
+    hurt(amount) { if (dead == null) hit = { t: 0, amount, n: hits++ }; },
+    die() { dead = 0; hit = gesture = null; },
+    revive() { dead = null; risen = 0; },
+    /** A power's own gesture (gestures.SKILLS), with its blow `lands` seconds in. False if it has none. */
+    skill(id, at, lands = null) {
+      const s = SKILLS[id];
+      if (!s) return false;
+      const share = (s.hit - s.from) / (s.to - s.from), hit = lands ?? 1.2 * share;
+      player.gesture('skill', at, id, THREE.MathUtils.clamp(hit / share, hit + 0.35, 1.8), hit);
+      return true;
+    },
+    gesture(kind, at, clip = null, dur = null, n = 0) {   // n: which blow of the combo
       if (gesture?.kind === 'throw' && kind !== 'throw' && gesture.t < ONE_SHOT.throw * 0.7) return;
       if (kind === 'throw' || dur || gesture?.kind !== kind) {
         const list = VARIANTS[kind];
-        gesture = { kind, clip: clip ?? list[turns[kind]++ % list.length], t: 0, at: new THREE.Vector3(), held: true, dur };
+        gesture = { kind, clip: clip ?? list[turns[kind]++ % list.length], t: 0, at: new THREE.Vector3(), held: true, dur, n };
       }
       gesture.at.copy(at); gesture.held = true;
     },
@@ -153,18 +167,21 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       shown.x = ctl.position.x; shown.z = ctl.position.z;
       shown.y += (ctl.position.y - shown.y) * (1 - Math.exp(-(ctl.onFloor ? 18 : 60) * dt));
       if (Math.abs(ctl.position.y - shown.y) > 0.5) shown.y = ctl.position.y;   // (lo movieron de lugar)
+      if (dead != null) { dead += dt; gesture = null; }
+      if (risen != null && (risen += dt) > 2) risen = null;
+      if (hit && (hit.t += dt) > 0.6) hit = null;
       if (gesture) {
         gesture.t += dt;
         if (span(gesture) ? gesture.t >= span(gesture) : !gesture.held && gesture.t > 0.25) gesture = null; else gesture.held = false;
       }
       const act = gesture && { kind: gesture.kind, clip: gesture.clip, at: gesture.at, u: span(gesture) ? gesture.t / span(gesture)
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
-      man.update(dt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
+      man.update(dt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: gesture?.kind === 'drink' ? null : gesture?.kind === 'skill' ? { ...act, kind: 'throw', clip: 'throw' } : act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : null) });
       // what Vin plays her own clips for (character/moves.js); only the ragdoll and a braced wall stay with the stickman.
       // Powers play on her arms over her own clips, also while steel or iron carry her (the stickman's whole-body pose
       // folded her mesh)
-      const pushing = !!gesture && gesture.kind !== 'burn', ledge = ctl.ledge;
+      const pushing = !!gesture && gesture.kind !== 'burn' && gesture.kind !== 'drink', ledge = ctl.ledge;
       const footWall = !!ledge && !!ctl.cast(probe.set(shown.x, shown.y + 0.4, shown.z), back.copy(ledge.normal).negate(), 0.9);
       skin.update({ dt, body: shown, cast: ctl.cast, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
         contact: ctl.contact, lip: ctl.lip, heading: ctl.wall, low: tr?.style === 'hurdle', grip: ledge ? ledge.top.y + 0.03 : null, strong: ctl.boost.speed > 1.05, edge: tr?.kind === 'vault' ? tr : null, onFloor: ctl.onFloor || ctl.climb != null || !!tr, gesture, carried: pushing || !!ctl.shoved, drift: ctl.velocity, busy: !pushing && !!ctl.brace,
@@ -172,6 +189,9 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         ledge: !!ctl.ledge, shimmy: ctl.shimmy, slip: ctl.slip, flip: ctl.flip, roll: ctl.roll, sliding: ctl.sliding, skid: skid ? skid.t : null,
         wallSlide: !!ctl.wallSlide, wall: ctl.wallSlide ?? ctl.kickWall, vault: tr?.kind === 'vault' ? tr.t : null, mantle: over > 0 ? over : null,
         wallUp: up != null && !(over > 0) ? Math.min(up / ctl.runUp, 1) : tr?.kind === 'climb' ? tr.t : null,
+        dead, risen, hit,
+        // F11: the push is throwing her (a coin on the floor or a wall), not the thing she pushes
+        launch: gesture?.kind === 'push' && !ctl.onFloor && ctl.velocity.dot(probe.copy(ctl.position).sub(gesture.at).normalize()) > 4,
         scramble: tr?.kind === 'scramble' ? tr.t : null,
         below: ctl.onFloor ? 0 : ctl.position.y - ctl.groundAt(ctl.position.x, ctl.position.z),
         look: { yaw: look.y + Math.PI, pitch: look.x } });
