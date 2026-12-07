@@ -28,6 +28,7 @@ const SCENES = {
   start: { before: [[still, 40]], input: sprint, every: 3, count: 10 },
   // a wall too tall to climb: a few steps up it and she slides off
   scramble: { sala: 'parkour', at: [7, 0.05, -17], before: [[sprint, 38]], input: sprint, every: 4, count: 20 },
+  drink: { drink: true, input: still, every: 4, count: 20, front: true, near: true },
   swim: { water: true, input: fwd, every: 6, count: 10 },
 };
 
@@ -38,7 +39,7 @@ try {
     if (!only.test(name)) continue;
     const page = await lab.open(`?q=low&capture&debug&skin=vin${process.argv[3] === 'capa' ? '&capa' : ''}${scene.sala ? `&sala=${scene.sala}` : `&en=${OPEN}`}`);
     await page.waitForFunction(() => window.game.player.skin.ready);
-    await page.addStyleTag({ content: 'body > :not(canvas) { display: none !important }' });
+    await page.addStyleTag({ content: 'body > :not(canvas), body > canvas ~ canvas, canvas:not(body > canvas) { display: none !important }' });
     const found = await page.evaluate(async (s) => {
       const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
       p.look.set(0, 0, 0);
@@ -46,6 +47,7 @@ try {
       p.view = (cam, dt) => {
         base(cam, dt);
         const b = p.ctl.position;
+        if (s.near) { cam.position.set(b.x + 0.55, b.y + 1.5, b.z + 1.25); cam.lookAt(b.x, b.y + 1.3, b.z); return; }
         if (s.front) cam.position.set(b.x, b.y + 1.6, b.z - 3.4); else cam.position.set(b.x + (s.far ?? 3.2), b.y + 1.2, b.z);
         cam.lookAt(b.x, b.y + 0.85, b.z);
       };
@@ -67,6 +69,7 @@ try {
       if (s.launch) p.ctl.launch(p.ctl.position.clone().set(...s.launch));
       if (s.rope) p.ctl.tether(p.ctl.position.clone().add(p.ctl.position.clone().set(...s.rope)));
       if (s.impact) for (let i = 0; i < 400 && !p.ctl.impact; i++) await step(1);
+      if (s.drink) { await step(30); window.game.vials.drink(); }
       if (s.gesture) {
         const to = p.ctl.position.clone(); to.z -= 8; to.y += 1.4;
         p.gesture(s.gesture, to);

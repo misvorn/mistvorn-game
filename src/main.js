@@ -300,6 +300,7 @@ const hudCorner = vials ? createHudCorner({ vials, coins }) : null;   // L21: fr
 const cityMap = player ? createCityMap({ renderer, scene, city, player }) : null;   // L23: minimapa y brújula
 if (vials) {
   vials.onChange = inventory.refresh;
+  vials.on((e) => { if (e.type === 'start') player?.gesture('drink', player.position, 'drink'); });   // F9
   addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !slots?.blocked && !document.querySelector('.wp.open')) vials.drink(); });
 }
 const net = player && flags.has('red') ? createNet({ scene, player }) : null;   // L10: experimento de red

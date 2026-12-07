@@ -368,6 +368,22 @@ export async function skinCheck() {
     });
     t(`nadando avanza y da brazadas (${swim.went} m y la mano recorre ${swim.moved} m en 1,5 s)`, swim.went > 3 && swim.moved > 0.8);
     await river.close();
+
+    // drinking (T): a vial leaves the belt, reaches her lips as the metal comes back, and is thrown away
+    const bar = await lab.open('?q=low&capture&debug&skin=vin&en=-10,160');
+    await bar.waitForFunction(() => window.game.player.skin.ready);
+    const drink = await bar.evaluate(async () => {
+      const { player: p, vials, scene } = window.game, step = (n) => window.lab.step(1 / 60, n);
+      const loose = () => scene.children.filter((o) => o.userData.vial);
+      p.drive = { x: 0, y: 0 }; await step(40);
+      const had = vials.charges;
+      vials.drink(); await step(29);
+      const mouth = p.skin.bone('Head'), at = loose()[0]?.position.distanceTo(mouth) ?? 9;
+      await step(60);
+      return { at: +at.toFixed(2), spent: had - vials.charges, empties: loose().length };
+    });
+    t(`al beber el frasco llega a la boca (a ${drink.at} m de la cabeza) y cae vacío`, drink.at < 0.23 && drink.spent === 1 && drink.empties === 1);
+    await bar.close();
     t(`pasando una caja apoya una mano arriba (a ${palm} m)`, palm > -0.05 && palm < 0.2);
     t('apagado vuelve el monigote',await page.evaluate(() => { const p = window.game.player; p.skin.toggle(false); return p.man.object.visible && !p.skin.object.visible; }));
     t('sin errores en la página', lab.errors.length === 0);

@@ -777,7 +777,7 @@ export function createSkin({ scene, man, height, on = false }) {
     // (right behind her the side would flicker: keep the last one)
     if (!flicks && Math.abs(off) > 0.35 && Math.abs(off) < 2.7) power.side = off > 0 ? 'Left' : 'Right'; else if (!flicks && Math.abs(off) <= 0.35 && hands === 1) power.side = 'Right';
     const round = Math.abs(off) > 2.7 ? (power.side === 'Left' ? 1 : -1) * Math.abs(off) : off;
-    const casting = (side) => !aim || side === power.side || (hands === 2 && Math.abs(off) < 1);
+    const casting = (side) => power.skill.arm ? side === power.skill.arm : !aim || side === power.side || (hands === 2 && Math.abs(off) < 1);
     for (const side of ['Left', 'Right']) power.arm[side] += ((casting(side) ? 1 : 0) - power.arm[side]) * ease(10);
     const { tracks, duration } = clip ? rig.moves[clip] : { tracks: [], duration: 0 };
     const u = from + (hit - from) * Math.min(power.t / 0.22, 1);
@@ -810,6 +810,7 @@ export function createSkin({ scene, man, height, on = false }) {
       if (!power.on || !power.skill || power.arm[side] < 0.4) return idle;
       const { flicks, hands } = power.skill, t = power.t;
       if (flicks) return side !== power.side || t > OUT + 0.08 ? idle : t < SNAP + 0.03 ? HAND.pinch : HAND.flung;
+      if (power.skill.vial) return HAND.pinch;
       return hands === 2 ? HAND.push : t < 0.18 ? HAND.reach : HAND.claw;
     };
     fingers.update(dt, pose('Left'), pose('Right'), power.on && power.skill?.flicks ? 38 : 14);
@@ -883,6 +884,51 @@ export function createSkin({ scene, man, height, on = false }) {
     plant(dt, body, standing, state.cast, standing ? dip + gather : 0);   // after the blend, so a pinned leg never feeds the next one
     aboveGround(dt, body, !!move && state.onFloor && move.anchor !== 'path' && move.anchor !== 'hands' && !state.swim);
     stance = lead();
+    sip(dt, state);
+  }
+
+  const TAKE = 0.16, AT_MOUTH = 0.46, DRUNK = 0.5, TOSS = 0.8;   // seconds into the gesture
+  let vial = null, seen = 0;   // the one in her hand
+  const empties = [];
+  /** Drinking: her left hand takes a vial off the belt, tips it into her mouth and throws it away empty. */
+  function sip(dt, { gesture, body }) {
+    for (let i = empties.length - 1; i >= 0; i--) {
+      const e = empties[i];
+      if (e.mesh.position.y > e.floor) { e.speed.y -= 9.8 * dt; e.mesh.position.addScaledVector(e.speed, dt); e.mesh.rotateX(7 * dt); e.mesh.position.y = Math.max(e.mesh.position.y, e.floor); }
+      if ((e.life -= dt) <= 0) { scene.remove(e.mesh); empties.splice(i, 1); }
+    }
+    const g = gesture?.kind === 'drink' ? gesture : null;
+    if (vial && (!g || g.t >= TOSS)) {
+      if (seen < DRUNK) scene.remove(vial);   // cut short: back on the belt, nothing spent
+      else {
+        vial.getObjectByName('vial_liquid').visible = false;
+        empties.push({ mesh: vial, floor: body.y + 0.02, life: 8, speed: new THREE.Vector3(Math.cos(smooth.yaw), 0.6, -Math.sin(smooth.yaw)).multiplyScalar(1.4) });
+      }
+      belt.putBack();
+      vial = null;
+    }
+    if (!g || g.t >= TOSS + 0.35) return;
+    seen = g.t;
+    const where = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3());
+    ahead.set(0, 0, 1).applyAxisAngle(UP, smooth.yaw);
+    const left = side.set(1, 0, 0).applyAxisAngle(UP, smooth.yaw);
+    const raise = THREE.MathUtils.smoothstep(g.t, TAKE, AT_MOUTH), w = THREE.MathUtils.smoothstep(g.t, 0, TAKE) * (1 - THREE.MathUtils.smoothstep(g.t, TOSS, TOSS + 0.3));
+    const tipping = THREE.MathUtils.smoothstep(g.t, AT_MOUTH - 0.08, DRUNK + 0.1) * (1 - THREE.MathUtils.smoothstep(g.t, TOSS - 0.08, TOSS + 0.1));
+    twist('Head', swung.setFromAxisAngle(left, -0.45 * tipping), 1);
+    const mouth = where('Head').addScaledVector(ahead, 0.1);
+    mouth.y += 0.05;
+    if (vial == null && g.t >= TAKE && g.t < TOSS) { const i = belt.take(); if (i >= 0) { vial = belt.make(i); scene.add(vial); } }
+    const hip = where('Hips').addScaledVector(left, 0.17).addScaledVector(ahead, 0.08);
+    const [upper, lower, tip] = ['LeftArm', 'LeftForeArm', 'LeftHand'];
+    aimed.wrist.copy(hip).lerp(mouth.clone().addScaledVector(left, 0.09).addScaledVector(ahead, 0.07).setY(mouth.y - 0.07), raise);
+    aimed.elbow.copy(where(upper)).addScaledVector(left, 0.16).addScaledVector(ahead, 0.12).y -= 0.34;
+    reach([upper, lower, tip, 'elbow', 'wrist'], aimed);
+    for (const [bone, child] of [[upper, lower], [lower, tip]]) twist(bone, swung.setFromUnitVectors(where(child).sub(where(bone)).normalize(), bent[bone]), w);
+    if (!vial) return;
+    const hand = where(tip), held = hand.lerp(where('LeftHandMiddle1'), 0.8);
+    const neck = new THREE.Vector3().copy(UP).lerp(mouth.clone().sub(held).normalize(), tipping).normalize();
+    vial.quaternion.setFromUnitVectors(UP, neck);
+    vial.position.copy(held).addScaledVector(neck, -0.04);
   }
 
   const tilt = new THREE.Quaternion(), tipped = new THREE.Vector3();

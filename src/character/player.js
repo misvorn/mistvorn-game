@@ -66,7 +66,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
 
   // el gesto de un poder: { kind: 'throw'|'push'|'pull', t, at (punto al que va) }; push y pull duran mientras los llamen
   let gesture = null;
-  const ONE_SHOT = { throw: 0.55, burn: 1.1 };
+  const ONE_SHOT = { throw: 0.55, burn: 1.1, drink: 1.2 };
   // (strike, el golpe de L28: sin clips de golpe en la web, usa los de empujar con los puños; los de verdad, Fabri)
   const VARIANTS = { throw: ['throw', 'throw2', 'throw3'], push: ['push', 'push2', 'push3'], pull: ['pull', 'pull2', 'pull3'], strike: ['push2', 'push3'] };
   const BURNS = { pewter: 'shout', zinc: 'flex', brass: 'flex', copper: 'focus', tin: 'reach', bronze: 'reach' };   // el gesto al encender
@@ -159,12 +159,12 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       }
       const act = gesture && { kind: gesture.kind, clip: gesture.clip, at: gesture.at, u: span(gesture) ? gesture.t / span(gesture)
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
-      man.update(dt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
+      man.update(dt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: gesture?.kind === 'drink' ? null : act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : null) });
       // what Vin plays her own clips for (character/moves.js); only the ragdoll and a braced wall stay with the stickman.
       // Powers play on her arms over her own clips, also while steel or iron carry her (the stickman's whole-body pose
       // folded her mesh)
-      const pushing = !!gesture && gesture.kind !== 'burn', ledge = ctl.ledge;
+      const pushing = !!gesture && gesture.kind !== 'burn' && gesture.kind !== 'drink', ledge = ctl.ledge;
       const footWall = !!ledge && !!ctl.cast(probe.set(shown.x, shown.y + 0.4, shown.z), back.copy(ledge.normal).negate(), 0.9);
       skin.update({ dt, body: shown, cast: ctl.cast, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
         contact: ctl.contact, lip: ctl.lip, heading: ctl.wall, low: tr?.style === 'hurdle', grip: ledge ? ledge.top.y + 0.03 : null, strong: ctl.boost.speed > 1.05, edge: tr?.kind === 'vault' ? tr : null, onFloor: ctl.onFloor || ctl.climb != null || !!tr, gesture, carried: pushing || !!ctl.shoved, drift: ctl.velocity, busy: !pushing && !!ctl.brace,
