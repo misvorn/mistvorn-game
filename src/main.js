@@ -2,9 +2,9 @@
 // dibuja. Hay una sola ruta (localhost:5173/): Luthadel con el jugador y las zonas de prueba (world/test-zones.js);
 // Escape abre el panel del mundo (ui/world-panel.js): hora, clima, niebla, bruma, metales, ir a una zona, reiniciar.
 // P abre las pruebas guiadas (tasks-panel.js).
-//   T, Y y U cambian la hora, el clima y la niebla (W8). WASD, Shift esprinta, X camina, Espacio salta, C o Alt agacha, Q rueda (W13–W14), V monigote/Vin (F1)
+//   T, Y y U cambian la hora, el clima y la niebla (W8). WASD, Shift esprinta, Bloq Mayús camina, Espacio salta, Alt agacha, doble toque de dirección rueda (W13–W14), V monigote/Vin (F1)
 //   F1–F9 (sin F4): metales; doble toque y mantener aviva; N apaga todo (W16). Clic derecho o G tira una moneda; H suelta
-//   una a los pies (W17). Acero (F1) o hierro (F2): mantené clic para empujar o tirar; doble Espacio, salto de acero (W18)
+//   una a los pies (W17). Acero (F1) Q empuja y hierro (F2) E tira; doble Espacio, salto de acero (W18)
 // Banderas para las pruebas sin pantalla (tools/), no son escenas para jugar:
 //   ?q=low|medium|high  ?hora= ?clima= ?niebla= ?bruma=0  ?metales=lleno|poco|nada  ?en=x,z (dónde aparece el jugador)
 //   ?capture&cam=x,z,alto,mirax,miraz   una vista fija sin jugador (capturas)
@@ -47,7 +47,8 @@ import { createCoinCounter } from './ui/coin-counter.js';
 import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createMetalPieces } from './world/metal-pieces.js';
-import { createMetalProps, createSwingCourse } from './world/metal-props.js';
+import { createBreach } from './world/breach.js';
+import { createMetalProps, createSwingCourse, BARRIO_FAROLES } from './world/metal-props.js';
 import { createSenses } from './allomancy/senses.js';
 import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
@@ -133,6 +134,7 @@ if (playing) {
   } else {
     meshes = tests ? [...createYard(scene, terrain.heightAt, [0, 34]), ...createSwingCourse(scene, terrain.heightAt, registry)] : [];
     meshes.push(...createMetalProps(scene, terrain.heightAt, registry));   // W18: faroles de hierro (anclas fijas)
+    meshes.push(...createMetalProps(scene, terrain.heightAt, registry, BARRIO_FAROLES));   // L9: anclas para volar entre los techos del barrio
     houses = createHouseRow(scene, terrain.heightAt);   // W21: el barrio de casas
     meshes.push(houses);
     meshes.push(...createPlaza({ scene, heightAt: terrain.heightAt }));   // W23: la Plaza Central con su fuente
@@ -162,23 +164,29 @@ if (player) {
   keys.attach();
   metalList = createMetalList(metals, keys, { canvas: renderer.domElement });
 }
-// W17: las monedas (clic derecho o G tira, H suelta una a los pies) y el registro de metales que W18 va a empujar y tirar
+// W17: las monedas (clic derecho tira, H suelta una a los pies) y el registro de metales que W18 va a empujar y tirar
 let coins = null, coinCounter = null, steel = null;
 if (player) {
   coins = createCoins({ camera, player, heightAt: terrain.heightAt, registry, scene, canvas: renderer.domElement });
   coinCounter = createCoinCounter(coins);
-  // W18: empujar (acero) y tirar (hierro) con los clics; doble Espacio con acero: salto de acero
+  // W18: empujar (acero, Q) y tirar (hierro, E); doble Espacio con acero: salto de acero
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
-  coins.clickThrows = () => metals.strength('steel') <= 0 && metals.strength('iron') <= 0;   // (con acero o hierro, los clics son suyos)
 }
 const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
 const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces && !sala ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
-if (portico) await portico.settle();
 // la casa que se rompe (G3); con ?test, la B le tira una bala de cañón desde la cámara a un punto al azar de la casa
 const breakHouse = portico ? createBreakHouse({ world: physics, scene, heightAt: terrain.heightAt }) : null;
-if (breakHouse) await breakHouse.settle();
+// L9: el muro viejo del callejón del barrio, con su carro y los cajones (en el juego, no solo en las pruebas).
+// Se crea después de las demás: creado antes, su muro quedaba irrompible (agregar uniones después de armarlo parece
+// borrarle el armado en la GPU).
+const breach = player && physics && !sala ? createBreach({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
+// Todas las estructuras se asientan juntas: cada asentamiento baja y sube la gravedad del mundo entero, y uno que
+// corre después sacude a las que ya están armadas (el pórtico perdía 32 soldaduras en pie).
+const settling = [breach, portico, breakHouse].filter(Boolean);
+while (!settling.map((x) => x.structure.settle(6)).every(Boolean)) await physics.read();
+for (const x of settling) await x.settle();   // (ya armadas: solo lo que cada una anota después)
 if (tests && !sala) {
   const note = (text) => { const el = say(text); setTimeout(() => el.remove(), 3000); };
   addEventListener('keydown', (e) => {
@@ -191,7 +199,7 @@ if (tests && !sala) {
   });
 }
 if (sala) player.ctl.setSolids(room.solids);
-else if (pieces) player.ctl.setSolids([...pieces.solids, ...portico.solids, ...(breakHouse?.solids ?? [])]);
+else if (breach) player.ctl.setSolids([...breach.solids, ...(pieces ? [...pieces.solids, ...portico.solids, ...(breakHouse?.solids ?? [])] : [])]);
 // al entrar a una sala, sus metales ya encendidos
 for (const m of room?.burn ?? []) metals.toggleBurn(m);
 // W20: peltre, estaño, bronce y cobre, y monigotes a quienes sentir
@@ -248,6 +256,8 @@ function frame(real) {
   sky.bake(renderer, clock.time, clock.frame);
   if (demo) { demo.update(clock.dt); demo.draw(); }
   if (pieces) { pieces.update(clock.dt); pieces.draw(); portico?.draw(); breakHouse?.update(clock.dt); }
+  else if (breach) physics.update(clock.dt);   // (con las piezas de prueba, ellas avanzan el mundo)
+  breach?.draw();
   room?.draw();   // (después de steel.update: sus impulsos entran en este paso)
   if (clock.frame % quality.set.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   post.render(scene, camera);
@@ -268,7 +278,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, breach, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {

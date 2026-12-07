@@ -95,11 +95,11 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
 
   const help = document.createElement('details');
   help.innerHTML = `<summary>Controles</summary><ul>
-    <li>Clic en la pantalla: mirar con el mouse. WASD: correr; Shift esprinta (y trepa lo que tenga adelante); X camina; Espacio salta (un toque salta menos); C o Alt agacha (corriendo, se desliza); Q rueda (también en el aire; justo antes de tocar el piso salva el aterrizaje); E sostenida con hierro balancea; Espacio sostenido cayendo, con acero, frena la caída</li>
+    <li>Clic en la pantalla: mirar con el mouse. WASD: correr; Shift esprinta (y trepa lo que tenga adelante); Bloq Mayús camina; Espacio salta (un toque salta menos); Alt agacha (corriendo, se desliza); doble toque de una dirección rueda (también en el aire; justo antes de tocar el piso salva el aterrizaje); E apretada en el aire, con hierro, balancea; Espacio sostenido cayendo, con acero, frena la caída</li>
     <li>Saltá contra un borde para colgarte (W trepa, S suelta); en el río se nada</li>
     <li>F1–F9 (sin F4): quemar metales; doble toque y mantener aviva; N apaga todo; Tab suelta el mouse para clicar la lista</li>
-    <li>Monedas: clic derecho o G tira una; H suelta una a los pies; pasá cerca para recogerla</li>
-    <li>Acero (F1) o hierro (F2): mirá un metal y mantené clic para empujar o tirar; doble Espacio con acero: salto de acero</li>
+    <li>Monedas: clic derecho tira una (rebota en las paredes y cae); H suelta una a los pies; pasá cerca para recogerla</li>
+    <li>Acero (F1) y hierro (F2): mirá un metal y mantené Q para empujar o E para tirar; doble Espacio con acero: salto de acero</li>
     <li>F3 peltre, F8 estaño (ves a la gente tras las paredes), F7 bronce, F6 cobre</li>
     <li>Salas de práctica: arriba en este panel</li>
     <li>P: pruebas guiadas; I: texto de la mira</li>

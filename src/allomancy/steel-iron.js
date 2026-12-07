@@ -1,9 +1,8 @@
 // Acero (empujar) y hierro (tirar), W18, de steel_iron.gd y metals.gd: dos agarres independientes que pueden ir a la vez.
-// Con los dos metales encendidos, clic izquierdo tira (hierro) y clic derecho empuja (acero); con uno solo, cualquier clic
-// usa ese. Mientras mantenés el clic, agarra el metal del registro (metal-registry.js) más alineado con la mira, dentro de
+// Q mantenida empuja (acero) y E mantenida tira (hierro); el clic derecho queda para la moneda. Mientras mantenés la tecla, agarra el metal del registro (metal-registry.js) más alineado con la mira, dentro de
 // SELECT_CONE y de su alcance según la masa (una moneda sirve de cerca, un farol desde lejos), con línea de vista. La fuerza
 // es la de metals.js pushPull (1800 N a distancia 0 quemando, el doble avivando, 3ª ley): lo anclado (un farol, una moneda
-// clavada, o una moneda apoyada que empujás contra el piso) te mueve a vos; una moneda suelta sale disparada (empujar) o
+// o pared contra la que apretás una moneda) te mueve a vos; una moneda suelta sale disparada (empujar) o
 // vuela a tu mano (tirar). Arranca al 35 % y llega entera en RAMP_TIME s. Líneas azules del pecho a cada metal a tu alcance
 // (el azul es solo de la alomancia): tenues lejos, claras cerca, brillantes la que agarrás. Al agarrar, el FOV se abre
 // FOV_PUSH grados empujando y se cierra FOV_PULL tirando (con resorte), y la cámara tiembla un poco.
@@ -17,7 +16,7 @@ import { pushPull, effectiveReach } from './metals.js';
 
 export const STEEL = {
   SENSE_RANGE: 40, SELECT_CONE: THREE.MathUtils.degToRad(12), STICKY: THREE.MathUtils.degToRad(3), RAMP_FROM: 0.35, RAMP_TIME: 0.12, USER_MASS: 70,
-  MAX_HEIGHT: 40, CHEST: 1.2, INTO_SURFACE: -0.3, LOS_SLACK: 0.3,
+  MAX_HEIGHT: 40, CHEST: 1.2, INTO_SURFACE: -0.3, TOUCH: 0.15, LOS_SLACK: 0.3,
   FOV_PUSH: 4, FOV_PULL: -2.5, FOV_HZ: 3.2, FOV_DAMP: 0.75, TRAUMA_PUSH: 0.22, TRAUMA_PULL: 0.12, SHAKE: 0.1,
   PULL_COIN_SPEED: 22, PULL_COIN_ACCEL: 160, CATCH_DIST: 1.1,
   LEAP_DIST: 10, LEAP_HEIGHT: 3.5, LEAP_UP_HEIGHT: 5, LEAP_COOLDOWN: 4, LEAP_BACK: 0.4, DOUBLE_TAP: 0.3, LEAP_FLASH: 0.3,
@@ -26,13 +25,8 @@ export const STEEL = {
 
 /** La fuerza del agarre según cuánto lleva: del 35 % al 100 % en RAMP_TIME s (Grip.ramp). */
 export function ramp(held) { return THREE.MathUtils.lerp(STEEL.RAMP_FROM, 1, THREE.MathUtils.clamp(held / STEEL.RAMP_TIME, 0, 1)); }
-/** Qué agarre usa un clic (0 izquierdo, 2 derecho) según qué metales estén encendidos: 'push', 'pull' o null. */
-export function gripFor(button, steelOn, ironOn) {
-  if (steelOn && ironOn) return button === 0 ? 'pull' : button === 2 ? 'push' : null;
-  if (steelOn) return 'push';
-  if (ironOn) return 'pull';
-  return null;
-}
+/** Las teclas de fábrica de los dos agarres (como el arranque de Godot). El metal se enciende aparte (F1, F2). */
+export const KEYS = { push: 'KeyQ', pull: 'KeyE' };
 /** Alcance de los sentidos: 40 m quemando, 60 avivando. */
 export const senseRange = (strength) => STEEL.SENSE_RANGE * (1 + 0.5 * Math.max(strength - 1, 0));
 
@@ -45,7 +39,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   const tmp = new THREE.Vector3(), bodyVel = new THREE.Vector3(), zero = { x: 0, y: 0, z: 0 };
   let time = 0, fov = 0, fovVel = 0, trauma = 0, leapCd = 0, leapFlash = 0, leapCoin = null, lastSpace = -1;
   const shake = new THREE.Vector3();
-  // balanceo (E, con hierro) y freno de caída (Espacio sostenido, con acero y una moneda)
+  // balanceo (E en el aire, con hierro) y freno de caída (Espacio sostenido, con acero y una moneda)
   const SWING_LET = 0.8, SWING_REACH = 27, BRAKE_FROM = -7, BRAKE_TO = -4, BRAKE_HIGH = 16, BRAKE_ACCEL = 30;
   const eye = new THREE.Vector3();
   let swingAnchor = null, swingWait = 0, braking = null;
@@ -64,7 +58,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     }
     return best;
   }
-  /** Con E sostenida vas de ancla en ancla: se suelta solo al subir más allá del ancla y agarra la siguiente. */
+  /** Con E sostenida desde el aire vas de ancla en ancla: se suelta solo al subir más allá del ancla y agarra la siguiente. */
   function swing(dt) {
     swingWait -= dt;
     const held = api.swingHeld && allomancy.strength('iron') > 0;
@@ -109,9 +103,11 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   const anchoredFor = (item, sign) => {
     if (item.anchored || item.kind === 'fixed') return true;
     const c = item.ref;
-    // una moneda apoyada que empujás contra la superficie donde está no se va a ningún lado: es un ancla
-    if (sign > 0 && c && c.state === 'rest') { to.copy(item.position).sub(chest).normalize(); return to.dot(c.normal) < STEEL.INTO_SURFACE; }
-    return false;
+    // una moneda que empujás contra la superficie que toca (el piso donde está, o la pared de la que rebotó) es un ancla
+    if (sign <= 0 || !c) return false;
+    const n = c.state === 'rest' ? c.normal
+      : c.wall && tmp.copy(c.pos).sub(c.wall.point).dot(c.wall.normal) < STEEL.TOUCH ? c.wall.normal : null;
+    return !!n && to.copy(item.position).sub(chest).normalize().dot(n) < STEEL.INTO_SURFACE;
   };
   const reachFor = (item, strength, sign) => effectiveReach(anchoredFor(item, sign) ? 0 : item.mass, senseRange(strength));
   function visible(item) {
@@ -178,6 +174,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     const item = grip.target, c = item.kind === 'coin' ? item.ref : null;
     grip.held += dt;
     const s = strength * ramp(grip.held), anchored = anchoredFor(item, grip.sign);
+    if (c && anchored && grip.sign > 0) c.pinned = true;
     if (c && !anchored && grip.sign < 0) {
       // tirar de una moneda suelta: vuela a tu mano (player.gd _steer_pulled) y la agarrás
       coins.free(c); c.pulled = true;
@@ -239,6 +236,13 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     get leapReady() { return leapCd <= 0; },
     press(which) { grips[which].input = true; },
     release(which) { grips[which].input = false; },
+    /** The pull key: pressed in the air it swings, unless you aim at something loose (that you pull) or no anchor is up there. */
+    pullKey(down) {
+      const loose = api.aimed && api.aimed.item.kind !== 'fixed';
+      if (down && !player.ctl.onFloor && !loose && allomancy.strength('iron') > 0 && swingPick()) { api.swingHeld = true; return; }
+      if (!down) api.swingHeld = false;
+      api[down ? 'press' : 'release']('pull');
+    },
     /** Salto de acero (player.gd _steel_leap). Devuelve false si no se puede (sin acero, sin monedas o en recarga). */
     leap() {
       if (leapCd > 0 || allomancy.strength('steel') <= 0 || coins.held <= 0) return false;
@@ -289,19 +293,14 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   };
 
   if (canvas) {
-    const byButton = new Map();
-    canvas.addEventListener('mousedown', (e) => {
-      const which = gripFor(e.button, allomancy.strength('steel') > 0, allomancy.strength('iron') > 0);
-      if (!which) return;
-      e.preventDefault();
-      byButton.set(e.button, which);
-      api.press(which);
-    });
-    addEventListener('mouseup', (e) => { const which = byButton.get(e.button); if (which) { byButton.delete(e.button); api.release(which); } });
-    addEventListener('blur', () => { byButton.clear(); api.release('push'); api.release('pull'); api.swingHeld = api.brakeHeld = false; });
-    const hold = (e, on) => { if (e.code === 'KeyE') api.swingHeld = on; if (e.code === 'Space') api.brakeHeld = on; };
-    addEventListener('keydown', (e) => { if (!e.repeat) hold(e, true); });
+    const hold = (e, on) => {
+      if (e.code === KEYS.push) api[on ? 'press' : 'release']('push');
+      else if (e.code === KEYS.pull) api.pullKey(on);
+      else if (e.code === 'Space') api.brakeHeld = on;
+    };
+    addEventListener('keydown', (e) => { if (!e.repeat && !e.ctrlKey && !e.metaKey) hold(e, true); });
     addEventListener('keyup', (e) => hold(e, false));
+    addEventListener('blur', () => { api.release('push'); api.release('pull'); api.swingHeld = api.brakeHeld = false; });
     addEventListener('keydown', (e) => {
       if (e.code !== 'Space' || e.repeat) return;
       const now = performance.now() / 1000;

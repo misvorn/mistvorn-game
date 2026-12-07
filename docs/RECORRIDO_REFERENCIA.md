@@ -27,5 +27,9 @@ pisos y la puerta **abierta** que mira al norte. Atajo: `http://localhost:5173/?
 - Las casas del barrio no tienen interior; el único del recorrido es el taller.
 - Los techos no se alcanzan trepando desde la calle (el alero más bajo está a 4,2 m y se trepa hasta 3,8): se sube
   con acero.
-- Solo hay tres anclas fijas (los faroles). Para volar entre techos hacen falta monedas o más anclas: es trabajo de L9.
-- Todavía no hay nada que romper en la zona (L9 y G3).
+- Anclas fijas: los tres faroles de la plaza y, desde L9, cuatro en el barrio (dos en la vereda norte de la calle y dos
+  detrás de la hilera sur).
+- **Brecha (L9):** un muro viejo de ladrillo cierra el callejón entre las casas (−24, 40) y (−36, 40), con un carro de
+  hierro delante. Empujando el carro con acero desde la calle (−29,5, 33,6) el muro cae y el callejón lleva atrás de las
+  casas sin subir al techo. En la calle hay dos cajones con flejes de hierro (cobertura que se empuja y se tira).
+  `npm run brecha` lo prueba. Sin WebGPU no hay muro (el callejón queda abierto). El arte del muro y sus estados son G3.

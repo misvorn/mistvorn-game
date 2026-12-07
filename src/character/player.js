@@ -1,11 +1,12 @@
 // El jugador: el monigote (stickman.js) llevado por la cápsula (controller.js), con la cámara en tercera persona de
 // player.gd: sobre el hombro derecho, a 3,8 m, que se acerca si algo se interpone y vuelve despacio.
 // Clic en la pantalla para mirar con el mouse (Esc suelta). WASD o flechas: correr; Shift: esprintar; X: caminar
-// (alterna); Espacio: saltar (un toque salta menos); C o Alt: agacharse (alterna; corriendo, se desliza); Q: rodar (en el
+// (alterna); Espacio: saltar (un toque salta menos); Alt: agacharse (alterna; corriendo, se desliza); doble toque de una dirección: rodar (en el
 // aire, voltereta sin empujón). Contra una pared alta en el aire se cuelga del borde: W o Espacio trepa, S o Q suelta. En el río nada.
 //   const player = createPlayer({ scene, camera, canvas, heightAt, meshes, start, yaw });  cada cuadro: player.update(dt)
 //   player.drive = { x, y, jump, walk, sprint, crouch, roll }   maneja sin teclado (los chequeos); null vuelve al teclado
 import * as THREE from 'three';
+import { DOUBLE_TAP_MS } from '../allomancy/metal-keys.js';
 import { createStickman } from './stickman.js';
 import { createController, HEIGHT } from './controller.js';
 import { createReadable } from './readable.js';
@@ -44,14 +45,19 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
     look.y -= e.movementX * LOOK;
     look.x = THREE.MathUtils.clamp(look.x - e.movementY * LOOK, PITCH[0], PITCH[1]);
   });
+  const tap = { code: null, at: 0 };
   addEventListener('keydown', (e) => {
     keys.add(e.code);
     if (e.code.startsWith('Alt')) e.preventDefault();   // (si no, Alt lleva al menú del navegador)
     if (e.repeat) return;
     if (e.code === 'Space') keyInput.jump = true;
-    if (e.code === 'KeyC' || e.code.startsWith('Alt')) keyInput.crouch = true;
-    if (e.code === 'KeyQ') keyInput.roll = true;
-    if (e.code === 'KeyX') keyInput.walk = !keyInput.walk;
+    if (e.code.startsWith('Alt')) keyInput.crouch = true;
+    if (e.code === 'CapsLock') keyInput.walk = !keyInput.walk;
+    // two quick taps of a direction: roll that way (1-5, R, F, Z, X, C, Q, E are reserved for powers)
+    if (/^(Key[WASD]|Arrow)/.test(e.code)) {
+      if (e.code === tap.code && e.timeStamp - tap.at < DOUBLE_TAP_MS) { keyInput.roll = true; tap.code = null; }
+      else { tap.code = e.code; tap.at = e.timeStamp; }
+    }
     if (e.code === 'KeyV') { skin.toggle(); localStorage.setItem('skin', skin.on ? 'vin' : 'stickman'); }
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
