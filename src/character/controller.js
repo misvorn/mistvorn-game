@@ -58,6 +58,7 @@ const FLING = 1.05, FLING_UP = 1.5, FLING_VY = 9, AIR_STEER = 1.8, STEER_FROM = 
 // duele. `lock`: cuánto no responde. Con peltre aguanta un 30 % más; rodar (Q justo antes) salva el aterrizaje.
 const EPIC = 10.5, HURT = 18, CRASH = 13, CRASH_HURT = 20;
 const IMPACTS = { epic: { dur: 0.8, lock: 0.35 }, crash: { dur: 0.8, lock: 0.5 }, hurt: { dur: 3.2, lock: 3.2 } };
+const HORIZONTAL_IMPACT = 0.6;   // player.gd: parte de la velocidad perdida de costado que cuenta como golpe (L15)
 const SHOVED_TIME = 0.35, SHOVE_MIN = 2, SHOVED_FRICTION = 0.25, PUSH_FLY = 4;   // player.gd _shoved, _push_slide y 'accel > 4 vuela' (W18)
 const SLIDE_MIN_SPEED = 4;
 const SWIM_DEPTH = 1.3, SWIM_FLOAT = 0.1, SWIM_SPEED = 0.4;
@@ -540,6 +541,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       if (!wall || Math.abs(wall.normal.y) > 0.3) continue;
       const out = wall.normal.clone().setY(0).normalize();
       if (kicked && out.dot(kickN) > 0.7) return false;
+      if (!pay('jump')) return false;
       kickOff(out);
       return true;
     }
@@ -562,6 +564,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
 
   /** player.gd _ground_jump: más alto y más lejos cuanto más rápido iba; conserva la velocidad que traía. */
   function jump(move) {
+    if (!pay('jump')) { jumpBuf = 0; return; }
     const flat = Math.hypot(velocity.x, velocity.z);
     const run = Math.min(flat / RUN, 1);
     const vy = Math.sqrt(2 * GRAVITY * THREE.MathUtils.lerp(JUMP_HEIGHT[0], JUMP_HEIGHT[1], run));
@@ -575,7 +578,11 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   const move = new THREE.Vector3(), target = new THREE.Vector3();
+  /** L15: pide la resistencia de un salto o una voltereta (sin `spend`, gratis). */
+  const pay = (kind) => !api.spend || api.spend(kind);
   const api = {
+    /** L15 (vitals.js): spend(kind) → si alcanza la resistencia; landed(m/s, rodó) al golpear; tired: × velocidad. */
+    spend: null, landed: null, tired: 1,
     position, velocity, groundAt, cast, boost,
     /** Colgarse de `point` (balanceo) o, con null, soltarse con envión. */
     tether(point) {
@@ -651,7 +658,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       // (adelante de la cámara es -z girado por yaw)
       move.set(input.x * Math.cos(yaw) - input.y * Math.sin(yaw), 0, -input.x * Math.sin(yaw) - input.y * Math.cos(yaw));
       if (move.lengthSq() > 1) move.normalize();
-      let limit = walkLimit(dt, move.lengthSq() > 0.01, input.walk, input.sprint) * boost.speed;
+      let limit = walkLimit(dt, move.lengthSq() > 0.01, input.walk, input.sprint) * boost.speed * api.tired;
       rollCd -= dt; rollBuffer -= dt; ledgeCd -= dt; slipT -= dt; flipT -= dt; scrambleCd -= dt;
       brace = null;
       const wasOnWall = onWall;
@@ -720,7 +727,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       }
       if (input.crouch && rollT <= 0) crouched = !crouched;
       if (crouched) limit = Math.min(limit, CROUCH_SPEED * boost.speed);
-      if (input.roll && rollCd <= 0 && !swimming) {
+      if (input.roll && rollCd <= 0 && !swimming && pay(onFloor ? 'roll' : 'airRoll')) {
         startRoll(move); sliding = false; airRoll = !onFloor;
         if (airRoll) rollBuffer = ROLL_BUFFER;   // (apretada justo antes de tocar el piso: rueda al apoyar)
       }
@@ -791,6 +798,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         if (rope) { const before = Math.hypot(velocity.x, velocity.z); pendulum(dt / k); roped += before - Math.hypot(velocity.x, velocity.z); }
       }
       const tough = boost.jump > 1 ? 1.3 : 1, lost = (Math.hypot(vx, vz) - Math.hypot(velocity.x, velocity.z) - roped) / tough;
+      // L15: el golpe a la vida (player.gd _check_impact; de costado cuenta HORIZONTAL_IMPACT)
+      const hit = Math.max(wasUp && onFloor && !swimming ? fall / tough : 0, lost * HORIZONTAL_IMPACT);
+      if (hit > 0) api.landed?.(hit, rollBuffer > 0 || rollT > 0);
       if (wasUp && onFloor && !swimming && fall / tough >= EPIC) {
         if (fall / tough >= HURT) hurt('hurt');
         else if (rollBuffer <= 0 && rollT <= 0) { hurt('epic'); velocity.x *= 0.35; velocity.z *= 0.35; }

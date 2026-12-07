@@ -27,7 +27,7 @@ const CSS = `
 .wp ul{margin:6px 0 0;padding-left:18px;line-height:1.6}
 `;
 
-export function createWorldPanel({ weather, metals, coins, player, terrain, quality, hud, sala = null, progress = null, canvas }) {
+export function createWorldPanel({ weather, metals, coins, player, terrain, quality, hud, sala = null, progress = null, vitals = null, canvas }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -65,6 +65,13 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
     if (v === 'empty') metals.stopAll();
   });
   row('Monedas', [['Volver a 1000', 1000]], null, (v) => { coins.held = v; });
+  if (vitals) {   // L15: para probar sin morirse ni cansarse
+    row('Vida y resistencia', [['Normales', false], ['Fijas al 100 %', true]], () => vitals.fixed, (v) => { vitals.fixed = v; });
+    const line = document.createElement('div');
+    line.className = 'wp-row';
+    box.appendChild(line);
+    refreshers.push(() => { line.textContent = `Vida ${Math.round(vitals.health)} · Resistencia ${Math.round(vitals.stamina)} de ${vitals.max}${vitals.exhausted ? ' (sin aliento)' : ''}`; });
+  }
   if (progress) {   // L11: botones de desarrollo de la progresión (la experiencia de verdad llega con el combate)
     row('Progresión', [['+100 exp', 'xp'], ['Subir de nivel', 'up'], ['Todo al máximo', 'fill'], ['Reiniciar', 'reset']], null, (v) => {
       if (v === 'xp') progress.addXp(100);

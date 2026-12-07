@@ -6,10 +6,50 @@
 import { pathToFileURL } from 'node:url';
 import { createProgression, xpForNext } from '../src/progression/progression.js';
 import { SKILLS, equivLevel, burnScale, reserveScale, isPaused, parents } from '../src/progression/skill-tree.js';
+import { createVitals, VITALS } from '../src/character/vitals.js';
 import { openLab } from './lab.mjs';
+
+/** L15: vida y resistencia de Godot, con un metal de mentira. */
+function vitalsRules(t) {
+  const metal = { strength: 0 };
+  const allomancy = { strength: () => metal.strength, stopAll() { metal.stopped = true; } };
+  const pewterOn = { skillLevel: () => 1 };
+  const v = createVitals({ allomancy, progress: pewterOn }), ctl = { onFloor: true, velocity: { x: 0, z: 0 } };
+  t('resistencia: 3 veces la de Godot', v.stamina === 300 && VITALS.MAX_STAMINA === 300);
+  v.spend('jump');
+  t(`saltar gasta 7 (${v.stamina})`, v.stamina === 293);
+  metal.strength = 1; v.spend('roll'); metal.strength = 0;
+  t(`con peltre (Aguante) rodar gasta 14 / 1,5 (${v.stamina.toFixed(2)})`, Math.abs(v.stamina - (293 - 14 / 1.5)) < 1e-9);
+  v.update(1, ctl);
+  t(`quieto en el piso recupera 42 por segundo (${v.stamina.toFixed(2)})`, Math.abs(v.stamina - Math.min(293 - 14 / 1.5 + 42, 300)) < 1e-9);
+  ctl.velocity.x = 6; const s0 = v.stamina; v.update(1, ctl);
+  t(`corriendo a 6 m/s gasta 1,5 por segundo (${(s0 - v.stamina).toFixed(2)})`, Math.abs(s0 - v.stamina - 1.5) < 1e-9);
+  ctl.onFloor = false; const s1 = v.stamina; v.update(1, ctl); ctl.onFloor = true; ctl.velocity.x = 0;
+  t('en el aire ni gasta ni recupera', v.stamina === s1);
+  v.stamina = 1; v.spend('roll');
+  t('sin resistencia: sin aliento, más lento y sin saltar', v.exhausted && v.stamina === 0 && v.speed === 0.7 && !v.spend('jump'));
+  v.update(1.8, ctl);
+  t(`recupera 75 y vuelve el aliento (${v.stamina.toFixed(1)}, ${v.exhausted})`, !v.exhausted);
+  v.impact(20);
+  t(`caer a 20 m/s quita 48 de vida (${v.health})`, v.health === 52);
+  v.impact(20, true);
+  t(`rodando al caer, el 35 % (${v.health.toFixed(1)})`, Math.abs(v.health - (52 - 48 * 0.35)) < 1e-9);
+  const h = v.health; v.update(3.9, ctl);
+  t('la vida no vuelve antes de 4 s del golpe', v.health === h);
+  v.update(1, ctl);
+  t(`después, 3 por segundo (${(v.health - h).toFixed(2)})`, v.health > h && v.health - h <= 3);
+  v.hurt(500);
+  t('en 0 morís y se apagan los metales', v.dead && v.health === 0 && metal.stopped);
+  t('muerto no se salta', !v.spend('jump'));
+  v.update(2.6, ctl);
+  t('a los 2,5 s volvés con todo lleno', !v.dead && v.health === 100 && v.stamina === 300);
+  v.fixed = true; v.impact(40); v.spend('roll'); v.update(0.1, ctl);
+  t('fijas al 100 %: ni daño ni gasto', v.health === 100 && v.stamina === 300);
+}
 
 function rules() {
   const fails = [], t = (name, ok) => { if (!ok) fails.push(name); };
+  vitalsRules(t);
   const mem = () => ({ d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } });
   t('catálogo: 54 de alomancia (8 metales y atium) y 56 de feruquimia', SKILLS.filter((s) => s.tree === 'allomancy').length === 54 && SKILLS.filter((s) => s.tree === 'feruchemy').length === 56);
   t('cada poder del árbol tiene rama y sus padres existen', SKILLS.every((s) => parents(s.id).every((p) => SKILLS.some((q) => q.id === p))));
@@ -98,6 +138,17 @@ export async function progressCheck() {
       out.moneda = coins0 - coins.held;
       out.casts = casts.join();
       delete p.skills.pewter_charge;
+      // L15: un salto de verdad gasta resistencia; muerto, sin control; el menú de Esc las deja fijas
+      const { vitals, player } = window.game;
+      out.fijas0 = vitals.fixed;
+      const st0 = vitals.stamina;
+      player.drive = { x: 0, y: 0, jump: true }; await window.lab.step(1 / 30, 3); player.drive = null;
+      out.salto = +(st0 - vitals.stamina).toFixed(2);
+      await window.lab.step(1 / 30, 60);
+      vitals.hurt(1000);
+      out.muerto = vitals.dead && !!player.drive;
+      await window.lab.step(1 / 30, 80);
+      out.vuelve = !vitals.dead && vitals.health === 100 && player.drive === null;
       p.levelUp(2);
       return out;
     });
@@ -119,6 +170,9 @@ export async function progressCheck() {
     t(`el clic derecho tira la moneda (${r.moneda})`, r.moneda === 1);
     t(`eventos cast:start y cast:end (${r.casts})`,
       r.casts === 'start:pewter_charge,end:pewter_charge,start:pewter_charge,end:pewter_charge,start:steel_combat_coin,end:steel_combat_coin');
+    t('fuera de las salas y los chequeos, vida y resistencia no están fijas', r.fijas0 === false);
+    t(`un salto gasta 7 de resistencia (${r.salto})`, r.salto === 7);
+    t('muerto queda sin control y a los 2,5 s vuelve', r.muerto && r.vuelve);
     t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 3 && after.tecla === 'Digit2');
     for (const e of lab.errors) fails.push(`error en la página: ${e}`);
   } finally { await lab.close(); }

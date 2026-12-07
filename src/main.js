@@ -54,6 +54,7 @@ import { createMetalPieces } from './world/metal-pieces.js';
 import { createBreach } from './world/breach.js';
 import { createMetalProps, createSwingCourse, BARRIO_FAROLES } from './world/metal-props.js';
 import { createSenses } from './allomancy/senses.js';
+import { createVitals } from './character/vitals.js';
 import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
 import { createSky } from './world/sky.js';
@@ -230,6 +231,18 @@ for (const m of room?.burn ?? []) metals.toggleBurn(m);
 // W20: peltre, estaño, bronce y cobre, y monigotes a quienes sentir
 const people = sala ? room.people : player && tests ? createDummies({ scene, heightAt: terrain.heightAt }) : [];
 const senses = player ? createSenses({ player, camera, allomancy: metals, weather, scene, people }) : null;
+// L15: vida y resistencia (como en Godot, con más resistencia); muerto, sin control hasta volver al inicio
+const vitals = player ? createVitals({ allomancy: metals, progress, senses }) : null;
+if (vitals) {
+  vitals.fixed = sandbox;   // (en las salas y los chequeos, fijas: nadie se cansa ni se muere probando; Esc las cambia)
+  const ctl = player.ctl, home = ctl.position.clone();
+  ctl.spend = vitals.spend;
+  ctl.landed = vitals.impact;
+  vitals.on((e) => {
+    if (e.type === 'died') player.drive = { x: 0, y: 0 };
+    else if (e.type === 'respawn') { ctl.position.copy(home); ctl.velocity.set(0, 0, 0); player.drive = null; }
+  });
+}
 const net = player && flags.has('red') ? createNet({ scene, player }) : null;   // L10: experimento de red
 if (terrain && !sala) {
   floor.visible = false;
@@ -259,6 +272,8 @@ function frame(real) {
   while (performance.now() - t0 < lag) { /* ?lag: una máquina lenta */ }
   if (player) {
     slots.update();
+    vitals.update(clock.dt, player.ctl);
+    player.ctl.tired = vitals.speed;
     steel.update(clock.dt);   // (antes que el jugador: su aceleración entra en este cuadro)
     for (const p of people) p.update(clock.dt);
     senses.update(clock.dt, clock.paused ? 0 : clock.real);
@@ -302,10 +317,10 @@ window.lab = {
 if (!lab) renderer.setAnimationLoop(() => frame());
 if (player) guardBrowserKeys(renderer.domElement);   // F8: las teclas son del juego
 if (player && !lab) {
-  createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, canvas: renderer.domElement });
+  createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, breach, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, breach, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {
