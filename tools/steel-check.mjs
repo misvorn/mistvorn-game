@@ -161,7 +161,7 @@ export async function steelCheck() {
     t(`tirón: te lleva al farol (de ${r.tiron.desde} a ${r.tiron.minimo} m; a 3 m en ${r.tiron.tA3m} s)`, r.tiron.minimo < 1.5 && r.tiron.tA3m != null && r.tiron.tA3m < 1.6);
     t(`tirón: el FOV se cierra ~2,5° (${r.tiron.fov})`, Math.abs(r.tiron.fov - 72.5) < 0.6);
     t(`tirón: el FOV vuelve al soltar (${r.tiron.fovVuelve})`, Math.abs(r.tiron.fovVuelve - 75) < 0.3);
-    t(`líneas azules hacia los metales (${r.tiron.lineas})`, r.tiron.lineas >= 1);
+    t(`un solo hilo de bruma, al metal que agarrás (${r.tiron.lineas})`, r.tiron.lineas === 1);
     t(`empuje: te aleja del farol (de ${r.empuje.desde} a ${r.empuje.hasta} m)`, r.empuje.agarro === 'farol' && r.empuje.hasta - r.empuje.desde > 3);
     t(`empuje: el FOV se abre ~4° (${r.empuje.fov})`, Math.abs(r.empuje.fov - 79) < 0.8);
     t(`empuje: al soltar, el piso frena (${r.empuje.frena} m/s)`, r.empuje.frena < 0.5);
