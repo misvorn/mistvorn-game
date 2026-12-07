@@ -5,7 +5,7 @@ metal: peltre
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 4
-lógica:
+lógica: L33
 gesto: F15
 vfx:
 integración:
@@ -26,13 +26,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L33, `src/allomancy/pewter-skills.js`). Un toque (enciende el peltre 1,2 s): 0,4 s a 19 m/s × (1 + 0,3 peltre) hacia donde mirás (`ctl.charge`); a quien toques (1,8 m, delante) le pega 18 × (1 + 0,75 peltre) × Furia, lo empuja 14 y lo aturde 1,5 s, una vez por embestida. Recarga 8 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L33 | hecha |
 | Gesto (F) | F15 | `pull_heavy_start_mx` 0.45-0.75, golpe 0.6 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 

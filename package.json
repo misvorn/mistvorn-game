@@ -36,7 +36,8 @@
     "soldado": "node tools/soldier-check.mjs",
     "golpe": "node tools/melee-check.mjs",
     "acero": "node tools/steel-skills-check.mjs",
-    "hierro": "node tools/iron-skills-check.mjs"
+    "hierro": "node tools/iron-skills-check.mjs",
+    "peltre": "node tools/pewter-skills-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

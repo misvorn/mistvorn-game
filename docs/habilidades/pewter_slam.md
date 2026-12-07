@@ -5,7 +5,7 @@ metal: peltre
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 12
-lógica:
+lógica: L33
 gesto: F15
 vfx:
 integración:
@@ -27,13 +27,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L33, `src/allomancy/pewter-skills.js`). Un toque en el piso (no enciende el peltre): a los 0,3 s, a todos a 6 m (y 2,5 m de alto) les pega 26 × (1 + 0,75 peltre) × Furia, los empuja 16 hacia afuera y los aturde 1,2 s. Las piezas de metal sueltas todavía no reciben el empujón (en Godot sí). Recarga 12 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L33 | hecha |
 | Gesto (F) | F15 | `Charged_Ground_Slam` 0.1-0.95, golpe 0.55 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 

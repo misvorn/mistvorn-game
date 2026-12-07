@@ -5,7 +5,7 @@ metal: peltre
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 20
-lógica:
+lógica: L33
 gesto: F15
 vfx:
 integración:
@@ -27,13 +27,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L33, `src/allomancy/pewter-skills.js`). Un toque (no se puede con la resaca del peltre): 8 s con el peltre avivado y lleno, sin gastar, y × 1,3 de daño (golpes, Embestida y Martillazo). Al terminar vuelve como estaba (encendido o apagado) y quedás sin aliento. Recarga 45 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L33 | hecha |
 | Gesto (F) | F15 | `roar_mx` 0.15-0.85, golpe 0.35 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 

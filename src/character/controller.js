@@ -90,6 +90,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   const lowAt = new THREE.Vector3();   // y dónde está
   let airT = 1;   // (s) desde que tocó piso por última vez
   let onFloor = false, walkT = 0, stillT = 0, hcap = WALK;
+  let chargeT = 0, chargeSpeed = 0;
+  const chargeDir = new THREE.Vector3();
   let tall = HEIGHT, crouched = false, rollT = 0, rollCd = 0, rollBuffer = 0, airRoll = false;
   const facing = new THREE.Vector3(0, 0, -1), rollDir = new THREE.Vector3();
   let sliding = false, swimming = false, hanging = false, climbT = -1, ledgeCd = 0;
@@ -648,6 +650,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     /** W18: aceleración (m/s²) del acero y el hierro para el próximo update (player.gd add_allomantic_acceleration);
      *  se suman las de este cuadro (el agarre y el Gancho de L32). */
     allomantic(accel) { ext.add(accel); },
+    /** L33: la Embestida: `time` s a `speed` m/s hacia `dir` (en el plano), pise o no (player.gd _charge_t). */
+    charge(dir, speed, time) { chargeDir.set(dir.x, 0, dir.z).normalize(); chargeSpeed = speed; chargeT = time; },
+    get charging() { return chargeT > 0; },
     /** W18: salir lanzado con esta velocidad (salto de acero): el aire no la recorta. */
     launch(v) {
       blow = null; rope = null; velocity.copy(v); onFloor = false; hcap = Math.max(hcap, Math.hypot(v.x, v.z)); shovedT = SHOVED_TIME;
@@ -750,7 +755,11 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       }
       if (rope) shovedT = SHOVED_TIME;
       if (shovedT > 0) hcap = Math.max(hcap, Math.hypot(velocity.x, velocity.z));
-      if (rollT > 0) {
+      if (chargeT > 0) {
+        chargeT -= dt;
+        velocity.x = chargeDir.x * chargeSpeed; velocity.z = chargeDir.z * chargeSpeed;
+        hcap = Math.max(hcap, chargeSpeed);
+      } else if (rollT > 0) {
         rollT -= dt;
         // la del piso lleva a ROLL_SPEED; la que empezó en el aire solo sigue con lo que traía
         const rs = airRoll ? Math.min(Math.hypot(velocity.x, velocity.z), ROLL_SPEED * boost.roll) : ROLL_SPEED * boost.roll;
