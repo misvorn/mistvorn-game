@@ -460,7 +460,7 @@ Integrar parciales compatibles sin esperar a todos. Una tarea `hecho` puede ser 
 2. Prefijo de tareas de integración (E propuesto). (antes de L1)
 3. Adaptar el disparo de integración para partes reutilizadas o no aplicables.
 4. Lista exacta de la segunda etapa de alomancia.
-5. Requisito WebGPU o fallback funcional.
+5. ~~Requisito WebGPU o fallback funcional.~~ Decidido (2026-12-07): se exige WebGPU.
 6. Hardware mínimo y presupuestos.
 7. Autoridad de red, transporte y persistencia.
 8. Controles, ranuras, estadísticas y curación.

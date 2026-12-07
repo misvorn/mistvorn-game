@@ -770,6 +770,8 @@ Primero medir, luego identificar cuello de botella, comparar alternativas, modif
 
 **Decisión de plataforma:** ante el fallback histórico sin WebGPU, medir dispositivos reales y comprobar si un fallback de menor costo conserva estado y consecuencias tácticas. Si no es viable, proponer WebGPU como requisito explícito y someter alcance de compatibilidad a decisión del equipo. No prometer física equivalente ni declarar hardware compatible sin prueba. En modo de desarrollo simplificado mantener simulación necesaria para la prueba.
 
+**Decidido (2026-12-07, equipo; comunicado por Fabri):** el juego **exige WebGPU**. No se desarrolla un fallback funcional sin él.
+
 ## 28. Incorporación del multijugador (delegado)
 
 El PvE cooperativo es núcleo, no una extensión posterior. El plan W que dejaba red al final y el plan Godot de PvP primero son antecedentes incompatibles con la prioridad actual; no se adoptan como roadmap. La historia histórica plantea 1–4 desde el principio y libertad de movimiento. Se toma 1–4 como objetivo de validación de la experiencia, con escalado incremental de pruebas y evidencia. No diseñar un MMO ni implementar PvP anticipadamente.
