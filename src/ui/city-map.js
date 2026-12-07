@@ -4,16 +4,21 @@
 //    tono de pergamino; el minimapa, arriba a la derecha, muestra la zona alrededor del jugador con el norte arriba, una
 //    flecha que mira hacia donde mirás y, debajo, el nombre del barrio (o "Fuera de la muralla");
 //  - la brújula, arriba al centro: N, E, S y O según hacia dónde mira la cámara.
+// G9: con el estilo de la barra y la esquina (L16, L21): el minimapa redondo con aro dorado, la foto en tinta y papel
+// viejo (oscura, que no encandila de noche), la flecha dorada con su cono de vista, la N en una medalla sobre el aro y
+// el barrio en una placa; la brújula, un panel de esquinas cortadas con marcas cada 15° y los rumbos intermedios.
 //   const map = createCityMap({ renderer, scene, city, player });   cada cuadro: map.update()
 import * as THREE from 'three';
 import { district, inside } from '../world/city-plan.js';
-import { css, GOLD, GOLD_LIGHT } from './glyphs.js';
+import { css, pen, ring, alpha, GOLD, GOLD_LIGHT } from './glyphs.js';
 
 const MAP_CENTER = [-8, -19], MAP_SIZE = 1000, MAP_PX = 2048;   // centro (XZ) y lado de la foto en metros; píxeles
-const MINI_SIZE = 220, MINI_METERS = 180, MARGIN = 16;
-const PAPER = [0.86, 0.79, 0.64];
+const MINI_SIZE = 220, MINI_METERS = 180, MARGIN = 16, PAD = 14;   // PAD: lugar para el aro y la medalla de la N
+const PAPER = [0.86, 0.79, 0.64], INK = [0.09, 0.08, 0.065], OLD_PAPER = [0.66, 0.58, 0.44];
+const PANEL_TOP = [0.085, 0.09, 0.11, 0.9], PANEL_BOTTOM = [0.03, 0.033, 0.045, 0.9];
 const COMPASS = [560, 34], SPAN = Math.PI * 0.75;   // la tira abarca 135°
-const CARDINALS = [['N', 0], ['E', -Math.PI / 2], ['S', Math.PI], ['O', Math.PI / 2]];
+const CARDINALS = [['N', 0], ['NE', -Math.PI / 4], ['E', -Math.PI / 2], ['SE', -Math.PI * 0.75], ['S', Math.PI],
+  ['SO', Math.PI * 0.75], ['O', Math.PI / 2], ['NO', Math.PI / 4]];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** La foto cenital de la ciudad, ya en pergamino (un canvas de MAP_PX). */
@@ -41,17 +46,19 @@ function capture(renderer, scene, city) {
   const px = new Uint8Array(MAP_PX * MAP_PX * 4);
   renderer.readRenderTargetPixels(rt, 0, 0, MAP_PX, MAP_PX, px);
   rt.dispose();
-  // pergamino (PARCHMENT_SHADER, sin viñeta): mitad sepia, más claro; y la imagen al derecho (el GL la da de abajo arriba)
+  // G9: tinta sobre papel viejo (la luz de la foto va de INK a OLD_PAPER, con algo de su color); y la imagen al
+  // derecho (el GL la da de abajo arriba)
   const out = document.createElement('canvas');
   out.width = out.height = MAP_PX;
   const ctx = out.getContext('2d'), img = ctx.createImageData(MAP_PX, MAP_PX), d = img.data;
   for (let y = 0; y < MAP_PX; y++) {
     const src = (MAP_PX - 1 - y) * MAP_PX * 4, dst = y * MAP_PX * 4;
     for (let x = 0; x < MAP_PX * 4; x += 4) {
-      const r = px[src + x] / 255, g = px[src + x + 1] / 255, b = px[src + x + 2] / 255, l = r * 0.3 + g * 0.59 + b * 0.11;
-      d[dst + x] = Math.min(255, ((r + (l * 1.18 - r) * 0.45) * 1.25 + 0.04) * 255);
-      d[dst + x + 1] = Math.min(255, ((g + (l - g) * 0.45) * 1.25 + 0.03) * 255);
-      d[dst + x + 2] = Math.min(255, ((b + (l * 0.78 - b) * 0.45) * 1.25 + 0.01) * 255);
+      const c = [px[src + x] / 255, px[src + x + 1] / 255, px[src + x + 2] / 255];
+      // los techos (color fuerte) en tinta, el suelo en papel: así se leen las manzanas
+      const sat = Math.max(...c) - Math.min(...c), lum = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+      const l = Math.min(1, Math.max(0, (lum - 0.18) / 0.42 - sat * 1.2));
+      for (let k = 0; k < 3; k++) d[dst + x + k] = 255 * Math.min(1, (INK[k] + (OLD_PAPER[k] - INK[k]) * l) * 0.85 + c[k] * 0.15 * l);
       d[dst + x + 3] = 255;
     }
   }
@@ -61,11 +68,14 @@ function capture(renderer, scene, city) {
 
 export function createCityMap({ renderer, scene, city, player }) {
   const layer = (style) => { const c = document.createElement('canvas'); c.style.cssText = `position:fixed;pointer-events:none;z-index:5;${style}`; document.body.appendChild(c); return c; };
-  const mini = city ? layer(`top:${MARGIN}px;right:${MARGIN}px;border:3px solid ${css([0.55, 0.42, 0.22])};border-radius:4px;background:#14120f`) : null;
+  const mini = city ? layer(`top:${MARGIN - PAD}px;right:${MARGIN - PAD}px`) : null;
   const label = city ? document.createElement('div') : null;
   if (label) {
-    label.style.cssText = `position:fixed;top:${MARGIN + MINI_SIZE + 10}px;right:${MARGIN}px;width:${MINI_SIZE}px;text-align:right;pointer-events:none;z-index:5;`
-      + `font:600 13px system-ui,sans-serif;color:${css(PAPER)};text-shadow:0 0 3px #000,0 0 3px #000`;
+    // la placa del barrio, centrada bajo el aro, con las esquinas cortadas como los paneles
+    label.style.cssText = `position:fixed;top:${MARGIN + MINI_SIZE + 8}px;right:${MARGIN + MINI_SIZE / 2}px;transform:translateX(50%);`
+      + 'pointer-events:none;z-index:5;white-space:nowrap;padding:3px 14px 4px;font:600 12px system-ui,sans-serif;letter-spacing:.08em;'
+      + `text-transform:uppercase;color:${css(GOLD_LIGHT)};background:linear-gradient(${css(PANEL_TOP)},${css(PANEL_BOTTOM)});`
+      + `box-shadow:inset 0 0 0 1px ${css(GOLD, 0.75)};clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,7px 100%,0 50%)`;
     document.body.appendChild(label);
   }
   const compass = layer('top:10px;left:50%;transform:translateX(-50%)');
@@ -79,36 +89,62 @@ export function createCityMap({ renderer, scene, city, player }) {
   };
 
   function drawMini(x, z, yaw) {
-    const ctx = size(mini, MINI_SIZE, MINI_SIZE);
+    const W = MINI_SIZE + PAD * 2, R = MINI_SIZE / 2, c = [W / 2, W / 2];
+    const ctx = size(mini, W, W), g = pen(ctx);
+    ctx.save(); ctx.beginPath(); ctx.arc(c[0], c[1], R, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = css(INK); ctx.fillRect(0, 0, W, W);
     if (photo) {
       // la foto en metros: MINI_METERS caben en MINI_SIZE px, con el jugador al centro
       const k = MAP_PX / MAP_SIZE, half = (MINI_METERS / 2) * k;
       const u = (x - MAP_CENTER[0] + MAP_SIZE / 2) * k, v = (z - MAP_CENTER[1] + MAP_SIZE / 2) * k;
-      ctx.drawImage(photo, u - half, v - half, half * 2, half * 2, 0, 0, MINI_SIZE, MINI_SIZE);
+      ctx.drawImage(photo, u - half, v - half, half * 2, half * 2, PAD, PAD, MINI_SIZE, MINI_SIZE);
     }
-    // la flecha del jugador, hacia donde mira
-    const s = 13;
-    ctx.save(); ctx.translate(MINI_SIZE / 2, MINI_SIZE / 2); ctx.rotate(-yaw);
+    const shade = ctx.createRadialGradient(c[0], c[1], R * 0.55, c[0], c[1], R);   // los bordes se hunden en la sombra
+    shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,.6)');
+    ctx.fillStyle = shade; ctx.fillRect(0, 0, W, W);
+    // el cono de vista y la flecha, hacia donde mirás
+    ctx.translate(c[0], c[1]); ctx.rotate(-yaw);
+    const cone = ctx.createRadialGradient(0, 0, 4, 0, 0, 58);
+    cone.addColorStop(0, css(GOLD_LIGHT, 0.32)); cone.addColorStop(1, css(GOLD_LIGHT, 0));
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 58, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); ctx.closePath(); ctx.fillStyle = cone; ctx.fill();
+    const s = 11;
     ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.62, s * 0.7); ctx.lineTo(0, s * 0.3); ctx.lineTo(-s * 0.62, s * 0.7); ctx.closePath();
-    ctx.fillStyle = css([0.85, 0.12, 0.08]); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = css([1, 0.93, 0.8]); ctx.stroke();
+    ctx.fillStyle = css(GOLD_LIGHT); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(10,8,5,.9)'; ctx.stroke();
     ctx.restore();
-    ctx.font = '600 14px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = css(PAPER);
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText('N', MINI_SIZE / 2, 18); ctx.fillText('N', MINI_SIZE / 2, 18);
+    ring(g, c, R + 1, 5, GOLD);
+    // la medalla de la N, sobre el aro arriba
+    const n = [c[0], c[1] - R - 1];
+    g.circle(n, 11, [0.05, 0.05, 0.07, 0.95]);
+    ring(g, n, 11, 2, GOLD);
+    ctx.font = '700 12px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = css(GOLD_LIGHT);
+    ctx.fillText('N', n[0], n[1] + 4.5);
     const name = inside(x, z) ? district(x, z).name : 'Fuera de la muralla';
     if (name !== last) label.textContent = last = name;
   }
 
   function drawCompass(yaw) {
-    const [w, h] = COMPASS, ctx = size(compass, w, h);
-    ctx.fillStyle = css([0.05, 0.04, 0.03, 0.55]); ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = css(GOLD); ctx.fillRect(0, h - 1, w, 1);
-    ctx.fillStyle = css(GOLD_LIGHT); ctx.fillRect(w / 2 - 1, h - 6, 2, 6);
-    ctx.font = '18px system-ui,sans-serif'; ctx.textAlign = 'center';
+    const [w, h] = COMPASS, ctx = size(compass, w, h), g = pen(ctx), cut = 10;
+    const pts = [[cut, 0], [w - cut, 0], [w, cut], [w, h - cut], [w - cut, h], [cut, h], [0, h - cut], [0, cut]];
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, css(PANEL_TOP)); grad.addColorStop(1, css(PANEL_BOTTOM));
+    ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+    g.poly([...pts.map(([x, y]) => [Math.min(Math.max(x, 1), w - 1), Math.min(Math.max(y, 1), h - 1)]), [cut, 1]], alpha(GOLD, 0.85), 1.5);
+    const at = (rel) => w / 2 - rel / (SPAN / 2) * (w / 2 - cut * 2), fade = (rel) => 1 - (Math.abs(rel) / (SPAN / 2)) ** 3;
+    for (let k = 0; k < 24; k++) {   // marcas cada 15°
+      const rel = wrap(k * Math.PI / 12 - yaw);
+      if (Math.abs(rel) > SPAN / 2) continue;
+      const big = k % 6 === 0, tall = big ? 6 : k % 3 === 0 ? 0 : 4;
+      if (tall) g.line([at(rel), h - 3 - tall], [at(rel), h - 3], alpha(GOLD, 0.6 * fade(rel)), 1);
+    }
+    ctx.textAlign = 'center';
     for (const [t, a] of CARDINALS) {
       const rel = wrap(a - yaw);
       if (Math.abs(rel) > SPAN / 2) continue;
-      ctx.fillText(t, w / 2 - rel / (SPAN / 2) * w / 2, 22);
+      ctx.font = t.length > 1 ? '600 11px system-ui,sans-serif' : '700 16px system-ui,sans-serif';
+      ctx.fillStyle = css(t === 'N' ? GOLD_LIGHT : t.length > 1 ? GOLD : PAPER, fade(rel) * (t.length > 1 ? 0.75 : 1));
+      ctx.fillText(t, at(rel), t.length > 1 ? 20 : 22);
     }
+    g.fill([[w / 2 - 6, 0], [w / 2 + 6, 0], [w / 2, 7]], GOLD_LIGHT);   // hacia dónde mirás
   }
 
   return {
