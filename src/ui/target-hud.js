@@ -1,21 +1,29 @@
-// La mira de la alomancia: un punto al centro, un anillo sobre el metal que vas a agarrar (con su nombre, la distancia,
-// qué pasa si lo agarrás y qué clic usar), un rombo chico sobre cada metal a tu alcance y, sin nada apuntado, un círculo
-// donde pegaría la moneda (lleno si se clava al instante). HTML encima del lienzo; el azul es solo de la alomancia.
+// La mira de la alomancia: un punto al centro, un anillo de bruma sobre el metal que vas a agarrar (con su nombre, la distancia,
+// qué pasa si lo agarrás y qué clic usar), una mota tenue sobre los pocos metales más cercanos y, sin nada apuntado, un círculo
+// donde pegaría la moneda (lleno si se clava al instante). HTML encima del lienzo; el color es el del metal que lo puede agarrar.
 // I (o el panel de Escape) muestra u oculta el texto; se recuerda.
 //   const hud = createTargetHud({ camera, steel, coins });   cada cuadro, después de player.update: hud.update()
 import * as THREE from 'three';
+import { MIST } from '../allomancy/mist.js';
 
-const MAX_MARKS = 24;
+const MAX_MARKS = 6;   // the nearest few, barely there: only what you aim at stands out
 const CSS = `
 .th,.th *{position:fixed;pointer-events:none;z-index:4;font:600 12px system-ui,sans-serif}
 .th [hidden]{display:none}
 .th-dot{left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#f0e6d8;box-shadow:0 0 0 1px #000}
-.th-ring{width:42px;height:42px;margin:-23px;border-radius:50%;border:2px solid #66b8ff;box-shadow:0 0 12px #66b8ff,inset 0 0 8px #66b8ff}
-.th-ring.on{width:28px;height:28px;margin:-18px;border:4px solid #d6ecff}
-.th-tag{white-space:pre;transform:translate(-50%,0);color:#e8f4ff;background:rgba(8,14,24,.82);padding:4px 8px;border-radius:4px;text-align:center;line-height:1.35}
-.th-mark{width:7px;height:7px;margin:-5px;transform:rotate(45deg);border:1.5px solid #66b8ff;opacity:.75}
-.th-coin{width:12px;height:12px;margin:-8px;border:2px dashed #ffd27a;border-radius:50%}
-.th-coin.now{border-style:solid;background:rgba(255,210,122,.45)}`;
+.th-ring{width:54px;height:54px;margin:-27px;border-radius:50%;--c:#59a0ff;--d:#59a0ff;opacity:.8;box-shadow:0 0 12px 4px rgba(10,14,22,.22),inset 0 0 12px rgba(10,14,22,.22)}
+.th-ring::before,.th-ring::after{content:'';position:absolute;inset:0;border-radius:50%;filter:blur(2px);
+  -webkit-mask:radial-gradient(closest-side,transparent 45%,#000 70%,transparent 100%);mask:radial-gradient(closest-side,transparent 45%,#000 70%,transparent 100%);
+  background:conic-gradient(var(--c),transparent 22%,var(--d) 50%,transparent 72%,var(--c));animation:th-mist 3.2s linear infinite}
+.th-ring::after{inset:4px;filter:blur(4px);animation:th-mist 5s linear infinite reverse}
+.th-ring.on{width:42px;height:42px;margin:-21px;opacity:1}
+@keyframes th-mist{to{transform:rotate(360deg)}}
+.th-tag{white-space:pre;transform:translate(-50%,0);color:#e8f4ff;background:rgba(8,14,24,.62);padding:4px 8px;border-radius:4px;text-align:center;line-height:1.35}
+.th-mark{width:12px;height:12px;margin:-6px;border-radius:50%;background:radial-gradient(closest-side,var(--c,#59a0ff),transparent);opacity:.45}
+.th-coin{width:22px;height:22px;margin:-11px;border-radius:50%;background:radial-gradient(closest-side,transparent 30%,rgba(255,210,122,.65) 62%,transparent);opacity:.7}
+.th-coin.now{background:radial-gradient(closest-side,rgba(255,210,122,.9),rgba(255,210,122,.4) 55%,transparent);opacity:1}`;
+
+const rgb = (metal) => `rgb(${MIST[metal].map((v) => Math.round(v * 255))})`;
 
 const NAMES = { fixed: 'Ancla', coin: 'Moneda', body: 'Pieza' };
 
@@ -54,14 +62,24 @@ export function createTargetHud({ camera, steel, coins }) {
       if (aim) {
         place(ring, aim.item.position);
         ring.classList.toggle('on', aim.gripping);
+        // the colour of the power that can take it; both burning, both colours swirl
+        ring.style.setProperty('--c', rgb(aim.pull ? 'iron' : 'steel'));
+        ring.style.setProperty('--d', rgb(aim.push ? 'steel' : 'iron'));
         if (!showText) tag.hidden = true; else place(tag, aim.item.position, -68);   // (arriba: abajo tapaba al personaje)
         const keys = aim.push && aim.pull ? 'clic izq: tirar · clic der: empujar' : `clic: ${aim.push ? 'empujar' : 'tirar'}`;
         const effect = aim.anchored ? 'te mueve a vos' : aim.item.kind === 'coin' ? 'sale ella' : 'se mueven los dos';
         const text = `${label(aim.item)} · ${Math.round(aim.distance)} m · ${effect}\n${keys}`;
         if (tag.textContent !== text) tag.textContent = text;
       } else ring.hidden = tag.hidden = true;
-      const items = steel.reachable().filter((i) => i !== aim?.item);
-      marks.forEach((m, i) => { if (i < items.length) place(m, items[i].position); else m.hidden = true; });
+      // (only the nearest few others, in the colour of what is burning)
+      const items = steel.reachable().filter((i) => i !== aim?.item)
+        .sort((a, b) => a.position.distanceToSquared(camera.position) - b.position.distanceToSquared(camera.position));
+      const burning = rgb(aim && !aim.push ? 'iron' : 'steel');
+      marks.forEach((m, i) => {
+        if (i >= items.length || aim?.gripping) { m.hidden = true; return; }   // holding one: nothing else
+        place(m, items[i].position);
+        m.style.setProperty('--c', burning);
+      });
       const fall = aim ? null : coins.preview();
       if (fall) { place(coin, fall.point); coin.classList.toggle('now', fall.instant); } else coin.hidden = true;
     },

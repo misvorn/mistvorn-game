@@ -12,6 +12,7 @@
 //   const steel = createSteelIron({ player, camera, allomancy, registry, coins, heightAt, scene, canvas });
 //   cada cuadro, ANTES de player.update: steel.update(dt)   ·   steel.press('push'|'pull') / steel.release(...) / steel.leap()
 import * as THREE from 'three';
+import { createMistThread, MIST } from './mist.js';
 import { pushPull, effectiveReach } from './metals.js';
 
 export const STEEL = {
@@ -201,63 +202,33 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     if (anchored && grip.sign < 0) cushion(item);
   }
 
-  // --- el dibujo: líneas azules y el lazo del agarre ---
-  let lines = null, ropes = [];
-  const lineColors = new Float32Array(STEEL.MAX_LINES * 6), linePos = new Float32Array(STEEL.MAX_LINES * 6);
-  if (scene) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(lineColors, 3));
-    lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    lines.frustumCulled = false;
-    lines.renderOrder = 10;
-    scene.add(lines);
-    const ropeG = new THREE.CylinderGeometry(0.012, 0.012, 1, 6, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
-    for (let i = 0; i < 4; i++) {
-      const m = new THREE.Mesh(ropeG, new THREE.MeshBasicMaterial({ color: 0x66b8ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-      m.visible = false; m.frustumCulled = false; m.renderOrder = 11;
-      scene.add(m); ropes.push(m);
-    }
-  }
-  const BLUE = [0.3, 0.6, 1.0];
+  // --- the drawing: one thread of mist per grip, and a faint one to what you are aiming at; nothing to the rest ---
+  const threads = scene ? Array.from({ length: 4 }, () => createMistThread(scene)) : [];
+  const start = new THREE.Vector3();
   function draw(senseStrength) {
     let n = 0;
-    if (lines && senseStrength > 0) {
-      const range = senseRange(senseStrength), aimed = [grips.push.target, grips.pull.target];
-      for (const item of registry.list()) {
-        if (n >= STEEL.MAX_LINES) break;
-        const d = chest.distanceTo(item.position);
-        if (d > range) continue;
-        const inReach = d <= reachFor(item, senseStrength, 1) || d <= reachFor(item, senseStrength, -1);
-        // (con algo en la mira, el resto de las líneas casi se apaga: así se lee cuál es)
-        const focus = aimed.includes(item) || item === api.aimed?.item;
-        const k = focus ? 1 : inReach ? (api.aimed ? 0.16 : 0.4) : 0.05;
-        linePos.set([chest.x, chest.y, chest.z, item.position.x, item.position.y, item.position.z], n * 6);
-        lineColors.set([BLUE[0] * k * 0.6, BLUE[1] * k * 0.6, BLUE[2] * k * 0.6, BLUE[0] * k, BLUE[1] * k, BLUE[2] * k], n * 6);
-        n++;
-      }
-    }
-    if (lines) {
-      lines.geometry.setDrawRange(0, n * 2);
-      lines.geometry.attributes.position.needsUpdate = true;
-      lines.geometry.attributes.color.needsUpdate = true;
-    }
-    api.lineCount = n;
-    // el lazo del agarre: un hilo más grueso y titilante del pecho al metal (y el del salto de acero, un instante)
-    const tied = [grips.push.target, grips.pull.target, leapFlash > 0 && leapCoin ? leapCoin.item : null, swingAnchor?.item ?? null];
+    const swinging = swingAnchor?.item ?? null;
+    const tied = [grips.push.target, grips.pull.target, leapFlash > 0 && leapCoin ? leapCoin.item : null, swinging];
     // el cuerpo hace el gesto hacia el metal que agarra
     if (tied[1]) player.gesture?.('pull', tied[1].position); else if (tied[0]) player.gesture?.('push', tied[0].position);
-    ropes.forEach((m, i) => {
-      const item = tied[i];
-      m.visible = !!item && registry.list().includes(item);
-      if (!m.visible) return;
-      m.position.copy(chest);
+    const colors = [MIST.steel, MIST.iron, MIST.steel, MIST.iron];
+    const aim = senseStrength > 0 && !tied.some(Boolean) ? api.aimed : null;
+    const list = registry.list();
+    threads.forEach((thread, i) => {
+      let item = tied[i], color = colors[i], other = color, strength = 0.95;
+      if (i === 0 && aim) {   // nothing held: slot 0 shows what a click would take, in the colour of the power (or both)
+        item = aim.item; strength = 0.7;
+        color = MIST[aim.pull ? 'iron' : 'steel'];
+        other = MIST[aim.push ? 'steel' : 'iron'];
+      }
+      if (!item || !list.includes(item)) { thread.hide(); return; }
+      start.copy(player.position).y += STEEL.CHEST;
       const J = i === 3 && player.man?.joints;   // la liana sale de las manos
-      if (J) m.position.copy(J.handL).add(J.handR).multiplyScalar(0.5);
-      m.lookAt(item.position);
-      m.scale.set(1, 1, m.position.distanceTo(item.position));
-      m.material.opacity = 0.65 + 0.35 * Math.sin(time * 60 + i);
+      if (J) start.copy(J.handL).add(J.handR).multiplyScalar(0.5);
+      thread.show(start, item.position, color, other, strength, time, camera);
+      n++;
     });
+    api.lineCount = n;
   }
 
   coins.keep = (c) => !!c.item && (c.item === grips.push.target || c.item === grips.pull.target);
