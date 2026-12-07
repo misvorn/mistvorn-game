@@ -12,6 +12,7 @@ import url from './vin.glb?url';
 import cloakUrl from './mistcloak.glb?url';
 import { flags } from '../flags.js';
 import { createCloak } from './cloak.js';
+import { createVialBelt } from './vial-belt.js';
 import { createMoves, MOVE_CLIPS, WATCH_TIME } from './moves.js';
 import { GESTURES, SKILL_OF } from './gestures.js';
 import { createHands, HAND } from './hands.js';
@@ -57,7 +58,7 @@ export function createSkin({ scene, man, height, on = false }) {
   const root = new THREE.Group();
   root.visible = false;
   scene.add(root);
-  let rig = null, fingers = null, wanted = on;
+  let rig = null, fingers = null, wanted = on, belt = null;
 
   // a half-loaded Vin must never take the frame loop down: on any failure the stickman stays
   const fail = (e) => { rig = null; api.ready = false; api.error = e.message ?? String(e); console.error('vin.glb', e); show(); };
@@ -82,6 +83,7 @@ export function createSkin({ scene, man, height, on = false }) {
     model.scale.multiplyScalar(height / (at('HeadTop_End').y - Math.min(at('LeftToeBase').y, at('RightToeBase').y)));
     model.updateMatrixWorld(true);
     if (cloakOn) wearCloak(model, byName);
+    belt = createVialBelt(model, byName);   // G6: los frascos en la cadera
     const rest = Object.fromEntries(Object.entries(REST).map(([j, b]) => [j, at(b)]));
     rest.head = at('Head').lerp(at('HeadTop_End'), 0.4);
     const list = bones.map((bone) => ({ bone, local: bone.quaternion.clone(), world: bone.getWorldQuaternion(new THREE.Quaternion()),
@@ -639,6 +641,8 @@ export function createSkin({ scene, man, height, on = false }) {
     toggle(value = !wanted) { wanted = value; show(); api.update(); },
     /** La capa de bruma (G10: se pone y se saca desde el inventario). Solo se ve con Vin. */
     get cloak() { return cloakOn; },
+    /** G6: el cinturón con los frascos (vial-belt.js); null hasta que carga Vin. */
+    get belt() { return belt; },
     wearCloak(on) {
       cloakOn = on;
       localStorage.setItem('capa', on ? '1' : '0');

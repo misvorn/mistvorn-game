@@ -294,6 +294,7 @@ function frame(real) {
     slots.update();
     vitals.update(clock.dt, player.ctl);
     vials?.update(clock.dt);
+    if (vials) player?.skin.belt?.set(vials.kind, vials.charges);   // G6
     player.ctl.tired = vitals.speed;
     steel.update(clock.dt);   // (antes que el jugador: su aceleración entra en este cuadro)
     for (const p of people) p.update(clock.dt);
