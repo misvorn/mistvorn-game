@@ -35,7 +35,7 @@ Empuje en `src/allomancy/steel-iron.js`.
 |---|---|---|
 | Lógica (L) | | pendiente |
 | Gesto (F) | F4 | resuelto: `Punch_Forward_with_Both_Fists` (Vin), las dos manos al metal |
-| VFX (G) | | pendiente |
+| VFX (G) | G4 | resuelto: la hebra de bruma se enciende, una onda de aire viaja por ella y revienta en el metal (retroceso en el pecho); `src/allomancy/vfx.js` |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
 por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
