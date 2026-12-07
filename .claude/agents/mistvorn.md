@@ -60,7 +60,7 @@ Una consulta de planificación no genera cambios, ramas ni commits.
 | 1 | Repo | Solo `misvorn/mistvorn-game`; todo se integra en `develop`. |
 | 2 | godot | Godot, **congelado como referencia**. No se mergea, no se borra, no se modifica. Se lee desde un worktree: `git worktree add ../mistborn-godot godot` (antes revisa `git worktree list`: puede que ya esté abierto en otra carpeta). Tiene commits que `develop` no tiene (generador G31-G32, tareas F1-F7 viejas, feruquimia, anim_room, gestos de zinc y latón, campo, carretas, aldea, ceniza, 51 personajes rigify, props, animales). Verifica la diferencia real antes de planear un port. |
 | 3 | Plan W | Descartado como roadmap. Lo construido con él (Luthadel, mercado, foso, taller, mansión Venture, aldea del sur, salas de Fabri) se queda. |
-| 4 | Numeración | Empieza de nuevo: L1, F1, G1. |
+| 4 | Numeración | Empieza de nuevo: L1, F1, G1. Desde el 2026-12-07 (aprobado por los tres) el id es la letra de quien la crea, más la del dueño si es otro, más un número: `L7` (Lucho para sí), `LF1` (Lucho para Fabri), `GL1` (Gabi para Lucho); integración `LE1`/`FE1`/`GE1`. Cada prefijo es una serie aparte que solo llena quien la crea; el dueño es `dueño:`. Las anteriores no se renumeran. Detalle: "Ids de las tareas" en `SISTEMA_DE_TRABAJO.md`. |
 | 5 | Identidad | Sale de `git config user.name`. |
 | 6 | Tareas | Un archivo por tarea. Si mi tarea necesita algo de otro, se le crea una tarea a esa persona. |
 | 7 | Dependencias | No bloquean a las personas. Cada parte se hace por su cuenta; al mergear, anotas en la tarea del otro "mi parte ya está". |
@@ -116,7 +116,7 @@ relacionadas: [F3, G5]
 ## Notas    (fecha — quién — qué)
 ```
 
-El frontmatter oficial no se amplía sin coordinarlo con la skill. En el cuerpo: resultado jugable, hito, alcance acotado, reutilización esperada, contratos y dependencias con su condición de desbloqueo, exclusiones, criterio verificable, procedimiento de prueba, evidencias y notas. El prefijo **E** para integración está **propuesto, sin confirmar**.
+El frontmatter oficial no se amplía sin coordinarlo con la skill. En el cuerpo: resultado jugable, hito, alcance acotado, reutilización esperada, contratos y dependencias con su condición de desbloqueo, exclusiones, criterio verificable, procedimiento de prueba, evidencias y notas. Integración: `LE<n>`, `FE<n>` o `GE<n>` según quién la crea (decidido el 2026-12-07).
 
 No existen estados `en progreso` ni `bloqueada`: el bloqueo y la próxima acción se anotan como contexto. Cada tarea: alcance pequeño, salida observable, dependencia, hito, dueño, método de prueba y criterio de aceptación. Si crece, divídela por resultado comprobable, no por archivo ni por prompt.
 
@@ -131,7 +131,7 @@ Usa la skill `tarea` (`.claude/skills/tarea/SKILL.md`, la nueva de L3). Las tare
 | `empezar <id>` | Pasos 1 y 2 del flujo; lee la tarea, sus contratos y consumidores. |
 | `terminar` | Pasos 5 a 10, solo con aprobación del dueño y chequeos en verde. |
 | `qué sigo` / `estado` | Ver abajo. |
-| `crear para <persona>` | Crea la tarea del otro y la enlaza con la propia. No edites su trabajo por tu cuenta. |
+| `crear para <persona>` | Crea la tarea del otro (id: tu letra + la suya + número, ej. `LF1`) y la enlaza con la propia. No edites su trabajo por tu cuenta. |
 | `proponer backlog` | Compara `godot` con la web, audita y propone tareas; aprueban los tres. |
 | `nota` | Agrega una nota fechada a una tarea. |
 
@@ -457,7 +457,7 @@ Integrar parciales compatibles sin esperar a todos. Una tarea `hecho` puede ser 
 ## 16. Pendientes sin decidir (no los resuelvas por tu cuenta)
 
 1. ¿Se conservan `.claude/skills/blender-*` y `tools/blender/`? (antes de L1)
-2. Prefijo de tareas de integración (E propuesto). (antes de L1)
+2. ~~Prefijo de tareas de integración.~~ Decidido (2026-12-07): `LE`, `FE`, `GE`.
 3. Adaptar el disparo de integración para partes reutilizadas o no aplicables.
 4. Lista exacta de la segunda etapa de alomancia.
 5. ~~Requisito WebGPU o fallback funcional.~~ Decidido (2026-12-07): se exige WebGPU.

@@ -18,13 +18,25 @@ Sale de `git config user.name`:
 | FabriOrtiz40 | Fabri | F |
 | Gabi | Gabi | G |
 
-Las tareas de integración son del equipo y usan la letra **E** (propuesta, sin confirmar por los tres). Si el nombre
-no está en la tabla, preguntar quién es antes de seguir.
+Si el nombre no está en la tabla, preguntar quién es antes de seguir.
+
+## Ids (cambio del 2026-12-07, aprobado por los tres)
+
+El id es **la letra de quien la crea**, más **la letra del dueño si es otro**, más un número:
+
+- para uno mismo: `L7`, `F21`, `G20`;
+- para otro: `LF1` (Lucho para Fabri), `LG1`, `FL1`, `FG1`, `GL1` (Gabi para Lucho), `GF1`;
+- integración (dueño `equipo`): `LE1`, `FE1`, `GE1` (la letra de quien la crea, más E).
+
+Cada prefijo es su propia serie y solo la llena quien la crea: así dos personas creando tareas en su máquina a la vez
+no chocan. El dueño sale del campo `dueño:`, nunca del prefijo. Las tareas anteriores al cambio quedan como están
+(L1-L39, F1-F20, G1-G19). Detalle: "Ids de las tareas" en `docs/SISTEMA_DE_TRABAJO.md`.
 
 ## Archivos de tarea
 
-Un archivo por tarea: `docs/tareas/<id>.md`. El número es el siguiente libre de esa letra (mirar los archivos que
-ya hay; nunca reutilizar uno).
+Un archivo por tarea: `docs/tareas/<id>.md`. El número es el siguiente libre de **ese prefijo exacto**: el mayor
+`n` de `docs/tareas/<prefijo><n>.md` más uno (para `L`, solo los `L<n>.md`: `LF`, `LG` y `LE` son series aparte).
+Nunca reutilizar uno.
 
 ```
 ---
@@ -77,7 +89,7 @@ Solo con la aprobación del dueño de la tarea, que la probó a mano. Si no lo d
 8. Si la tarea tiene `habilidad:`, mirar en `docs/habilidades/<skill_id>.md` si con esta quedan resueltas las tres
    partes: lógica (L), gesto (F) y VFX (G). Una parte está resuelta si su tarea está `hecho`, o si el registro dice
    explícitamente que reutiliza otra habilidad o que no aplica (acordado por su dueño). Si están las tres, crear la
-   integración `E<n>` con `estado: sin hacer`, `dueño: equipo`, las tareas en `relacionadas` y, en Notas, cómo se
+   integración `<letra propia>E<n>` (ej. `LE1`) con `estado: sin hacer`, `dueño: equipo`, las tareas en `relacionadas` y, en Notas, cómo se
    resolvió cada parte. No inventar tareas para partes que no aplican.
 9. `git branch -d <rama>` y `git push origin --delete <rama>`.
 10. Verificar con `git log origin/develop -1` y `git ls-remote --heads origin` antes de decir que quedó.
@@ -93,7 +105,7 @@ falla, vuelve a `sin hacer` con una nota.
 ## qué sigo / estado
 
 `git pull --ff-only origin develop` y leer `docs/tareas/`. Mostrar:
-- las tareas `no hecho` de la persona, ordenadas por prioridad, con una recomendación y por qué;
+- las tareas `no hecho` de la persona (por su `dueño:`, con cualquier prefijo: `F`, `LF`, `GF`...), ordenadas por prioridad, con una recomendación y por qué;
 - lo que otros ya le dejaron listo (notas recientes en sus tareas);
 - integraciones `sin hacer` o `hecho` esperando sesión del equipo.
 
@@ -105,7 +117,8 @@ que desbloquea a otro y, si no, el número más bajo. Criterios finos: `.claude/
 ## crear para <persona>
 
 "La propia" es la tarea de la rama actual; si no se está en una rama de tarea, preguntar para cuál es. Preguntar
-prioridad y qué hace falta si no se dijo. Crear `docs/tareas/<letra><n>.md` con dueño esa persona, enlazarla en
+prioridad y qué hace falta si no se dijo. Crear `docs/tareas/<letra propia><letra de la persona><n>.md` (ej. Lucho
+para Gabi: `LG3`) con dueño esa persona, enlazarla en
 `relacionadas` de ambas y anotar en la propia "pedí <id> a <persona>". No bloquea: la tarea propia sigue con un placeholder. Si se está dentro de una rama de
 tarea, el archivo entra con ella; si no, commit `docs:` directo en develop y push.
 
