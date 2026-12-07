@@ -18,8 +18,8 @@ export const flat = () => 0;
 export const GUARD = { SEE: 15, SEE_LOW: 7, ANGLE: 0.96, SMELL: 18, SEEN: 1.4, SMELLED: 0.8, CALM: 0.6 };
 const GOAL = [0, -46];
 const TEXT = {
-  hierro: 'F2 hierro: mirá un metal y mantené clic para tirar. E sostenida balancea en las anillas altas.',
-  acero: 'F1 acero: mantené clic para empujar. Doble Espacio: salto de acero. Las cajas livianas vuelan, las pesadas te empujan.',
+  hierro: 'F2 hierro: mirá un metal y mantené E para tirar. E apretada en el aire balancea en las anillas altas.',
+  acero: 'F1 acero: mantené Q para empujar. Doble Espacio: salto de acero. Las cajas livianas vuelan, las pesadas te empujan.',
   detectar: 'F8 estaño ve a través de las paredes; F7 bronce siente quién quema metal (al que quema cobre, no).',
   sigilo: 'Llegá al aro dorado sin que te vean. Agachado (C) te ven menos. Quemar metal sin cobre (F6) te delata.',
   parkour: 'Shift contra obstáculos: saltarlos y treparlos; soltá Shift trepando para quedar colgada (W o Espacio suben). Colgado: A/D se desplaza, S+Espacio salta atrás. En el aire contra una pared: te deslizás y Espacio rebota. La pared alta no se trepa.',

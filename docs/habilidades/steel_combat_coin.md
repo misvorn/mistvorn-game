@@ -44,3 +44,5 @@ por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
 
 ## Notas
 - 2026-12-06 — Fabri — Gesto en `src/character/gestures.js`: solo los brazos, sobre sus propias animaciones, en el suelo y en el aire; el torso gira hasta 50°.
+
+Web (F7, 2026-12-07): la moneda no se clava; cae de las paredes. El texto citado de Godot difiere en eso.

@@ -2,9 +2,9 @@
 // dibuja. Hay una sola ruta (localhost:5173/): Luthadel con el jugador y las zonas de prueba (world/test-zones.js);
 // Escape abre el panel del mundo (ui/world-panel.js): hora, clima, niebla, bruma, metales, ir a una zona, reiniciar.
 // P abre las pruebas guiadas (tasks-panel.js).
-//   T, Y y U cambian la hora, el clima y la niebla (W8). WASD, Shift esprinta, X camina, Espacio salta, C o Alt agacha, Q rueda (W13–W14), V monigote/Vin (F1)
+//   T, Y y U cambian la hora, el clima y la niebla (W8). WASD, Shift esprinta, Bloq Mayús camina, Espacio salta, Alt agacha, doble toque de dirección rueda (W13–W14), V monigote/Vin (F1)
 //   F1–F9 (sin F4): metales; doble toque y mantener aviva; N apaga todo (W16). Clic derecho o G tira una moneda; H suelta
-//   una a los pies (W17). Acero (F1) o hierro (F2): mantené clic para empujar o tirar; doble Espacio, salto de acero (W18)
+//   una a los pies (W17). Acero (F1) Q empuja y hierro (F2) E tira; doble Espacio, salto de acero (W18)
 // Banderas para las pruebas sin pantalla (tools/), no son escenas para jugar:
 //   ?q=low|medium|high  ?hora= ?clima= ?niebla= ?bruma=0  ?metales=lleno|poco|nada  ?en=x,z (dónde aparece el jugador)
 //   ?capture&cam=x,z,alto,mirax,miraz   una vista fija sin jugador (capturas)
@@ -162,14 +162,13 @@ if (player) {
   keys.attach();
   metalList = createMetalList(metals, keys, { canvas: renderer.domElement });
 }
-// W17: las monedas (clic derecho o G tira, H suelta una a los pies) y el registro de metales que W18 va a empujar y tirar
+// W17: las monedas (clic derecho tira, H suelta una a los pies) y el registro de metales que W18 va a empujar y tirar
 let coins = null, coinCounter = null, steel = null;
 if (player) {
   coins = createCoins({ camera, player, heightAt: terrain.heightAt, registry, scene, canvas: renderer.domElement });
   coinCounter = createCoinCounter(coins);
-  // W18: empujar (acero) y tirar (hierro) con los clics; doble Espacio con acero: salto de acero
+  // W18: empujar (acero, Q) y tirar (hierro, E); doble Espacio con acero: salto de acero
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
-  coins.clickThrows = () => metals.strength('steel') <= 0 && metals.strength('iron') <= 0;   // (con acero o hierro, los clics son suyos)
 }
 const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)

@@ -1,5 +1,5 @@
 // La mira de la alomancia: un punto al centro, un anillo de bruma sobre el metal que vas a agarrar (con su nombre, la distancia,
-// qué pasa si lo agarrás y qué clic usar), una mota tenue sobre los pocos metales más cercanos y, sin nada apuntado, un círculo
+// qué pasa si lo agarrás y qué tecla usar), una mota tenue sobre los pocos metales más cercanos y, sin nada apuntado, un círculo
 // donde pegaría la moneda (lleno si se clava al instante). HTML encima del lienzo; el color es el del metal que lo puede agarrar.
 // I (o el panel de Escape) muestra u oculta el texto; se recuerda.
 //   const hud = createTargetHud({ camera, steel, coins });   cada cuadro, después de player.update: hud.update()
@@ -66,7 +66,7 @@ export function createTargetHud({ camera, steel, coins }) {
         ring.style.setProperty('--c', rgb(aim.pull ? 'iron' : 'steel'));
         ring.style.setProperty('--d', rgb(aim.push ? 'steel' : 'iron'));
         if (!showText) tag.hidden = true; else place(tag, aim.item.position, -68);   // (arriba: abajo tapaba al personaje)
-        const keys = aim.push && aim.pull ? 'clic izq: tirar · clic der: empujar' : `clic: ${aim.push ? 'empujar' : 'tirar'}`;
+        const keys = [aim.push && 'Q: empujar', aim.pull && 'E: tirar'].filter(Boolean).join(' · ');
         const effect = aim.anchored ? 'te mueve a vos' : aim.item.kind === 'coin' ? 'sale ella' : 'se mueven los dos';
         const text = `${label(aim.item)} · ${Math.round(aim.distance)} m · ${effect}\n${keys}`;
         if (tag.textContent !== text) tag.textContent = text;

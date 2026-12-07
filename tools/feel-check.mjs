@@ -92,7 +92,7 @@ export async function feelCheck() {
       await put(0, 180); metals.toggleBurn('iron');
       drive({ y: 1, jump: true }); await step(1); drive({ y: 1 });
       let top = 0, low = 99, hit = null, speed = 0, stretch = 0, tilt = 0;
-      steel.swingHeld = true;   // sostenida: va sola de ancla en ancla
+      await step(8); steel.pullKey(true);   // E apretada en el aire: va sola de ancla en ancla
       for (let i = 0; i < 420 && p.ctl.position.z > 112; i++) {
         await step(); const v = p.ctl.velocity, up = p.ctl.position.y - terrain.heightAt(p.ctl.position.x, p.ctl.position.z);
         if (i > 20) { top = Math.max(top, up); low = Math.min(low, up); }
@@ -101,7 +101,7 @@ export async function feelCheck() {
         // colgado, las manos van del lado del ancla y los pies del otro
         if (anchor && i > 40) tilt = Math.max(tilt, J.ankleL.distanceTo(anchor) < J.handL.distanceTo(anchor) ? 1 : 0);
       }
-      steel.swingHeld = false; await step(12);
+      steel.pullKey(false); await step(12);
       res.swing = { swings: steel.stats.swings, z: +p.ctl.position.z.toFixed(1), top: +top.toFixed(1), low: +low.toFixed(1), speed: +speed.toFixed(1), hit: hit ?? null, stretch: +stretch.toFixed(2), feetUp: tilt };
       metals.stopAll(); await put(0, 60); metals.toggleBurn('steel'); p.ctl.position.y += 28; await step(1);
       steel.brakeHeld = true; drive();

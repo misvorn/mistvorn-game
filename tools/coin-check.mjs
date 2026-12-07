@@ -49,7 +49,7 @@ export async function coinCheck() {
       const dir = () => camera.getWorldDirection(new window.game.camera.position.constructor());
       const pos = (c) => [+c.pos.x.toFixed(2), +c.pos.y.toFixed(2), +c.pos.z.toFixed(2)];
 
-      // A: contra la pared del patio (-5, 34), de frente: se clava al instante
+      // A: contra la pared del patio (-5, 34), de frente: llega al instante, rebota y cae
       await put(-5, 40, 0); await clear();
       const held0 = coins.held;
       const A = coins.throw();
@@ -60,8 +60,9 @@ export async function coinCheck() {
       await step(15);   // 0,25 s: ya pasó la recarga de 0,15 pero no la de anclar (1 s): sale volando y pega en la pared
       const B = coins.throw();
       res.recarga.sale = B?.state;
-      await step(20);
+      for (let i = 0; i < 120 && B.state !== 'rest'; i++) await step();
       res.recarga.pega = { estado: B?.state, z: B && +B.pos.z.toFixed(2), monedas: coins.coins.length };
+      res.pared.cae = { estado: A.state, alto: +(A.pos.y - terrain.heightAt(A.pos.x, A.pos.z)).toFixed(2) };
 
       // C: recoger: no la que acabás de tirar a los pies; sí cuando te alejás y volvés
       await put(-5, 40, 0); await clear();
@@ -82,8 +83,9 @@ export async function coinCheck() {
       const D = coins.throw();
       res.lejano = { sale: D?.state, instante: coins.events.at(-1)?.instant, mira: mira && pos({ pos: mira.point }), distancia: mira && +mira.point.distanceTo(p.position.clone().setY(p.position.y + 1.2)).toFixed(1) };   // (desde el pecho, que es de donde sale)
       await step(1); const tramo = D && [D.pos.distanceTo(p.position)];
-      for (let i = 0; i < 180 && D.state === 'flying'; i++) await step();
-      res.lejano.pega = { estado: D.state, pos: pos(D), error: mira && +D.pos.distanceTo(mira.point).toFixed(2) };
+      let impacto = D.pos.clone();
+      for (let i = 0; i < 180 && D.state === 'flying'; i++) { await step(); impacto = D.pos.clone(); }
+      res.lejano.pega = { estado: D.state, pos: pos(D), error: mira && +impacto.distanceTo(mira.point).toFixed(2) };
 
       // E: al cielo: vuela derecha 80 m, cae y queda apoyada
       await put(0, 90, 0.6); await clear();
@@ -120,22 +122,23 @@ export async function coinCheck() {
       return res;
     });
     const t = (name, ok) => { if (!ok) fails.push(name); };
-    t('pared: se clava al instante', r.pared.instante === true && r.pared.estado === 'stuck');
+    t('pared: llega al instante y no se clava', r.pared.instante === true && r.pared.estado === 'loose');
     t(`pared: queda en la cara de la pared (z ${r.pared.pos?.[2]})`, r.pared.pos && Math.abs(r.pared.pos[2] - 34.24) < 0.1 && Math.abs(r.pared.pos[0] + 5) < 0.8);
     t('pared: mirando hacia afuera de la pared (+z)', r.pared.normal && r.pared.normal[2] > 0.95);
-    t('pared: el monedero baja a 999 y el registro suma una anclada', r.pared.monedero === 999 && r.pared.registro === 1 && r.pared.anclada === true);
+    t('pared: el monedero baja a 999 y el registro suma una suelta', r.pared.monedero === 999 && r.pared.registro === 1 && r.pared.anclada === false);
+    t(`pared: cae al piso (${r.pared.cae.alto} m)`, r.pared.cae.estado === 'rest' && r.pared.cae.alto < 0.05);
     t('recarga: dos tiros juntos son uno', r.recarga.inmediata);
-    t('recarga: pasada la recarga sale volando (la de anclar sigue) y pega en la pared', r.recarga.sale === 'flying' && r.recarga.pega.estado === 'stuck' && Math.abs(r.recarga.pega.z - 34.24) < 0.1);
+    t('recarga: pasada la recarga sale volando (la de anclar sigue) y pega en la pared', r.recarga.sale === 'flying' && r.recarga.pega.estado === 'rest' && Math.abs(r.recarga.pega.z - 34.24) < 1.2);
     t('recoger: la que tiraste a los pies no se guarda sola', r.recoger.cerca != null && r.recoger.cerca < 0.8 && r.recoger.noLaRecogeAlTirar);
     t('recoger: alejado no la recoge pero ya puede', r.recoger.alejado);
     t('recoger: volver la recoge (1000 y registro vacío)', r.recoger.vuelve && r.recoger.registro === 0);
     t('lejano: sale volando (más de 25 m)', r.lejano.sale === 'flying' && r.lejano.instante === false && r.lejano.distancia > 25);
-    t(`lejano: pega donde apunta la mira (error ${r.lejano.pega.error} m)`, r.lejano.pega.estado === 'stuck' && r.lejano.pega.error < 0.6);
+    t(`lejano: pega donde apunta la mira (error ${r.lejano.pega.error} m)`, r.lejano.pega.estado !== 'flying' && r.lejano.pega.error < 1.2);
     t(`cielo: vuela hasta 80 m en línea recta (${r.cielo.vueloMax} m)`, r.cielo.vueloMax > 75 && r.cielo.vueloMax < 86);
     t('cielo: cae y queda apoyada, suelta (no anclada) y en el piso', r.cielo.estado === 'rest' && r.cielo.y < 0.05 && r.cielo.anclada === false && r.cielo.monedero === 999);
     t('vacío: sin monedas no tira', r.vacio.tira === null);
     t(`tope: nunca más de ${r.tope.tope} en el mundo y no se pierde ninguna`, r.tope.enMundo <= r.tope.tope && r.tope.suma === 1000 && r.tope.registro === r.tope.enMundo);
-    t('registro: la moneda de la mira es acero y está anclada', r.registro.pick && r.registro.metal === 'steel' && r.registro.anchored);
+    t('registro: la moneda de la mira es acero y está suelta', r.registro.pick && r.registro.metal === 'steel' && r.registro.anchored === false);
     t(`contador en pantalla (${r.contador})`, r.contador === 'Monedas 999');
     t('clic derecho tira una', r.clicDerecho.monedas === 1);
   } finally { await lab.close(); }
