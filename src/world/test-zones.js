@@ -20,6 +20,7 @@ export const ZONES = [
   ['Reja contra el muro viejo', 22, 40, 22, 30],
   ['Pórtico y carro de hierro', 32, 41, 32, 52],
   ['Barrio de casas', -22, 50, -32, 30],
+  ['Casa que se rompe (B: bala de cañón)', -40, 54, -40, 64],
   ['Faroles', 0, 60, 6, 64],
   ['Kredik Shaw (rampa)', -4, -214, -4, -280],
   ['Kredik Shaw (salón del trono)', -4, -322, -4, -345],

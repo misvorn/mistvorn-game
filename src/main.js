@@ -25,6 +25,7 @@ import { createYard } from './world/yard.js';
 import { createWorldPanel } from './ui/world-panel.js';
 import { createTasksPanel } from './tasks-panel.js';
 import { createHouseRow, createPortico } from './world/test-zones.js';
+import { createBreakHouse } from './world/break-house.js';
 import { createCity } from './world/city.js';
 import { createPlaza } from './world/plaza.js';
 import { createWall } from './world/wall.js';
@@ -98,6 +99,7 @@ function say(text) {
   el.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font:14px system-ui,sans-serif;'
     + 'color:#f0e6d8;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:4px;pointer-events:none';
   document.body.appendChild(el);
+  return el;
 }
 
 // Solo para los chequeos: el recorrido fijo del monigote (?capture&demo=monigote) o una vista fija (?capture&cam=).
@@ -174,8 +176,22 @@ const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces && !sala ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 if (portico) await portico.settle();
+// la casa que se rompe (G3); con ?test, la B le tira una bala de cañón desde la cámara a un punto al azar de la casa
+const breakHouse = portico ? createBreakHouse({ world: physics, scene, heightAt: terrain.heightAt }) : null;
+if (breakHouse) await breakHouse.settle();
+if (tests && !sala) {
+  const note = (text) => { const el = say(text); setTimeout(() => el.remove(), 3000); };
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyB' || e.repeat) return;
+    if (!breakHouse) return note('La casa que se rompe necesita la física (WebGPU)');
+    const from = camera.getWorldPosition(new THREE.Vector3());
+    if (from.distanceTo(breakHouse.center) > 45) return note('B: acercate a la casa que se rompe (Escape → Ir a)');
+    const to = breakHouse.center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4));
+    breakHouse.fire(from.clone().addScaledVector(to.clone().sub(from).normalize(), 2), to);
+  });
+}
 if (sala) player.ctl.setSolids(room.solids);
-else if (pieces) player.ctl.setSolids([...pieces.solids, ...portico.solids]);
+else if (pieces) player.ctl.setSolids([...pieces.solids, ...portico.solids, ...(breakHouse?.solids ?? [])]);
 // al entrar a una sala, sus metales ya encendidos
 for (const m of room?.burn ?? []) metals.toggleBurn(m);
 // W20: peltre, estaño, bronce y cobre, y monigotes a quienes sentir
@@ -231,7 +247,7 @@ function frame(real) {
   weather.update(clock.time, camera, renderer.domElement.height);
   sky.bake(renderer, clock.time, clock.frame);
   if (demo) { demo.update(clock.dt); demo.draw(); }
-  if (pieces) { pieces.update(clock.dt); pieces.draw(); portico?.draw(); }
+  if (pieces) { pieces.update(clock.dt); pieces.draw(); portico?.draw(); breakHouse?.update(clock.dt); }
   room?.draw();   // (después de steel.update: sus impulsos entran en este paso)
   if (clock.frame % quality.set.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   post.render(scene, camera);
@@ -252,7 +268,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {
