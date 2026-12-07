@@ -1,4 +1,5 @@
-// La lista de metales a la izquierda de la pantalla, en HTML (de MetalList, hud.gd): un círculo por metal con su
+// La lista de metales a la izquierda de la pantalla, en HTML (de MetalList, hud.gd; L19: el símbolo de cada metal como en
+// metal_list.gd y el peltre tachado durante su resaca): un círculo por metal con su
 // reserva en el anillo y su tecla al lado (F1 a F8: 8 metales, el atium está pausado). Discreta: lo apagado se ve tenue, lo que quema se ilumina y lo
 // avivado late. Responde a cada cosa: al encender salta un poco, al avivar late más fuerte, si no se puede (sin
 // aprender o sin reserva) tiembla en rojo, y cuando una reserva se acaba destella. Con menos del 15 % el anillo titila.
@@ -6,9 +7,9 @@
 // Esc o mientras mantenés Tab.
 //   const list = createMetalList(allomancy, keys);   cada cuadro: list.update()
 import { METALS, METAL_IDS, metalCss } from '../allomancy/metals.js';
+import { pen, metalGlyph, lightened } from './glyphs.js';
 
 const SLOT = 38, GAP = 9, LOW = 0.15, EVERY = 1 / 15;   // px, px, fracción de reserva, s entre repintados del anillo
-const SHORT = { steel: 'Ac', iron: 'Hi', pewter: 'Pe', zinc: 'Ci', copper: 'Co', bronze: 'Br', tin: 'Es', brass: 'La' };
 
 const CSS = `
 .ml{position:fixed;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:${GAP}px;
@@ -17,13 +18,13 @@ const CSS = `
 .ml.free .ml-s,.ml-s.on{opacity:1}
 .ml-c{position:relative;width:${SLOT}px;height:${SLOT}px;border-radius:50%;pointer-events:auto;cursor:pointer;
   background:var(--ring);box-shadow:0 0 0 1.8px #8b8f99 inset,0 0 0 0 transparent;transition:box-shadow .12s}
-.ml-c::after{content:attr(data-g);position:absolute;inset:4px;border-radius:50%;display:grid;place-items:center;
+.ml-c::after{content:'';position:absolute;inset:4px;border-radius:50%;display:grid;place-items:center;
   background:radial-gradient(circle at 35% 30%,var(--hi),var(--lo));color:var(--glyph);letter-spacing:.5px}
 .ml-s.on .ml-c{box-shadow:0 0 0 1.8px var(--tint) inset,0 0 10px 2px var(--glow)}
 .ml-s.flare .ml-c{animation:ml-beat .35s ease-in-out infinite alternate}
 .ml-s.low.on .ml-c{animation:ml-low .5s steps(2) infinite}
 .ml-s.flare.low .ml-c{animation:ml-beat .35s ease-in-out infinite alternate,ml-low .5s steps(2) infinite}
-.ml-s.dead .ml-c::after{color:#777}
+.ml-g{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 .ml-k{color:#fff;opacity:.4;font:11px ui-monospace,Consolas,monospace;text-shadow:0 1px 2px #000}
 .ml-s.on .ml-k{opacity:.85}
 .ml-lock{position:absolute;right:-3px;bottom:-3px;width:14px;height:14px;border-radius:50%;background:rgba(0,0,0,.8);
@@ -45,7 +46,7 @@ export function createMetalList(allomancy, keys, { canvas = null } = {}) {
     const s = document.createElement('div');
     s.className = 'ml-s';
     s.dataset.metal = m;
-    s.innerHTML = `<div class="ml-c" data-g="${SHORT[m]}" title="${info.label}"><div class="ml-lock">🔒</div></div>`
+    s.innerHTML = `<div class="ml-c" title="${info.label}"><canvas class="ml-g"></canvas><div class="ml-lock">🔒</div></div>`
       + `<span class="ml-k">${info.key}</span>`;
     const c = s.firstChild;
     c.style.setProperty('--tint', metalCss(m, 0.2));
@@ -56,7 +57,7 @@ export function createMetalList(allomancy, keys, { canvas = null } = {}) {
     c.addEventListener('mouseleave', () => keys.up(info.key));
     c.addEventListener('click', (e) => e.stopPropagation());
     root.appendChild(s);
-    slots[m] = { s, c, frac: -1, key: '' };
+    slots[m] = { s, c, g: c.firstChild, frac: -1, key: '' };
   }
   document.body.appendChild(root);
 
@@ -72,7 +73,8 @@ export function createMetalList(allomancy, keys, { canvas = null } = {}) {
   function paint(m, force = false) {
     const sl = slots[m], burning = allomancy.isBurning(m), flaring = allomancy.isFlaring(m), learned = allomancy.isLearned(m);
     const frac = allomancy.reserve[m] / allomancy.maxReserve(m), dead = frac <= 0 || !learned;
-    const key = `${burning}${flaring}${learned}${dead}${frac < LOW}`;
+    const blocked = m === 'pewter' && list.drag() > 0;   // resaca del peltre: no se puede quemar
+    const key = `${burning}${flaring}${learned}${dead}${frac < LOW}${blocked}`;
     const f = Math.round(frac * 200) / 200;   // (medio por ciento: no se repinta por cambios que no se ven)
     if (!force && key === sl.key && f === sl.frac) return;
     sl.s.classList.toggle('on', burning);
@@ -84,11 +86,21 @@ export function createMetalList(allomancy, keys, { canvas = null } = {}) {
       const k = dead ? null : m;
       sl.c.style.setProperty('--hi', k ? metalCss(k, burning ? -0.35 : -0.6) : '#2a2a2c');
       sl.c.style.setProperty('--lo', k ? metalCss(k, -0.9) : '#111');
-      sl.c.style.setProperty('--glyph', flaring ? '#fff' : k ? metalCss(k, burning ? 0.3 : 0.12) : '#777');
+      glyph(sl.g, m, flaring ? [1, 1, 1] : lightened(dead ? [0.5, 0.5, 0.52] : METALS[m].color, burning ? 0.3 : 0.12), burning ? 2 : 1.7, blocked);
     }
     const ring = dead ? 'rgba(140,140,145,.5)' : metalCss(m, burning ? 0.15 : 0);
     sl.c.style.setProperty('--ring', `conic-gradient(${ring} 0 ${f * 100}%, rgba(0,0,0,.55) ${f * 100}% 100%)`);
     sl.key = key; sl.frac = f;
+  }
+
+  // el símbolo del metal (MetalGlyph) y, si está bloqueado, una raya roja
+  function glyph(cv, m, col, w, blocked) {
+    const dpr = devicePixelRatio || 1, r = SLOT / 2 - 1;
+    cv.width = cv.height = SLOT * dpr;
+    const ctx = cv.getContext('2d'), g = pen(ctx), c = [SLOT / 2, SLOT / 2];
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    metalGlyph(g, m, c, r * 0.72, col, w);
+    if (blocked) g.line([c[0] - r * 0.6, c[1] - r * 0.6], [c[0] + r * 0.6, c[1] + r * 0.6], [0.9, 0.2, 0.15], 2.5);
   }
 
   const pop = (c, frames, ms) => c.animate(frames, { duration: ms, easing: 'cubic-bezier(.2,.9,.3,1.4)' });
@@ -112,10 +124,11 @@ export function createMetalList(allomancy, keys, { canvas = null } = {}) {
     }
   });
 
-  for (const m of METAL_IDS) paint(m, true);
   let t = 0;
   const list = {
     root, slots,
+    /** Resaca del peltre (senses.drag): mientras dura, el peltre se ve tachado. */
+    drag: () => 0,
     /** Cada cuadro (`real` en segundos): el anillo de la reserva se repinta como mucho 15 veces por segundo. */
     update(real = 1 / 60) {
       root.classList.toggle('free', !!canvas && document.pointerLockElement !== canvas);
@@ -125,5 +138,6 @@ export function createMetalList(allomancy, keys, { canvas = null } = {}) {
       for (const m of METAL_IDS) paint(m);
     },
   };
+  for (const m of METAL_IDS) paint(m, true);
   return list;
 }

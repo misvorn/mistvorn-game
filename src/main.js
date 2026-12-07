@@ -237,6 +237,7 @@ const people = sala ? room.people : player && tests ? createDummies({ scene, hei
 const senses = player ? createSenses({ player, camera, allomancy: metals, weather, scene, people }) : null;
 // L15: vida y resistencia (como en Godot, con más resistencia); muerto, sin control hasta volver al inicio
 const vitals = player ? createVitals({ allomancy: metals, progress, senses }) : null;
+if (metalList && senses) metalList.drag = () => senses.drag;
 if (vitals) {
   vitals.fixed = sandbox;   // (en las salas y los chequeos, fijas: nadie se cansa ni se muere probando; Esc las cambia)
   const ctl = player.ctl, home = ctl.position.clone();
