@@ -1,0 +1,145 @@
+// El cuerpo a cuerpo del jugador (L28), migrado de Godot tal como estaba (scripts/player/player.gd, rama `godot`: attack,
+// _resolve_hit, take_hit, _update_block, _parry, _block_hit), con los puños (en la web no hay armas todavía).
+// Clic izquierdo: golpe; pulsando a tiempo se encadena el combo de 4 (el último, el remate, da un paso y empuja lejos;
+// los anteriores casi no empujan, para que el otro quede a tiro). Pega en un arco delante, hacia donde mirás. Crítico (×2
+// de daño, ×1,5 de empuje): la suerte (5 %), un rival aturdido (después de un parry) o por la espalda.
+// Ctrl mantenido: guardia (caminás y no pegás); los golpes de frente hacen el 20 % y gastan resistencia; sin resistencia la
+// guardia se rompe. Pulsar Ctrl hasta 0,2 s antes del golpe: parry, sin daño, y el atacante queda aturdido 1,5 s.
+//   const melee = createMelee({ player, vitals, targets: () => soldados, scene });
+//   melee.attack() · melee.block(true|false) · melee.takeHit(impulso, daño, atacante) · cada cuadro: melee.update(dt)
+import * as THREE from 'three';
+
+// Godot: WEAPONS[0] (Puños) y lo de alrededor
+export const MELEE = {
+  DAMAGE: 8, KNOCKBACK: 4, REACH: 1.6, ARC: 1.2,
+  /** [duración (s), × daño, × empuje] de cada golpe del combo; el último es el remate. */
+  COMBO: [[0.45, 1.0, 1.0], [0.5, 1.1, 1.2], [0.55, 1.2, 1.2], [0.7, 1.7, 2.5]],
+  COMBO_KNOCK: 0.25, COMBO_WINDOW: 0.45, FINISHER_STEP: 4,
+  /** Cuándo llega el golpe, en fracción del gesto (en Godot salía del cuadro de impacto de la animación). */
+  IMPACT_AT: 0.4,
+  CRIT_CHANCE: 0.05, CRIT_MULT: 2, CRIT_KNOCK: 1.5,
+  IFRAMES: 0.4, BLOCK_ARC: 1.2, BLOCK_DAMAGE: 0.2, BLOCK_STAMINA: 1.2, PARRY_WINDOW: 0.2, PARRY_STUN: 1.5,
+};
+
+export function createMelee({ player, vitals, targets = () => [], scene = null }) {
+  const M = MELEE, ctl = player.ctl;
+  let time = 0, combo = 0, comboWindow = 0, cd = 0, commit = 0, buffered = false, pending = null;
+  let held = false, blockPressedAt = -Infinity, guardBroken = false, sinceDamage = 99;
+  const to = new THREE.Vector3(), fwd = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const events = [];
+
+  /** Hacia dónde mira la cámara, en el plano. */
+  const aim = (out) => out.set(-Math.sin(player.look.y), 0, -Math.cos(player.look.y));
+
+  function resolveHit({ forward, damage, knockback, finisher }) {
+    for (const npc of targets()) {
+      if (npc.down) continue;
+      to.subVectors(npc.position, ctl.position).setY(0);
+      const d = to.length();
+      if (d > M.REACH || (d > 0.05 && forward.angleTo(to) > M.ARC)) continue;
+      to.normalize();
+      const behind = npc.heading && npc.heading.dot(to) > 0.4;   // te da la espalda: mira hacia donde lo empujás
+      const crit = Math.random() < M.CRIT_CHANCE || npc.stunned || behind;
+      npc.takeHit(to.clone().multiplyScalar(knockback * (crit ? M.CRIT_KNOCK : 1)), damage * (crit ? M.CRIT_MULT : 1), 'player');
+      if (crit) {
+        npc.stun(0, ctl.position);   // el crítico lo saca del aturdimiento y lo tira para atrás
+        popup(npc.position.clone().setY(npc.position.y + npc.height + 0.5), '¡Crítico!', '#ffd95a');
+      }
+      events.push({ type: 'hit', npc, damage: damage * (crit ? M.CRIT_MULT : 1), crit, finisher });
+    }
+  }
+
+  function cancel() { pending = null; commit = 0; cd = 0; buffered = false; }
+
+  // un texto que sube y se apaga (Fx.popup de Godot): críticos, parry, guardia rota
+  const popups = [];
+  function popup(at, text, color) {
+    if (!scene) return;
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const g = c.getContext('2d');
+    g.font = 'bold 40px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.strokeText(text, 128, 32);
+    g.fillStyle = color; g.fillText(text, 128, 32);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+    s.scale.set(1.4, 0.35, 1); s.renderOrder = 20; s.position.copy(at); scene.add(s);
+    popups.push({ s, t: 0 });
+  }
+
+  const melee = {
+    events,
+    /** Guardia arriba (Ctrl mantenido, en el suelo, sin rodar ni estar roto). */
+    get blocking() { return held && !guardBroken && ctl.onFloor && !ctl.roll && !vitals.dead; },
+    get attacking() { return commit > 0 || cd > 0; },
+    get combo() { return combo; },
+    /** Clic izquierdo: el golpe siguiente del combo (o lo deja pedido si todavía está en el anterior). */
+    attack() {
+      if (vitals.dead || melee.blocking) return false;
+      if (cd > 0 || commit > 0) { buffered = cd < 0.3; return false; }
+      if (!vitals.spend('attack')) return false;
+      combo = comboWindow > 0 ? (combo + 1) % M.COMBO.length : 0;
+      const [duration, dmgMult, knockMult] = M.COMBO[combo];
+      const finisher = combo === M.COMBO.length - 1;
+      const impact = duration * M.IMPACT_AT;
+      cd = Math.max(impact + 0.1, duration * 0.6);   // encadenar se puede pasado el impacto, sin esperar la recuperación
+      commit = impact;
+      comboWindow = duration + M.COMBO_WINDOW;
+      const forward = aim(new THREE.Vector3());
+      if (finisher && ctl.onFloor) { ctl.velocity.x = forward.x * M.FINISHER_STEP; ctl.velocity.z = forward.z * M.FINISHER_STEP; }
+      player.gesture('strike', ctl.position.clone().addScaledVector(forward, 2).setY(ctl.position.y + 1.2), null, duration);
+      pending = { t: impact, forward, finisher, damage: M.DAMAGE * dmgMult, knockback: M.KNOCKBACK * knockMult * (finisher ? 1 : M.COMBO_KNOCK) };
+      events.push({ type: 'swing', combo, finisher });
+      return true;
+    },
+    /** Ctrl apretado (true) o soltado (false). Apretarlo abre la ventana del parry. */
+    block(down) {
+      if (down && !held) blockPressedAt = time;
+      held = down;
+      if (!down) guardBroken = false;
+      if (melee.blocking) cancel();
+    },
+    /** Un golpe cuerpo a cuerpo que te llega (take_hit): parry, guardia o entero. */
+    takeHit(impulse, damage, attacker = null) {
+      if (vitals.dead || sinceDamage < M.IFRAMES) return;
+      const facing = attacker && (to.subVectors(attacker.position, ctl.position).setY(0).length() < 0.1 || aim(fwd).angleTo(to) <= M.BLOCK_ARC);
+      if (facing) {
+        if (time - blockPressedAt <= M.PARRY_WINDOW) {
+          blockPressedAt = -Infinity;   // un parry por pulsación
+          attacker.stun?.(M.PARRY_STUN, ctl.position);
+          popup(ctl.position.clone().setY(ctl.position.y + 2.4), '¡Parry!', '#ffd966');
+          events.push({ type: 'parry', attacker });
+          return;
+        }
+        if (melee.blocking) {
+          if (vitals.spend('block', damage * M.BLOCK_STAMINA)) {
+            ctl.velocity.addScaledVector(impulse, 0.3);
+            vitals.hurt(damage * M.BLOCK_DAMAGE);
+            sinceDamage = 0;
+            events.push({ type: 'blocked', attacker, damage: damage * M.BLOCK_DAMAGE });
+            return;
+          }
+          guardBroken = true;   // sin resistencia: la guardia cede y el golpe entra entero
+          popup(ctl.position.clone().setY(ctl.position.y + 2.4), 'Guardia rota', '#e8e8e8');
+        }
+      }
+      ctl.velocity.add(impulse).addScaledVector(up, impulse.length() * 0.2);
+      if (damage >= 20 || guardBroken) cancel();
+      vitals.hurt(damage);
+      sinceDamage = 0;
+      events.push({ type: 'hurt', attacker, damage });
+    },
+    update(dt) {
+      time += dt; sinceDamage += dt;
+      player.blocking = melee.blocking;
+      cd = Math.max(cd - dt, 0); commit = Math.max(commit - dt, 0); comboWindow = Math.max(comboWindow - dt, 0);
+      if (pending && (pending.t -= dt) <= 0) { const p = pending; pending = null; if (!vitals.dead) resolveHit(p); }
+      if (buffered && cd <= 0 && commit <= 0) { buffered = false; melee.attack(); }
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const p = popups[i];
+        p.t += dt; p.s.position.y += 0.8 * dt; p.s.material.opacity = 1 - Math.max(p.t - 0.6, 0) / 0.6;
+        if (p.t >= 1.2) { scene.remove(p.s); p.s.material.map.dispose(); p.s.material.dispose(); popups.splice(i, 1); }
+      }
+    },
+  };
+  return melee;
+}

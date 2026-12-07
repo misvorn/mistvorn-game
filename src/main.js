@@ -67,6 +67,7 @@ import { createCityMap } from './ui/city-map.js';
 import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
 import { createGuard } from './character/guard.js';
+import { createMelee } from './character/melee.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
@@ -247,9 +248,17 @@ if (metalList && senses) metalList.drag = () => senses.drag;
 // L27: soldados de prueba (el guardia de Godot) un poco adelante de donde empezás; ?soldados=N cambia cuántos (0: ninguno).
 // En los chequeos y las salas, solo si se piden.
 const soldiers = [];
+// L28: el cuerpo a cuerpo (clic izquierdo pega, Ctrl guardia y parry) contra la gente que recibe golpes
+const melee = player && vitals ? createMelee({ player, vitals, scene, targets: () => people.filter((p) => p.takeHit) }) : null;
+if (melee) {
+  const canvas = renderer.domElement;
+  canvas.addEventListener('mousedown', (e) => { if (e.button === 0 && document.pointerLockElement === canvas) melee.attack(); });
+  addEventListener('keydown', (e) => { if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) melee.block(true); });
+  addEventListener('keyup', (e) => { if (e.code === 'ControlLeft' || e.code === 'ControlRight') melee.block(false); });
+  addEventListener('blur', () => melee.block(false));
+}
 if (player && vitals && (flags.has('soldados') || (!lab && !sala))) {
   const n = flags.has('soldados') ? Number(flags.get('soldados') || 3) : 3, p0 = player.ctl.position;
-  const hitPlayer = (impulse, damage) => { vitals.hurt(damage); player.ctl.velocity.add(impulse); };
   const onDefeat = (npc, [lo, hi]) => {   // Npc._drop_loot_common: experiencia y unas monedas
     progress.addXp(npc.xpReward);
     for (let i = lo + Math.floor(Math.random() * (hi - lo + 1)); i > 0; i--) {
@@ -260,7 +269,7 @@ if (player && vitals && (flags.has('soldados') || (!lab && !sala))) {
   for (let i = 0; i < n; i++) {
     const at = [p0.x + (i % 3 - 1) * 5, p0.z - 14 - Math.floor(i / 3) * 5 - (i % 2) * 2];
     soldiers.push(createGuard({ scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
-      player: { position: () => player.position, down: () => vitals.dead, hit: hitPlayer } }));
+      player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit } }));
   }
   people.push(...soldiers);   // (se mueven con la gente, y el estaño los ve)
   coins?.bodies.push(...soldiers);
@@ -325,6 +334,7 @@ function frame(real) {
     steel.update(clock.dt);   // (antes que el jugador: su aceleración entra en este cuadro)
     for (const p of people) p.update(clock.dt);
     senses.update(clock.dt, clock.paused ? 0 : clock.real);
+    melee?.update(clock.dt);
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
@@ -369,7 +379,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, melee, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {
