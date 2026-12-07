@@ -67,9 +67,11 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   // el gesto de un poder: { kind: 'throw'|'push'|'pull', t, at (punto al que va) }; push y pull duran mientras los llamen
   let gesture = null;
   const ONE_SHOT = { throw: 0.55, burn: 1.1 };
-  const VARIANTS = { throw: ['throw', 'throw2', 'throw3'], push: ['push', 'push2', 'push3'], pull: ['pull', 'pull2', 'pull3'] };
+  // (strike, el golpe de L28: sin clips de golpe en la web, usa los de empujar con los puños; los de verdad, Fabri)
+  const VARIANTS = { throw: ['throw', 'throw2', 'throw3'], push: ['push', 'push2', 'push3'], pull: ['pull', 'pull2', 'pull3'], strike: ['push2', 'push3'] };
   const BURNS = { pewter: 'shout', zinc: 'flex', brass: 'flex', copper: 'focus', tin: 'reach', bronze: 'reach' };   // el gesto al encender
-  const turns = { throw: 0, push: 0, pull: 0 }, lit = {};
+  const turns = { throw: 0, push: 0, pull: 0, strike: 0 }, lit = {};
+  const span = (g) => g.dur ?? ONE_SHOT[g.kind];   // lo que dura un gesto de una vez (null: mientras lo llamen)
   const pivot = new THREE.Vector3(), back = new THREE.Vector3(), q = new THREE.Quaternion(), probe = new THREE.Vector3();
   let arm = ARM, squeeze = 0, time = 0;
   // dónde se dibuja: la cápsula sube un escalón de golpe; el cuerpo lo sigue con un resorte (en el aire, enseguida)
@@ -108,15 +110,15 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   }
 
   const player = {
-    ctl, man, skin, fx, look, drive: null, fovOffset: 0, senseFov: 0, shake: null,   // (W18: el FOV y el temblor que pide la alomancia)
+    ctl, man, skin, fx, look, drive: null, fovOffset: 0, senseFov: 0, shake: null, blocking: false,   // (W18: el FOV y el temblor que pide la alomancia)
     get position() { return ctl.position; },
     /** Un poder en la mano: tirar moneda (una vez), empujar y tirar (llamar cada cuadro que dure) o encender un metal,
-     * hacia `at`. Cada vez toca la variante siguiente. */
-    gesture(kind, at, clip = null) {
+     * hacia `at`. Cada vez toca la variante siguiente. `dur`: un gesto de una vez de esa duración (el golpe). */
+    gesture(kind, at, clip = null, dur = null) {
       if (gesture?.kind === 'throw' && kind !== 'throw' && gesture.t < ONE_SHOT.throw * 0.7) return;
-      if (kind === 'throw' || gesture?.kind !== kind) {
+      if (kind === 'throw' || dur || gesture?.kind !== kind) {
         const list = VARIANTS[kind];
-        gesture = { kind, clip: clip ?? list[turns[kind]++ % list.length], t: 0, at: new THREE.Vector3(), held: true };
+        gesture = { kind, clip: clip ?? list[turns[kind]++ % list.length], t: 0, at: new THREE.Vector3(), held: true, dur };
       }
       gesture.at.copy(at); gesture.held = true;
     },
@@ -129,6 +131,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         input.sprint = held('ShiftLeft', 'ShiftRight');
         input.jumpHeld = held('Space');
       }
+      if (player.blocking) input = { ...input, walk: true, sprint: false };   // L28: en guardia se camina
       time += dt;
       ctl.update(dt, input, look.y);
       const tr = ctl.traverse;
@@ -152,9 +155,9 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       if (Math.abs(ctl.position.y - shown.y) > 0.5) shown.y = ctl.position.y;   // (lo movieron de lugar)
       if (gesture) {
         gesture.t += dt;
-        if (ONE_SHOT[gesture.kind] ? gesture.t >= ONE_SHOT[gesture.kind] : !gesture.held && gesture.t > 0.25) gesture = null; else gesture.held = false;
+        if (span(gesture) ? gesture.t >= span(gesture) : !gesture.held && gesture.t > 0.25) gesture = null; else gesture.held = false;
       }
-      const act = gesture && { kind: gesture.kind, clip: gesture.clip, at: gesture.at, u: ONE_SHOT[gesture.kind] ? gesture.t / ONE_SHOT[gesture.kind]
+      const act = gesture && { kind: gesture.kind, clip: gesture.clip, at: gesture.at, u: span(gesture) ? gesture.t / span(gesture)
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
       man.update(dt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : null) });

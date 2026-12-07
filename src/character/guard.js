@@ -3,7 +3,7 @@
 // Espera, recorre unos puntos cerca de su casa y, si te ve (a 14 m), se acerca en guardia y se queda a 2,8 m mirándote.
 // Te pega con la lanza solo si lo provocaste (un golpe tuyo en los últimos PROVOKED_TIME s): el golpe llega al 40 % del
 // ataque si sigue a tiro. Si te alejás a más de 24 m, se queda un rato y vuelve a su ronda.
-//   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, player: { position(), down(), hit(impulso, daño) } })
+//   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, player: { position(), down(), hit(impulso, daño, atacante) } })
 import * as THREE from 'three';
 import { createNpc } from './npc.js';
 
@@ -65,7 +65,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
         if (!attack.hit && attack.t >= G.ATTACK_LEN * G.IMPACT_AT) {
           attack.hit = true;
           to.subVectors(player.position(), npc.position).setY(0);
-          if (!player.down() && to.length() <= G.STRIKE_REACH + 0.5) player.hit(to.normalize().multiplyScalar(5), G.STRIKE_DAMAGE);
+          if (!player.down() && to.length() <= G.STRIKE_REACH + 0.5) player.hit(to.normalize().multiplyScalar(5), G.STRIKE_DAMAGE, npc);
         }
         if (attack.t >= G.ATTACK_LEN) attack = null;
       }

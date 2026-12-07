@@ -60,6 +60,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     time: 0,
     /** Lo de alomancia de los sentidos (senses.js): qué quema. */
     burning: [],
+    /** Hacia dónde mira, en el plano (para los golpes por la espalda, L28). */
+    heading: new THREE.Vector3(0, 0, -1),
     /** Su lugar en el registro de metales (si lleva metal: el acero y el hierro lo mueven). */
     item: null,
     /** Mientras golpea: { u (0 a 1), at (Vector3) } para el gesto del cuerpo. */
@@ -122,7 +124,10 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       else { position.y += velocity.y * dt; onFloor = false; }
       if (npc.item) npc.item.position.set(position.x, position.y + height * 0.667, position.z);
       // hacia dónde mira: hacia donde anda o, quieto, al punto que le interesa
-      if (npc.facePoint && Math.hypot(velocity.x, velocity.z) < 0.4) face.set(npc.facePoint.x - position.x, 0, npc.facePoint.z - position.z);
+      const sp = Math.hypot(velocity.x, velocity.z);
+      if (npc.facePoint && sp < 0.4) face.set(npc.facePoint.x - position.x, 0, npc.facePoint.z - position.z);
+      if (sp >= 0.4 && !npc.knockedBack) npc.heading.set(velocity.x / sp, 0, velocity.z / sp);
+      else if (npc.facePoint && face.lengthSq() > 1e-4) npc.heading.copy(face).normalize();
       // el cuerpo: tumbado (un golpe "hurt" que no se levanta hasta que se recupera), el tambaleo de un golpe, o el gesto
       hitT += dt; riseT += dt;
       let impact = null;

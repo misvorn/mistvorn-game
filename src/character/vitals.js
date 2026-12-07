@@ -30,12 +30,12 @@ export function createVitals({ allomancy, progress = null, senses = null }) {
     pewter: () => (progress && progress.skillLevel('pewter_endurance') < 1 ? 0 : allomancy.strength('pewter')),
     costMult: () => (1 / (1 + 0.5 * v.pewter())) * (senses?.drag > 0 ? 1.5 : 1),
 
-    /** Gasta resistencia si se puede (con poca igual se hace y queda en 0). */
-    spend(kind) {
+    /** Gasta resistencia si se puede (con poca igual se hace y queda en 0). `amount`: otra cantidad (la guardia, L28). */
+    spend(kind, amount = V.COST[kind]) {
       if (v.dead) return false;
       if (v.fixed) return true;
       if (v.exhausted) { emit({ type: 'tired' }); return false; }
-      v.stamina = Math.max(v.stamina - V.COST[kind] * v.costMult(), 0);
+      v.stamina = Math.max(v.stamina - amount * v.costMult(), 0);
       if (v.stamina <= 0) v.exhausted = true;
       return true;
     },
