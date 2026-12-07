@@ -97,15 +97,19 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
       const dir = new THREE.Vector3(Math.cos(around) * flat, y, Math.sin(around) * flat);
       coins.launch(center.clone().addScaledVector(dir, 0.5), dir.multiplyScalar(sp), { onHit: hit(id) });
     }
-    for (const npc of targets()) {   // _magnetic_wave: menos cuanto más lejos
+    magneticWave(S.NOVA_RADIUS, S.NOVA_DAMAGE, S.NOVA_FORCE, id);
+    events.push({ type: 'nova', count });
+  }
+  /** Onda de choque magnética (_magnetic_wave): hiere y empuja a todos en `radius`, menos cuanto más lejos. */
+  function magneticWave(radius, damage, force, id) {
+    for (const npc of targets()) {
       if (npc.down) continue;
       const to = npc.position.clone().sub(ctl.position), d = to.length();
-      if (d > S.NOVA_RADIUS) continue;
-      const k = 1 - 0.6 * d / S.NOVA_RADIUS;
-      npc.takeHit(to.normalize().addScaledVector(up, 0.35).multiplyScalar(S.NOVA_FORCE * k), S.NOVA_DAMAGE * k, 'player');
-      slots.emit('impact', id, { target: npc, damage: S.NOVA_DAMAGE * k });
+      if (d > radius) continue;
+      const k = 1 - 0.6 * d / radius;
+      npc.takeHit(to.normalize().addScaledVector(up, 0.35).multiplyScalar(force * k), damage * k, 'player');
+      slots.emit('impact', id, { target: npc, damage: damage * k });
     }
-    events.push({ type: 'nova', count });
   }
 
   // --- Campo: devuelve las monedas enemigas que se acercan ---
@@ -128,6 +132,9 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
     events, STEEL,
     get shield() { return shield; },
     get fieldOn() { return now() <= fieldUntil; },
+    /** L32: el campo se rompe (el Imán con el campo puesto). */
+    endField() { fieldUntil = -1; },
+    magneticWave,
     /** El escudo desvía un golpe cuerpo a cuerpo (player.gd take_hit: SkillTree.shield_block_chance). */
     deflect() { return shield > 0 && Math.random() < shieldBlockChance(shield); },
     update(dt) {

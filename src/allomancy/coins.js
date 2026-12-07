@@ -240,6 +240,8 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     catch(coin) { events.push({ type: 'catch', coin }); remove(coin); },
     /** ¿Esta no se recoge aunque la pises? (W18: la que estás empujando o tirando sigue siendo tu ancla) */
     keep: () => false,
+    /** L32: la saca del mundo sin devolverla al monedero (la del Gancho, a los 5 s). */
+    discard(coin) { if (coins.includes(coin)) remove(coin, false); },
     /** Quita todas las del mundo y las devuelve al monedero. */
     collect() { while (coins.length) remove(coins[0]); },
     update(dt) {

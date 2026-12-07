@@ -47,7 +47,9 @@ export function createVitals({ allomancy, progress = null, senses = null }) {
       if (v.health <= 0) { v.health = 0; v.dead = true; deadT = V.RESPAWN; allomancy.stopAll(); emit({ type: 'died' }); }
     },
     /** Un golpe contra el piso o una pared a `speed` m/s; rodando al caer, mucho menos. */
-    impact(speed, rolled = false) { v.hurt(Math.max(speed - V.SAFE_IMPACT, 0) * V.IMPACT_DAMAGE * (rolled ? V.ROLL_LANDING : 1)); },
+    impact(speed, rolled = false) { v.hurt(Math.max(speed * v.impactScale() - V.SAFE_IMPACT, 0) * V.IMPACT_DAMAGE * (rolled ? V.ROLL_LANDING : 1)); },
+    /** L32: cuánto cuenta la velocidad de un golpe (recién llegado con el Gancho, 0,7: la soga te frenó un poco). */
+    impactScale: () => 1,
     /** Lo que multiplica la velocidad (sin aliento, más lento). */
     get speed() { return v.exhausted ? V.EXHAUSTED_SPEED : 1; },
     max: V.MAX_STAMINA,

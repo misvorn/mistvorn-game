@@ -30,6 +30,7 @@ import { progressCheck } from './progress-check.mjs';
 import { soldierCheck } from './soldier-check.mjs';
 import { meleeCheck } from './melee-check.mjs';
 import { steelSkillsCheck } from './steel-skills-check.mjs';
+import { ironSkillsCheck } from './iron-skills-check.mjs';
 
 const CHECKS = [
   ['suelo', 'suelo', groundCheck], ['screens', 'screens', screens], ['perf', 'perf', perf], ['gaps', 'gaps', gaps],
@@ -43,6 +44,7 @@ const CHECKS = [
   ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],
   ['progreso', 'progresión', progressCheck], ['soldado', 'soldado de prueba', soldierCheck],
   ['golpe', 'cuerpo a cuerpo', meleeCheck], ['acero', 'habilidades de acero', steelSkillsCheck],
+  ['hierro', 'habilidades de hierro', ironSkillsCheck],
 ];
 
 // Sin nombres corren todos (integraciones y cierre de hito). Con nombres, solo esos: npm run check -- move steel

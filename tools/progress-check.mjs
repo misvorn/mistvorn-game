@@ -204,7 +204,7 @@ export async function progressCheck() {
       const lvl0 = p.skillLevel('steel_light_push');
       q('[data-up="steel_light_push"]').click();
       out.sube = p.skillLevel('steel_light_push') - lvl0;
-      out.sinLogica = q('.sk-row[data-id="iron_hook"] .sk-nolog') !== null && q('.sk-row[data-id="steel_light_push"] .sk-nolog') === null;
+      out.sinLogica = q('.sk-row[data-id="pewter_slam"] .sk-nolog') !== null && q('.sk-row[data-id="iron_hook"] .sk-nolog') === null && q('.sk-row[data-id="steel_light_push"] .sk-nolog') === null;
       // L26: de a 4 metales por página, los físicos y después los mentales; el atium no se muestra
       out.porPagina = q('.sk-cols').children.length;
       out.paginas = win.root.querySelectorAll('.sk-dot').length;
@@ -252,7 +252,7 @@ export async function progressCheck() {
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
     t(`vista de árbol: clic pone un punto y clic derecho lo saca (${r.arbolSube}, ${r.arbolBaja}); el botón Lista la cambia`,
       r.arbol && r.arbolSube === 1 && r.arbolBaja === 0 && r.lista);
-    t(`+ sube el Empuje (${r.sube}); el Gancho dice "sin lógica todavía"`, r.sube === 1 && r.sinLogica);
+    t(`+ sube el Empuje (${r.sube}); el Martillazo dice "sin lógica todavía" y el Gancho no`, r.sube === 1 && r.sinLogica);
     t(`lista de a 4 metales (${r.porPagina}) en 2 páginas (${r.paginas}): físicos y mentales, sin atium (L26)`, r.porPagina === 4 && r.paginas === 2 && r.mentales && r.sinAtium);
     t(`"Poner en 1" lo pone en la ranura del 1 (${r.ranura}); Esc cierra y el 1 empuja`, r.ranura === 'steel_light_push' && r.cierra && r.usa);
     t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 7 && after.tecla === 'Digit1');   // (L17 subió cuatro y puso el Empuje en el 1)

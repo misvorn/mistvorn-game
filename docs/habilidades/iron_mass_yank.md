@@ -5,7 +5,7 @@ metal: hierro
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 20
-lógica:
+lógica: L32
 gesto:
 vfx:
 integración:
@@ -27,13 +27,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L32, `src/allomancy/iron-skills.js`). Un toque: todos los que lleven metal a 12 m (que pesen hasta tu poder de tirón y a la vista) vienen hacia vos hasta un anillo de 3 m y quedan aturdidos 1,2 s. Recarga 20 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L32 | hecha |
 | Gesto (F) | | pendiente |
 | VFX (G) | | pendiente |
 

@@ -5,7 +5,7 @@ metal: hierro
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 8
-lógica:
+lógica: L32
 gesto:
 vfx:
 integración:
@@ -27,13 +27,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L32, `src/allomancy/iron-skills.js`). Un toque: clava una moneda en lo fijo bajo la mira (hasta 25 m, a la vista) y una soga te tira hacia ella 1,6 s (80 m/s², hasta 28 m/s); al llegar frenás a 12 m/s y durante 1 s los golpes contra el piso hacen el 70 %. La moneda se deshace a los 5 s. La soga es de prueba (G13). Recarga 3 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L32 | hecha |
 | Gesto (F) | | pendiente |
 | VFX (G) | | pendiente |
 

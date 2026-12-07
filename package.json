@@ -35,7 +35,8 @@
     "progreso": "node tools/progress-check.mjs",
     "soldado": "node tools/soldier-check.mjs",
     "golpe": "node tools/melee-check.mjs",
-    "acero": "node tools/steel-skills-check.mjs"
+    "acero": "node tools/steel-skills-check.mjs",
+    "hierro": "node tools/iron-skills-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

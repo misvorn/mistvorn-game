@@ -3,7 +3,8 @@
 // tecla la empieza y soltarla la termina. La lógica de cada habilidad se registra con su skill_id:
 //   const slots = createSlots({ progress, canvas, now: () => clock.time });
 //   slots.handle('steel_light_push', { press() { …; return true }, release() { … }, cooldown: () => 0 });
-//   (aimed: true para las que se apuntan y salen al soltar: el metal sigue encendido TAP_BURN s después)
+//   (aimed: true para las que se apuntan y salen al soltar: el metal sigue encendido TAP_BURN s después; burn: otro
+//   tiempo para una de un toque)
 //   slots.on('cast:start', ({ skill_id }) => …)   también 'cast:end'; y 'cast:hit' (sale el poder) e 'impact' (pega en
 //   alguien: { skill_id, target, damage }), que emite la lógica de cada habilidad con slots.emit(tipo, skill_id, datos)
 // press devuelve si se usó: si no, no hay recarga ni eventos. Las que no tienen lógica todavía no hacen nada.
@@ -85,7 +86,7 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       emit('cast:start', id);
       if (h.release) held.set(code, { id, used: true });
       else {
-        if (metal in started) started[metal] = now() + TAP_BURN;
+        if (metal in started) started[metal] = now() + (h.burn ?? TAP_BURN);   // (burn: lo suyo, como el Imán)
         emit('cast:end', id);
       }
       return true;
