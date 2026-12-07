@@ -12,7 +12,8 @@ import { keyName, xpForNext, MAX_LEVEL } from '../progression/progression.js';
 import { METALS } from '../allomancy/metals.js';
 import { pen, ring, skillIcon, css, darkened, lightened, alpha, GOLD, GOLD_LIGHT } from './glyphs.js';
 
-const W = 622, H = 164, TOP = 32;   // TOP: lugar arriba para los efectos (L22)
+export const W = 622;
+const H = 164, TOP = 32;   // TOP: lugar arriba para los efectos (L22)
 const PORTRAIT_C = [86, 82], PORTRAIT_R = 69, XP_START = -1.4, XP_SPAN = 1.885;
 const BOX = 44, BOX_GAP = 10, ROW_X = 178, ROW_Y = 10, BASIC = 38, LOW_Y = 66;
 /** Ranuras de la fila de arriba (1 2 3 4 5) y de la de abajo (R F Z X C); a la derecha, Q y E. */

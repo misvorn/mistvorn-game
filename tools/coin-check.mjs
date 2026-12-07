@@ -107,12 +107,12 @@ export async function coinCheck() {
       res.tope = { enMundo: coins.coins.length, tope: coins.COIN.MAX_WORLD, monedero: coins.held, suma: coins.held + coins.coins.length, registro: registry.list('coin').length };
       await clear();
 
-      // H: el registro sabe cuál es la de la mira, y el contador de la pantalla
+      // H: el registro sabe cuál es la de la mira, y el monedero (el oro de la esquina derecha, L21)
       await put(-5, 40, 0); await clear();
       coins.throw(); await step(2);
       const mirada = registry.pick(p.position.clone().setY(p.position.y + 1.2), dir(), { range: 60, cone: 0.6 });
       res.registro = { pick: !!mirada, metal: mirada?.metal, anchored: mirada?.anchored };
-      res.contador = document.body.innerText.match(/Monedas \d+/)?.[0];
+      res.contador = coins.held;
 
       // I: el clic derecho tira una (ya pasó la recarga y la de anclar)
       await clear();
@@ -139,7 +139,7 @@ export async function coinCheck() {
     t('vacío: sin monedas no tira', r.vacio.tira === null);
     t(`tope: nunca más de ${r.tope.tope} en el mundo y no se pierde ninguna`, r.tope.enMundo <= r.tope.tope && r.tope.suma === 1000 && r.tope.registro === r.tope.enMundo);
     t('registro: la moneda de la mira es acero y está suelta', r.registro.pick && r.registro.metal === 'steel' && r.registro.anchored === false);
-    t(`contador en pantalla (${r.contador})`, r.contador === 'Monedas 999');
+    t(`el monedero baja a 999 (${r.contador})`, r.contador === 999);
     t('clic derecho tira una', r.clicDerecho.monedas === 1);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
