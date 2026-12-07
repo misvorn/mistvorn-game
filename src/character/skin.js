@@ -649,7 +649,7 @@ export function createSkin({ scene, man, height, on = false }) {
       pose(bent);
       root.updateMatrixWorld(true);
       if (move) own(move.dt, move);
-      if (cloak && move) { root.updateMatrixWorld(true); cloak.update(move.dt); }
+      if (cloak && move) { root.updateMatrixWorld(true); cloak.update(move.dt, move.onFloor ? move.body.y : -Infinity); }
     },
     /** Metres her clips travel per cycle, as measured on her (for the checks). */
     strides() { return Object.fromEntries(Object.entries(rig?.clips ?? {}).map(([k, c]) => [k, +c.stride.toFixed(2)])); },

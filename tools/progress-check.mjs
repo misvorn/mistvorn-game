@@ -65,6 +65,16 @@ export async function progressCheck() {
       dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2' }));
       out.empujaCon2 = steel.grips.push.input;
       dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2' }));
+      // L14: metal automático
+      metals.stopAll();
+      const auto = [];
+      slots.press('Digit2'); auto.push(metals.isBurning('steel')); slots.release('Digit2'); auto.push(metals.isBurning('steel'));
+      metals.toggleBurn('steel'); slots.press('Digit2'); slots.release('Digit2'); auto.push(metals.isBurning('steel'));
+      metals.stopAll();
+      metals.reserve.iron = 0;
+      out.sinReserva = slots.press('KeyE'); auto.push(metals.isBurning('iron')); slots.release('KeyE');
+      metals.refillAll();
+      out.auto = auto.join();
       // L13: ranuras, eventos y recargas
       const casts = [];
       slots.on('cast:start', (e) => casts.push(`start:${e.skill_id}`)); slots.on('cast:end', (e) => casts.push(`end:${e.skill_id}`));
@@ -75,9 +85,12 @@ export async function progressCheck() {
       out.sinPuntos = slots.press('Digit1') || used > 0;
       p.skills.pewter_charge = 1;   // (atajo de la prueba: sin pasar por sus requisitos)
       out.usa = slots.press('Digit1');
+      out.peltre = [metals.isBurning('pewter')];
       out.recargando = slots.press('Digit1');
       out.recarga = +slots.cooldown('pewter_charge').toFixed(2);
       await window.lab.step(1 / 30, 245);
+      out.peltre.push(metals.isBurning('pewter'));
+      out.peltre = out.peltre.join();
       out.recargada = slots.press('Digit1');
       const coins0 = coins.held;
       renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
@@ -100,6 +113,9 @@ export async function progressCheck() {
     t('una habilidad sin puntos no hace nada', r.sinPuntos === false);
     t(`con puntos se usa y después recarga 8 s (${r.usa}, ${r.recargando}, ${r.recarga}, ${r.recargada})`,
       r.usa && !r.recargando && r.recarga === 1 && r.recargada);
+    t(`sostenida: enciende el acero y al soltar lo apaga; encendido a mano queda (${r.auto})`, r.auto === 'true,false,true,false');
+    t('sin reserva de hierro el Tirón no se usa', r.sinReserva === false);
+    t(`de un toque: enciende el peltre y se apaga solo (${r.peltre})`, r.peltre === 'true,false');
     t(`el clic derecho tira la moneda (${r.moneda})`, r.moneda === 1);
     t(`eventos cast:start y cast:end (${r.casts})`,
       r.casts === 'start:pewter_charge,end:pewter_charge,start:pewter_charge,end:pewter_charge,start:steel_combat_coin,end:steel_combat_coin');

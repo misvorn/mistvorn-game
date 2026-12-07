@@ -137,7 +137,9 @@ export function createCloak(byName) {
     mesh,
     /** La tela del cuello (su textura de color), para que las tiras sean de la misma lana. */
     useFabric(map) { fabric.value = map; mesh.material.needsUpdate = true; },
-    update(dt) {
+    /** `floor`: alto del piso bajo ella (F5); en el aire, -Infinity. shortcut: piso plano a la altura de los pies, un
+     * rayo por tira si en escaleras o aleros se nota. */
+    update(dt, floor = -Infinity) {
       dt = Math.min(dt, 1 / 30);
       time += dt;
       for (const cap of capsules) {
@@ -147,7 +149,8 @@ export function createCloak(byName) {
       }
       frontW.copy(frontL).transformDirection(spine.matrixWorld).setY(0).normalize();   // en horizontal (agachada, el pecho mira al piso)
       byName.Hips.getWorldPosition(axis);
-      const steps = 2, h = dt / steps;
+      // subpasos de ~1/120 s a cualquier cantidad de cuadros: así se ve igual a 30 que a 144
+      const steps = Math.max(1, Math.round(dt * 120)), h = dt / steps, damping = DAMPING ** (h * 120);
       // el cuerpo se lleva las tiras (lo que no es inercia): partículas y su cuadro anterior, así no cambia la velocidad
       if (started) {
         // qué tan rápido va el cuerpo: aletea más cuanto más rápido (hasta GUST) y, por rápido que vaya, la tela no se
@@ -183,7 +186,7 @@ export function createCloak(byName) {
           const n = s.layer.seg;
           for (let k = 1; k <= n; k++) {
             const p = s.p[k], q = s.q[k];
-            v.subVectors(p, q).multiplyScalar(DAMPING);
+            v.subVectors(p, q).multiplyScalar(damping);
             if (v.lengthSq() > (MAX_SPEED * h) ** 2) v.setLength(MAX_SPEED * h);
             q.copy(p);
             p.add(v).addScaledVector(GRAVITY, h * h).addScaledVector(s.dir, s.breeze * h * h * (k / n));
@@ -220,6 +223,7 @@ export function createCloak(byName) {
           }
           for (const s of strips) for (let k = 1; k <= s.layer.seg; k++) {
             collide(s.p[k], s.layer.skin);
+            if (s.p[k].y < floor + 0.015) s.p[k].y = floor + 0.015;
             // la capa va en la espalda: ninguna tira pasa delante del cuerpo (se cruzaban como un delantal al correr);
             // se la empuja de a poco, que si salta de golpe vuela
             const p = s.p[k], ahead = w.subVectors(p, axis).dot(frontW);

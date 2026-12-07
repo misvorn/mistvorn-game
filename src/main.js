@@ -48,6 +48,7 @@ import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createVfx } from './allomancy/vfx.js';
 import { createSlots } from './progression/slots.js';
+import { guardBrowserKeys } from './ui/browser-keys.js';
 import { createProgression, SKILL_USE_XP } from './progression/progression.js';
 import { burnScale, reserveScale } from './progression/skill-tree.js';
 import { createMetalPieces } from './world/metal-pieces.js';
@@ -184,10 +185,10 @@ if (player) {
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
   vfx = createVfx({ scene, air: post.air, camera, player, allomancy: metals, steel, coins });   // G4: ondas y bruma de los poderes
   // L13: cada tecla usa la habilidad de su ranura (o la moneda, con su tecla). Usar una da un poco de experiencia
-  // (L11, provisorio hasta que haya combate y misiones). El Empuje y el Tirón se usan si su metal está encendido.
-  slots = createSlots({ progress, canvas: renderer.domElement, now: () => clock.time });
-  slots.handle('steel_light_push', { press: () => { steel.press('push'); return metals.isBurning('steel'); }, release: () => steel.release('push') });
-  slots.handle('iron_pull', { press: () => { steel.pullKey(true); return metals.isBurning('iron'); }, release: () => steel.pullKey(false) });
+  // (L11, provisorio hasta que haya combate y misiones). Cada una enciende y apaga su metal sola (L14).
+  slots = createSlots({ progress, allomancy: metals, canvas: renderer.domElement, now: () => clock.time });
+  slots.handle('steel_light_push', { press: () => { steel.press('push'); return true; }, release: () => steel.release('push') });
+  slots.handle('iron_pull', { press: () => { steel.pullKey(true); return true; }, release: () => steel.pullKey(false) });
   slots.handle('steel_combat_coin', { press: () => !!coins.throw(), cooldown: coins.anchorCooldown });
   slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
 }
@@ -252,6 +253,7 @@ function frame(real) {
   renderer.info.reset();
   while (performance.now() - t0 < lag) { /* ?lag: una máquina lenta */ }
   if (player) {
+    slots.update();
     steel.update(clock.dt);   // (antes que el jugador: su aceleración entra en este cuadro)
     for (const p of people) p.update(clock.dt);
     senses.update(clock.dt, clock.paused ? 0 : clock.real);
@@ -294,6 +296,7 @@ window.lab = {
   },
 };
 if (!lab) renderer.setAnimationLoop(() => frame());
+if (player) guardBrowserKeys(renderer.domElement);   // F8: las teclas son del juego
 if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, canvas: renderer.domElement });
   createTasksPanel({ metals });

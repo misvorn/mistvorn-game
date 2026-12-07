@@ -127,6 +127,14 @@ export async function metalCheck() {
       mouse('mousedown'); mouse('mouseup');
       await window.lab.step(1 / 60, 2);
       out.tinClick = { state: a.state.tin, cls: cls('tin') };
+      // F8: jugando (mouse tomado) las combinaciones del navegador son del juego; en el menú, no
+      const combo = () => key('keydown', 'KeyW', { ctrlKey: true });
+      out.menuCtrlW = combo(); key('keyup', 'KeyW');
+      const canvas = window.game.renderer.domElement;
+      Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => canvas });
+      out.playCtrlW = combo(); key('keyup', 'KeyW');
+      out.playF11 = key('keydown', 'F11'); key('keyup', 'F11');
+      delete document.pointerLockElement;
       return out;
     });
     const empty = await lab.open('?q=low&capture&debug&metales=nada');
@@ -152,6 +160,7 @@ export async function metalCheck() {
     t('F5 enciende cinc sin recargar la página', r.f5Blocked && r.zinc === 1);
     t('F4 no enciende nada (atium pausado)', r.f4 === 'steel,pewter,zinc');
     t('Ctrl+F1 no es un metal', r.ctrlF1 === 1);
+    t('F8: jugando, Ctrl+W no es del navegador; en el menú sí; F11 siempre libre', r.playCtrlW && !r.menuCtrlW && !r.playF11);
     t('N apaga todo', r.afterN === 0);
     t('la lista muestra 8 metales con su tecla', r.slots === 8 && r.keysShown === 'F1,F2,F3,F5,F6,F7,F8,F9');
     t('clic en el círculo enciende', r.tinClick.state === 1 && r.tinClick.cls.includes(' on'));

@@ -5,6 +5,12 @@
 //   slots.handle('steel_light_push', { press() { …; return true }, release() { … }, cooldown: () => 0 });
 //   slots.on('cast:start', ({ skill_id }) => …)   también 'cast:end'
 // press devuelve si se usó: si no, no hay recarga ni eventos. Las que no tienen lógica todavía no hacen nada.
+// Metal automático (L14, player.gd _skill_burn_on/_off): usar una habilidad enciende su metal; una sostenida lo apaga al
+// soltarla y una de un toque TAP_BURN segundos después (si otra no lo volvió a pedir). Solo apaga lo que encendió ella:
+// si el jugador lo había encendido a mano, queda. Si no enciende (sin aprender o sin reserva), la habilidad no se usa.
+//   cada cuadro: slots.update()
+import { find } from './skill-tree.js';
+import { OFF, BURN } from '../allomancy/metals.js';
 /** Recarga (s) de cada activa, de Godot (skill_tree.gd *_COOLDOWN y los `cooldowns` de cada metal). Las que no están,
  *  sin recarga propia (el Empuje y el Tirón se sostienen; la moneda lleva la suya en coins.js). */
 export const COOLDOWNS = {
@@ -20,10 +26,26 @@ export const COOLDOWNS = {
 };
 /** La moneda de combate no va en ranura: tiene su propia tecla (progress.coinKey). */
 const COIN = 'steel_combat_coin';
+/** Cuánto queda encendido el metal que encendió una habilidad de un toque (s; SKILL_TAP_BURN_MS de Godot). */
+export const TAP_BURN = 1.2;
 
-export function createSlots({ progress, canvas = null, now }) {
+export function createSlots({ progress, allomancy, canvas = null, now }) {
   const handlers = {}, listeners = { 'cast:start': [], 'cast:end': [] };
   const readyAt = {};
+  /** Metales que encendió una habilidad (no el jugador) → cuándo apagarlos (Infinity: mientras se sostenga). */
+  const started = {};
+  const burnOn = (m) => {
+    if (allomancy.isBurning(m)) { if (m in started) started[m] = Infinity; return true; }
+    allomancy.setState(m, BURN);
+    if (!allomancy.isBurning(m)) return false;
+    started[m] = Infinity;
+    return true;
+  };
+  const burnOff = (m) => {
+    if (!(m in started)) return;
+    delete started[m];
+    allomancy.setState(m, OFF);
+  };
   /** Tecla → habilidad que empezó con ella (para terminarla al soltar, aunque la ranura cambie en el medio). */
   const held = new Map();
   const emit = (type, skill_id) => { for (const f of listeners[type]) f({ type, skill_id }); };
@@ -43,11 +65,20 @@ export function createSlots({ progress, canvas = null, now }) {
       if (held.has(code)) return false;
       const id = api.skillFor(code), h = handlers[id];
       if (!id || !h || progress.skillLevel(id) < 1 || now() < (readyAt[id] ?? 0)) return false;
-      if (!h.press()) { held.set(code, { id, used: false }); return false; }
+      const metal = find(id).metal;
+      if (!burnOn(metal)) return false;
+      if (!h.press()) {
+        burnOff(metal);
+        if (h.release) held.set(code, { id, used: false });
+        return false;
+      }
       if (COOLDOWNS[id]) readyAt[id] = now() + COOLDOWNS[id];
       emit('cast:start', id);
       if (h.release) held.set(code, { id, used: true });
-      else emit('cast:end', id);
+      else {
+        if (metal in started) started[metal] = now() + TAP_BURN;
+        emit('cast:end', id);
+      }
       return true;
     },
     release(code) {
@@ -55,8 +86,11 @@ export function createSlots({ progress, canvas = null, now }) {
       if (!was) return;
       held.delete(code);
       handlers[was.id].release?.();
+      burnOff(find(was.id).metal);
       if (was.used) emit('cast:end', was.id);
     },
+    /** Apaga los metales de las habilidades de un toque que ya terminaron. */
+    update() { for (const m in started) if (now() >= started[m]) burnOff(m); },
     releaseAll() { for (const code of [...held.keys()]) api.release(code); },
   };
 
