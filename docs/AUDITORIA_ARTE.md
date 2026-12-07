@@ -60,7 +60,7 @@ PLANIFICACION 29.4): no frena el uso interno.
 | `skaa/` | 16 | 78,4 MB | 7.600–30.000 | 1K | sí | **se descarta** | 13 son copias de `meshy/rigify` con 49 clips de Mixamo pegados (~5 MB c/u). `Skaa`, `SkaaObrero` y `SkaaPilgrim` son únicos: pasan a "se posterga". |
 | `meshy/casas/CasaSkaa6` | 1 | 0,8 MB | 3.434 | 2K | sí | **se posterga** | Casa suelta; si sirve, entra al kit de G3. |
 | `koloss/campamento` | 13 | 4,2 MB | 1.200–4.900 | 2K webp | 10 de 13 | **se posterga** | Campamento koloss (H2+); bajar texturas a 1K. Las tres espadas no se usan. |
-| `koloss/Koloss.glb` | 1 | 12,4 MB | 20.000 | 2 × 2K | sí | **se descarta** | Sin procedencia y lo reemplazan `KolossJoven`/`KolossAdulto` de Meshy. |
+| `koloss/Koloss.glb` | 1 | 12,4 MB | 20.000 | 2 × 2K | sí | **se descarta** | Sin procedencia (decisión de Gabi: no se pasa; si hace falta otro koloss, se genera de nuevo en Meshy). Ya lo cubren `KolossJoven`/`KolossAdulto`. |
 | `koloss/KolossMoves.glb` | 1 | 1,6 MB | — | — | sí | ver F1 | Son clips. |
 | `kaykit/characters` | 5 | 18,1 MB | 5.700–7.000 | 1K | sí | **se descarta** | Estilo caricaturesco (PLANIFICACION 19). |
 | `quaternius/characters` | 6 | 8,8 MB | 2.300–6.700 | 1K | sí | **se descarta** | Mismo motivo. |
@@ -92,6 +92,5 @@ Todo lo demás (otros personajes, gente, koloss, interiores, props) se carga baj
 
 ## Pendiente
 
-- Averiguar de dónde salió `koloss/Koloss.glb` o dejarlo descartado.
 - Agregar la licencia de KayKit si algún día se usa (hoy queda descartado).
 - Medir con compresión (meshopt/Draco + WebP o KTX2) cuando haya compresor aprobado en el repo.
