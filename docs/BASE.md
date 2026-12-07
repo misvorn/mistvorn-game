@@ -78,7 +78,7 @@ apoyadas, los objetivos cuentan).
 Lo que el juego todavía no tiene (no son errores; los cubre el backlog o hitos posteriores):
 - Personaje real: solo el monigote (F2, G2).
 - Combate, enemigos e IA: solo los muñecos de prueba con `?test` (H2).
-- Red: ninguna (L10).
+- Red: solo el experimento de L10 (`?red`, docs/RED.md).
 - Armas y equipamiento.
 
 Atajos conocidos en el código (`shortcut:` en `src/`, 17), los que más pesan:

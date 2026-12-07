@@ -7,6 +7,8 @@ import * as THREE from 'three';
 export const FAROL_HEIGHT = 4.5, FAROL_GRIP = 2.6;
 /** Dónde van (x, z): a los costados de la pista de prueba al sur del patio, fuera del camino de los chequeos. */
 export const FAROLES = [[6, 52], [-6, 60], [6, 72]];
+/** L9: los del barrio del recorrido de referencia, en la vereda norte de la calle y detrás de la hilera sur. */
+export const BARRIO_FAROLES = [[-21, 32], [-43, 32.2], [-30, 47.5], [-43, 47.5]];
 
 /** La pista de balanceo: pórticos altos con un ancla de hierro colgando en el medio, cada SWING_GAP m hacia el norte. */
 export const SWING_HIGH = 14, SWING_ZS = [168, 153, 138, 123, 108];
