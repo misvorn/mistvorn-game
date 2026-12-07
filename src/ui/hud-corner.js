@@ -10,7 +10,7 @@ const GAP = 10, BOTTOM = 8, RIGHT = [176, 164], ITEM = 46, ITEM_GAP = 5, GOLD_RE
 const DIAL = [180, 192], RADIUS = 69, MARGIN = 14;
 const FULL = [1650, 880];
 const PANEL_TOP = [0.085, 0.09, 0.11, 0.94], PANEL_BOTTOM = [0.03, 0.033, 0.045, 0.94];
-const VIAL_COLORS = [[0.9, 0.22, 0.22], [0.95, 0.78, 0.25], [0.3, 0.6, 1.0]];
+export const VIAL_COLORS = [[0.9, 0.22, 0.22], [0.95, 0.78, 0.25], [0.3, 0.6, 1.0]];
 /** Un entero con punto de miles (1.250). */
 export const thousands = (n) => String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 

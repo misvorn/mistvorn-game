@@ -256,7 +256,7 @@ const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, effects:
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 // L20: frascos (T bebe uno) y el inventario (I), por ahora solo con frascos y oro
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
-const inventory = vials ? createInventoryWindow({ vials, coins, slots, canvas: renderer.domElement }) : null;
+const inventory = vials ? createInventoryWindow({ vials, coins, slots, skin: player?.skin, canvas: renderer.domElement }) : null;
 const hudCorner = vials ? createHudCorner({ vials, coins }) : null;   // L21: frascos, oro y arma, a la derecha
 const cityMap = player ? createCityMap({ renderer, scene, city, player }) : null;   // L23: minimapa y brújula
 if (vials) {
@@ -294,6 +294,7 @@ function frame(real) {
     slots.update();
     vitals.update(clock.dt, player.ctl);
     vials?.update(clock.dt);
+    if (vials) player?.skin.belt?.set(vials.kind, vials.charges);   // G6
     player.ctl.tired = vitals.speed;
     steel.update(clock.dt);   // (antes que el jugador: su aceleración entra en este cuadro)
     for (const p of people) p.update(clock.dt);

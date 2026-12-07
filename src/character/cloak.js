@@ -137,6 +137,8 @@ export function createCloak(byName) {
     mesh,
     /** La tela del cuello (su textura de color), para que las tiras sean de la misma lana. */
     useFabric(map) { fabric.value = map; mesh.material.needsUpdate = true; },
+    /** Que el próximo cuadro la vuelva a colgar del cuello (al ponérsela de nuevo). */
+    reset() { started = false; },
     /** `floor`: alto del piso bajo ella (F5); en el aire, -Infinity. shortcut: piso plano a la altura de los pies, un
      * rayo por tira si en escaleras o aleros se nota. */
     update(dt, floor = -Infinity) {
