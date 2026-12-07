@@ -31,7 +31,8 @@ const RUNS = [
   // W14b: la plataforma de 2,2 m va de z = 27,5 a 30,5 en x = -9; el río pasa por (225, 11), con 2 m de agua
   { name: 'deslizarse', from: [0, 50], drive: [[1.5, { y: 1 }], [0.05, { y: 1, crouch: true }], [1.2, {}]],
     expect: (r) => r.slid && !r.crouched },
-  { name: 'nadar', from: [225, 11], drive: [[1, {}], [3, { y: 1 }]], expect: (r) => r.swam && Math.abs(r.endUp - 1.9) < 0.15 && r.swimSpeed <= 2.5 },
+  { name: 'nadar', from: [225, 11], drive: [[1, {}], [3, { y: 1 }]], expect: (r) => r.swam && Math.abs(r.endUp - 1.9) < 0.15 && r.swimSpeed >= 2 && r.swimSpeed <= 2.5 },
+  { name: 'saltar en agua abierta no despega', from: [225, 11], drive: [[1, {}], [0.1, { jump: true }], [0.6, {}]], expect: (r) => r.swam && Math.abs(r.endUp - 1.9) < 0.15 },
   { name: 'colgarse', from: [-9, 30.9], drive: [[0.017, { y: 1, jump: true }], [1, {}]], expect: (r) => r.hanging && r.endUp > -0.2 },
   { name: 'soltarse', from: [-9, 30.9], drive: [[0.017, { y: 1, jump: true }], [0.5, {}], [0.05, { y: -1 }], [1, {}]],
     expect: (r) => r.hung && !r.hanging && r.endUp < 0.05 && r.end.z > 30.85 },

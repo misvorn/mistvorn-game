@@ -13,7 +13,7 @@
 // Saltar perdona: vale hasta COYOTE s después de salir de un borde (si no saltó), y un salto pulsado hasta JUMP_BUFFER s
 // antes de tocar el piso (o de terminar una voltereta) sale al apoyarse.
 // Nadar: donde el agua (waterAt) cubre más de SWIM_DEPTH, flota con los pies SWIM_FLOAT bajo la superficie y anda a
-// SWIM_SPEED de correr; saltando sale.
+// SWIM_SPEED de correr; saltando sale, solo con una orilla o pared delante.
 // Bordes: en el aire, yendo contra una pared con un borde a mano (LEDGE_REACH sobre los pies, libre arriba y con lugar
 // para pararse), se cuelga con los pies HANG_DROP abajo; adelante o saltar trepa en CLIMB_TIME s, atrás o roll suelta.
 //   ctl.position (los pies), ctl.velocity, ctl.onFloor, ctl.groundAt(x, z), ctl.cast(origen, dirección, largo)
@@ -557,9 +557,16 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
 
   /** Arranca desde el paso (WALK) y en TROT_RAMP s llega a correr, o a esprintar con `sprint`. */
   function walkLimit(dt, moving, walk, sprint) {
-    if (moving && onFloor) { stillT = 0; walkT += dt; } else if (onFloor && (stillT += dt) > WALK_RESET) walkT = 0;
+    const based = onFloor || swimming;   // (swimming builds up speed too: it used to stay at a walk)
+    if (moving && based) { stillT = 0; walkT += dt; } else if (based && (stillT += dt) > WALK_RESET) walkT = 0;
     if (walk) return WALK;
     return THREE.MathUtils.lerp(WALK, sprint ? SPRINT : RUN, THREE.MathUtils.smoothstep(walkT, 0, TROT_RAMP));
+  }
+
+  function wayOut(move) {
+    const dir = move.lengthSq() > 0.01 ? move : facing, x = position.x + dir.x * 1.5, z = position.z + dir.z * 1.5;
+    const top = waterAt(x, z);
+    return top == null || top - heightAt(x, z) <= SWIM_DEPTH || !!cast(lo.copy(position).setY(position.y + 0.9), dir, 1.5);
   }
 
   /** player.gd _ground_jump: más alto y más lejos cuanto más rápido iba; conserva la velocidad que traía. */
@@ -765,7 +772,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         const a = flying ? 0 : grip * dig * boost.speed * (shovedT > 0 ? SHOVED_FRICTION : 1) * dt;
         if (d <= a) { velocity.x = target.x; velocity.z = target.z; } else { velocity.x += dx / d * a; velocity.z += dz / d * a; }
         hcap = Math.max(WALK, Math.hypot(velocity.x, velocity.z));
-        if (wantJump) { if (crouched && fits(HEIGHT)) crouched = false; jump(move); swimming = false; }
+        // in open water there is nothing to jump from: only with a bank or a wall in front, to get out
+        if (wantJump && swimming && !wayOut(move)) jumpBuf = 0;
+        else if (wantJump) { if (crouched && fits(HEIGHT)) crouched = false; jump(move); swimming = false; }
       } else if (wantJump && !jumped && coyoteT < COYOTE) {
         jump(move);   // coyote: recién salido del borde, todavía vale
       } else if (rope) {

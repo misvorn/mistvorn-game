@@ -189,9 +189,9 @@ export async function skinCheck() {
       };
       await window.lab.step(1 / 60, 40);
       const ahead = p.ctl.position.clone(); ahead.z -= 6; ahead.y += 1.4;
-      p.gesture('throw', ahead); await window.lab.step(1 / 60, 8);
+      p.gesture('throw', ahead); await window.lab.step(1 / 60, 5);   // the coin has just left
       out.pinch = [bend('Index'), bend('Ring')];
-      await window.lab.step(1 / 60, 10);
+      await window.lab.step(1 / 60, 13);
       out.flung = bend('Ring');
       return out;
     });
@@ -201,7 +201,175 @@ export async function skinCheck() {
     t('al tirar la moneda el codo no queda tieso', powers.elbowBend > 12);
     t('la mano toma la moneda con dos dedos y después se abre', powers.pinch[1] - powers.pinch[0] > 30 && powers.flung < powers.pinch[1] - 30);
     t('la mano apunta al metal', powers.push.aim < 15 && powers.pull.aim < 15);
-    t('apagado vuelve el monigote', await page.evaluate(() => { const p = window.game.player; p.skin.toggle(false); return p.man.object.visible && !p.skin.object.visible; }));
+    // F9: she leans into curves, her head follows the camera, and after a long sprint she is winded
+    const alive = await page.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
+      const tip = () => { const q = p.skin.object.quaternion; return +(2 * Math.acos(Math.min(Math.abs(q.w), 1)) * 180 / Math.PI).toFixed(1); };
+      const headYaw = () => { const a = p.skin.bone('Head'), b = p.skin.bone('HeadTop_End'); return { x: b.x - a.x, z: b.z - a.z }; };
+      p.look.set(0, 0, 0);
+      p.drive = { x: 0, y: 1, sprint: true };
+      await step(90);
+      let curve = 0;
+      for (let i = 0; i < 60; i++) { p.look.y += 0.03; await step(1); curve = Math.max(curve, tip()); }
+      for (let i = 0; i < 360; i++) { p.look.y += 0.02; await step(1); }   // (in a circle, to stay on open ground)
+      p.drive = { x: 0, y: 0 };
+      await step(100);
+      const winded = p.skin.move;
+      await step(900);
+      const rested = p.skin.move;
+      return { curve, winded, rested };
+    });
+    console.log(JSON.stringify(alive));
+    t('en una curva corriendo se inclina', alive.curve > 5);
+    t('tras un esprint largo queda agitada', alive.winded.startsWith('breathe'));
+    // F11 and F12: flying, falling hard and getting up are her own poses too (flying once crashed the frame loop)
+    const rough = await page.evaluate(async () => {
+      const p = window.game.player, seen = new Set(), step = async (n) => { for (let i = 0; i < n; i++) { await window.lab.step(1 / 60, 1); seen.add(p.skin.move.replace(/#\d+/, '')); } };
+      const place = async () => { p.drive = { x: 0, y: 0 }; p.ctl.position.set(-30, 0.05, 55); p.ctl.velocity.set(0, 0, 0); await step(40); };
+      await place(); seen.clear();
+      p.ctl.launch(p.ctl.position.clone().set(0, 14, -10)); await step(60);
+      const flight = [...seen];
+      await place(); seen.clear();
+      p.ctl.position.y += 28; await step(420);
+      const fall = [...seen];
+      // on the rope she hangs by her hands, next to the controller (a misordered line once threw her 60 m away)
+      await place();
+      p.ctl.position.y += 6; await step(1);
+      const anchor = p.ctl.position.clone(); anchor.y += 9; anchor.z -= 7;
+      p.ctl.tether(anchor);
+      let off = 0;
+      for (let i = 0; i < 90; i++) { await step(1); off = Math.max(off, p.skin.bone('Hips').distanceTo(p.man.joints.pelvis)); }
+      p.ctl.tether(null);
+      return { flight, fall, rope: +off.toFixed(2) };
+    });
+    console.log(JSON.stringify(rough));
+    t('lanzada por un metal, vuela con su propia pose', rough.flight.includes('fly'));
+    t('balanceándose no se separa de la cuerda', rough.rope < 2);
+    t('tras una caída que lastima se levanta con su clip', rough.fall.some((m) => m.startsWith('up')));
+    // lighting a metal plays on her arms (a missing gesture entry would crash the frame loop)
+    const lit = await page.evaluate(async () => {
+      const p = window.game.player;
+      p.drive = { x: 0, y: 0 }; p.ctl.position.set(-30, 0.05, 55); p.ctl.velocity.set(0, 0, 0);
+      await window.lab.step(1 / 60, 200);
+      const at = p.ctl.position.clone(); at.z -= 4; at.y += 1.3;
+      p.drive = { x: 0, y: 1 };
+      p.gesture('burn', at, 'shout');   // (as player.js calls it when a metal lights up)
+      await window.lab.step(1 / 60, 30);
+      return p.skin.move;
+    });
+    t('encender un metal no frena sus piernas', lit === 'ground');
+    // over a waist-high box one hand really lands on its top
+    const street = await lab.open('?q=low&capture&debug&skin=vin');   // (the box is in the test grounds, not the room)
+    await street.waitForFunction(() => window.game?.player.skin.ready);
+    const palm = await street.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
+      p.drive = { x: 0, y: 0 }; p.look.set(0, 0, 0); p.ctl.position.set(-4, p.ctl.groundAt(-4, 41), 41); p.ctl.velocity.set(0, 0, 0);
+      await step(40);
+      p.drive = { x: 0, y: 1, sprint: true };
+      let low = 9;
+      for (let i = 0; i < 90; i++) {
+        await step(1);
+        const t = p.ctl.traverse;
+        if (t?.kind === 'vault' && t.t > 0.25 && t.t < 0.6) low = Math.min(low, p.skin.bone('LeftHand').y - t.top.y, p.skin.bone('RightHand').y - t.top.y);
+      }
+      return +low.toFixed(2);
+    });
+    // dropping 2 m, she takes the landing pose just before touching down
+    const ready = await street.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
+      p.drive = { x: 0, y: 0 }; p.ctl.position.set(-30, 0.05, 55); p.ctl.velocity.set(0, 0, 0);
+      await step(60);
+      p.ctl.position.y += 2; await step(1);
+      for (let i = 0; i < 90; i++) { await step(1); if (!p.ctl.onFloor && p.skin.move.startsWith('land')) return true; }
+      return false;
+    });
+    t('antes de tocar el piso ya prepara la caída', ready);
+    // climbing: once her hands get to the edge they stay by it until she is pulling herself over
+    const climb = await street.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
+      p.drive = { x: 0, y: 0 }; p.look.set(0, 0, 0); p.ctl.position.set(-9, p.ctl.groundAt(-9, 33), 33); p.ctl.velocity.set(0, 0, 0);
+      await step(40);
+      p.drive = { x: 0, y: 1, sprint: true };
+      let high = -9, jump = 0, last = null;
+      for (let i = 0; i < 70; i++) {
+        await step(1);
+        const lip = p.ctl.lip, hand = p.skin.bone('LeftHand');
+        if (lip == null || p.skin.move.startsWith('ground')) continue;
+        if (p.skin.bone('Hips').y < lip + 0.2) { high = Math.max(high, hand.y - lip); if (last != null) jump = Math.max(jump, last - hand.y); }   // (still pulling up)
+        last = hand.y;
+      }
+      return { high: +high.toFixed(2), jump: +jump.toFixed(2) };
+    });
+    t(`trepando, la mano no se pasa del borde ni salta (arriba ${climb.high} m, tirón hacia abajo ${climb.jump} m)`, climb.high < 0.25 && climb.jump < 0.15);
+    // sprinting straight she does not rock from side to side (the lean once read each stride's hip swing as a curve)
+    const rock = await street.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
+      p.drive = { x: 0, y: 0 }; p.look.set(0, 0, 0); p.ctl.position.set(-10, p.ctl.groundAt(-10, 160) + 0.05, 160); p.ctl.velocity.set(0, 0, 0);
+      await step(40);
+      p.drive = { x: 0, y: 1, sprint: true };
+      await step(90);
+      const up = p.ctl.position.clone();
+      let worst = 0;
+      for (let i = 0; i < 90; i++) { await step(1); worst = Math.max(worst, Math.abs(up.set(0, 1, 0).applyQuaternion(p.skin.object.quaternion).x)); }
+      return +worst.toFixed(3);
+    });
+    t(`esprintando derecho no se ladea (${rock} rad)`, rock < 0.03);
+    await street.close();
+
+    // a wall too tall: running up it, her legs keep working (this stretch once played the standing pose)
+    const room = await lab.open('?q=low&capture&debug&sala=parkour&skin=vin');
+    await room.waitForFunction(() => window.game.player.skin.ready);
+    const wallRun = await room.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
+      p.drive = { x: 0, y: 0 }; p.look.set(0, 0, 0); p.ctl.position.set(7, 0.05, -17); p.ctl.velocity.set(0, 0, 0);
+      await step(40);
+      p.drive = { x: 0, y: 1, sprint: true };
+      for (let i = 0; i < 120 && p.ctl.traverse?.kind !== 'scramble'; i++) await step(1);
+      const knee = () => ['LeftFoot', 'RightFoot'].map((n) => p.skin.bone(n).sub(p.ctl.position));
+      const sticks = () => { const { bones, body } = p.probe(); return Object.keys(bones).filter((k) => /foot|ankle|toe/i.test(k)).slice(0, 2).map((k) => p.ctl.position.clone().fromArray(bones[k]).sub(p.ctl.position.clone().fromArray(body))); };
+      let was = knee(), stick = sticks(), vin = 0, man = 0;
+      while (p.ctl.traverse?.kind === 'scramble') {
+        await step(1);
+        const now = knee(), s = sticks();
+        vin += now[0].distanceTo(was[0]) + now[1].distanceTo(was[1]); man += s[0].distanceTo(stick[0]) + s[1].distanceTo(stick[1]);
+        was = now; stick = s;
+      }
+      return { vin: +vin.toFixed(2), man: +man.toFixed(2) };
+    });
+    t(`corriendo por una pared alta mueve las piernas (Vin ${wallRun.vin} m, monigote ${wallRun.man} m)`, wallRun.vin > 1 && wallRun.man > 1);
+    // hanging still she is not a statue: she breathes and shifts under her hands
+    const hung = await room.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
+      p.drive = { x: 0, y: 0 }; p.ctl.position.set(18, 0.05, 2); p.ctl.velocity.set(0, 0, 0);
+      await step(60);
+      p.drive = { x: 0, y: 1, sprint: true }; await step(62);
+      p.drive = { x: 0, y: 1 };
+      for (let i = 0; i < 180 && !p.ctl.ledge; i++) await step(1);
+      p.drive = { x: 0, y: 0 }; await step(60);
+      const hips = () => p.skin.bone('Hips').sub(p.ctl.position);
+      let was = hips(), moved = 0;
+      for (let i = 0; i < 120; i++) { await step(1); const now = hips(); moved += now.distanceTo(was); was = now; }
+      return { hanging: !!p.ctl.ledge, moved: +moved.toFixed(3) };
+    });
+    t(`colgada quieta respira y se acomoda (${hung.moved} m en 2 s)`, hung.hanging && hung.moved > 0.05);
+    await room.close();
+
+    // swimming she goes somewhere and her strokes show (it once crept at a walk holding one pose)
+    const river = await lab.open('?q=low&capture&debug&skin=vin&en=225,11');
+    await river.waitForFunction(() => window.game.player.skin.ready);
+    const swim = await river.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
+      p.look.set(0, 0, 0); p.drive = { x: 0, y: 1 }; await step(90);
+      const hand = () => p.skin.bone('LeftHand').sub(p.skin.bone('Hips'));
+      const from = p.ctl.position.clone();
+      let was = hand(), moved = 0;
+      for (let i = 0; i < 90; i++) { await step(1); const now = hand(); moved += now.distanceTo(was); was = now; }
+      return { went: +from.distanceTo(p.ctl.position).toFixed(1), moved: +moved.toFixed(2) };
+    });
+    t(`nadando avanza y da brazadas (${swim.went} m y la mano recorre ${swim.moved} m en 1,5 s)`, swim.went > 3 && swim.moved > 0.8);
+    await river.close();
+    t(`pasando una caja apoya una mano arriba (a ${palm} m)`, palm > -0.05 && palm < 0.2);
+    t('apagado vuelve el monigote',await page.evaluate(() => { const p = window.game.player; p.skin.toggle(false); return p.man.object.visible && !p.skin.object.visible; }));
     t('sin errores en la página', lab.errors.length === 0);
     await page.close();
   } finally {
