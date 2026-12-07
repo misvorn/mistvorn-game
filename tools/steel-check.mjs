@@ -5,7 +5,7 @@
 // Uso: node tools/steel-check.mjs (después de npm run build). Escribe out/steel/steel.json.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { ramp, KEYS, senseRange } from '../src/allomancy/steel-iron.js';
+import { ramp, senseRange } from '../src/allomancy/steel-iron.js';
 import { openLab, outDir } from './lab.mjs';
 
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
@@ -15,7 +15,6 @@ function rules() {
   t('rampa: arranca al 35 %', near(ramp(0), 0.35));
   t('rampa: a mitad de 0,12 s va por la mitad', near(ramp(0.06), 0.675));
   t('rampa: entera a los 0,12 s y no pasa de 1', near(ramp(0.12), 1) && near(ramp(5), 1));
-  t('de fábrica: Q empuja y E tira', KEYS.push === 'KeyQ' && KEYS.pull === 'KeyE');
   t('alcance: 40 m quemando, 60 avivando', senseRange(1) === 40 && senseRange(2) === 60);
   return fails;
 }

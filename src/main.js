@@ -45,7 +45,8 @@ import { createMetalRegistry } from './allomancy/metal-registry.js';
 import { createCoins } from './allomancy/coins.js';
 import { createCoinCounter } from './ui/coin-counter.js';
 import { createTargetHud } from './ui/target-hud.js';
-import { createSteelIron, KEYS } from './allomancy/steel-iron.js';
+import { createSteelIron } from './allomancy/steel-iron.js';
+import { createSlots } from './progression/slots.js';
 import { createProgression, SKILL_USE_XP } from './progression/progression.js';
 import { burnScale, reserveScale } from './progression/skill-tree.js';
 import { createMetalPieces } from './world/metal-pieces.js';
@@ -174,23 +175,19 @@ if (player) {
   metalList = createMetalList(metals, keys, { canvas: renderer.domElement });
 }
 // W17: las monedas (clic derecho tira, H suelta una a los pies) y el registro de metales que W18 va a empujar y tirar
-let coins = null, coinCounter = null, steel = null;
+let coins = null, coinCounter = null, steel = null, slots = null;
 if (player) {
   coins = createCoins({ camera, player, heightAt: terrain.heightAt, registry, scene, canvas: renderer.domElement });
   coinCounter = createCoinCounter(coins);
   // W18: empujar (acero, Q) y tirar (hierro, E); doble Espacio con acero: salto de acero
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
-  // L11: las teclas salen de las ranuras (Empuje y Tirón básicos) y de la tecla de la moneda; usar una habilidad da
-  // un poco de experiencia (provisorio, hasta que haya combate y misiones)
-  const syncKeys = () => { KEYS.push = progress.keyOf('steel_light_push'); KEYS.pull = progress.keyOf('iron_pull'); coins.key = progress.coinKey; };
-  syncKeys();
-  progress.on(syncKeys);
-  addEventListener('keydown', (e) => {
-    if (e.repeat) return;
-    if ((e.code === KEYS.push && metals.isBurning('steel')) || (e.code === KEYS.pull && metals.isBurning('iron'))) progress.addXp(SKILL_USE_XP);
-  });
-  const throwCoin = coins.throw;
-  coins.throw = (...args) => { const c = throwCoin(...args); if (c) progress.addXp(SKILL_USE_XP); return c; };
+  // L13: cada tecla usa la habilidad de su ranura (o la moneda, con su tecla). Usar una da un poco de experiencia
+  // (L11, provisorio hasta que haya combate y misiones). El Empuje y el Tirón se usan si su metal está encendido.
+  slots = createSlots({ progress, canvas: renderer.domElement, now: () => clock.time });
+  slots.handle('steel_light_push', { press: () => { steel.press('push'); return metals.isBurning('steel'); }, release: () => steel.release('push') });
+  slots.handle('iron_pull', { press: () => { steel.pullKey(true); return metals.isBurning('iron'); }, release: () => steel.pullKey(false) });
+  slots.handle('steel_combat_coin', { press: () => !!coins.throw(), cooldown: coins.anchorCooldown });
+  slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
 }
 const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
@@ -298,7 +295,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, breach, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, breach, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {
