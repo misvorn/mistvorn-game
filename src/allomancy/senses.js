@@ -13,7 +13,8 @@ import * as THREE from 'three';
 import { METALS, COPPER_RADIUS } from './metals.js';
 
 const PEWTER_SPEED = 0.6, PEWTER_ROLL = 0.3, PEWTER_FOV = 5;
-const DRAG_TIME = 15, DRAG_SPEED = 0.6, DRAG_JUMP = 0.7;
+export const DRAG_TIME = 15;
+const DRAG_SPEED = 0.6, DRAG_JUMP = 0.7;
 const EAR_RANGE = 22, EAR_FLARE = 8, EAR_DELAY = 0.5, HISTORY = 1, LOS_EVERY = 0.12;
 const BRONZE_RANGE = 60, PULSE_EVERY = 0.8, PULSE_LIFE = 0.7;
 const TIN_TINT = [0.82, 0.86, 0.72], HAZE_TINT = [0.6, 0.1, 0.05];

@@ -60,6 +60,7 @@ import { createSkillWindow } from './ui/skill-window.js';
 import { createVials } from './character/vials.js';
 import { createInventoryWindow } from './ui/inventory-window.js';
 import { createHudCorner } from './ui/hud-corner.js';
+import { createEffects } from './ui/effects.js';
 import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
 import { createSky } from './world/sky.js';
@@ -249,7 +250,8 @@ if (vitals) {
     else if (e.type === 'respawn') { ctl.position.copy(home); ctl.velocity.set(0, 0, 0); player.drive = null; }
   });
 }
-const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals }) : null;   // L16: la barra inferior de Godot
+// L16: la barra inferior de Godot; L22: con los efectos que te afectan encima
+const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 // L20: frascos (T bebe uno) y el inventario (I), por ahora solo con frascos y oro
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;

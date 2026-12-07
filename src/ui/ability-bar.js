@@ -3,14 +3,14 @@
 // filas con su icono, su tecla y su recarga (arriba 1 a 5; debajo R F Z X C, las teclas de F7); a la derecha, más chicas,
 // el Empuje básico (Q), el Tirón básico (E) y la moneda de combate (clic derecho); y abajo la vida (verde, con la estela
 // de lo recién perdido) y la resistencia (azul; naranja sin aliento). Se achica con la ventana (HudKit.ui_scale).
-// Los efectos que te afectan (sobre la barra) van con L22.
+// Encima, los efectos que te afectan (L22), como los del LoL: ver drawEffects.
 // shortcut: el retrato es una silueta dibujada, no el personaje en vivo (Godot lo renderizaba aparte); cuando haya
 // personaje final, renderizarlo en un target chico.
-//   const bar = createAbilityBar({ progress, slots, vitals });   cada cuadro: bar.update(segundos reales)
+//   const bar = createAbilityBar({ progress, slots, vitals, effects });   cada cuadro: bar.update(segundos reales)
 import { find } from '../progression/skill-tree.js';
 import { keyName, xpForNext, MAX_LEVEL } from '../progression/progression.js';
 import { METALS } from '../allomancy/metals.js';
-import { pen, ring, skillIcon, css, darkened, lightened, alpha, GOLD, GOLD_LIGHT } from './glyphs.js';
+import { pen, ring, skillIcon, metalGlyph, css, darkened, lightened, alpha, GOLD, GOLD_LIGHT } from './glyphs.js';
 
 export const W = 622;
 const H = 164, TOP = 32;   // TOP: lugar arriba para los efectos (L22)
@@ -20,11 +20,12 @@ const BOX = 44, BOX_GAP = 10, ROW_X = 178, ROW_Y = 10, BASIC = 38, LOW_Y = 66;
 export const MAIN_SLOTS = [0, 1, 2, 3, 4], LOW_SLOTS = [5, 6, 7, 8, 9], BASIC_SLOTS = [10, 11];
 const BAR_X = 178, BAR_W = 436;
 const GREEN = [0.2, 0.72, 0.28], BLUE = [0.2, 0.46, 0.9], TIRED = [0.95, 0.55, 0.2];
-const FULL = [1650, 880];   // ventana en la que la barra se ve a tamaño natural
+const FULL = [1650, 880];
+const EFFECT = 25;   // lado de los íconos de los efectos sobre la barra   // ventana en la que la barra se ve a tamaño natural
 const COIN = 'steel_combat_coin';
 const colorOf = (metal) => METALS[metal]?.color ?? [0.8, 0.8, 0.85];
 
-export function createAbilityBar({ progress, slots, vitals }) {
+export function createAbilityBar({ progress, slots, vitals, effects = null }) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);pointer-events:none;z-index:5';
   document.body.appendChild(canvas);
@@ -123,6 +124,25 @@ export function createAbilityBar({ progress, slots, vitals }) {
     bar(146, 18, sp, sp, vitals.exhausted ? TIRED : BLUE, vitals.exhausted ? 'Sin aliento' : `${Math.ceil(vitals.stamina)} / ${vitals.max}`);
   }
 
+  // Íconos flotando sobre la barra, de izquierda a derecha: borde verde si es bueno y rojo si es malo, el símbolo del
+  // metal, una sombra que baja con el tiempo y los segundos que quedan (ability_hud.gd _draw_effects).
+  function drawEffects() {
+    let x = ROW_X;
+    for (const fx of effects?.list() ?? []) {
+      const y = -EFFECT - 4, col = colorOf(fx.metal);
+      g.rect(x, y, EFFECT, EFFECT, [0.04, 0.045, 0.06, 0.92]);
+      g.rect(x + 2, y + 2, EFFECT - 4, EFFECT - 4, darkened(col, 0.78));
+      metalGlyph(g, fx.metal, [x + EFFECT / 2, y + EFFECT / 2 - 2], EFFECT * 0.3, lightened(col, 0.3), 2);
+      if (fx.left >= 0 && fx.total > 0) {
+        const gone = 1 - Math.min(Math.max(fx.left / fx.total, 0), 1);
+        g.rect(x + 1, y + 1, EFFECT - 2, (EFFECT - 2) * gone, [0, 0, 0, 0.55]);
+        text(fx.left < 10 ? fx.left.toFixed(1) : String(Math.ceil(fx.left)), x + EFFECT / 2, y + EFFECT - 4, 9, [1, 1, 1, 0.95], 3);
+      }
+      g.frame(x, y, EFFECT, EFFECT, fx.buff ? [0.35, 0.85, 0.4] : [0.9, 0.3, 0.25], 2);
+      x += EFFECT + 4;
+    }
+  }
+
   return {
     canvas,
     update(real) {
@@ -144,7 +164,7 @@ export function createAbilityBar({ progress, slots, vitals }) {
       // placa tenue detrás de las habilidades y las barras
       g.rect(ROW_X - 8, 2, W - ROW_X + 8, H - 2, [0.03, 0.035, 0.05, 0.55]);
       g.frame(ROW_X - 8, 2, W - ROW_X + 8, H - 2, alpha(GOLD, 0.35), 1);
-      portrait(); skills(); bars();
+      portrait(); skills(); bars(); drawEffects();
     },
   };
 }
