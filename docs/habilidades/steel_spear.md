@@ -5,7 +5,7 @@ metal: acero
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 20
-lógica:
+lógica: L31
 gesto:
 vfx:
 integración:
@@ -29,13 +29,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L31, `src/allomancy/steel-skills.js`). Se apunta: al soltar (a los 0,51 s del gesto), 5 monedas en un proyectil a 60 m/s, derecho, que atraviesa hasta 4 y pega 45 con un empujón de 30; dura 3 s. Recarga 4 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L31 | hecha |
 | Gesto (F) | | pendiente |
 | VFX (G) | | pendiente |
 

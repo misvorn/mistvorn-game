@@ -68,6 +68,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
 
   const melee = {
     events,
+    /** L31: si algo desvía el golpe (el Escudo de monedas): (atacante) => true. */
+    deflect: null,
     /** Guardia arriba (Ctrl mantenido, en el suelo, sin rodar ni estar roto). */
     get blocking() { return held && !guardBroken && ctl.onFloor && !ctl.roll && !vitals.dead; },
     get attacking() { return commit > 0 || cd > 0; },
@@ -121,6 +123,11 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
           guardBroken = true;   // sin resistencia: la guardia cede y el golpe entra entero
           popup(ctl.position.clone().setY(ctl.position.y + 2.4), 'Guardia rota', '#e8e8e8');
         }
+      }
+      if (melee.deflect?.(attacker)) {   // L31: el Escudo de monedas lo desvía, sin daño ni empuje
+        popup(ctl.position.clone().setY(ctl.position.y + 2.4), '¡Bloqueado!', '#c8d6e5');
+        events.push({ type: 'deflected', attacker });
+        return;
       }
       ctl.velocity.add(impulse).addScaledVector(up, impulse.length() * 0.2);
       if (damage >= 20 || guardBroken) cancel();

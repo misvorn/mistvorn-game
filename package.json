@@ -34,7 +34,8 @@
     "brecha": "node tools/breach-check.mjs",
     "progreso": "node tools/progress-check.mjs",
     "soldado": "node tools/soldier-check.mjs",
-    "golpe": "node tools/melee-check.mjs"
+    "golpe": "node tools/melee-check.mjs",
+    "acero": "node tools/steel-skills-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

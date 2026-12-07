@@ -5,7 +5,7 @@ metal: acero
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 3
-lógica:
+lógica: L31
 gesto:
 vfx:
 integración:
@@ -34,13 +34,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L31, `src/allomancy/steel-skills.js`). Se apunta: mantener la tecla y soltar. Sale por la línea de la cámara a 13 + 14 × acero m/s, derecho; el poder sale a los 0,77 s del gesto (placeholder: el de tirar). Con el Escudo puesto, lo hace reventar. Recarga 0,5 s. Emite `cast:hit` al salir e `impact` por golpe.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L31 | hecha |
 | Gesto (F) | | pendiente |
 | VFX (G) | | pendiente |
 

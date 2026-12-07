@@ -55,7 +55,8 @@ export const DESCRIPTIONS = {
 // --- tooltip_parts de skill_tree.gd: el texto, los números del nivel actual y del siguiente, y qué falta ---
 import { find, maxLevel, parents, equivLevel, powerMass } from './skill-tree.js';
 
-const FAN_MIN_LEVEL = 2, BURST_MIN_LEVEL = 3, FAN_RADIAL_LEVEL = 15, FAN_MIN_ANGLE = 0.5236, FAN_MAX_ANGLE = 5.7596, BURST_CIRCLE = 15;
+export const BURST_MIN_LEVEL = 3, BURST_CIRCLE = 15;
+const FAN_MIN_LEVEL = 2, FAN_RADIAL_LEVEL = 15, FAN_MIN_ANGLE = 0.5236, FAN_MAX_ANGLE = 5.7596;
 const FIELD_RADIUS = 3.5, FIELD_DURATION = 5, FIELD_COOLDOWN = 12, SPEAR_COST = 5, SPEAR_COOLDOWN = 4;
 const TAU = Math.PI * 2;
 /** Siempre impar: 3 en el nivel mínimo y dos más cada 2 niveles. */

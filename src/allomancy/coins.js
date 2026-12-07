@@ -10,6 +10,10 @@
 // L27: las que van a más de HARMFUL_SPEED lastiman a quien esté en coins.bodies (el soldado: { position, height, radius,
 // down, takeHit(impulso, daño, atacante) }), como en Godot (coin.gd _on_body_entered); coins.scatter(pos, vel) suelta
 // una que no sale del monedero (el botín).
+// L31: coins.launch(pos, vel, { pierce, power, life, onHit }) dispara una del monedero que va derecho sin caer (la
+// Ráfaga y la Lanza de acero): `pierce` atraviesa a tantos, `power` > 1 pega como la lanza (45 de daño, empujón de 30),
+// `life` s y desaparece, `onHit(cuerpo, daño)` avisa cada golpe. `owner`: de quién es (null: tuya; un enemigo para las
+// que tire él, que el Campo magnético devuelve). coins.chest(out) y coins.aim(desde) dan el pecho y la mira.
 import * as THREE from 'three';
 
 export const COIN = {
@@ -135,9 +139,17 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         if (b.down) continue;
         const p = b.position, up = hitAt.y - p.y;
         if (up < 0 || up > b.height || Math.hypot(hitAt.x - p.x, hitAt.z - p.z) > b.radius) continue;
-        const damage = THREE.MathUtils.clamp((speed - 10) * 1.1, 3, 25);
-        b.takeHit(v3.copy(dir).multiplyScalar(speed * 0.06), damage, 'player');
+        if (coin.passed?.has(b) || coin.owner === b) continue;
+        const strong = coin.power > 1;   // la lanza (coin.gd hit_power)
+        const damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 1.1, 3, 25);
+        b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : speed * 0.06), damage, coin.owner ?? 'player');
         events.push({ type: 'hitBody', coin, body: b, damage });
+        coin.onHit?.(b, damage);
+        if (coin.pierce > 0) {   // sigue de largo, sin volver a chocar con quien atravesó y con su velocidad
+          coin.pierce--;
+          (coin.passed ??= new Set()).add(b);
+          continue;
+        }
         coin.pos.copy(hitAt).addScaledVector(dir, -0.1);
         coin.vel.copy(dir).multiplyScalar(-1.5);   // pierde todo el envión y cae al lado
         api.free(coin);
@@ -166,7 +178,15 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     bodies: [],
     /** L27: una moneda suelta que no sale del monedero (el botín de un soldado). */
     scatter(pos, vel) { const coin = spawn(pos, vel, 'falling'); world.held++; coin.left = true; return coin; },
-    coins, events, castWorld, terrainHit, COIN,
+    coins, events, castWorld, terrainHit, COIN, chest, aim,
+    /** L31: dispara una del monedero derecho, sin caer (ver arriba). Null sin monedas. */
+    launch(pos, vel, { pierce = 0, power = 1, life = 0, onHit = null, owner = null } = {}) {
+      if (api.held <= 0) return null;
+      const coin = spawn(pos, vel, 'flying');
+      Object.assign(coin, { straight: true, pierce, power, life, onHit, owner });
+      events.push({ type: 'launch', coin });
+      return coin;
+    },
     /** Lo que falta para poder anclar otra al instante (1 = recién anclada, 0 = lista), para el HUD. */
     anchorCooldown: () => Math.min(Math.max(anchorAt - time, 0) / COIN.ANCHOR_COOLDOWN, 1),
     /** Tira una moneda hacia donde mira la cámara (o hacia `dir`). Null si no hay monedas o no pasó la recarga. */
@@ -240,7 +260,8 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
             else coin.pos.addScaledVector(coin.vel, dt);
           }
         } else if (coin.state === 'flying' || coin.state === 'falling') {
-          if (coin.state === 'falling' || coin.flown >= COIN.MAX_FLIGHT) {
+          if (coin.life && time - coin.born > coin.life) { remove(coin, false); continue; }   // la lanza se deshace
+          if (coin.state === 'falling' || (coin.flown >= COIN.MAX_FLIGHT && !coin.straight)) {
             coin.state = 'falling';   // se le acabó el impulso: pierde fuerza en el aire y cae
             coin.vel.multiplyScalar(Math.exp(-COIN.DRAG * dt));
             coin.vel.y -= COIN.GRAVITY * dt;

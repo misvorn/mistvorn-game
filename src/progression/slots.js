@@ -3,7 +3,9 @@
 // tecla la empieza y soltarla la termina. La lógica de cada habilidad se registra con su skill_id:
 //   const slots = createSlots({ progress, canvas, now: () => clock.time });
 //   slots.handle('steel_light_push', { press() { …; return true }, release() { … }, cooldown: () => 0 });
-//   slots.on('cast:start', ({ skill_id }) => …)   también 'cast:end'
+//   (aimed: true para las que se apuntan y salen al soltar: el metal sigue encendido TAP_BURN s después)
+//   slots.on('cast:start', ({ skill_id }) => …)   también 'cast:end'; y 'cast:hit' (sale el poder) e 'impact' (pega en
+//   alguien: { skill_id, target, damage }), que emite la lógica de cada habilidad con slots.emit(tipo, skill_id, datos)
 // press devuelve si se usó: si no, no hay recarga ni eventos. Las que no tienen lógica todavía no hacen nada.
 // Metal automático (L14, player.gd _skill_burn_on/_off): usar una habilidad enciende su metal; una sostenida lo apaga al
 // soltarla y una de un toque TAP_BURN segundos después (si otra no lo volvió a pedir). Solo apaga lo que encendió ella:
@@ -30,7 +32,7 @@ const COIN = 'steel_combat_coin';
 export const TAP_BURN = 1.2;
 
 export function createSlots({ progress, allomancy, canvas = null, now }) {
-  const handlers = {}, listeners = { 'cast:start': [], 'cast:end': [] };
+  const handlers = {}, listeners = { 'cast:start': [], 'cast:end': [], 'cast:hit': [], impact: [] };
   const readyAt = {};
   /** Metales que encendió una habilidad (no el jugador) → cuándo apagarlos (Infinity: mientras se sostenga). */
   const started = {};
@@ -48,10 +50,11 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
   };
   /** Tecla → habilidad que empezó con ella (para terminarla al soltar, aunque la ranura cambie en el medio). */
   const held = new Map();
-  const emit = (type, skill_id) => { for (const f of listeners[type]) f({ type, skill_id }); };
+  const emit = (type, skill_id, data = null) => { for (const f of listeners[type]) f({ type, skill_id, ...data }); };
 
   const api = {
     handle(id, h) { handlers[id] = h; },
+    emit,
     /** Si la habilidad ya tiene lógica en la web (las demás, en el árbol: "sin lógica todavía"). */
     has: (id) => id in handlers,
     /** Con una ventana abierta (el árbol), las teclas no usan habilidades. */
@@ -92,7 +95,10 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       if (!was) return;
       held.delete(code);
       handlers[was.id].release?.();
-      burnOff(find(was.id).metal);
+      const metal = find(was.id).metal;
+      // (las que se apuntan salen al soltar: su metal queda TAP_BURN más, como las de un toque)
+      if (handlers[was.id].aimed && was.used && metal in started) started[metal] = now() + TAP_BURN;
+      else burnOff(metal);
       if (was.used) emit('cast:end', was.id);
     },
     /** Apaga los metales de las habilidades de un toque que ya terminaron. */

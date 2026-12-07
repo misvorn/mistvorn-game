@@ -68,6 +68,7 @@ import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
 import { createGuard } from './character/guard.js';
 import { createMelee } from './character/melee.js';
+import { createSteelSkills } from './allomancy/steel-skills.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
@@ -257,6 +258,9 @@ if (melee) {
   addEventListener('keyup', (e) => { if (e.code === 'ControlLeft' || e.code === 'ControlRight') melee.block(false); });
   addEventListener('blur', () => melee.block(false));
 }
+// L31: Ráfaga, Escudo y Lanza de acero y Campo magnético (por sus ranuras)
+const steelSkills = slots && melee ? createSteelSkills({ player, camera, coins, allomancy: metals, progress, slots, melee, scene,
+  targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 if (player && vitals && (flags.has('soldados') || (!lab && !sala))) {
   const n = flags.has('soldados') ? Number(flags.get('soldados') || 3) : 3, p0 = player.ctl.position;
   const onDefeat = (npc, [lo, hi]) => {   // Npc._drop_loot_common: experiencia y unas monedas
@@ -335,6 +339,7 @@ function frame(real) {
     for (const p of people) p.update(clock.dt);
     senses.update(clock.dt, clock.paused ? 0 : clock.real);
     melee?.update(clock.dt);
+    steelSkills?.update(clock.dt);
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
@@ -379,7 +384,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, melee, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, melee, steelSkills, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {

@@ -5,7 +5,7 @@ metal: acero
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 8
-lógica:
+lógica: L31
 gesto:
 vfx:
 integración:
@@ -29,13 +29,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L31, `src/allomancy/steel-skills.js`). Un toque: a los 0,45 s, `shield_count` monedas del monedero (8 en el nivel 1) giran 5,5 s y desvían golpes cuerpo a cuerpo (`shield_block_chance`); otro toque o el tiempo las devuelve. Monedas girando y burbuja: placeholder hasta G12.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L31 | hecha |
 | Gesto (F) | | pendiente |
 | VFX (G) | | pendiente |
 

@@ -5,7 +5,7 @@ metal: acero
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 12
-lógica:
+lógica: L31
 gesto:
 vfx:
 integración:
@@ -30,13 +30,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L31, `src/allomancy/steel-skills.js`). Se apunta: al soltar, 5 s a 3,5 m del pecho, las monedas de un enemigo (`owner`) que vienen hacia vos vuelven hacia él a 1,1× y pasan a ser tuyas. Con el Escudo puesto, lo hace reventar. Recarga 12 s. Todavía no hay enemigos que tiren monedas (L30). La combinación con el Imán de monedas es de L32.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L31 | hecha |
 | Gesto (F) | | pendiente |
 | VFX (G) | | pendiente |
 
