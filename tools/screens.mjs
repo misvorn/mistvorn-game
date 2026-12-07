@@ -18,6 +18,7 @@ export const SHOTS = [
   { name: 'calle-skaa', query: '?q=high&en=-100,172&niebla=ninguna&bruma=0', steps: 90 },
   { name: 'avenida', query: '?q=high&en=-150,-61&hora=noche&niebla=poca', steps: 90 },
   { name: 'zonas-metal', query: '?q=high&en=27,40&niebla=ninguna&bruma=0', steps: 240 },   // (la reja, el pórtico y el carro, ya asentados)
+  { name: 'barra', query: '?q=high&progreso&niebla=ninguna&bruma=0', steps: 60 },   // L16: la barra inferior
 ];
 
 export async function screens(names = []) {

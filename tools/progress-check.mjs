@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { createProgression, xpForNext } from '../src/progression/progression.js';
 import { SKILLS, equivLevel, burnScale, reserveScale, isPaused, parents } from '../src/progression/skill-tree.js';
 import { createVitals, VITALS } from '../src/character/vitals.js';
+import { MAIN_SLOTS, LOW_SLOTS, BASIC_SLOTS } from '../src/ui/ability-bar.js';
 import { openLab } from './lab.mjs';
 
 /** L15: vida y resistencia de Godot, con un metal de mentira. */
@@ -50,6 +51,8 @@ function vitalsRules(t) {
 function rules() {
   const fails = [], t = (name, ok) => { if (!ok) fails.push(name); };
   vitalsRules(t);
+  const shown = [...MAIN_SLOTS, ...LOW_SLOTS, ...BASIC_SLOTS].sort((a, b) => a - b);
+  t('la barra muestra las 12 ranuras, cada una una vez (L16)', shown.join() === Array.from({ length: 12 }, (_, i) => i).join());
   const mem = () => ({ d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } });
   t('catálogo: 54 de alomancia (8 metales y atium) y 56 de feruquimia', SKILLS.filter((s) => s.tree === 'allomancy').length === 54 && SKILLS.filter((s) => s.tree === 'feruchemy').length === 56);
   t('cada poder del árbol tiene rama y sus padres existen', SKILLS.every((s) => parents(s.id).every((p) => SKILLS.some((q) => q.id === p))));
@@ -149,6 +152,14 @@ export async function progressCheck() {
       out.muerto = vitals.dead && !!player.drive;
       await window.lab.step(1 / 30, 80);
       out.vuelve = !vitals.dead && vitals.health === 100 && player.drive === null;
+      // L16: la barra dibuja la resistencia en azul y, sin aliento, en naranja (un punto al principio de la barra)
+      const bar = window.game.abilityBar.canvas, k = bar.width / 622;
+      const px = () => [...bar.getContext('2d').getImageData(Math.round(190 * k), Math.round((32 + 151) * k), 1, 1).data].slice(0, 3);
+      await window.lab.step(1 / 30, 2);
+      out.azul = px();
+      vitals.stamina = 50; vitals.exhausted = true;   // (sin aliento hasta 75: la barra, en naranja)
+      await window.lab.step(1 / 30, 1);
+      out.naranja = px();
       p.levelUp(2);
       return out;
     });
@@ -173,6 +184,7 @@ export async function progressCheck() {
     t('fuera de las salas y los chequeos, vida y resistencia no están fijas', r.fijas0 === false);
     t(`un salto gasta 7 de resistencia (${r.salto})`, r.salto === 7);
     t('muerto queda sin control y a los 2,5 s vuelve', r.muerto && r.vuelve);
+    t(`la barra: resistencia azul y sin aliento naranja (${r.azul} → ${r.naranja})`, r.azul[2] > r.azul[0] + 60 && r.naranja[0] > r.naranja[2] + 60);
     t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 3 && after.tecla === 'Digit2');
     for (const e of lab.errors) fails.push(`error en la página: ${e}`);
   } finally { await lab.close(); }

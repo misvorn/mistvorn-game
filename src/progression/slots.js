@@ -55,6 +55,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     on(type, f) { listeners[type].push(f); },
     /** Habilidad de una tecla ('' si ninguna). */
     skillFor: (code) => (code === progress.coinKey ? COIN : progress.slots[progress.slotForKey(code)] ?? ''),
+    /** Si se está usando ahora (una sostenida con la tecla apretada), para el HUD. */
+    active: (id) => [...held.values()].some((h) => h.id === id && h.used),
     /** Lo que falta de recarga (1 = recién usada, 0 = lista), para el HUD. */
     cooldown(id) {
       if (handlers[id]?.cooldown) return handlers[id].cooldown();
