@@ -56,6 +56,7 @@ import { createMetalProps, createSwingCourse, BARRIO_FAROLES } from './world/met
 import { createSenses } from './allomancy/senses.js';
 import { createVitals } from './character/vitals.js';
 import { createAbilityBar } from './ui/ability-bar.js';
+import { createPortrait } from './ui/portrait.js';
 import { createSkillWindow } from './ui/skill-window.js';
 import { createVials } from './character/vials.js';
 import { createInventoryWindow } from './ui/inventory-window.js';
@@ -252,7 +253,8 @@ if (vitals) {
   });
 }
 // L16: la barra inferior de Godot; L22: con los efectos que te afectan encima
-const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
+const portrait = vitals && player ? createPortrait({ renderer, scene, player }) : null;   // G8: el personaje en vivo en el retrato
+const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 // L20: frascos (T bebe uno) y el inventario (I), por ahora solo con frascos y oro
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
@@ -302,7 +304,7 @@ function frame(real) {
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
-    abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update();
+    portrait?.update(clock.real); abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update();
     net?.update();
     coins.update(clock.dt);
     vfx.update(clock.dt);

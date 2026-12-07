@@ -4,9 +4,8 @@
 // el Empuje básico (Q), el Tirón básico (E) y la moneda de combate (clic derecho); y abajo la vida (verde, con la estela
 // de lo recién perdido) y la resistencia (azul; naranja sin aliento). Se achica con la ventana (HudKit.ui_scale).
 // Encima, los efectos que te afectan (L22), como los del LoL: ver drawEffects.
-// shortcut: el retrato es una silueta dibujada, no el personaje en vivo (Godot lo renderizaba aparte); cuando haya
-// personaje final, renderizarlo en un target chico.
-//   const bar = createAbilityBar({ progress, slots, vitals, effects });   cada cuadro: bar.update(segundos reales)
+// El retrato es el personaje en vivo (G8, ui/portrait.js); sin él (o mientras carga), una silueta dibujada.
+//   const bar = createAbilityBar({ progress, slots, vitals, effects, portrait });   cada cuadro: bar.update(segundos reales)
 import { find } from '../progression/skill-tree.js';
 import { keyName, xpForNext, MAX_LEVEL } from '../progression/progression.js';
 import { METALS } from '../allomancy/metals.js';
@@ -25,7 +24,7 @@ const EFFECT = 25;   // lado de los íconos de los efectos sobre la barra   // v
 const COIN = 'steel_combat_coin';
 const colorOf = (metal) => METALS[metal]?.color ?? [0.8, 0.8, 0.85];
 
-export function createAbilityBar({ progress, slots, vitals, effects = null }) {
+export function createAbilityBar({ progress, slots, vitals, effects = null, portrait: live = null }) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);pointer-events:none;z-index:5';
   document.body.appendChild(canvas);
@@ -68,8 +67,11 @@ export function createAbilityBar({ progress, slots, vitals, effects = null }) {
     const grad = ctx.createRadialGradient(c[0], c[1] - 20, 10, c[0], c[1], R);
     grad.addColorStop(0, 'rgba(70,74,90,1)'); grad.addColorStop(1, 'rgba(18,20,28,1)');
     ctx.fillStyle = grad; ctx.fillRect(c[0] - R, c[1] - R, R * 2, R * 2);
-    g.circle([c[0], c[1] - 14], 22, [0.08, 0.085, 0.11]);
-    ctx.beginPath(); ctx.ellipse(c[0], c[1] + 58, 52, 44, 0, Math.PI, Math.PI * 2); ctx.fillStyle = css([0.08, 0.085, 0.11]); ctx.fill();
+    if (live?.ready) ctx.drawImage(live.canvas, c[0] - R, c[1] - R, R * 2, R * 2);
+    else {
+      g.circle([c[0], c[1] - 14], 22, [0.08, 0.085, 0.11]);
+      ctx.beginPath(); ctx.ellipse(c[0], c[1] + 58, 52, 44, 0, Math.PI, Math.PI * 2); ctx.fillStyle = css([0.08, 0.085, 0.11]); ctx.fill();
+    }
     ctx.restore();
     ring(g, c, R + 1, 5, GOLD);
     // experiencia: un tramo del 30 % de la vuelta sobre el círculo del nivel, que se llena en el sentido del reloj
