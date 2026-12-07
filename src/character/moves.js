@@ -15,6 +15,7 @@ const VAULTS = [['Parkour_Vault_1', 0.18, 0.84], ['Parkour_Vault_2', 0.22, 0.82]
 export const MOVES = {
   jump: { anchor: 'pelvis', list: mirrored([['Regular_Jump', 0.3, 0.68], ['Jump_with_Arms_Open', 0.4, 0.62], ['ual_NinjaJump_Start', 0.2, 1], ['ual_Jump_Start', 0.25, 1]]) },
   fall: { anchor: 'pelvis', loop: true, list: [['Fall2'], ['ual_Jump_Loop'], ['ual_NinjaJump_Idle_Loop']] },
+  float: { anchor: 'pelvis', loop: true, list: [['ual_Jump_Loop'], ['Fall2']] },
   dive: { anchor: 'pelvis', loop: true, list: mirrored([['Fall1']]) },
   airRoll: { anchor: 'pelvis', list: mirrored([['Run_and_Jump', 0.32, 0.88]]) },   // only a forward somersault
   kick: { anchor: 'pelvis', list: mirrored([['Wall_Flip', 0.36, 0.84]]) },          // off a wall: a backflip and nothing else
@@ -69,6 +70,7 @@ export function createMoves() {
     if (s.flip != null && !s.onFloor) return act('kick', s.flip);
     if (s.roll != null) return act(s.sliding ? 'slide' : s.onFloor ? 'roll' : 'airRoll', s.roll);
     if (!s.onFloor) {
+      if (s.carried) return act('float');   // steel and iron flight: calm in the air, the arms do the rest
       if (air < 0.12 && s.vy <= 0) return { key: 'ground', kind: 'ground' };   // a step down is not a jump
       if (s.vy < -17) return act('dive');
       if (s.vy < -10) return act('fall');

@@ -148,6 +148,59 @@ export async function skinCheck() {
     t('colgada, las manos siguen a la altura del borde', wall.hang.hands < 0.15);
     t('cayendo contra una pared se desliza', wall.slid && wall.slideMove.startsWith('wallSlide'));
     t('saltar desde la pared: mortal y para el otro lado', wall.kick.flip && wall.kick.away > 0.4 && wall.kick.move.startsWith('kick'));
+    // powers: from the waist up, so she keeps running with her own legs while her hands point at the metal
+    const powers = await page.evaluate(async () => {
+      const p = window.game.player, out = {};
+      for (const [kind, hand] of [['push', 'LeftHand'], ['pull', 'RightHand']]) {
+        p.drive = { x: 0, y: 0 }; p.ctl.position.set(0, p.ctl.groundAt(0, 8) + 0.05, 8); p.ctl.velocity.set(0, 0, 0); p.look.set(0, 0, 0);
+        await window.lab.step(1 / 60, 90);
+        const to = p.ctl.position.clone(); to.x += kind === 'pull' ? 3 : -3; to.z -= 9; to.y += 1.4;
+        for (let i = 0; i < 40; i++) { p.drive = { x: 0, y: 1 }; p.gesture(kind, to); await window.lab.step(1 / 60, 1); }
+        const arm = p.skin.bone(hand.replace('Hand', 'Arm')), aim = p.skin.bone(hand).sub(arm).angleTo(to.clone().sub(arm));
+        out[kind] = { move: p.skin.move, aim: Math.round(aim * 180 / Math.PI) };
+        await window.lab.step(1 / 60, 30);
+      }
+      // the metal behind her while she runs away from it: the torso turns only so far
+      const flat = (l, r) => p.skin.bone(r).sub(p.skin.bone(l)).setY(0);
+      let twisted = 0;
+      for (let i = 0; i < 60; i++) {
+        const behind = p.ctl.position.clone(); behind.z += 6; behind.x += 0.3; behind.y += 1.4;
+        p.drive = { x: 0, y: 1 }; p.gesture('push', behind); await window.lab.step(1 / 60, 1);
+        twisted = Math.max(twisted, flat('LeftArm', 'RightArm').angleTo(flat('LeftUpLeg', 'RightUpLeg')));
+      }
+      out.twisted = Math.round(twisted * 180 / Math.PI);
+      // the three coin flicks: the elbow stays bent all along (a straight one looked like a stick)
+      let straightest = 180;
+      for (let n = 0; n < 3; n++) {
+        await window.lab.step(1 / 60, 40);
+        const to = p.ctl.position.clone(); to.z -= 6; to.y += 1.4;
+        p.gesture('throw', to);
+        for (let i = 0; i < 24; i++) {
+          p.drive = { x: 0, y: 0 }; await window.lab.step(1 / 60, 1);
+          const upper = p.skin.bone('RightForeArm').sub(p.skin.bone('RightArm')), fore = p.skin.bone('RightHand').sub(p.skin.bone('RightForeArm'));
+          if (i > 3) straightest = Math.min(straightest, Math.round(upper.angleTo(fore) * 180 / Math.PI));
+        }
+      }
+      out.elbowBend = straightest;
+      // fingers: the card grip (index straight, ring folded) and the open hand after letting go
+      const bend = (f) => {
+        const [a, b, c] = [1, 2, 3].map((n) => p.skin.bone(`RightHand${f}${n}`));
+        return Math.round(b.clone().sub(a).angleTo(c.sub(b)) * 180 / Math.PI);
+      };
+      await window.lab.step(1 / 60, 40);
+      const ahead = p.ctl.position.clone(); ahead.z -= 6; ahead.y += 1.4;
+      p.gesture('throw', ahead); await window.lab.step(1 / 60, 8);
+      out.pinch = [bend('Index'), bend('Ring')];
+      await window.lab.step(1 / 60, 10);
+      out.flung = bend('Ring');
+      return out;
+    });
+    console.log(JSON.stringify(powers));
+    t('empujando y tirando sigue con sus piernas', powers.push.move === 'ground' && powers.pull.move === 'ground');
+    t('con el metal atrás el torso no se retuerce', powers.twisted < 80);
+    t('al tirar la moneda el codo no queda tieso', powers.elbowBend > 12);
+    t('la mano toma la moneda con dos dedos y después se abre', powers.pinch[1] - powers.pinch[0] > 30 && powers.flung < powers.pinch[1] - 30);
+    t('la mano apunta al metal', powers.push.aim < 15 && powers.pull.aim < 15);
     t('apagado vuelve el monigote', await page.evaluate(() => { const p = window.game.player; p.skin.toggle(false); return p.man.object.visible && !p.skin.object.visible; }));
     t('sin errores en la página', lab.errors.length === 0);
     await page.close();

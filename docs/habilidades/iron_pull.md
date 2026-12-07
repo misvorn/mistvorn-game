@@ -6,7 +6,7 @@ tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 1
 lógica:
-gesto:
+gesto: F4
 vfx:
 integración:
 ---
@@ -35,10 +35,11 @@ Tirón en `src/allomancy/steel-iron.js`.
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | | pendiente |
-| Gesto (F) | | pendiente |
+| Gesto (F) | F4 | resuelto: `mage_soell_cast_3` (Vin), la mano derecha al metal |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
 por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
 
 ## Notas
+- 2026-12-06 — Fabri — Gesto en `src/character/gestures.js`: solo los brazos, sobre sus propias animaciones, en el suelo y en el aire; el torso gira hasta 50°.

@@ -6,9 +6,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import * as THREE from 'three';
 import { MOVE_CLIPS } from '../src/character/moves.js';
+import { GESTURES } from '../src/character/gestures.js';
 
 // 'Clip' comes from Vin.glb; 'File:Clip' from a sibling hero with the same skeleton.
-const CLIPS = [...new Set(['Idle_11', 'Walking', 'Running', 'Lean_Forward_Sprint', 'Sneaky_Walk', ...MOVE_CLIPS])];
+const CLIPS = [...new Set(['Idle_11', 'Walking', 'Running', 'Lean_Forward_Sprint', 'Sneaky_Walk', ...MOVE_CLIPS, ...Object.values(GESTURES).flatMap((g) => g.clip ?? [])])];
 const [source, ...libraries] = process.argv.slice(2);
 if (!source) throw new Error('usage: node tools/pack-hero.mjs <Vin.glb> [<UAL1.glb> <UAL2.glb>]');
 const wanted = CLIPS;

@@ -3,11 +3,14 @@
 // to follow the stickman's joints. The two are blended. The stickman stays as the diagnostic view.
 //   const skin = createSkin({ scene, man, height });  skin.toggle() / V key;  skin.update() after man.update
 // vin.glb is made by tools/pack-hero.mjs from the godot branch's assets/meshy/Vin.glb (Meshy; licence not yet audited).
-// shortcut: forearm twist, fingers and dash after-images still follow the rest pose / the stickman; fix when art asks.
+// Fingers are posed by hands.js.
+// shortcut: forearm twist and dash after-images still follow the rest pose / the stickman; fix when art asks.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import url from './vin.glb?url';
 import { createMoves, MOVE_CLIPS, WATCH_TIME } from './moves.js';
+import { GESTURES, SKILL_OF } from './gestures.js';
+import { createHands, HAND } from './hands.js';
 
 /** Bone -> [joint it starts at, joint it points to]. Torso, neck and head are handled apart. */
 const LIMBS = {};
@@ -50,7 +53,7 @@ export function createSkin({ scene, man, height, on = false }) {
   const root = new THREE.Group();
   root.visible = false;
   scene.add(root);
-  let rig = null, wanted = on;
+  let rig = null, fingers = null, wanted = on;
 
   // a half-loaded Vin must never take the frame loop down: on any failure the stickman stays
   const fail = (e) => { rig = null; api.ready = false; api.error = e.message ?? String(e); console.error('vin.glb', e); show(); };
@@ -60,6 +63,7 @@ export function createSkin({ scene, man, height, on = false }) {
     const model = gltf.scene;
     root.add(model);
     model.updateMatrixWorld(true);
+    fingers = createHands(model);   // before any clip poses the bones
     const bones = [];
     model.traverse((o) => {
       if (o.isBone) bones.push(o);
@@ -99,7 +103,7 @@ export function createSkin({ scene, man, height, on = false }) {
     rig.hipsRest = byName.Hips.position.clone();
     rig.hipsAt = new THREE.Vector3();
     rig.clips = Object.fromEntries(Object.entries(NATIVE).map(([key, name]) => [key, prepare(gltf.animations.find((a) => a.name === name), name)]));
-    rig.moves = Object.fromEntries(MOVE_CLIPS.map((name) => [name, prepare(gltf.animations.find((a) => a.name === name), name)]));
+    rig.moves = Object.fromEntries([...MOVE_CLIPS, ...Object.values(GESTURES).flatMap((g) => g.clip ?? [])].map((name) => [name, prepare(gltf.animations.find((a) => a.name === name), name)]));
     api.ready = true;
     show();
     api.update();
@@ -451,6 +455,99 @@ export function createSkin({ scene, man, height, on = false }) {
     }
   }
 
+  const power = { w: 0, t: 0, skill: null, at: new THREE.Vector3(), turn: 0, side: 'Right', arm: { Left: 0, Right: 0 } };
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const WIND = 0.09, SNAP = 0.17, OUT = 0.31;   // seconds: the coin has just left, so the wind-up is quick
+  const handAt = new THREE.Vector3(), elbowAt = new THREE.Vector3(), way = new THREE.Vector3(), aside = new THREE.Vector3(), above = new THREE.Vector3();
+  /** The coin, flicked like a card: the hand winds up, snaps out at the target and follows through, elbow always bent. */
+  function flick(t, w, chest) {
+    const { flicks } = power.skill, key = flicks[power.variant % flicks.length], side = power.side, out = side === 'Left' ? 1 : -1;
+    const ease = (a, b) => THREE.MathUtils.smoothstep(t, a, b);
+    const toSnap = ease(WIND, SNAP), toOut = ease(SNAP, OUT);
+    // the elbow leads and the hand arrives after it: that is what makes it a whip and not a stick
+    const mix = (i) => {
+      const lead = i > 2 ? 0.035 : 0;
+      return THREE.MathUtils.lerp(THREE.MathUtils.lerp(key.wind[i], key.snap[i], ease(WIND - lead, SNAP - lead)), key.out[i], ease(SNAP - lead, OUT - lead));
+    };
+    const coil = THREE.MathUtils.lerp(key.coil[0] * ease(0, WIND), key.coil[1], toSnap) * (1 - ease(OUT, 0.5));
+    w *= 1 - ease(0.36, 0.55);
+    for (const bone of ['Spine', 'Spine1', 'Spine2']) twist(bone, swung.setFromAxisAngle(UP, coil * -out / 3), w);
+    const [upper, lower, tip] = [`${side}Arm`, `${side}ForeArm`, `${side}Hand`];
+    const where = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3());
+    const shoulder = where(upper), length = shoulder.distanceTo(where(lower)) + where(lower).distanceTo(where(tip));
+    const to = power.at.clone().sub(shoulder);
+    const yaw = chest + out * THREE.MathUtils.clamp(out * wrap(Math.atan2(to.x, to.z) - chest), -0.6, 1.85);
+    const pitch = THREE.MathUtils.clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -0.9, 1);
+    way.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    aside.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(out);
+    above.set(-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch));
+    const place = (v, i) => v.copy(shoulder).addScaledVector(way, mix(i) * length).addScaledVector(aside, mix(i + 1) * length).addScaledVector(above, mix(i + 2) * length);
+    place(handAt, 0); place(elbowAt, 3);
+    aimed.wrist.copy(handAt); aimed.elbow.copy(elbowAt);
+    reach([upper, lower, tip, 'elbow', 'wrist'], aimed);
+    for (const [bone, child] of [[upper, lower], [lower, tip]]) twist(bone, swung.setFromUnitVectors(where(child).sub(where(bone)).normalize(), bent[bone]), w);
+    // the forearm rolls from palm down to palm up, and the wrist stays cocked until the elbow is through, then whips
+    const fore = where(tip).sub(where(lower)).normalize();
+    twist(lower, swung.setFromAxisAngle(fore, out * THREE.MathUtils.lerp(0.9 * ease(0, WIND), -0.8, toSnap) * (1 - toOut * 0.6)), w);
+    const whip = ease(WIND + 0.04, SNAP + 0.04);
+    twist(tip, swung.setFromAxisAngle(above, out * THREE.MathUtils.lerp(-1.25 * ease(0, WIND), 0.75, whip) * (1 - toOut * 0.7)), w);
+  }
+
+  /** A power's gesture on the arms, over whatever the rest of her is doing, within what a body can do: the torso turns
+   * at most 50 degrees (shared along the spine) and an arm never reaches across or behind her back. */
+  function cast(dt, { gesture: g, body }) {
+    const fresh = g && (!power.on || g.t < power.t);
+    if (g) { power.skill = GESTURES[SKILL_OF[g.kind]]; power.t = g.t; power.at.copy(g.at); power.variant = Math.max(0, ['throw', 'throw2', 'throw3'].indexOf(g.clip)); }
+    power.on = !!g;
+    const ease = (rate) => 1 - Math.exp(-rate * dt);
+    power.w += ((g ? 1 : 0) - power.w) * ease(g ? 18 : 9);
+    if (!power.skill || power.w < 0.01) { power.turn = 0; power.arm.Left = power.arm.Right = 0; return; }
+    const { clip, from, hit, hands, aim, flicks } = power.skill;
+    const dx = power.at.x - body.x, dz = power.at.z - body.z;
+    const off = Math.hypot(dx, dz) > 0.5 ? wrap(Math.atan2(dx, dz) - smooth.yaw) : 0;   // positive: to her left
+    // a flick is one hand, chosen as it starts: the right one unless the target is well round to her left
+    if (flicks && fresh) power.side = off > 1.2 ? 'Left' : 'Right';
+    // (right behind her the side would flicker: keep the last one)
+    if (!flicks && Math.abs(off) > 0.35 && Math.abs(off) < 2.7) power.side = off > 0 ? 'Left' : 'Right'; else if (!flicks && Math.abs(off) <= 0.35 && hands === 1) power.side = 'Right';
+    const round = Math.abs(off) > 2.7 ? (power.side === 'Left' ? 1 : -1) * Math.abs(off) : off;
+    const casting = (side) => !aim || side === power.side || (hands === 2 && Math.abs(off) < 1);
+    for (const side of ['Left', 'Right']) power.arm[side] += ((casting(side) ? 1 : 0) - power.arm[side]) * ease(10);
+    const { tracks, duration } = clip ? rig.moves[clip] : { tracks: [], duration: 0 };
+    const u = from + (hit - from) * Math.min(power.t / 0.22, 1);
+    for (const track of tracks) {
+      const part = !track.position && /^(Left|Right)(Shoulder|Arm|ForeArm|Hand)/.exec(track.entry.bone.name);
+      if (part) track.entry.bone.quaternion.slerp(sample.fromArray(track.interpolant.evaluate(u * duration)), power.w * power.arm[part[1]]);
+    }
+    root.updateMatrixWorld(true);
+    power.turn += (THREE.MathUtils.clamp(round, -0.87, 0.87) - power.turn) * ease(9);
+    for (const bone of ['Spine', 'Spine1', 'Spine2']) twist(bone, swung.setFromAxisAngle(UP, power.turn / 3), power.w);
+    twist('Neck', swung.setFromAxisAngle(UP, THREE.MathUtils.clamp(round - power.turn, -0.7, 0.7)), power.w);
+    if (flicks) return flick(power.t, power.w, smooth.yaw + power.turn);
+    if (!aim) return;
+    for (const [side, out] of [['Left', 1], ['Right', -1]]) {
+      const shoulder = rig.byName[`${side}Arm`].getWorldPosition(new THREE.Vector3());
+      const now = rig.byName[`${side}Hand`].getWorldPosition(new THREE.Vector3()).sub(shoulder).normalize();
+      const want = power.at.clone().sub(shoulder), chest = smooth.yaw + power.turn;
+      // from 35 degrees across the chest to 105 out to its own side
+      const yaw = chest + out * THREE.MathUtils.clamp(out * wrap(Math.atan2(want.x, want.z) - chest), -0.6, 1.85);
+      const pitch = THREE.MathUtils.clamp(Math.atan2(want.y, Math.hypot(want.x, want.z)), -1.25, 1.4);
+      want.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      twist(`${side}Arm`, swung.setFromUnitVectors(now, want), power.w * power.arm[side]);
+    }
+  }
+
+  /** What each hand is doing: casting, holding on, running or hanging loose. */
+  function handsFor(dt, move, { speed }) {
+    const idle = move?.anchor === 'hands' ? HAND.grip : speed > 3.5 && move?.kind === 'ground' ? HAND.run : HAND.rest;
+    const pose = (side) => {
+      if (!power.on || !power.skill || power.arm[side] < 0.4) return idle;
+      const { flicks, hands } = power.skill, t = power.t;
+      if (flicks) return side !== power.side || t > OUT + 0.08 ? idle : t < SNAP ? HAND.pinch : HAND.flung;
+      return hands === 2 ? HAND.push : t < 0.18 ? HAND.reach : HAND.claw;
+    };
+    fingers.update(dt, pose('Left'), pose('Right'), power.on && power.skill?.flicks ? 38 : 14);
+  }
+
   /** Lays her own clips over the pose that follows the stickman (already worn), blending from what was shown before. */
   function own(dt, state) {
     const J = man.joints, { body } = state;
@@ -459,12 +556,16 @@ export function createSkin({ scene, man, height, on = false }) {
     // knocked down (or getting up): the stickman's ragdoll knows where every limb is
     const low = !state.crouch && state.roll == null && state.onFloor && J.pelvis.y - body.y < 0.36 * height;
     let move = director.pick(dt, { ...state, busy: state.busy || low });
-    if (move?.kind === 'ground' && !GROUND.has(man.state) && state.onFloor) move = null;
+    if (move?.kind === 'ground' && !GROUND.has(man.state) && state.onFloor && !state.carried) move = null;
     // against a wall (sliding down it, or flipping off it) she faces the wall, whatever the stickman does
     if (state.wall && (move?.kind === 'wallSlide' || move?.kind === 'kick')) smooth.yaw = Math.atan2(-state.wall.x, -state.wall.z);
     // over an obstacle she faces the way she is going, straight
     if (state.heading && ['vault', 'hurdle', 'mantle', 'wallUp'].includes(move?.kind)) smooth.yaw = Math.atan2(state.heading.x, state.heading.z);
     if (move?.kind === 'ground') ground(dt, state); else if (move) action(move, state, dt);
+    const flat = Math.hypot(state.drift.x, state.drift.z);
+    if (move?.kind === 'float' && flat > 1) {   // carried by a metal, she leans into where she is going
+      twist('Hips', swung.setFromAxisAngle(side.set(state.drift.z / flat, 0, -state.drift.x / flat), Math.min(flat / 22, 0.7)), 1);
+    }
     const next = move?.key ?? 'follow';
     if (next !== key) {
       for (const e of rig.list) e.fromQ.copy(e.shownQ);
@@ -485,6 +586,8 @@ export function createSkin({ scene, man, height, on = false }) {
     offWall(dt, state.contact);
     shownHips.copy(spot);
     for (const e of rig.list) e.shownQ.copy(e.bone.quaternion);
+    cast(dt, state);   // after the blend snapshot: it fades by its own weight
+    handsFor(dt, move, state);
     over = move?.anchor === 'path' ? 0.3 : over - dt;   // the trailing foot clears it just after landing
     if (over > 0) tuck(dt, state); else lifted.fill(0);
     plant(dt, body, move?.kind === 'ground' && !state.contact);   // last, so a pinned leg never feeds the next blend
