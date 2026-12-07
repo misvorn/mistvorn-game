@@ -40,8 +40,33 @@ function arrow(g, from, to, head, col, w) {
   g.line(to, [to[0] - d[0] * head - s[0] * head * 0.7, to[1] - d[1] * head - s[1] * head * 0.7], col, w);
 }
 
+// Los símbolos de la tabla alomántica de los libros (L26): máscaras blancas de 128 px recortadas de la tabla, teñidas
+// del color pedido al dibujar (una copia por metal y color). Hasta que cargan, y para el atium, el dibujo de Godot.
+const SYMBOL_PX = 128, SYMBOLS = {}, tinted = new Map();
+// (en Node, para los chequeos, no hay Image: queda el dibujo de Godot)
+if (typeof Image !== 'undefined') for (const m of ['steel', 'iron', 'pewter', 'tin', 'zinc', 'brass', 'copper', 'bronze']) {
+  SYMBOLS[m] = new Image();
+  SYMBOLS[m].src = new URL(`./metal-symbols/${m}.png`, import.meta.url).href;
+}
+function symbol(metal, col) {
+  const img = SYMBOLS[metal];
+  if (!img?.complete || !img.naturalWidth) return null;
+  const key = `${metal}|${css(col)}`;
+  let c = tinted.get(key);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = c.height = SYMBOL_PX;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0, SYMBOL_PX, SYMBOL_PX);
+    x.globalCompositeOperation = 'source-in'; x.fillStyle = css(col); x.fillRect(0, 0, SYMBOL_PX, SYMBOL_PX);
+    tinted.set(key, c);
+  }
+  return c;
+}
+
 /** El símbolo de `metal` centrado en `c` dentro de un círculo de radio `r` (MetalGlyph.draw). */
 export function metalGlyph(g, metal, c, r, col, w = 2) {
+  const img = symbol(metal, col);
+  if (img) { g.ctx.drawImage(img, c[0] - r * 0.9, c[1] - r * 0.9, r * 1.8, r * 1.8); return; }
   const P = (x, y) => add(c, x * r, y * r);
   switch (metal) {
     case 'gold':

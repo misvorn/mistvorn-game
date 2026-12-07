@@ -4,8 +4,8 @@
 // una habilidad le pone un punto y clic derecho se lo saca (cada una muestra sus puntos con pips). Con Ctrl apretado se
 // resaltan las que se pueden poner en una ranura.
 //   const view = createTreeView({ progress, colorOf, labelOf, onPoint(id, raise), onSelect(id), onHover(id) });
-//   ventana.appendChild(view.el); view.setTree('allomancy'); view.fit(); view.draw()
-import { LAYOUTS, find, skillsOf, maxLevel, parents, isAssignable, FIXED_KEY, ACTIVE, FERU_METALS } from '../progression/skill-tree.js';
+//   ventana.appendChild(view.el); view.fit(); view.draw()
+import { LAYOUTS, find, skillsOf, maxLevel, parents, isAssignable, FIXED_KEY, ACTIVE, SHOWN_METALS } from '../progression/skill-tree.js';
 import { keyName } from '../progression/progression.js';
 import { describe } from '../progression/skill-text.js';
 import { pen, skillIcon, metalGlyph, css, lightened, alpha } from './glyphs.js';
@@ -16,14 +16,13 @@ const SOFT = [0.78, 0.93, 1.0];   // títulos
 const GRAY = [0.36, 0.38, 0.43], GOOD = [0.5, 0.9, 0.55], DIM = [0.6, 0.62, 0.68];
 /** Con Ctrl apretado (asignar a una ranura): borde de las que se pueden poner; el resto se apaga. */
 const ASSIGN = [0.55, 0.85, 1.0];
-/** Tamaño (px, sin zoom) mínimo del lienzo; cada metal en una celda, en dos filas. */
-const MIN_DESIGN = [1900, 900], CELL = [600, 600], CELL_MARGIN = 60, LOCKED_ROW = 160;
+/** Tamaño (px, sin zoom) mínimo del lienzo y lo que ocupa cada metal (L26: 4 físicos arriba, 4 mentales abajo, de a pares). */
+const MIN_DESIGN = [1900, 900], CELL_W = 720, PAIR_GAP = 160, CELL_MARGIN = 60, LOCKED_ROW = 160;
 /** Hasta dónde llega una rama desde su raíz (en LAYOUTS, x de 0 a ~400). */
 const BRANCH_REACH = 400;
-/** Hacia dónde sale la rama de cada metal (grados; 0 = derecha, -90 = arriba). */
-const BRANCH_ANGLE = { steel: 0, iron: -90, pewter: 180, atium: 90, zinc: -45, copper: 135, bronze: -135, tin: 45, brass: -30 };
+/** Entre las raíces de arriba y las de abajo: las placas de los nombres. */
+const MIDDLE = 400;
 const ROOT_RADIUS = 38, SKILL_RADIUS = 23, LOCKED_RADIUS = 27, ZOOM_MIN = 0.45, ZOOM_MAX = 1.7;
-const ALLOMANCY_METALS = ['steel', 'iron', 'pewter', 'tin', 'zinc', 'brass', 'copper', 'bronze', 'atium'];
 
 const rot = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -39,7 +38,8 @@ export function createTreeView({ progress, colorOf, labelOf, onPoint, onSelect, 
   const tip = document.createElement('div');
   tip.className = 'sk-tip';
   const ctx = canvas.getContext('2d'), g = pen(ctx);
-  let tree = 'allomancy', nodes = [], roots = [], stars = [], links = [], design = [...MIN_DESIGN];
+  const tree = 'allomancy';
+  let nodes = [], roots = [], stars = [], links = [], design = [...MIN_DESIGN];
   let offset = [0, 0], zoom = 1, fitPending = true, size = [1, 1];
   let pressing = false, dragging = false, pressPos = [0, 0], pressHit = null, hover = null, last = [0, 0];
   const view = { el, tip, assign: false };
@@ -47,16 +47,14 @@ export function createTreeView({ progress, colorOf, labelOf, onPoint, onSelect, 
   function build() {
     nodes = []; roots = []; stars = []; links = [];
     const metals = [], locked = [];
-    for (const m of tree === 'allomancy' ? ALLOMANCY_METALS : FERU_METALS) (skillsOf(m, tree).length ? metals : locked).push(m);
-    // dos filas: la mitad arriba y la otra mitad abajo, cada metal en su celda
-    const perRow = Math.ceil(metals.length / 2);
-    metals.forEach((metal, i) => {
-      const row = Math.floor(i / perRow), inRow = row === 0 ? perRow : metals.length - perRow;
-      const col = (i % perRow) + (perRow - inRow) * 0.5;
-      const center = [CELL_MARGIN + CELL[0] * (col + 0.5), CELL_MARGIN + CELL[1] * (row + 0.5)];
-      // cada rama sale hacia su lado: la raíz se corre al lado opuesto para que entre en su celda
-      const angle = (BRANCH_ANGLE[metal] ?? 0) * Math.PI / 180, back = rot([BRANCH_REACH * 0.5, 0], angle);
-      const root = [center[0] - back[0], center[1] - back[1]];
+    for (const m of SHOWN_METALS) (skillsOf(m, tree).length ? metals : locked).push(m);
+    // dos filas de 4 (los físicos arriba, creciendo hacia arriba; los mentales abajo, hacia abajo), de a pares; las
+    // raíces quedan enfrentadas en el medio
+    const top = CELL_MARGIN + BRANCH_REACH + SKILL_RADIUS + 10, bottom = top + MIDDLE;
+    const xOf = (i) => CELL_MARGIN + CELL_W * (i + 0.5) + (i >= 2 ? PAIR_GAP : 0);
+    metals.forEach((metal, k) => {
+      const row = Math.floor(k / 4), i = k % 4, angle = row === 0 ? -Math.PI / 2 : Math.PI / 2;
+      const root = [xOf(i), row === 0 ? top : bottom];
       roots.push({ metal, pos: root, radius: ROOT_RADIUS, hasSkills: true, angle });
       const positions = { root };
       for (const [id, p, from] of LAYOUTS[tree][metal] ?? []) {
@@ -73,8 +71,7 @@ export function createTreeView({ progress, colorOf, labelOf, onPoint, onSelect, 
         nodes.push({ id: s.id, metal, pos: positions[s.id], from: [root], parents: ['root'] });
       }
     });
-    const rows = metals.length > perRow ? 2 : 1;
-    design = [Math.max(MIN_DESIGN[0], CELL_MARGIN * 2 + CELL[0] * perRow), CELL_MARGIN * 2 + CELL[1] * rows];
+    design = [Math.max(MIN_DESIGN[0], CELL_MARGIN * 2 + CELL_W * 4 + PAIR_GAP), bottom + BRANCH_REACH + SKILL_RADIUS + 10 + CELL_MARGIN];
     // metales sin habilidades: en una fila abajo de todo
     if (locked.length) {
       design[1] += LOCKED_ROW;
@@ -269,7 +266,6 @@ export function createTreeView({ progress, colorOf, labelOf, onPoint, onSelect, 
     if (key) text(`[${key}]`, c[0] + rad + 12 * zoom, c[1] + 30 * zoom, Math.min(Math.max(Math.round(12 * zoom), 8), 22), PICK);
   }
 
-  view.setTree = (t) => { tree = t; hover = null; build(); view.fit(); };
   /** Vuelve a encuadrar todo el árbol (al abrir, cambiar de árbol o de tamaño). */
   view.fit = () => { fitPending = true; view.draw(); };
   /** La habilidad bajo el puntero ('' si ninguna). */

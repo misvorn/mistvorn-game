@@ -54,9 +54,9 @@ function rules() {
   const shown = [...MAIN_SLOTS, ...LOW_SLOTS, ...BASIC_SLOTS].sort((a, b) => a - b);
   t('la barra muestra las 12 ranuras, cada una una vez (L16)', shown.join() === Array.from({ length: 12 }, (_, i) => i).join());
   const mem = () => ({ d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } });
-  t('catálogo: 54 de alomancia (8 metales y atium) y 56 de feruquimia', SKILLS.filter((s) => s.tree === 'allomancy').length === 54 && SKILLS.filter((s) => s.tree === 'feruchemy').length === 56);
+  t('catálogo: 54 de alomancia (8 metales y atium)', SKILLS.length === 54 && SKILLS.every((s) => s.tree === 'allomancy'));
   t('cada poder del árbol tiene rama y sus padres existen', SKILLS.every((s) => parents(s.id).every((p) => SKILLS.some((q) => q.id === p))));
-  t('atium y feruquimia, pausados', isPaused('atium_shadows') && isPaused('feru_iron_mind') && !isPaused('tin_senses'));
+  t('atium pausado', isPaused('atium_shadows') && !isPaused('tin_senses'));
   t('curva de experiencia: 85 del 1 al 2, 168 del 4 al 5', xpForNext(1) === 85 && xpForNext(4) === 168);
   t('escala vieja: Ráfaga 3, 7, 12, 16, 20', [1, 2, 3, 4, 5].map((l) => equivLevel('steel_coin_burst', l)).join() === '3,7,12,16,20');
   t('nivel de metal 10: consume 0,8 y guarda 1,3', Math.abs(burnScale('steel', 10) - 0.8) < 1e-9 && Math.abs(reserveScale('steel', 10) - 1.3) < 1e-9);
@@ -68,7 +68,7 @@ function rules() {
   p.levelUp(3);
   t('nivel 4: un punto libre', p.level === 4 && p.pointsFree() === 1);
   t('sin el padre no se sube (Arrastre necesita Tirón: lo tiene; Lanza necesita Ráfaga: no)', !p.canRaise('steel_spear') && p.canRaise('iron_drag'));
-  t('pausados no admiten puntos', !p.canRaise('atium_shadows') && !p.canRaise('feru_iron_mind'));
+  t('pausados no admiten puntos', !p.canRaise('atium_shadows'));
   p.raise('iron_drag');
   t('subir gasta el punto', p.skillLevel('iron_drag') === 1 && p.pointsFree() === 0);
   t('no se baja un padre con hijos con puntos', p.lowerBlocker('iron_pull') === 'iron_drag' && !p.lower('iron_pull'));
@@ -205,7 +205,13 @@ export async function progressCheck() {
       q('[data-up="steel_light_push"]').click();
       out.sube = p.skillLevel('steel_light_push') - lvl0;
       out.sinLogica = q('.sk-row[data-id="iron_hook"] .sk-nolog') !== null && q('.sk-row[data-id="steel_light_push"] .sk-nolog') === null;
-      out.pausado = q('.sk-row[data-id="atium_shadows"] [data-up]').disabled;
+      // L26: de a 4 metales por página, los físicos y después los mentales; el atium no se muestra
+      out.porPagina = q('.sk-cols').children.length;
+      out.paginas = win.root.querySelectorAll('.sk-dot').length;
+      q('.sk-dot[data-page="1"]').click();
+      out.mentales = !!q('.sk-row[data-id="bronze_pulse"]') && !q('.sk-row[data-id="steel_light_push"]');
+      out.sinAtium = !win.root.querySelector('.sk-row[data-id^="atium_"]');
+      q('.sk-dot[data-page="0"]').click();
       q('.sk-row[data-id="steel_light_push"]').click();
       q('[data-put="0"]').click();
       out.ranura = p.slots[0];
@@ -246,7 +252,8 @@ export async function progressCheck() {
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
     t(`vista de árbol: clic pone un punto y clic derecho lo saca (${r.arbolSube}, ${r.arbolBaja}); el botón Lista la cambia`,
       r.arbol && r.arbolSube === 1 && r.arbolBaja === 0 && r.lista);
-    t(`+ sube el Empuje (${r.sube}); el Gancho dice "sin lógica todavía"; el atium no se sube`, r.sube === 1 && r.sinLogica && r.pausado);
+    t(`+ sube el Empuje (${r.sube}); el Gancho dice "sin lógica todavía"`, r.sube === 1 && r.sinLogica);
+    t(`lista de a 4 metales (${r.porPagina}) en 2 páginas (${r.paginas}): físicos y mentales, sin atium (L26)`, r.porPagina === 4 && r.paginas === 2 && r.mentales && r.sinAtium);
     t(`"Poner en 1" lo pone en la ranura del 1 (${r.ranura}); Esc cierra y el 1 empuja`, r.ranura === 'steel_light_push' && r.cierra && r.usa);
     t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 7 && after.tecla === 'Digit1');   // (L17 subió cuatro y puso el Empuje en el 1)
     for (const e of lab.errors) fails.push(`error en la página: ${e}`);

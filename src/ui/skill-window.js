@@ -1,7 +1,7 @@
 // La ventana del árbol de habilidades (tecla K, L17), migrada de Godot tal como estaba (skill_tree_window.gd, vista de
 // lista): una columna por metal con sus habilidades (cada una con "−  n/5  +"), el detalle de la elegida (qué hace, cómo
 // mejora, en qué ranura está y con qué tecla) y abajo las ranuras. Arriba, el nivel, la experiencia y los puntos libres.
-// Los puntos se reasignan cuando quieras. El atium y la feruquimia se ven con candado (pausados). Las habilidades que
+// Los puntos se reasignan cuando quieras. El atium se ve con candado (pausados). Las habilidades que
 // todavía no hacen nada en la web dicen "sin lógica todavía". Mientras está abierta el juego sigue, pero el ratón y las
 // teclas son de la ventana. K o Esc la cierran.
 // Ranuras: clic = ver su habilidad, clic derecho = vaciarla, doble clic = cambiar la tecla (la próxima que pulses; Esc
@@ -10,7 +10,7 @@
 // tiene los botones "Poner en".
 // Vista de árbol (botón "Árbol", la que abre por defecto, como en Godot): skill-tree-view.js (L18).
 //   const win = createSkillWindow({ progress, slots, canvas });   win.toggle()
-import { LAYOUTS, find, skillsOf, maxLevel, skillCost, parents, isPaused, isAssignable, FIXED_KEY, FERU_ATTRIBUTE, FERU_ONLY_METALS, ACTIVE } from '../progression/skill-tree.js';
+import { LAYOUTS, find, skillsOf, maxLevel, skillCost, parents, isPaused, isAssignable, FIXED_KEY, ACTIVE, SHOWN_METALS } from '../progression/skill-tree.js';
 import { keyName, xpForNext, SLOT_COUNT, MAX_LEVEL } from '../progression/progression.js';
 import { describe } from '../progression/skill-text.js';
 import { METALS } from '../allomancy/metals.js';
@@ -22,16 +22,18 @@ const TAGLINE = {
   steel: 'Empuja objetos metálicos', iron: 'Atrae objetos metálicos', pewter: 'Refuerza el cuerpo', tin: 'Agudiza los sentidos',
   zinc: 'Enciende emociones', brass: 'Apaga emociones', copper: 'Oculta y protege', bronze: 'Lee al enemigo', atium: 'Ve el futuro',
 };
-const LABEL = { atium: 'Atium', gold: 'Oro' };
+const LABEL = { atium: 'Atium' };
 const COIN = 'steel_combat_coin', BASIC = [10, 11];
 /** Pasivas que ya hacen algo en la web (las activas lo dicen las ranuras: slots.has). */
 const PASSIVE_LOGIC = ['pewter_endurance'];
-const colorOf = (m) => METALS[m]?.color ?? FERU_ONLY_METALS[m]?.color ?? [0.8, 0.8, 0.88];
+const colorOf = (m) => METALS[m]?.color ?? [0.8, 0.8, 0.88];
 const labelOf = (m) => METALS[m]?.label ?? LABEL[m] ?? m;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /** Tamaño de diseño: la ventana entera se escala (zoom) para entrar sin barras de desplazamiento en cualquier pantalla. */
 const DESIGN = [2200, 1060];
+/** Metales por página en la vista de lista (L26). */
+const PER_PAGE = 4;
 
 const CSS = `
 .sk{position:fixed;inset:0;z-index:30;display:none;background:rgba(4,5,8,.72);font:14px system-ui,sans-serif;color:#dfe3ea}
@@ -48,8 +50,11 @@ const CSS = `
 .sk-xpbar i{display:block;height:100%;background:linear-gradient(#f1cf6a,#b8923b)}
 .sk-pts{font-size:20px}.sk-pts.free{color:#c7a8ff}
 .sk-body{flex:1;display:flex;gap:12px;min-height:0}
-.sk-cols{flex:1;display:flex;gap:8px;min-width:0}
-.sk-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;background:#0e1016;border:1px solid var(--c);border-radius:6px;padding:8px}
+.sk-list{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.sk-cols{flex:1;display:flex;gap:10px;min-height:0}
+.sk-pager{display:flex;align-items:center;justify-content:center;gap:10px}.sk-pager button{min-width:38px}
+.sk-dot{width:9px;height:9px;border-radius:50%;background:#3a3f4d;cursor:pointer}.sk-dot.on{background:#c7a8ff}
+.sk-col{flex:0 0 calc(25% - 7.5px);min-width:0;display:flex;flex-direction:column;gap:2px;background:#0e1016;border:1px solid var(--c);border-radius:6px;padding:8px}
 .sk-colhead{display:flex;gap:8px;align-items:center;min-height:52px}.sk-colname{font-size:17px;color:#c7edff;letter-spacing:.5px}
 .sk-mlvl{margin:6px 0 6px;font-size:13px}
 .sk-row{display:grid;grid-template-columns:38px 1fr;column-gap:6px;row-gap:2px;align-items:start;padding:4px;border:1px solid transparent;border-radius:6px;cursor:pointer}
@@ -72,7 +77,7 @@ const CSS = `
 .sk-cap span{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);font-size:11px;background:#07080b;border:1px solid #6d604a;padding:0 5px;border-radius:2px;white-space:nowrap}
 .sk-toast{min-height:20px;font-size:14px}
 .sk-tree{flex:1;min-width:0;display:none;border:1px solid #2a2e3a;border-radius:6px;overflow:hidden}
-.sk.tree .sk-tree{display:block}.sk.tree .sk-cols,.sk.tree .sk-detail{display:none}
+.sk.tree .sk-tree{display:block}.sk.tree .sk-list,.sk.tree .sk-detail{display:none}
 .sk-tip{position:fixed;z-index:31;display:none;flex-direction:column;gap:7px;width:380px;padding:12px 16px 14px;pointer-events:none;
   background:rgba(11,13,18,.98);border:2px solid #c7a8ff;border-radius:8px;box-shadow:0 0 10px rgba(0,0,0,.55);font-size:15px;line-height:1.35}
 .sk-tip hr{border:0;border-top:1px solid #2a2e3a;margin:0}.sk-tipname{font-size:20px;color:#c7a8ff}
@@ -86,12 +91,11 @@ export function createSkillWindow({ progress, slots, canvas }) {
   root.className = 'sk';
   root.innerHTML = `<div class="sk-win" role="dialog" aria-label="Árbol de habilidades">
     <div class="sk-head"><span class="sk-title">Árbol de habilidades</span>
-      <button data-tree="allomancy">Alomancia</button><button data-tree="feruchemy">Feruquimia</button>
-      <span class="sk-dim">|</span><button data-view="list">Lista</button><button data-view="tree">Árbol</button>
+      <button data-view="list">Lista</button><button data-view="tree">Árbol</button>
       <span class="sk-sp"></span><span class="sk-lvl"></span>
       <span class="sk-xp"><span class="sk-dim">EXP</span><span class="sk-xpt"></span><span class="sk-xpbar"><i></i></span></span>
       <span class="sk-pts"></span><button data-act="respec" title="Vuelve al inicio recomendado: Empuje básico, Tirón básico y Moneda de combate.">Devolver todos los puntos</button></div>
-    <div class="sk-body"><div class="sk-cols"></div><div class="sk-detail"></div></div>
+    <div class="sk-body"><div class="sk-list"><div class="sk-cols"></div><div class="sk-pager"></div></div><div class="sk-detail"></div></div>
     <div class="sk-foot"><div style="display:flex;gap:14px;align-items:center">
       <span class="sk-dim" style="flex:1;font-size:12.5px">RANURAS · Ctrl + tecla con el ratón sobre una habilidad: la pone ahí · clic: ver · clic derecho: vaciar · doble clic: cambiar la tecla</span>
       <button data-act="defaults">Ranuras por defecto</button>
@@ -99,7 +103,8 @@ export function createSkillWindow({ progress, slots, canvas }) {
       <div class="sk-toast"></div><div class="sk-slots"></div></div></div>`;
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
-  let tree = 'allomancy', selected = 'steel_light_push', hovered = '', rebinding = -1, toastT = 0, treeMode = true;
+  const tree = 'allomancy';
+  let selected = 'steel_light_push', hovered = '', rebinding = -1, toastT = 0, treeMode = true, page = 0;
   const view = createTreeView({
     progress, colorOf, labelOf,
     onPoint: (id, raise) => change(id, raise),
@@ -127,7 +132,7 @@ export function createSkillWindow({ progress, slots, canvas }) {
 
   /** Por qué no se puede poner un punto ('' = se puede). */
   function raiseReason(id) {
-    if (isPaused(id)) return 'Pausada: el atium y la feruquimia no se juegan por ahora';
+    if (isPaused(id)) return 'Pausada: el atium no se juega por ahora';
     if (progress.skillLevel(id) >= maxLevel(id)) return 'Nivel máximo';
     const missing = parents(id).filter((p) => progress.skillLevel(p) < 1).map((p) => find(p).name);
     if (missing.length) return `Necesita: ${missing.join(', ')}`;
@@ -153,12 +158,12 @@ export function createSkillWindow({ progress, slots, canvas }) {
   }
 
   function column(metal) {
-    const col = colorOf(metal), lvl = progress.metalLevel(metal), paused = tree === 'feruchemy' || metal === 'atium';
+    const col = colorOf(metal), lvl = progress.metalLevel(metal), paused = metal === 'atium';
     const el = document.createElement('div');
     el.className = 'sk-col'; el.style.setProperty('--c', css(col, 0.4));
     const head = document.createElement('div'); head.className = 'sk-colhead';
     head.appendChild(hex(42, metal, null, lvl <= 0));
-    const tag = tree === 'allomancy' ? TAGLINE[metal] ?? '' : `Guarda: ${String(FERU_ATTRIBUTE[metal] ?? '').toLowerCase()}`;
+    const tag = TAGLINE[metal] ?? '';
     head.insertAdjacentHTML('beforeend', `<div><div class="sk-colname">${esc(labelOf(metal).toUpperCase())}</div><div class="sk-dim" style="font-size:12px">${esc(tag)}</div></div>`);
     el.appendChild(head);
     el.insertAdjacentHTML('beforeend', paused ? '<div class="sk-mlvl sk-need">Pausado</div>'
@@ -203,7 +208,7 @@ export function createSkillWindow({ progress, slots, canvas }) {
     for (const p of parts.body.split('\n').filter(Boolean)) text.insertAdjacentHTML('beforeend', `<div>${esc(p)}</div>`);
     if (parts.now) text.insertAdjacentHTML('beforeend', `<div class="sk-good">${esc(parts.now).replace(/\n/g, '<br>')}</div>`);
     if (parts.unlock) text.insertAdjacentHTML('beforeend', `<div class="sk-need">${esc(parts.unlock)}</div>`);
-    if (isPaused(selected)) text.insertAdjacentHTML('beforeend', '<div class="sk-need">Pausada: el atium y la feruquimia no se juegan por ahora.</div>');
+    if (isPaused(selected)) text.insertAdjacentHTML('beforeend', '<div class="sk-need">Pausada: el atium no se juega por ahora.</div>');
     else if (!hasLogic(selected)) text.insertAdjacentHTML('beforeend', '<div class="sk-nolog">Sin lógica todavía: se puede aprender y poner en una ranura, pero en la web todavía no hace nada.</div>');
     d.appendChild(text);
     if (FIXED_KEY.includes(selected)) {
@@ -240,11 +245,17 @@ export function createSkillWindow({ progress, slots, canvas }) {
     $('.sk-xpt').textContent = progress.level >= MAX_LEVEL ? 'máximo' : `${progress.xp.toLocaleString('es-AR')} / ${need.toLocaleString('es-AR')}`;
     $('.sk-xpbar i').style.width = `${progress.level >= MAX_LEVEL ? 100 : Math.min(progress.xp / need, 1) * 100}%`;
     const pts = $('.sk-pts'); pts.textContent = `Puntos libres: ${free}`; pts.className = `sk-pts${free > 0 ? ' free' : ''}`;
-    for (const b of root.querySelectorAll('[data-tree]')) b.classList.toggle('on', b.dataset.tree === tree);
     for (const b of root.querySelectorAll('[data-view]')) b.classList.toggle('on', (b.dataset.view === 'tree') === treeMode);
     root.classList.toggle('tree', treeMode);
+    // L26: de a PER_PAGE metales por página, para que se lean bien
+    const metals = SHOWN_METALS.filter((m) => skillsOf(m, tree).length), pages = Math.ceil(metals.length / PER_PAGE);
+    page = Math.min(Math.max(page, 0), pages - 1);
     const cols = $('.sk-cols'); cols.innerHTML = '';
-    for (const metal of Object.keys(LAYOUTS[tree])) if (skillsOf(metal, tree).length) cols.appendChild(column(metal));
+    const shown = metals.slice(page * PER_PAGE, (page + 1) * PER_PAGE);
+    for (const metal of shown) cols.appendChild(column(metal));
+    $('.sk-pager').innerHTML = `<button data-page="${page - 1}" ${page > 0 ? '' : 'disabled'} title="Página anterior">◀</button>`
+      + metals.map((_, i) => i % PER_PAGE ? '' : `<span class="sk-dot${i / PER_PAGE === page ? ' on' : ''}" data-page="${i / PER_PAGE}" title="${esc(metals.slice(i, i + PER_PAGE).map(labelOf).join(', '))}"></span>`).join('')
+      + `<button data-page="${page + 1}" ${page < pages - 1 ? '' : 'disabled'} title="Página siguiente">▶</button>`;
     detail(); footer();
     if (treeMode) view.draw();
   }
@@ -252,10 +263,10 @@ export function createSkillWindow({ progress, slots, canvas }) {
   // --- clics ---
   root.addEventListener('click', (e) => {
     if (e.target === root) return toggle(false);
-    const b = e.target.closest('button,[data-slot],.sk-row');
+    const b = e.target.closest('button,[data-slot],[data-page],.sk-row');
     if (!b) return;
     const d = b.dataset;
-    if (d.tree) { tree = d.tree; selected = Object.values(LAYOUTS[tree])[0][0][0]; view.setTree(tree); }
+    if (d.page) page = +d.page;
     else if (d.view) { treeMode = d.view === 'tree'; hovered = ''; view.hideTip(); root.classList.toggle('tree', treeMode); view.fit(); }
     else if (d.act === 'respec') progress.respec();
     else if (d.act === 'defaults') progress.resetSlots();

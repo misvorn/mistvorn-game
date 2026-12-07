@@ -1,6 +1,6 @@
-// Catálogo del árbol de habilidades, migrado de Godot tal como estaba (scripts/progression/skill_tree.gd y
-// scripts/feruchemy/feru_tree.gd, rama `godot`). Cada metal tiene seis poderes en ramas; de las ramas salen los
-// requisitos (todos los padres con un punto o más). Atium y feruquimia están pausados (PLANIFICACION, sección 4): se
+// Catálogo del árbol de habilidades, migrado de Godot tal como estaba (scripts/progression/skill_tree.gd, rama
+// `godot`). Cada metal tiene seis poderes en ramas; de las ramas salen los
+// requisitos (todos los padres con un punto o más). El atium está pausado (PLANIFICACION, sección 4): se
 // ven en el árbol, con candado, y no se les pueden poner puntos.
 //   import { SKILLS, LAYOUTS, find, parents, requirementsMet, ... } from './skill-tree.js';
 // Sin estado: los niveles del jugador los lleva progression.js y se pasan como `levels` (id → puntos).
@@ -20,6 +20,9 @@ export const MIN_BURN_SCALE = 0.4;
 export const BODY_MASS = 70, POWER_PER_LEVEL = 0.15;
 /** Activas con tecla propia fuera de las ranuras (la moneda de combate es el clic derecho). */
 export const FIXED_KEY = ['steel_combat_coin'];
+/** Los metales que muestran la lista y el árbol (L26), en el orden de la tabla alomántica y de a pares (acero-hierro,
+ *  peltre-estaño, cinc-latón, cobre-bronce). El atium (pausado) no se muestra. */
+export const SHOWN_METALS = ['steel', 'iron', 'pewter', 'tin', 'zinc', 'brass', 'copper', 'bronze'];
 
 const S = (id, metal, legacy, kind, name) => ({ id, metal, legacy, kind, name, tree: 'allomancy' });
 const A = ACTIVE, P = PASSIVE;
@@ -93,72 +96,21 @@ const ALLOMANCY_LAYOUT = {
     ['atium_read', [320, 220], ['atium_guided']], ['atium_eternal', [400, 0], ['atium_disarm', 'atium_read']]],
 };
 
-// --- Feruquimia (feru_tree.gd): la Mente junto a la raíz, una rama arriba, otra abajo y el final, que pide las dos ---
-/** Metales que solo son de feruquimia (no se queman). */
-export const FERU_ONLY_METALS = { gold: { label: 'Oro', color: [1, 0.78, 0.22] } };
-/** Orden de los metales de la feruquimia en el árbol. */
-export const FERU_METALS = ['steel', 'iron', 'pewter', 'atium', 'zinc', 'copper', 'bronze', 'tin', 'brass', 'gold'];
-/** Qué guarda cada metal (lo que dice el árbol debajo del nombre). */
-export const FERU_ATTRIBUTE = {
-  steel: 'Velocidad', iron: 'Peso', pewter: 'Fuerza', atium: 'Edad', zinc: 'Rapidez mental',
-  copper: 'Recuerdos', bronze: 'Vigilia', tin: 'Sentidos', brass: 'Calor', gold: 'Salud',
-};
-// [metal, clave, activa (1) o pasiva (0), nombre, lugar]
-const FERU_SPEC = [
-  ['iron', 'mind', 1, 'Mente de hierro', 'mind'], ['iron', 'feather', 1, 'Pluma', 'a1'], ['iron', 'lead', 1, 'Caída de plomo', 'a2'],
-  ['iron', 'anvil', 1, 'Golpe de yunque', 'b1'], ['iron', 'anchor', 1, 'Ancla', 'b2'], ['iron', 'juggernaut', 1, 'Masa imparable', 'end'],
-  ['steel', 'mind', 1, 'Mente de acero', 'mind'], ['steel', 'dash', 1, 'Paso veloz', 'a1'], ['steel', 'wallrun', 0, 'Correr por paredes', 'a2'],
-  ['steel', 'hands', 1, 'Manos rápidas', 'b1'], ['steel', 'evade', 0, 'Esquiva veloz', 'b2'], ['steel', 'whirl', 1, 'Torbellino', 'end'],
-  ['tin', 'mind', 1, 'Mente de estaño', 'mind'], ['tin', 'trail', 1, 'Rastro', 'a1'], ['tin', 'eavesdrop', 1, 'Oído lejano', 'a2'],
-  ['tin', 'numb', 0, 'Insensible', 'b1'], ['tin', 'dull', 1, 'Sentidos dormidos', 'b2'], ['tin', 'echo', 1, 'Ecolocación', 'end'],
-  ['pewter', 'mind', 1, 'Mente de peltre', 'mind'], ['pewter', 'bull', 0, 'Brazos de toro', 'a1'], ['pewter', 'grab', 1, 'Agarre', 'a2'],
-  ['pewter', 'shove', 1, 'Empujón de gigante', 'b1'], ['pewter', 'guardbreak', 0, 'Rompeguardias', 'b2'], ['pewter', 'colossus', 1, 'Coloso', 'end'],
-  ['zinc', 'mind', 1, 'Mente de cinc', 'mind'], ['zinc', 'reflex', 0, 'Reflejo mental', 'a1'], ['zinc', 'instant', 1, 'Respuesta inmediata', 'a2'],
-  ['zinc', 'tactician', 0, 'Táctico', 'b1'], ['zinc', 'plan', 1, 'Plan rápido', 'b2'], ['zinc', 'blaze', 1, 'Mente en llamas', 'end'],
-  ['brass', 'mind', 1, 'Mente de latón', 'mind'], ['brass', 'hand', 1, 'Mano ardiente', 'a1'], ['brass', 'wave', 1, 'Ola de calor', 'a2'],
-  ['brass', 'kiln', 0, 'Piel de horno', 'b1'], ['brass', 'furnace', 1, 'Horno', 'end'],
-  ['copper', 'mind', 1, 'Mente de cobre', 'mind'], ['copper', 'places', 0, 'Memoria de lugares', 'a1'], ['copper', 'path', 1, 'Recordar camino', 'a2'],
-  ['copper', 'scholar', 0, 'Estudioso', 'b1'], ['copper', 'faces', 0, 'Recordar rostros', 'b2'], ['copper', 'archive', 1, 'Memoria del guardador', 'end'],
-  ['bronze', 'mind', 1, 'Mente de bronce', 'mind'], ['bronze', 'nap', 1, 'Siesta', 'a1'], ['bronze', 'light_sleep', 0, 'Sueño ligero', 'a2'],
-  ['bronze', 'alert', 0, 'Alerta', 'b1'], ['bronze', 'wake', 1, 'Despertar', 'b2'], ['bronze', 'open_eye', 1, 'Ojo abierto', 'end'],
-  ['atium', 'mind', 1, 'Mente de atium', 'mind'], ['atium', 'young', 0, 'Cuerpo joven', 'a1'], ['atium', 'shake', 1, 'Años de golpe', 'b1'],
-  ['atium', 'youth', 1, 'Juventud plena', 'end'],
-  ['gold', 'mind', 1, 'Mente de oro', 'mind'], ['gold', 'mend', 1, 'Cerrar heridas', 'a1'], ['gold', 'blood', 0, 'Sangre de oro', 'a2'],
-  ['gold', 'reserve', 0, 'Reserva de vida', 'b1'], ['gold', 'second', 0, 'Segunda vida', 'end'],
-];
-const FERU_SPOT = { mind: [75, 0], a1: [170, -150], a2: [320, -220], b1: [170, 150], b2: [320, 220], end: [400, 0] };
-const feruId = (metal, key) => `feru_${metal}_${key}`;
-const FERUCHEMY = FERU_SPEC.map(([metal, key, active, name]) => ({ id: feruId(metal, key), metal, legacy: 1, kind: active ? A : P, name, tree: 'feruchemy' }));
-const FERU_LAYOUT = Object.fromEntries(FERU_METALS.map((metal) => {
-  const places = Object.fromEntries(FERU_SPEC.filter((e) => e[0] === metal).map((e) => [e[4], feruId(metal, e[1])]));
-  const rows = [[places.mind, FERU_SPOT.mind, ['root']]], ends = [];
-  for (const branch of ['a', 'b']) {
-    let prev = places.mind;
-    for (const step of ['1', '2']) {
-      const place = branch + step;
-      if (places[place]) { rows.push([places[place], FERU_SPOT[place], [prev]]); prev = places[place]; }
-    }
-    ends.push(prev);
-  }
-  if (places.end) rows.push([places.end, FERU_SPOT.end, ends]);
-  return [metal, rows];
-}));
-
-export const SKILLS = [...ALLOMANCY, ...FERUCHEMY];
+export const SKILLS = ALLOMANCY;
 /** Ramas por árbol y metal: [id, [x, y], padres]. Es dato del árbol: de acá salen los requisitos. */
-export const LAYOUTS = { allomancy: ALLOMANCY_LAYOUT, feruchemy: FERU_LAYOUT };
+export const LAYOUTS = { allomancy: ALLOMANCY_LAYOUT };
 
 const byId = new Map(SKILLS.map((s) => [s.id, s]));
 const parentsOf = new Map();
 for (const tree of Object.values(LAYOUTS)) for (const rows of Object.values(tree)) for (const [id, , ps] of rows) parentsOf.set(id, ps.filter((p) => p !== 'root'));
 
 export const find = (id) => byId.get(id) ?? null;
-/** Poderes de un metal; con `tree`, solo los de ese árbol (sin él, los dos: el nivel del metal suma alomancia y feruquimia). */
+/** Poderes de un metal; con `tree`, solo los de ese árbol. */
 export const skillsOf = (metal, tree = null) => SKILLS.filter((s) => s.metal === metal && (!tree || s.tree === tree));
 export const maxLevel = (id) => find(id)?.max ?? DEFAULT_MAX;
 export const skillCost = (id) => (find(id)?.metal === 'atium' ? ATIUM_COST : 1);
-/** Pausado (atium y feruquimia): se ve con candado y no admite puntos. */
-export const isPaused = (id) => { const s = find(id); return !s || s.metal === 'atium' || s.tree === 'feruchemy'; };
+/** Pausado (atium): se ve con candado y no admite puntos. */
+export const isPaused = (id) => { const s = find(id); return !s || s.metal === 'atium'; };
 /** Padres del poder en su rama (vacío = nace de la raíz). */
 export const parents = (id) => parentsOf.get(id) ?? [];
 export const children = (id) => SKILLS.filter((s) => parents(s.id).includes(id)).map((s) => s.id);
