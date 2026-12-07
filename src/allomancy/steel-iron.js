@@ -26,7 +26,7 @@ export const STEEL = {
 /** La fuerza del agarre según cuánto lleva: del 35 % al 100 % en RAMP_TIME s (Grip.ramp). */
 export function ramp(held) { return THREE.MathUtils.lerp(STEEL.RAMP_FROM, 1, THREE.MathUtils.clamp(held / STEEL.RAMP_TIME, 0, 1)); }
 /** Las teclas de fábrica de los dos agarres (como el arranque de Godot). El metal se enciende aparte (F1, F2). */
-export const KEYS = { push: 'KeyQ', pull: 'KeyE' };
+export const KEYS = { push: 'KeyQ', pull: 'KeyE' };   // (L11: main.js las cambia por las de las ranuras)
 /** Alcance de los sentidos: 40 m quemando, 60 avivando. */
 export const senseRange = (strength) => STEEL.SENSE_RANGE * (1 + 0.5 * Math.max(strength - 1, 0));
 

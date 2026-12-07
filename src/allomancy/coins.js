@@ -122,6 +122,8 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
   const api = world;
   Object.assign(api, {
     coins, events, castWorld, terrainHit, COIN,
+    /** Tecla que tira una moneda: código de teclado o 'Mouse<botón>' (L11: la cambia la progresión). */
+    key: 'Mouse2',
     /** Tira una moneda hacia donde mira la cámara (o hacia `dir`). Null si no hay monedas o no pasó la recarga. */
     throw(dirOverride = null) {
       if (api.held <= 0 || time < nextAt) return null;
@@ -244,10 +246,11 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
   // --- teclas: clic derecho tira una; la "moneda al pie" es la H ---
   if (canvas) {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 2) { e.preventDefault(); api.throw(); } });
+    canvas.addEventListener('mousedown', (e) => { if (`Mouse${e.button}` === api.key) { e.preventDefault(); api.throw(); } });
     addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.code === 'KeyH') api.drop();
+      if (e.code === api.key) api.throw();
+      else if (e.code === 'KeyH') api.drop();
     });
   }
   return api;

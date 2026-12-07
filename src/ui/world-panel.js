@@ -27,7 +27,7 @@ const CSS = `
 .wp ul{margin:6px 0 0;padding-left:18px;line-height:1.6}
 `;
 
-export function createWorldPanel({ weather, metals, coins, player, terrain, quality, hud, sala = null, canvas }) {
+export function createWorldPanel({ weather, metals, coins, player, terrain, quality, hud, sala = null, progress = null, canvas }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -65,6 +65,19 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
     if (v === 'empty') metals.stopAll();
   });
   row('Monedas', [['Volver a 1000', 1000]], null, (v) => { coins.held = v; });
+  if (progress) {   // L11: botones de desarrollo de la progresión (la experiencia de verdad llega con el combate)
+    row('Progresión', [['+100 exp', 'xp'], ['Subir de nivel', 'up'], ['Todo al máximo', 'fill'], ['Reiniciar', 'reset']], null, (v) => {
+      if (v === 'xp') progress.addXp(100);
+      else if (v === 'up') progress.levelUp();
+      else if (v === 'fill') progress.fillAll();
+      else progress.reset();
+    });
+    const status = document.createElement('div');
+    status.className = 'wp-row';
+    status.innerHTML = '<span></span><div></div>';
+    box.appendChild(status);
+    refreshers.push(() => { status.lastChild.textContent = `Nivel ${progress.level} · exp ${progress.xp}/${progress.xpForNext(progress.level)} · puntos libres ${progress.pointsFree()} de ${progress.pointsTotal()}`; });
+  }
   if (hud) row('Texto de la mira (I)', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
   /** Recarga en esa sala ('' = Luthadel), sin arrastrar las banderas del lugar donde estabas. */
   const go = (id) => {

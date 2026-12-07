@@ -31,7 +31,8 @@
     "kredik": "node tools/kredik-check.mjs",
     "buildings": "node tools/buildings-check.mjs",
     "red": "node tools/net-check.mjs",
-    "brecha": "node tools/breach-check.mjs"
+    "brecha": "node tools/breach-check.mjs",
+    "progreso": "node tools/progress-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

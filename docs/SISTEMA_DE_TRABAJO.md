@@ -96,6 +96,7 @@ mistvorn-game/            (develop; lo que hoy es web/ pasa a la raíz)
 | Ciudad, casas, edificios, terreno | `suelo city houses buildings wall kredik gaps` |
 | Salas de práctica | `rooms` |
 | Red | `red` |
+| Progresión, árbol, ranuras, teclas de poderes | `progreso steel coins` |
 | Render, calidad, rendimiento | `screens perf costos` |
 
 Una tarea que crea un chequeo nuevo lo suma a `tools/check.mjs` y a esta tabla.
