@@ -169,7 +169,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     if (!grip.input || strength <= 0) { if (grip.target) drop(grip); return; }
     if (grip.target && (!registry.list().includes(grip.target) || (grip.target.kind === 'body' && !grip.target.ref.body.alive) || !visible(grip.target)
       || chest.distanceTo(grip.target.position) > reachFor(grip.target, strength, grip.sign) * 1.1)) drop(grip);
-    if (!grip.target) { const item = pick(grip, strength); if (item) grab(grip, item); else return; }
+    if (!grip.target) { if (grip.only) return; const item = pick(grip, strength); if (item) grab(grip, item); else return; }
     const item = grip.target, c = item.kind === 'coin' ? item.ref : null;
     grip.held += dt;
     const s = strength * ramp(grip.held), anchored = anchoredFor(item, grip.sign);
@@ -234,7 +234,9 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     get trauma() { return trauma; },
     get leapReady() { return leapCd <= 0; },
     press(which) { grips[which].input = true; },
-    release(which) { grips[which].input = false; },
+    release(which) { grips[which].input = false; grips[which].only = false; },
+    /** Empuja esa moneda (la de combate, L24) mientras no se suelte: no agarra otra cosa aunque la pierda. */
+    pushCoin(coin) { const g = grips.push; g.input = true; g.only = true; grab(g, coin.item); },
     /** The pull key: pressed in the air it swings, unless you aim at something loose (that you pull) or no anchor is up there. */
     pullKey(down) {
       const loose = api.aimed && api.aimed.item.kind !== 'fixed';

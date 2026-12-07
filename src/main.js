@@ -189,7 +189,14 @@ if (player) {
   slots = createSlots({ progress, allomancy: metals, canvas: renderer.domElement, now: () => clock.time });
   slots.handle('steel_light_push', { press: () => { steel.press('push'); return true; }, release: () => steel.release('push') });
   slots.handle('iron_pull', { press: () => { steel.pullKey(true); return true; }, release: () => steel.pullKey(false) });
-  slots.handle('steel_combat_coin', { press: () => !!coins.throw(), cooldown: coins.anchorCooldown });
+  // L24: la moneda sale y el acero la empuja mientras se mantiene; contra el piso o una pared te empuja a vos. Al
+  // soltar se corta y, si seguía volando, casi se frena (player.gd _end_coin_push).
+  let shot = null;
+  slots.handle('steel_combat_coin', {
+    press: () => { shot = coins.throw(); if (shot) steel.pushCoin(shot); return !!shot; },
+    release: () => { steel.release('push'); if (shot?.state === 'flying') shot.vel.multiplyScalar(0.2); shot = null; },
+    cooldown: coins.anchorCooldown,
+  });
   slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
 }
 const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
