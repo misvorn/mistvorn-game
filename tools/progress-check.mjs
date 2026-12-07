@@ -52,9 +52,9 @@ export async function progressCheck() {
     const run = (page, f, arg) => page.evaluate(f, arg);
     let page = await lab.open('?q=low&capture&debug&progreso');
     const r = await run(page, async () => {
-      const { progress: p, metals, steel, coins } = window.game, out = {};
+      const { progress: p, metals, steel, coins, slots, renderer } = window.game, out = {};
       localStorage.clear(); p.reset();
-      out.teclas = [p.keyOf('steel_light_push'), p.keyOf('iron_pull'), coins.key].join();
+      out.teclas = [p.keyOf('steel_light_push'), p.keyOf('iron_pull'), p.coinKey].join();
       metals.toggleBurn('steel'); metals.toggleBurn('iron'); metals.toggleBurn('pewter');
       out.quema = ['steel', 'iron', 'pewter'].map((m) => metals.isBurning(m)).join();
       out.reserva = +metals.maxReserve('steel').toFixed(2);
@@ -65,6 +65,26 @@ export async function progressCheck() {
       dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2' }));
       out.empujaCon2 = steel.grips.push.input;
       dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit2' }));
+      // L13: ranuras, eventos y recargas
+      const casts = [];
+      slots.on('cast:start', (e) => casts.push(`start:${e.skill_id}`)); slots.on('cast:end', (e) => casts.push(`end:${e.skill_id}`));
+      out.vacia = slots.press('Digit1');
+      let used = 0;
+      slots.handle('pewter_charge', { press: () => ++used > 0 });
+      p.assignToSlot('pewter_charge', 0);
+      out.sinPuntos = slots.press('Digit1') || used > 0;
+      p.skills.pewter_charge = 1;   // (atajo de la prueba: sin pasar por sus requisitos)
+      out.usa = slots.press('Digit1');
+      out.recargando = slots.press('Digit1');
+      out.recarga = +slots.cooldown('pewter_charge').toFixed(2);
+      await window.lab.step(1 / 30, 245);
+      out.recargada = slots.press('Digit1');
+      const coins0 = coins.held;
+      renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
+      dispatchEvent(new MouseEvent('mouseup', { button: 2 }));
+      out.moneda = coins0 - coins.held;
+      out.casts = casts.join();
+      delete p.skills.pewter_charge;
       p.levelUp(2);
       return out;
     });
@@ -76,6 +96,13 @@ export async function progressCheck() {
     t(`la reserva de acero escala con su nivel 2 (${r.reserva})`, Math.abs(r.reserva - 106) < 0.01);
     t(`usar el Empuje con acero da experiencia (${r.exp})`, r.exp === 2);
     t('cambiar la tecla del Empuje a 2: el 2 empuja', r.empujaCon2 === true);
+    t('una ranura vacía no hace nada', r.vacia === false);
+    t('una habilidad sin puntos no hace nada', r.sinPuntos === false);
+    t(`con puntos se usa y después recarga 8 s (${r.usa}, ${r.recargando}, ${r.recarga}, ${r.recargada})`,
+      r.usa && !r.recargando && r.recarga === 1 && r.recargada);
+    t(`el clic derecho tira la moneda (${r.moneda})`, r.moneda === 1);
+    t(`eventos cast:start y cast:end (${r.casts})`,
+      r.casts === 'start:pewter_charge,end:pewter_charge,start:pewter_charge,end:pewter_charge,start:steel_combat_coin,end:steel_combat_coin');
     t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 3 && after.tecla === 'Digit2');
     for (const e of lab.errors) fails.push(`error en la página: ${e}`);
   } finally { await lab.close(); }

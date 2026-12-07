@@ -26,7 +26,6 @@ export const STEEL = {
 /** La fuerza del agarre según cuánto lleva: del 35 % al 100 % en RAMP_TIME s (Grip.ramp). */
 export function ramp(held) { return THREE.MathUtils.lerp(STEEL.RAMP_FROM, 1, THREE.MathUtils.clamp(held / STEEL.RAMP_TIME, 0, 1)); }
 /** Las teclas de fábrica de los dos agarres (como el arranque de Godot). El metal se enciende aparte (F1, F2). */
-export const KEYS = { push: 'KeyQ', pull: 'KeyE' };   // (L11: main.js las cambia por las de las ranuras)
 /** Alcance de los sentidos: 40 m quemando, 60 avivando. */
 export const senseRange = (strength) => STEEL.SENSE_RANGE * (1 + 0.5 * Math.max(strength - 1, 0));
 
@@ -293,11 +292,8 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   };
 
   if (canvas) {
-    const hold = (e, on) => {
-      if (e.code === KEYS.push) api[on ? 'press' : 'release']('push');
-      else if (e.code === KEYS.pull) api.pullKey(on);
-      else if (e.code === 'Space') api.brakeHeld = on;
-    };
+    // (el Empuje y el Tirón los usan las ranuras, L13: progression/slots.js)
+    const hold = (e, on) => { if (e.code === 'Space') api.brakeHeld = on; };
     addEventListener('keydown', (e) => { if (!e.repeat && !e.ctrlKey && !e.metaKey) hold(e, true); });
     addEventListener('keyup', (e) => hold(e, false));
     addEventListener('blur', () => { api.release('push'); api.release('pull'); api.swingHeld = api.brakeHeld = false; });

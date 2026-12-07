@@ -122,8 +122,8 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
   const api = world;
   Object.assign(api, {
     coins, events, castWorld, terrainHit, COIN,
-    /** Tecla que tira una moneda: código de teclado o 'Mouse<botón>' (L11: la cambia la progresión). */
-    key: 'Mouse2',
+    /** Lo que falta para poder anclar otra al instante (1 = recién anclada, 0 = lista), para el HUD. */
+    anchorCooldown: () => Math.min(Math.max(anchorAt - time, 0) / COIN.ANCHOR_COOLDOWN, 1),
     /** Tira una moneda hacia donde mira la cámara (o hacia `dir`). Null si no hay monedas o no pasó la recarga. */
     throw(dirOverride = null) {
       if (api.held <= 0 || time < nextAt) return null;
@@ -243,14 +243,12 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     mesh.instanceMatrix.needsUpdate = true;
   }
 
-  // --- teclas: clic derecho tira una; la "moneda al pie" es la H ---
+  // --- teclas: la "moneda al pie" es la H; tirarla va por su ranura (L13: progression/slots.js) ---
   if (canvas) {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('mousedown', (e) => { if (`Mouse${e.button}` === api.key) { e.preventDefault(); api.throw(); } });
     addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.code === api.key) api.throw();
-      else if (e.code === 'KeyH') api.drop();
+      if (e.code === 'KeyH') api.drop();
     });
   }
   return api;
