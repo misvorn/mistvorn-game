@@ -187,11 +187,13 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     }
     // W19: una pieza despierta de la física (reja, puerta, carro): su velocidad leída y un impulso en el próximo paso
     const pb = item.kind === 'body' ? item.ref : null;
+    const np = item.kind === 'npc' ? item.ref : null;   // L27: el soldado (Npc.apply_allomantic_impulse)
     const target = {
       center: item.position, mass: anchored ? 0 : item.mass,
-      velocity: c ? c.vel : pb ? bodyVel.fromArray(pb.body.velocity) : zero,
+      velocity: c ? c.vel : pb ? bodyVel.fromArray(pb.body.velocity) : np ? np.velocity : zero,
       impulse: c ? (dv) => { coins.free(c); c.vel.x += dv.x; c.vel.y += dv.y; c.vel.z += dv.z; }
-        : pb ? (dv) => { pb.body.applyImpulse([dv.x * pb.mass, dv.y * pb.mass, dv.z * pb.mass]); stats.kicks++; } : null,
+        : pb ? (dv) => { pb.body.applyImpulse([dv.x * pb.mass, dv.y * pb.mass, dv.z * pb.mass]); stats.kicks++; }
+        : np ? (dv) => np.applyImpulse(dv) : null,
     };
     const a = pushPull(chest, STEEL.USER_MASS, target, s, grip.sign, dt, effectiveReach(target.mass, senseRange(strength)));
     acc.x += a.x; acc.y += a.y; acc.z += a.z;

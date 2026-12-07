@@ -64,6 +64,7 @@ import { createEffects } from './ui/effects.js';
 import { createCityMap } from './ui/city-map.js';
 import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
+import { createGuard } from './character/guard.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
@@ -241,6 +242,27 @@ const senses = player ? createSenses({ player, camera, allomancy: metals, weathe
 // L15: vida y resistencia (como en Godot, con más resistencia); muerto, sin control hasta volver al inicio
 const vitals = player ? createVitals({ allomancy: metals, progress, senses }) : null;
 if (metalList && senses) metalList.drag = () => senses.drag;
+// L27: soldados de prueba (el guardia de Godot) un poco adelante de donde empezás; ?soldados=N cambia cuántos (0: ninguno).
+// En los chequeos y las salas, solo si se piden.
+const soldiers = [];
+if (player && vitals && (flags.has('soldados') || (!lab && !sala))) {
+  const n = flags.has('soldados') ? Number(flags.get('soldados') || 3) : 3, p0 = player.ctl.position;
+  const hitPlayer = (impulse, damage) => { vitals.hurt(damage); player.ctl.velocity.add(impulse); };
+  const onDefeat = (npc, [lo, hi]) => {   // Npc._drop_loot_common: experiencia y unas monedas
+    progress.addXp(npc.xpReward);
+    for (let i = lo + Math.floor(Math.random() * (hi - lo + 1)); i > 0; i--) {
+      const a = Math.random() * Math.PI * 2;
+      coins?.scatter(npc.position.clone().setY(npc.position.y + 0.8), new THREE.Vector3(Math.cos(a) * (1 + Math.random() * 1.5), 2.5 + Math.random() * 2, Math.sin(a) * (1 + Math.random() * 1.5)));
+    }
+  };
+  for (let i = 0; i < n; i++) {
+    const at = [p0.x + (i % 3 - 1) * 5, p0.z - 14 - Math.floor(i / 3) * 5 - (i % 2) * 2];
+    soldiers.push(createGuard({ scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
+      player: { position: () => player.position, down: () => vitals.dead, hit: hitPlayer } }));
+  }
+  people.push(...soldiers);   // (se mueven con la gente, y el estaño los ve)
+  coins?.bodies.push(...soldiers);
+}
 if (vitals) {
   vitals.fixed = sandbox;   // (en las salas y los chequeos, fijas: nadie se cansa ni se muere probando; Esc las cambia)
   const ctl = player.ctl, home = ctl.position.clone();
@@ -343,7 +365,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {
