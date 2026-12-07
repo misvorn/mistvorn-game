@@ -52,6 +52,10 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
 
   const api = {
     handle(id, h) { handlers[id] = h; },
+    /** Si la habilidad ya tiene lógica en la web (las demás, en el árbol: "sin lógica todavía"). */
+    has: (id) => id in handlers,
+    /** Con una ventana abierta (el árbol), las teclas no usan habilidades. */
+    blocked: false,
     on(type, f) { listeners[type].push(f); },
     /** Habilidad de una tecla ('' si ninguna). */
     skillFor: (code) => (code === progress.coinKey ? COIN : progress.slots[progress.slotForKey(code)] ?? ''),
@@ -64,7 +68,7 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     },
     /** Usa la habilidad de esa tecla. Devuelve si se usó. */
     press(code) {
-      if (held.has(code)) return false;
+      if (held.has(code) || api.blocked) return false;
       const id = api.skillFor(code), h = handlers[id];
       if (!id || !h || progress.skillLevel(id) < 1 || now() < (readyAt[id] ?? 0)) return false;
       const metal = find(id).metal;

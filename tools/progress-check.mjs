@@ -160,6 +160,28 @@ export async function progressCheck() {
       vitals.stamina = 50; vitals.exhausted = true;   // (sin aliento hasta 75: la barra, en naranja)
       await window.lab.step(1 / 30, 1);
       out.naranja = px();
+      vitals.fixed = true;
+      // L17: K abre el árbol; + sube, "Poner en 1" la pone en la ranura del 1; cerrado, el 1 la usa
+      const press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
+      const win = window.game.skillWindow, q = (s) => win.root.querySelector(s);
+      p.levelUp(3);   // (nivel 4: el primer punto libre; hasta el 3 hay 3)
+      press('KeyK');
+      out.abre = win.open;
+      press('KeyQ');
+      out.bloqueada = !steel.grips.push.input && !slots.active('steel_light_push');
+      const lvl0 = p.skillLevel('steel_light_push');
+      q('[data-up="steel_light_push"]').click();
+      out.sube = p.skillLevel('steel_light_push') - lvl0;
+      out.sinLogica = q('.sk-row[data-id="iron_hook"] .sk-nolog') !== null && q('.sk-row[data-id="steel_light_push"] .sk-nolog') === null;
+      out.pausado = q('.sk-row[data-id="atium_shadows"] [data-up]').disabled;
+      q('.sk-row[data-id="steel_light_push"]').click();
+      q('[data-put="0"]').click();
+      out.ranura = p.slots[0];
+      press('Escape');
+      out.cierra = !win.open;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1' }));
+      out.usa = steel.grips.push.input;
+      dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit1' }));
       p.levelUp(2);
       return out;
     });
@@ -185,7 +207,10 @@ export async function progressCheck() {
     t(`un salto gasta 7 de resistencia (${r.salto})`, r.salto === 7);
     t('muerto queda sin control y a los 2,5 s vuelve', r.muerto && r.vuelve);
     t(`la barra: resistencia azul y sin aliento naranja (${r.azul} → ${r.naranja})`, r.azul[2] > r.azul[0] + 60 && r.naranja[0] > r.naranja[2] + 60);
-    t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 3 && after.tecla === 'Digit2');
+    t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
+    t(`+ sube el Empuje (${r.sube}); el Gancho dice "sin lógica todavía"; el atium no se sube`, r.sube === 1 && r.sinLogica && r.pausado);
+    t(`"Poner en 1" lo pone en la ranura del 1 (${r.ranura}); Esc cierra y el 1 empuja`, r.ranura === 'steel_light_push' && r.cierra && r.usa);
+    t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 6 && after.tecla === 'Digit1');   // (L17 subió tres y puso el Empuje en el 1)
     for (const e of lab.errors) fails.push(`error en la página: ${e}`);
   } finally { await lab.close(); }
   for (const f of fails) console.log(`FALLA ${f}`);

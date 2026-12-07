@@ -57,6 +57,7 @@ import { createMetalProps, createSwingCourse, BARRIO_FAROLES } from './world/met
 import { createSenses } from './allomancy/senses.js';
 import { createVitals } from './character/vitals.js';
 import { createAbilityBar } from './ui/ability-bar.js';
+import { createSkillWindow } from './ui/skill-window.js';
 import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
 import { createSky } from './world/sky.js';
@@ -247,6 +248,7 @@ if (vitals) {
   });
 }
 const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals }) : null;   // L16: la barra inferior de Godot
+const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 const net = player && flags.has('red') ? createNet({ scene, player }) : null;   // L10: experimento de red
 if (terrain && !sala) {
   floor.visible = false;
@@ -326,7 +328,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, abilityBar, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, abilityBar, skillWindow, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {

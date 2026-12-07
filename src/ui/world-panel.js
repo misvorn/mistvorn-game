@@ -139,7 +139,7 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
 
   let tabAt = -1e9;
   addEventListener('keydown', (e) => {
-    if (e.code === 'Tab' || e.code === 'KeyP') tabAt = performance.now();   // (P suelta el mouse para su propio panel)
+    if (e.code === 'Tab' || e.code === 'KeyP' || e.code === 'KeyK') tabAt = performance.now();   // (P y K sueltan el mouse para su propio panel)
     if (e.code !== 'Escape' || e.repeat) return;
     if (root.classList.contains('open')) close(); else open();
   });

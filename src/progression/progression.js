@@ -128,6 +128,8 @@ export function createProgression({ storage = globalThis.localStorage ?? null } 
       return true;
     },
     clearSlot(index) { p.slots[index] = ''; changed(); },
+    /** Ranuras y teclas de fábrica (el botón "Ranuras por defecto" del árbol, Progression.reset_slots). */
+    resetSlots() { resetSlots(); pruneSlots(); changed(); },
     /** Cambia la tecla de una ranura; si otra ranura (o la moneda) la tenía, intercambian. */
     rebindSlot(index, code) {
       if (code.startsWith('Mouse')) return false;   // (las ranuras van con teclado, como en Godot)
@@ -159,6 +161,9 @@ export function createProgression({ storage = globalThis.localStorage ?? null } 
 
   function defaults() {
     p.level = 1; p.xp = 0; p.skills = { ...START_SKILLS };
+    resetSlots();
+  }
+  function resetSlots() {
     p.slots = DEFAULT_SLOT_KEYS.map(() => ''); p.keys = [...DEFAULT_SLOT_KEYS];
     p.slots[BASIC_PUSH_SLOT] = 'steel_light_push'; p.slots[BASIC_PULL_SLOT] = 'iron_pull';
     p.coinKey = DEFAULT_COIN_KEY;
