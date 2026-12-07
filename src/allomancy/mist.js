@@ -1,5 +1,6 @@
 // A thread of mist between two points: a soft ribbon facing the camera, with wisps that drift along it.
-//   const thread = createMistThread(scene);  thread.show(from, to, colorA, colorB, strength, time, camera) / thread.hide()
+//   const thread = createMistThread(scene);  thread.show(from, to, colorA, colorB, strength, time, camera, pulse) / thread.hide()
+//   pulse (G4): de 0 a 1, dónde va la onda que corre por la hebra cuando se usa el poder (vfx.js); sin él, no hay
 import * as THREE from 'three';
 
 const N = 32, WIDTH = 0.3;
@@ -14,12 +15,12 @@ export function createMistThread(scene) {
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geometry.setIndex(index);
-  const uniforms = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uTime: { value: 0 }, uLength: { value: 1 }, uStrength: { value: 1 } };
+  const uniforms = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uTime: { value: 0 }, uLength: { value: 1 }, uStrength: { value: 1 }, uPulse: { value: -9 } };
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      uniform vec3 uA, uB; uniform float uTime, uLength, uStrength; varying vec2 vUv;
+      uniform vec3 uA, uB; uniform float uTime, uLength, uStrength, uPulse; varying vec2 vUv;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
         vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -31,8 +32,9 @@ export function createMistThread(scene) {
         float body = pow(max(1.0 - abs(vUv.y), 0.0), 1.8);
         float core = pow(max(1.0 - abs(vUv.y) * 4.0, 0.0), 2.0);   // a faint filament, so it still points somewhere
         float ends = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
-        float alpha = (body * smoothstep(0.25, 0.85, wisp) + core * 0.8) * ends * uStrength;
-        gl_FragColor = vec4(mix(uA, uB, smoothstep(0.35, 0.65, noise(vec2(along * 0.9 - uTime * 1.5, 7.0)))) + core * 0.25, alpha);
+        float wave = exp(-pow((vUv.x - uPulse) * uLength / 0.7, 2.0)) * body * (0.6 + 0.4 * wisp);   // la onda: un tramo encendido
+        float alpha = (body * smoothstep(0.25, 0.85, wisp) + core * 0.8) * ends * uStrength + wave * ends;
+        gl_FragColor = vec4(mix(uA, uB, smoothstep(0.35, 0.65, noise(vec2(along * 0.9 - uTime * 1.5, 7.0)))) * (1.0 + wave * 1.5) + core * 0.25, alpha);
         #include <colorspace_fragment>
       }`,
   }));
@@ -42,7 +44,7 @@ export function createMistThread(scene) {
 
   return {
     mesh,
-    show(from, to, colorA, colorB, strength, time, camera) {
+    show(from, to, colorA, colorB, strength, time, camera, pulse = -9) {
       const length = dir.subVectors(to, from).length();
       if (length < 0.05) { mesh.visible = false; return; }
       dir.divideScalar(length);
@@ -59,7 +61,7 @@ export function createMistThread(scene) {
       geometry.attributes.position.needsUpdate = true;
       uniforms.uA.value.setRGB(...colorA, THREE.SRGBColorSpace);
       uniforms.uB.value.setRGB(...colorB, THREE.SRGBColorSpace);
-      uniforms.uTime.value = time; uniforms.uLength.value = length; uniforms.uStrength.value = strength;
+      uniforms.uTime.value = time; uniforms.uLength.value = length; uniforms.uStrength.value = strength; uniforms.uPulse.value = pulse;
       mesh.visible = true;
     },
     hide() { mesh.visible = false; },

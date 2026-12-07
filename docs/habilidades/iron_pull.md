@@ -36,7 +36,7 @@ Tirón en `src/allomancy/steel-iron.js`.
 |---|---|---|
 | Lógica (L) | | pendiente |
 | Gesto (F) | F4 | resuelto: `mage_soell_cast_3` (Vin), la mano derecha al metal |
-| VFX (G) | | pendiente |
+| VFX (G) | G4 | resuelto: la hebra se enciende y la onda de aire viene del metal y revienta en el pecho; `src/allomancy/vfx.js` |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
 por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.

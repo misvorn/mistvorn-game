@@ -37,7 +37,7 @@ Monedas en `src/allomancy/coins.js`.
 |---|---|---|
 | Lógica (L) | | pendiente |
 | Gesto (F) | F4 | resuelto: latigazo de carta animado a mano (`flicks` en `gestures.js`), tres variantes |
-| VFX (G) | | pendiente |
+| VFX (G) | G4 | resuelto: chasquido de aire en la mano en el cuadro del latigazo (0,17 s), estela de aire tras la moneda y golpe de aire con bruma donde pega; `src/allomancy/vfx.js` |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
 por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
