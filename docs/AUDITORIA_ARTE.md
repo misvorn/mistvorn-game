@@ -20,8 +20,8 @@ pide permiso; con compresión bajan más, pero ese número no está medido.
 ## Resumen
 
 - 414 modelos, 421 MB en disco (sin contar animaciones sueltas ni efectos).
-- **La web hoy carga ~8,2 MB**: `dist/` 1,9 MB (medido en `docs/BASE.md`) + `src/character/vin.glb` 5,7 MB +
-  `src/character/clips.json` 0,6 MB. Quedan **~21,8 MB** de los 30 MB de primera carga.
+- **La web hoy carga ~7,6 MB** (`npm run build` del 2026-12-07): `vin.glb` 5,7 MB y el código 1,9 MB, que ya incluye
+  `clips.json`. Quedan **~22 MB** de los 30 MB de primera carga.
 - El peso de los personajes es casi todo animación: el mismo cuerpo pesa ~1 MB sin clips (versiones de
   `meshy/rigify`) y ~5 MB con los 49 clips de Mixamo pegados (`skaa/`). En la web los clips van aparte, en
   `clips.json`, y se comparten: **cada personaje extra cuesta ~1 MB** y se carga bajo demanda.
@@ -83,10 +83,10 @@ PLANIFICACION 29.4): no frena el uso interno.
 
 | Qué | Peso hoy | Nota |
 |---|---|---|
-| Código (`dist/`) | 1,9 MB | `docs/BASE.md` |
-| Vin (malla + clips) | 6,3 MB | `vin.glb` + `clips.json` |
+| Código (con `clips.json`) | 1,9 MB | build del 2026-12-07 |
+| Vin (malla y sus clips) | 5,7 MB | `vin.glb` |
 | Texturas de ciudad (`textures/polyhaven` + `luthadel/tex`) | 10,8 MB | pasándolas a WebP bajan; no medido |
-| **Total** | **~19 MB** | queda ~11 MB de margen |
+| **Total** | **~18,4 MB** | queda ~11,6 MB de margen |
 
 Todo lo demás (otros personajes, gente, koloss, interiores, props) se carga bajo demanda, a ~1 MB por personaje.
 
