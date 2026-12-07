@@ -164,9 +164,19 @@ export async function progressCheck() {
       // L17: K abre el árbol; + sube, "Poner en 1" la pone en la ranura del 1; cerrado, el 1 la usa
       const press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
       const win = window.game.skillWindow, q = (s) => win.root.querySelector(s);
-      p.levelUp(3);   // (nivel 4: el primer punto libre; hasta el 3 hay 3)
+      p.levelUp(4);   // (nivel 5: dos puntos libres; hasta el 3 hay 3)
       press('KeyK');
       out.abre = win.open;
+      // L18: abre en la vista de árbol; clic en una habilidad le pone un punto y clic derecho se lo saca
+      out.arbol = win.root.classList.contains('tree');
+      const at = win.view.where('steel_coin_burst'), cv = win.view.el.querySelector('canvas');
+      const mouse = (type, target, button) => target.dispatchEvent(new MouseEvent(type, { clientX: at[0], clientY: at[1], button, bubbles: true }));
+      mouse('mousedown', cv, 0); mouse('mouseup', window, 0);
+      out.arbolSube = p.skillLevel('steel_coin_burst');
+      mouse('mousedown', cv, 2);
+      out.arbolBaja = p.skillLevel('steel_coin_burst');
+      q('[data-view="list"]').click();
+      out.lista = !win.root.classList.contains('tree') && q('.sk-cols').offsetWidth > 0;
       press('KeyQ');
       out.bloqueada = !steel.grips.push.input && !slots.active('steel_light_push');
       const lvl0 = p.skillLevel('steel_light_push');
@@ -208,9 +218,11 @@ export async function progressCheck() {
     t('muerto queda sin control y a los 2,5 s vuelve', r.muerto && r.vuelve);
     t(`la barra: resistencia azul y sin aliento naranja (${r.azul} → ${r.naranja})`, r.azul[2] > r.azul[0] + 60 && r.naranja[0] > r.naranja[2] + 60);
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
+    t(`vista de árbol: clic pone un punto y clic derecho lo saca (${r.arbolSube}, ${r.arbolBaja}); el botón Lista la cambia`,
+      r.arbol && r.arbolSube === 1 && r.arbolBaja === 0 && r.lista);
     t(`+ sube el Empuje (${r.sube}); el Gancho dice "sin lógica todavía"; el atium no se sube`, r.sube === 1 && r.sinLogica && r.pausado);
     t(`"Poner en 1" lo pone en la ranura del 1 (${r.ranura}); Esc cierra y el 1 empuja`, r.ranura === 'steel_light_push' && r.cierra && r.usa);
-    t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 6 && after.tecla === 'Digit1');   // (L17 subió tres y puso el Empuje en el 1)
+    t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 7 && after.tecla === 'Digit1');   // (L17 subió cuatro y puso el Empuje en el 1)
     for (const e of lab.errors) fails.push(`error en la página: ${e}`);
   } finally { await lab.close(); }
   for (const f of fails) console.log(`FALLA ${f}`);

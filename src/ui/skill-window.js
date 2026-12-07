@@ -8,13 +8,14 @@
 // cancela; la moneda acepta también un botón del ratón, menos el izquierdo). Ctrl + la tecla de una ranura, con el ratón
 // sobre una habilidad, la pone ahí, como en Godot; y además, porque el navegador se queda con Ctrl + 1 a 5, el detalle
 // tiene los botones "Poner en".
-// La vista de árbol (el botón "Árbol") va en L18.
+// Vista de árbol (botón "Árbol", la que abre por defecto, como en Godot): skill-tree-view.js (L18).
 //   const win = createSkillWindow({ progress, slots, canvas });   win.toggle()
 import { LAYOUTS, find, skillsOf, maxLevel, skillCost, parents, isPaused, isAssignable, FIXED_KEY, FERU_ATTRIBUTE, FERU_ONLY_METALS, ACTIVE } from '../progression/skill-tree.js';
 import { keyName, xpForNext, SLOT_COUNT, MAX_LEVEL } from '../progression/progression.js';
 import { describe } from '../progression/skill-text.js';
 import { METALS } from '../allomancy/metals.js';
 import { pen, skillIcon, metalGlyph, css, lightened, darkened } from './glyphs.js';
+import { createTreeView } from './skill-tree-view.js';
 
 /** Lo que hace cada metal, bajo su nombre (METAL_TAGLINE). */
 const TAGLINE = {
@@ -70,6 +71,11 @@ const CSS = `
 @keyframes skb{to{box-shadow:0 0 8px #80e68c}}
 .sk-cap span{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);font-size:11px;background:#07080b;border:1px solid #6d604a;padding:0 5px;border-radius:2px;white-space:nowrap}
 .sk-toast{min-height:20px;font-size:14px}
+.sk-tree{flex:1;min-width:0;display:none;border:1px solid #2a2e3a;border-radius:6px;overflow:hidden}
+.sk.tree .sk-tree{display:block}.sk.tree .sk-cols,.sk.tree .sk-detail{display:none}
+.sk-tip{position:fixed;z-index:31;display:none;flex-direction:column;gap:7px;width:380px;padding:12px 16px 14px;pointer-events:none;
+  background:rgba(11,13,18,.98);border:2px solid #c7a8ff;border-radius:8px;box-shadow:0 0 10px rgba(0,0,0,.55);font-size:15px;line-height:1.35}
+.sk-tip hr{border:0;border-top:1px solid #2a2e3a;margin:0}.sk-tipname{font-size:20px;color:#c7a8ff}
 `;
 
 export function createSkillWindow({ progress, slots, canvas }) {
@@ -81,7 +87,7 @@ export function createSkillWindow({ progress, slots, canvas }) {
   root.innerHTML = `<div class="sk-win" role="dialog" aria-label="Árbol de habilidades">
     <div class="sk-head"><span class="sk-title">Árbol de habilidades</span>
       <button data-tree="allomancy">Alomancia</button><button data-tree="feruchemy">Feruquimia</button>
-      <span class="sk-dim">|</span><button class="on" disabled title="La vista de lista">Lista</button><button disabled title="La vista de árbol llega con L18">Árbol</button>
+      <span class="sk-dim">|</span><button data-view="list">Lista</button><button data-view="tree">Árbol</button>
       <span class="sk-sp"></span><span class="sk-lvl"></span>
       <span class="sk-xp"><span class="sk-dim">EXP</span><span class="sk-xpt"></span><span class="sk-xpbar"><i></i></span></span>
       <span class="sk-pts"></span><button data-act="respec" title="Vuelve al inicio recomendado: Empuje básico, Tirón básico y Moneda de combate.">Devolver todos los puntos</button></div>
@@ -93,7 +99,15 @@ export function createSkillWindow({ progress, slots, canvas }) {
       <div class="sk-toast"></div><div class="sk-slots"></div></div></div>`;
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
-  let tree = 'allomancy', selected = 'steel_light_push', hovered = '', rebinding = -1, toastT = 0;
+  let tree = 'allomancy', selected = 'steel_light_push', hovered = '', rebinding = -1, toastT = 0, treeMode = true;
+  const view = createTreeView({
+    progress, colorOf, labelOf,
+    onPoint: (id, raise) => change(id, raise),
+    onSelect: (id) => { selected = id; },
+    onHover: (id) => { hovered = id; },
+  });
+  $('.sk-body').appendChild(view.el);
+  root.appendChild(view.tip);
 
   /** Un ícono hexagonal de habilidad o de metal, dibujado (SkillHex). */
   function hex(size, metal, skill, locked, selectedHex = false) {
@@ -227,9 +241,12 @@ export function createSkillWindow({ progress, slots, canvas }) {
     $('.sk-xpbar i').style.width = `${progress.level >= MAX_LEVEL ? 100 : Math.min(progress.xp / need, 1) * 100}%`;
     const pts = $('.sk-pts'); pts.textContent = `Puntos libres: ${free}`; pts.className = `sk-pts${free > 0 ? ' free' : ''}`;
     for (const b of root.querySelectorAll('[data-tree]')) b.classList.toggle('on', b.dataset.tree === tree);
+    for (const b of root.querySelectorAll('[data-view]')) b.classList.toggle('on', (b.dataset.view === 'tree') === treeMode);
+    root.classList.toggle('tree', treeMode);
     const cols = $('.sk-cols'); cols.innerHTML = '';
     for (const metal of Object.keys(LAYOUTS[tree])) if (skillsOf(metal, tree).length) cols.appendChild(column(metal));
     detail(); footer();
+    if (treeMode) view.draw();
   }
 
   // --- clics ---
@@ -238,7 +255,8 @@ export function createSkillWindow({ progress, slots, canvas }) {
     const b = e.target.closest('button,[data-slot],.sk-row');
     if (!b) return;
     const d = b.dataset;
-    if (d.tree) { tree = d.tree; selected = Object.values(LAYOUTS[tree])[0][0][0]; }
+    if (d.tree) { tree = d.tree; selected = Object.values(LAYOUTS[tree])[0][0][0]; view.setTree(tree); }
+    else if (d.view) { treeMode = d.view === 'tree'; hovered = ''; view.hideTip(); root.classList.toggle('tree', treeMode); view.fit(); }
     else if (d.act === 'respec') progress.respec();
     else if (d.act === 'defaults') progress.resetSlots();
     else if (d.up) return change(d.up, true);
@@ -269,6 +287,7 @@ export function createSkillWindow({ progress, slots, canvas }) {
     if (e.code === 'KeyK' && !e.ctrlKey && !e.repeat && rebinding < 0 && !document.querySelector('.wp.open')) { e.preventDefault(); return toggle(!open); }
     if (!open) return;
     e.stopImmediatePropagation();
+    if (e.key === 'Control' && !view.assign) { view.assign = true; view.draw(); }
     if (e.repeat) return;
     if (rebinding >= 0) {
       e.preventDefault();
@@ -281,6 +300,9 @@ export function createSkillWindow({ progress, slots, canvas }) {
     if (e.code === 'Escape') { e.preventDefault(); return toggle(false); }
     if (e.ctrlKey && !/^(Control|Shift|Alt|Meta)/.test(e.code)) { e.preventDefault(); assignWithKey(e.code); }
   }, true);
+  // Ctrl apretado: el árbol resalta las que se pueden poner en una ranura
+  addEventListener('keyup', (e) => { if (e.key === 'Control' && view.assign) { view.assign = false; view.draw(); } }, true);
+  addEventListener('blur', () => { if (view.assign) { view.assign = false; view.draw(); } });
 
   /** Ctrl + tecla: pone en la ranura de esa tecla la habilidad bajo el ratón (o la elegida). */
   function assignWithKey(code) {
@@ -296,16 +318,16 @@ export function createSkillWindow({ progress, slots, canvas }) {
 
   const win = $('.sk-win');
   function fit() { win.style.zoom = String(Math.min(innerWidth * 0.98 / DESIGN[0], innerHeight * 0.97 / DESIGN[1], 1.3)); }
-  addEventListener('resize', fit);
+  addEventListener('resize', () => { fit(); view.draw(); });
   fit();
 
   function toggle(open = !root.classList.contains('open')) {
     root.classList.toggle('open', open);
     slots.blocked = open;
     rebinding = -1;
-    if (open) { slots.releaseAll(); document.exitPointerLock?.(); refresh(); }
-    else canvas?.requestPointerLock?.()?.catch?.(() => {});
+    if (open) { slots.releaseAll(); document.exitPointerLock?.(); refresh(); view.fit(); }
+    else { view.hideTip(); canvas?.requestPointerLock?.()?.catch?.(() => {}); }
   }
   progress.on(refresh);
-  return { root, toggle, get open() { return root.classList.contains('open'); }, select(id) { selected = id; refresh(); } };
+  return { root, view, toggle, get open() { return root.classList.contains('open'); }, select(id) { selected = id; refresh(); } };
 }
