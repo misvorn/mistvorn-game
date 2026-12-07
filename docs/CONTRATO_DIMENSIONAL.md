@@ -96,8 +96,41 @@ sube como mucho 0,35 m (más alto, rampa o escalera de escalones de 0,35 m o men
 Regla: lo que pesa menos que el jugador sale volando; lo que pesa más (o está anclado) lo mueve a él. Un objeto de
 metal nuevo declara su masa real en kg al registrarse (`registry.add({ mass })`).
 
-## Pendiente de consolidar con F2 y G2
+## Malla de referencia: Vin (G2)
 
-- Altura y proporciones exactas de la malla de Vin, y si el rig coincide con el del monigote.
-- Sockets reales en el rig (nombres de huesos).
+`src/character/vin.glb`, la Vin de Meshy (rama `godot`, `assets/meshy/Vin.glb`), empaquetada por `tools/pack-hero.mjs`.
+Medida con `node tools/hero-measure.mjs` (2026-12-07):
+
+- **Alto:** 1,70 m en el archivo, de la coronilla (`HeadTop_End`) a la punta del pie (`ToeBase`). La escala va en el
+  nodo raíz (`tools/hero-scale.mjs`, que `pack-hero.mjs` ya aplica). Origen entre los pies, apoyada en y = 0, mira a +z.
+- **Torso:** 17 cm de radio (entra en la cápsula de 0,30 m). Ancho en pose T 1,65 m, fondo 0,30 m.
+- **Malla:** 14.434 triángulos, 66 huesos (esqueleto de Mixamo), textura de 1K; malla y textura pesan 0,86 MB. El resto
+  de `vin.glb` (5,7 MB) son los clips.
+- **Ojos:** a ~1,55 m (la cámara pivota a 1,60).
+
+Proporciones que se apartan más de 5 cm del monigote (el resto entra):
+
+| Segmento | Monigote | Vin | Por qué |
+|---|---|---|---|
+| Muslo | 0,42 | 0,36 | cadera más alta (`Hips` a 1,02 m) |
+| Tobillo al piso | 0,08 | 0,14 | el hueso `Foot` de Mixamo está arriba del tobillo |
+| Pie | 0,20 | 0,11 | `Foot` a `Toe_End` en planta; la suela es más larga que el hueso |
+| Cabeza | 0,11 | 0,23 | `Head` arranca en la base del cráneo, no en el centro |
+| Brazo | 0,29 | 0,23 | hombros más angostos |
+
+Fabri: los clips horneados sobre el monigote estiran piernas y brazos con IK (`skin.js`), así que esto no rompe nada
+hoy, pero conviene tenerlo a mano si un pie o una mano no llega.
+
+**Sockets** (huesos del rig):
+
+| Socket | Hueso | Alto en reposo |
+|---|---|---|
+| Mano derecha (moneda, arma de una mano) | `RightHand` | brazo en T |
+| Mano izquierda (escudo, segunda daga) | `LeftHand` | brazo en T |
+| Pecho (origen de empujar y tirar, 1,20 m) | `Spine1` | 1,24 m |
+| Espalda (capa) | `Spine2` | 1,35 m |
+| Cintura (vainas) | `Hips` | 1,02 m |
+
+## Pendiente de consolidar
+
 - Si los NPC usan el mismo collider o uno por tamaño (koloss).
