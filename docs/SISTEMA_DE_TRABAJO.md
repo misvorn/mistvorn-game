@@ -30,7 +30,7 @@ la web. El juego en Godot vive en la rama `godot` (copia del `develop` anterior,
 | 1 | Repo | Solo `misvorn/mistvorn-game`; todo se integra en `develop`. |
 | 2 | godot | Congelado. Se lee desde un worktree al lado: `git worktree add ../mistborn-godot godot`. |
 | 3 | Plan W | Descartado. |
-| 4 | Numeración | Arranca de nuevo: L1 (Lucho), F1 (Fabri), G1 (Gabi). |
+| 4 | Numeración | Arranca de nuevo: L1 (Lucho), F1 (Fabri), G1 (Gabi). Desde el 2026-12-07 el id dice quién la crea y para quién: `L7` (Lucho para sí), `LF1` (Lucho para Fabri), `GL1` (Gabi para Lucho); ver "Ids de las tareas". |
 | 5 | Identidad | Sale de `git config user.name`: "Luciano Galvarini" es L, "FabriOrtiz40" es F, "Gabi" es G. |
 | 6 | Tareas | Un archivo por tarea. Si mi tarea necesita algo de otro, se le crea una tarea a esa persona. |
 | 7 | Dependencias | No bloquean. Cada parte se hace por su cuenta; al mergear, el agente anota en la tarea del otro "mi parte ya está". |
@@ -58,7 +58,7 @@ la web. El juego en Godot vive en la rama `godot` (copia del `develop` anterior,
 mistvorn-game/            (develop; lo que hoy es web/ pasa a la raíz)
   src/  allomancy/ character/ physics/ ui/ world/ ...
   tools/                  chequeos (npm run check), bake-clips.mjs
-  docs/tareas/            L1.md, F1.md, G1.md, E1.md ...
+  docs/tareas/            L1.md, F1.md, G1.md, LF1.md, GL1.md, LE1.md ...
   docs/habilidades/       <skill_id>.md (48 habilidades de 8 metales + 6 de atium)
   .claude/skills/tarea/   la skill nueva
   CLAUDE.md  .gitignore  .gitattributes
@@ -104,6 +104,33 @@ Una tarea que crea un chequeo nuevo lo suma a `tools/check.mjs` y a esta tabla.
 9. Actualizar tareas: marcarla hecha, anotar en las relacionadas, crear la de integración si ya están las tres partes.
 10. Borrar la rama local y la remota.
 
+## Ids de las tareas (cambio del 2026-12-07, aprobado por los tres)
+
+El id dice **quién la creó** y, si es para otro, **para quién es**, más un número:
+
+| Quién la crea | Para quién | Id | Ejemplo |
+|---|---|---|---|
+| Lucho | Lucho | `L<n>` | L39 |
+| Lucho | Fabri | `LF<n>` | LF1 |
+| Lucho | Gabi | `LG<n>` | LG1 |
+| Fabri | Fabri | `F<n>` | F21 |
+| Fabri | Lucho | `FL<n>` | FL1 |
+| Fabri | Gabi | `FG<n>` | FG1 |
+| Gabi | Gabi | `G<n>` | G20 |
+| Gabi | Lucho | `GL<n>` | GL1 |
+| Gabi | Fabri | `GF<n>` | GF1 |
+| cualquiera | equipo (integración) | `LE<n>`, `FE<n>`, `GE<n>` | LE1 |
+
+- Cada prefijo es una serie aparte con su propia cuenta (`L` y `LF` no comparten números) y **solo la llena quien la
+  crea**: dos personas creando tareas a la vez, cada una en su máquina, nunca chocan.
+- El número es el siguiente libre de **ese prefijo exacto**: el mayor `n` de los archivos `docs/tareas/<prefijo><n>.md`
+  más uno (para `L`, contar solo `L<n>.md`, no `LF`/`LG`/`LE`). Nunca reutilizar uno.
+- El dueño es el del campo `dueño:`, no el prefijo: las tareas de Fabri pueden ser `F`, `LF` o `GF`. Para listar las
+  tareas de alguien (qué sigo, cómo vamos) se filtra por `dueño:`.
+- La rama lleva el id igual: `LF3-gesto-golpe`.
+- Las tareas creadas antes de este cambio quedan con su id (L1-L39, F1-F20, G1-G19, aunque F13-F20 y G12-G19 las
+  haya creado Lucho). No se renumeran.
+
 ## Formato de una tarea
 
 ```
@@ -121,7 +148,7 @@ relacionadas: [F3, G5]
 ## Notas    (fecha — quién — qué)
 ```
 
-Propuesta sin confirmar: las tareas de integración usan el prefijo **E** (equipo).
+Las tareas de integración las crea quien mergea la tercera parte, con su letra y E: `LE<n>`, `FE<n>` o `GE<n>` (ver "Ids de las tareas").
 
 ## Registro de habilidades
 
@@ -163,7 +190,7 @@ Las ids dicen L porque el plan las asignó a Lucho; si la toma otro, renumerar c
 
 - **Herramientas de Blender.** `.claude/skills/blender-*` y `tools/blender/` no son de la web, pero Gabi puede
   usarlas para modelos. ¿Se quedan?
-- **Prefijo de las tareas de integración** (E propuesto).
+- ~~**Prefijo de las tareas de integración** (E propuesto).~~ Decidido el 2026-12-07: `LE`, `FE`, `GE` (quien la crea más E).
 
 ## Riesgos
 

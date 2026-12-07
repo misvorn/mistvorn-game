@@ -8,6 +8,14 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
   corresponda de `docs/PLANIFICACION_DESARROLLO.md` (producto y prioridades). Mandan sobre cualquier otra cosa.
 - El agente del proyecto es `.claude/agents/mistvorn.md` (sesión por defecto vía `.claude/settings.json`).
 
+## Tareas
+
+- Viven en `docs/tareas/<id>.md`; se manejan con la skill `tarea` (`.claude/skills/tarea/SKILL.md`).
+- **Ids (desde el 2026-12-07):** la letra de quien la crea, más la del dueño si es otro, más un número. Para uno mismo
+  `L7`, `F21`, `G20`; Lucho para Fabri `LF1`, Gabi para Lucho `GL1`, etc.; integración `LE1`/`FE1`/`GE1`. Cada prefijo
+  es una serie aparte (el siguiente número de **ese** prefijo) y solo la llena quien la crea, así nadie choca. El dueño
+  es el campo `dueño:`. Las viejas (L1-L39, F1-F20, G1-G19) no se renumeran. Detalle en `docs/SISTEMA_DE_TRABAJO.md`.
+
 ## Repo y ramas
 
 - Único repo: `misvorn/mistvorn-game` (remoto `origin`).
