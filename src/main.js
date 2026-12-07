@@ -46,7 +46,8 @@ import { createCoinCounter } from './ui/coin-counter.js';
 import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createMetalPieces } from './world/metal-pieces.js';
-import { createMetalProps, createSwingCourse } from './world/metal-props.js';
+import { createBreach } from './world/breach.js';
+import { createMetalProps, createSwingCourse, BARRIO_FAROLES } from './world/metal-props.js';
 import { createSenses } from './allomancy/senses.js';
 import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
@@ -131,6 +132,7 @@ if (playing) {
   } else {
     meshes = tests ? [...createYard(scene, terrain.heightAt, [0, 34]), ...createSwingCourse(scene, terrain.heightAt, registry)] : [];
     meshes.push(...createMetalProps(scene, terrain.heightAt, registry));   // W18: faroles de hierro (anclas fijas)
+    meshes.push(...createMetalProps(scene, terrain.heightAt, registry, BARRIO_FAROLES));   // L9: anclas para volar entre los techos del barrio
     houses = createHouseRow(scene, terrain.heightAt);   // W21: el barrio de casas
     meshes.push(houses);
     meshes.push(...createPlaza({ scene, heightAt: terrain.heightAt }));   // W23: la Plaza Central con su fuente
@@ -174,8 +176,11 @@ const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces && !sala ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 if (portico) await portico.settle();
+// L9: el muro viejo del callejón del barrio, con su carro y los cajones (en el juego, no solo en las pruebas)
+const breach = player && physics && !sala ? createBreach({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
+if (breach) await breach.settle();
 if (sala) player.ctl.setSolids(room.solids);
-else if (pieces) player.ctl.setSolids([...pieces.solids, ...portico.solids]);
+else if (breach) player.ctl.setSolids([...breach.solids, ...(pieces ? [...pieces.solids, ...portico.solids] : [])]);
 // al entrar a una sala, sus metales ya encendidos
 for (const m of room?.burn ?? []) metals.toggleBurn(m);
 // W20: peltre, estaño, bronce y cobre, y monigotes a quienes sentir
@@ -232,6 +237,8 @@ function frame(real) {
   sky.bake(renderer, clock.time, clock.frame);
   if (demo) { demo.update(clock.dt); demo.draw(); }
   if (pieces) { pieces.update(clock.dt); pieces.draw(); portico?.draw(); }
+  else if (breach) physics.update(clock.dt);   // (con las piezas de prueba, ellas avanzan el mundo)
+  breach?.draw();
   room?.draw();   // (después de steel.update: sus impulsos entran en este paso)
   if (clock.frame % quality.set.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   post.render(scene, camera);
@@ -252,7 +259,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breach, weather, player, metals, metalList, registry, coins, steel, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {
