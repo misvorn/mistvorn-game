@@ -161,6 +161,17 @@ export async function progressCheck() {
       await window.lab.step(1 / 30, 1);
       out.naranja = px();
       vitals.fixed = true;
+      // L20: T bebe un frasco (a los 0,5 s recupera 40 de cada metal y gasta una carga); I abre el inventario con el oro
+      const { vials, inventory, metals: al } = window.game;
+      al.reserve.iron = 0;
+      const c0 = vials.charges;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT' }));
+      await window.lab.step(1 / 30, 20);
+      out.frasco = [c0 - vials.charges, Math.round(al.reserve.iron)].join(',');
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' }));
+      out.inventario = inventory.open && inventory.root.querySelector('.inv-gold').textContent.includes('Oro') && inventory.root.querySelector('.inv-tile') !== null;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+      out.inventarioCierra = !inventory.open;
       // L17: K abre el árbol; + sube, "Poner en 1" la pone en la ranura del 1; cerrado, el 1 la usa
       const press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
       const win = window.game.skillWindow, q = (s) => win.root.querySelector(s);
@@ -217,6 +228,8 @@ export async function progressCheck() {
     t(`un salto gasta 7 de resistencia (${r.salto})`, r.salto === 7);
     t('muerto queda sin control y a los 2,5 s vuelve', r.muerto && r.vuelve);
     t(`la barra: resistencia azul y sin aliento naranja (${r.azul} → ${r.naranja})`, r.azul[2] > r.azul[0] + 60 && r.naranja[0] > r.naranja[2] + 60);
+    t(`T bebe un frasco: una carga menos y 40 de hierro (${r.frasco})`, r.frasco === '1,40');
+    t('I abre el inventario con frascos y oro; Esc lo cierra', r.inventario && r.inventarioCierra);
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
     t(`vista de árbol: clic pone un punto y clic derecho lo saca (${r.arbolSube}, ${r.arbolBaja}); el botón Lista la cambia`,
       r.arbol && r.arbolSube === 1 && r.arbolBaja === 0 && r.lista);

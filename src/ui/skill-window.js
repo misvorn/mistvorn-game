@@ -284,7 +284,7 @@ export function createSkillWindow({ progress, slots, canvas }) {
   // --- teclas (en captura: antes que el juego y que el panel de Esc) ---
   addEventListener('keydown', (e) => {
     const open = root.classList.contains('open');
-    if (e.code === 'KeyK' && !e.ctrlKey && !e.repeat && rebinding < 0 && !document.querySelector('.wp.open')) { e.preventDefault(); return toggle(!open); }
+    if (e.code === 'KeyK' && !e.ctrlKey && !e.repeat && rebinding < 0 && !document.querySelector('.wp.open,.inv.open')) { e.preventDefault(); return toggle(!open); }
     if (!open) return;
     e.stopImmediatePropagation();
     if (e.key === 'Control' && !view.assign) { view.assign = true; view.draw(); }

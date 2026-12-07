@@ -85,7 +85,7 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
     box.appendChild(status);
     refreshers.push(() => { status.lastChild.textContent = `Nivel ${progress.level} · exp ${progress.xp}/${progress.xpForNext(progress.level)} · puntos libres ${progress.pointsFree()} de ${progress.pointsTotal()}`; });
   }
-  if (hud) row('Texto de la mira (I)', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
+  if (hud) row('Texto de la mira', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
   /** Recarga en esa sala ('' = Luthadel), sin arrastrar las banderas del lugar donde estabas. */
   const go = (id) => {
     const q = new URLSearchParams(location.search);
@@ -122,7 +122,7 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
     <li>Acero (F1) y hierro (F2): mirá un metal y mantené Q para empujar o E para tirar; doble Espacio con acero: salto de acero</li>
     <li>F3 peltre, F8 estaño (ves a la gente tras las paredes), F7 bronce, F6 cobre</li>
     <li>Salas de práctica: arriba en este panel</li>
-    <li>P: pruebas guiadas; I: texto de la mira</li>
+    <li>P: pruebas guiadas; I: inventario; T: beber un frasco</li>
     <li>Al hacer clic para jugar pasa a pantalla completa, así el navegador no usa las teclas del juego; Esc sale</li>
     <li>T, Y y U: hora, clima y niebla sin abrir el panel</li></ul>`;
   box.appendChild(help);

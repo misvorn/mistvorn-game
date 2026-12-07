@@ -1,7 +1,8 @@
 // Hora, clima y niebla, como scripts/world/weather.gd: ponen los colores del cielo, el sol (o la luna), la luz de
 // ambiente, la niebla de distancia, la ceniza o la lluvia que cae, la ceniza posada y la bruma negra.
 //   ?hora=dia|noche  ?clima=despejado|lluvia|ceniza  ?niebla=ninguna|poca|mucha  ?bruma=0
-//   T cambia la hora, Y el clima, U la niebla (en Godot eran Ctrl+F3/F4/F5; acá Ctrl+F5 recarga la página).
+//   Y cambia el clima y U la niebla (en Godot eran Ctrl+F4/F5; acá Ctrl+F5 recarga la página); la hora, en el panel de
+//   Esc (la T quedó para beber un frasco, L20).
 // La niebla y la bruma las dibuja el material pintado (paint.js); lo demás usa la niebla común de three.
 import * as THREE from 'three';
 import { flags } from '../flags.js';
@@ -87,8 +88,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
 
   const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   addEventListener('keydown', (e) => {
-    if (e.code === 'KeyT') state.day = !state.day;
-    else if (e.code === 'KeyY') state.weather = cycle(WEATHERS, state.weather);
+    if (e.code === 'KeyY') state.weather = cycle(WEATHERS, state.weather);
     else if (e.code === 'KeyU') state.fog = cycle(FOGS, state.fog);
     else return;
     apply();

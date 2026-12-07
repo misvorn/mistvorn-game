@@ -68,9 +68,9 @@ export async function agileCheck() {
         ring: !document.querySelector('.th-ring').hidden, tag: document.querySelector('.th-tag').textContent };
       const tagEl = document.querySelector('.th-tag');
       await look(0, 0);
-      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' })); await window.lab.step(1 / 60);
+      window.game.targetHud.text = false; await window.lab.step(1 / 60);   // (antes la I; ahora es el inventario, L20)
       res.noText = tagEl.hidden && !document.querySelector('.th-ring').hidden;
-      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' })); await window.lab.step(1 / 60);
+      window.game.targetHud.text = true; await window.lab.step(1 / 60);
       res.textBack = !tagEl.hidden;
       metals.stopAll(); p.look.set(-0.3, 0, 0); await window.lab.step(1 / 60, 3);
       res.coin = !!coins.preview(); res.coinMark = !document.querySelector('.th-coin').hidden;

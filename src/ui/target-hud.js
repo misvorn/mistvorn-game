@@ -1,7 +1,7 @@
 // La mira de la alomancia: un punto al centro, un anillo de bruma sobre el metal que vas a agarrar (con su nombre, la distancia,
 // qué pasa si lo agarrás y qué tecla usar), una mota tenue sobre los pocos metales más cercanos y, sin nada apuntado, un círculo
 // donde pegaría la moneda (lleno si se clava al instante). HTML encima del lienzo; el color es el del metal que lo puede agarrar.
-// I (o el panel de Escape) muestra u oculta el texto; se recuerda.
+// El panel de Escape muestra u oculta el texto (la I quedó para el inventario, L20); se recuerda.
 //   const hud = createTargetHud({ camera, steel, coins });   cada cuadro, después de player.update: hud.update()
 import * as THREE from 'three';
 import { MIST } from '../allomancy/mist.js';
@@ -41,7 +41,6 @@ export function createTargetHud({ camera, steel, coins }) {
   const p = new THREE.Vector3();
   let showText = localStorage.getItem('mira.texto') !== '0';
   const setText = (v) => { showText = v; localStorage.setItem('mira.texto', v ? '1' : '0'); };
-  addEventListener('keydown', (e) => { if (e.code === 'KeyI' && !e.repeat && !e.ctrlKey) setText(!showText); });
 
   /** Pone `el` sobre el punto del mundo; lo esconde si queda detrás de la cámara o fuera de pantalla. */
   function place(el, world, dy = 0) {
