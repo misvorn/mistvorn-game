@@ -9,6 +9,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import url from './vin.glb?url';
+import cloakUrl from './mistcloak.glb?url';
+import { flags } from '../flags.js';
+import { createCloak } from './cloak.js';
 import { createMoves, MOVE_CLIPS, WATCH_TIME } from './moves.js';
 import { GESTURES, SKILL_OF } from './gestures.js';
 import { createHands, HAND } from './hands.js';
@@ -78,6 +81,7 @@ export function createSkin({ scene, man, height, on = false }) {
     // the same measure bake-clips.mjs uses: crown to the lowest toe is the stickman's height
     model.scale.multiplyScalar(height / (at('HeadTop_End').y - Math.min(at('LeftToeBase').y, at('RightToeBase').y)));
     model.updateMatrixWorld(true);
+    if (flags.has('capa')) wearCloak(model, byName);
     const rest = Object.fromEntries(Object.entries(REST).map(([j, b]) => [j, at(b)]));
     rest.head = at('Head').lerp(at('HeadTop_End'), 0.4);
     const list = bones.map((bone) => ({ bone, local: bone.quaternion.clone(), world: bone.getWorldQuaternion(new THREE.Quaternion()),
@@ -108,6 +112,26 @@ export function createSkin({ scene, man, height, on = false }) {
     api.ready = true;
     show();
     api.update();
+  }
+
+  /** G5, a prueba (?capa): la capa de bruma. El cuello va atado a los huesos (tools/blender/fit_mistcloak.py); las
+   * tiras se simulan (cloak.js) y usan su misma tela. Se arma en la pose de reposo, ya escalada. */
+  let cloak = null;
+  function wearCloak(model, byName) {
+    cloak = createCloak(byName);
+    scene.add(cloak.mesh);
+    new GLTFLoader().load(cloakUrl, (g) => {
+      const meshes = [];
+      g.scene.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
+      for (const o of meshes) {
+        const body = model.getObjectByProperty('isSkinnedMesh', true);
+        o.castShadow = o.receiveShadow = true;
+        o.frustumCulled = false;
+        body.parent.add(o);
+        o.bind(new THREE.Skeleton(o.skeleton.bones.map((b) => byName[b.name]), o.skeleton.boneInverses), o.bindMatrix);
+        cloak.useFabric(o.material.map);
+      }
+    }, undefined, (e) => console.error('mistcloak.glb', e));
   }
 
   const pelvis = new THREE.Quaternion(), chest = new THREE.Quaternion(), swing = new THREE.Quaternion(), inv = new THREE.Quaternion();
@@ -599,6 +623,7 @@ export function createSkin({ scene, man, height, on = false }) {
   function show() {
     root.visible = wanted && !!rig;
     man.object.visible = !root.visible;
+    if (cloak) cloak.mesh.visible = root.visible;
   }
 
   const api = {
@@ -624,6 +649,7 @@ export function createSkin({ scene, man, height, on = false }) {
       pose(bent);
       root.updateMatrixWorld(true);
       if (move) own(move.dt, move);
+      if (cloak && move) { root.updateMatrixWorld(true); cloak.update(move.dt); }
     },
     /** Metres her clips travel per cycle, as measured on her (for the checks). */
     strides() { return Object.fromEntries(Object.entries(rig?.clips ?? {}).map(([k, c]) => [k, +c.stride.toFixed(2)])); },
