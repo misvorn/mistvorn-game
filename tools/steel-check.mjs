@@ -141,6 +141,18 @@ export async function steelCheck() {
       for (let i = 0; i < 150 && W.state !== 'rest' && coins.coins.includes(W); i++) await step();
       res.contraPared.cae = W.state === 'rest';
 
+      // 6c (L24): clic derecho mantenido contra la pared, sin Q y con el acero apagado: lo enciende, te echa para atrás
+      // y al soltar lo apaga
+      await put(-5, 38);
+      metals.stopAll(); p.look.set(0, 0, 0); await step(3);
+      window.game.renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
+      const mz = p.ctl.position.z;
+      await step(20);
+      res.clicMoneda = { atras: +(p.ctl.position.z - mz).toFixed(2), acero: metals.isBurning('steel') };
+      dispatchEvent(new MouseEvent('mouseup', { button: 2 }));
+      await step(1);
+      res.clicMoneda.apagado = !metals.isBurning('steel') && !steel.grips.push.target;
+
       // 7: fuera de alcance (el farol de (-6, 60) desde 50 m)
       await put(-6, 110);
       metals.toggleBurn('iron'); await step(2);
@@ -175,6 +187,8 @@ export async function steelCheck() {
     t(`empuje: el FOV se abre ~4° (${r.empuje.fov})`, Math.abs(r.empuje.fov - 79) < 0.8);
     t(`empuje: al soltar, el piso frena (${r.empuje.frena} m/s)`, r.empuje.frena < 0.5);
     t(`empujar una moneda apoyada a los pies te levanta (${r.empujeMoneda.alturaMax} m)`, r.empujeMoneda.alturaMax > 2.5);
+    t(`clic derecho mantenido contra la pared: te echa para atrás y al soltar apaga el acero (${JSON.stringify(r.clicMoneda)})`,
+      r.clicMoneda.acero && r.clicMoneda.atras > 1 && r.clicMoneda.apagado);
     t(`Q con la moneda en la pared: la aprieta y te echa para atrás (${r.contraPared.atras} m)`, r.contraPared.apretada && r.contraPared.alto > 0.5 && r.contraPared.atras > 1);
     t('al soltar Q la moneda cae de la pared', r.contraPared.cae);
     t(`la fuerza arranca al ~35 % (${r.empujeMoneda.rampa})`, r.empujeMoneda.rampa > 0.25 && r.empujeMoneda.rampa < 0.5);
