@@ -5,7 +5,7 @@ metal: hierro
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 12
-lógica:
+lógica: L32
 gesto: F14
 vfx:
 integración:
@@ -27,13 +27,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L32, `src/allomancy/iron-skills.js`). Un toque: al enemigo armado bajo la mira se le cae el arma 8 s (sale volando hasta la mitad del camino; el arma caída es de prueba). Como en Godot, el soldado desarmado sigue pegando igual: lo que cambia es `isArmed()`. Recarga 8 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L32 | hecha |
 | Gesto (F) | F14 | `rope_pull_mx` 0.17-0.32, golpe 0.28 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 

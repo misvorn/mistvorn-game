@@ -645,8 +645,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     get wall() { return trav ? trav.inward : hanging || climbT >= 0 ? lv.copy(ledge.normal).negate() : null; },
     /** ¿Lo está moviendo el acero o el hierro (o lo hizo hace menos de SHOVED_TIME s)? */
     get shoved() { return shovedT > 0; },
-    /** W18: aceleración (m/s²) del acero y el hierro para el próximo update (player.gd add_allomantic_acceleration). */
-    allomantic(accel) { ext.copy(accel); },
+    /** W18: aceleración (m/s²) del acero y el hierro para el próximo update (player.gd add_allomantic_acceleration);
+     *  se suman las de este cuadro (el agarre y el Gancho de L32). */
+    allomantic(accel) { ext.add(accel); },
     /** W18: salir lanzado con esta velocidad (salto de acero): el aire no la recorta. */
     launch(v) {
       blow = null; rope = null; velocity.copy(v); onFloor = false; hcap = Math.max(hcap, Math.hypot(v.x, v.z)); shovedT = SHOVED_TIME;

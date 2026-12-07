@@ -25,7 +25,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   const desired = new THREE.Vector3(), pending = new THREE.Vector3(), face = new THREE.Vector3(0, 0, -1);
   const flat = new THREE.Vector3(), o = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
   let switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, hitT = Infinity, riseT = Infinity, combatAt = -Infinity;
-  let looted = false, gesture = null, onFloor = true;
+  let looted = false, gesture = null, onFloor = true, disarmedUntil = -1;
 
   /** El piso bajo (x, z) cerca de `y`: el terreno o lo que haya encima (techos, escalones). */
   function floorAt(x, z, y) {
@@ -96,7 +96,21 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       }
     },
     /** Lo pone de pie con toda la vida (para probar). */
-    revive() { npc.down = false; npc.health = maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; },
+    revive() { npc.down = false; npc.health = maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; disarmedUntil = -1; },
+    /** L32: el hierro lo arrastra hacia `dir` a `speed` m/s (pull_toward). */
+    pullToward(dir, speed, dt) {
+      const h = Math.hypot(dir.x, dir.z);
+      if (h < 0.01) return;
+      const step = 90 * dt;
+      velocity.x += THREE.MathUtils.clamp(dir.x / h * speed - velocity.x, -step, step);
+      velocity.z += THREE.MathUtils.clamp(dir.z / h * speed - velocity.z, -step, step);
+      knockback = 0.3;
+    },
+    /** L32: sin su arma de metal `time` s (el Desarme). */
+    disarm(time) { disarmedUntil = npc.time + time; },
+    get disarmed() { return npc.time < disarmedUntil; },
+    /** Si lleva un arma de metal que se le puede quitar (lo dice cada tipo: guard.js). */
+    isArmed: () => false,
     /** Lo que mueve su cabeza: lo decide cada tipo (guard.js). */
     onHit: null,
     update(dt) {

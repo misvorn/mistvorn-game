@@ -5,7 +5,7 @@ metal: hierro
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 4
-lógica:
+lógica: L32
 gesto: F14
 vfx:
 integración:
@@ -27,13 +27,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L32, `src/allomancy/iron-skills.js`). Un toque: el enemigo con metal bajo la mira (que pese hasta tu poder de tirón y a la vista) viene hacia vos 1,5 s a 16 m/s y, a 2 m, queda aturdido 1 s. Como en la web los NPC no chocan con el jugador, al llegar se lo frena contra tu cuerpo (en Godot lo frenaba la colisión). Recarga 6 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L32 | hecha |
 | Gesto (F) | F14 | `rope_pull_mx` 0.15-0.52, golpe 0.3 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 

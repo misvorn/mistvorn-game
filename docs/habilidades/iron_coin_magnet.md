@@ -5,7 +5,7 @@ metal: hierro
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 2
-lógica:
+lógica: L32
 gesto: F14
 vfx:
 integración:
@@ -31,13 +31,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L32, `src/allomancy/iron-skills.js`). Un toque: las monedas a 15 m en el abanico hacia la mira (cantidad y ángulo crecen con el nivel) vuelan hacia vos 2,5 s y se guardan al tocarte. Con el Campo magnético puesto vienen todas, se juntan contra el campo y rebotan hacia afuera (34 m/s); el campo se rompe en una onda de choque (20 de daño, empujón 16).
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L32 | hecha |
 | Gesto (F) | F14 | `mage_soell_cast_7` 0.3-0.9, golpe 0.55 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 

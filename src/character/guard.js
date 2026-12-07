@@ -74,6 +74,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     baseUpdate(dt);
   };
   npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + G.PROVOKED_TIME; };
+  npc.isArmed = () => !npc.disarmed;   // la lanza (sin ella pega igual: así estaba en Godot)
   npc.mode = () => mode;
   npc.provoked = () => npc.time < provokedUntil;
   return npc;
