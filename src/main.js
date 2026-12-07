@@ -3,7 +3,7 @@
 // Escape abre el panel del mundo (ui/world-panel.js): hora, clima, niebla, bruma, metales, ir a una zona, reiniciar.
 // P abre las pruebas guiadas (tasks-panel.js).
 //   T, Y y U cambian la hora, el clima y la niebla (W8). WASD, Shift esprinta, Bloq Mayús camina, Espacio salta, Alt agacha, doble toque de dirección rueda (W13–W14), V monigote/Vin (F1)
-//   F1–F9 (sin F4): metales; doble toque y mantener aviva; N apaga todo (W16). Clic derecho o G tira una moneda; H suelta
+//   F1–F8: metales; doble toque y mantener aviva; N apaga todo (W16). Clic derecho o G tira una moneda; H suelta
 //   una a los pies (W17). Acero (F1) Q empuja y hierro (F2) E tira; doble Espacio, salto de acero (W18)
 // Banderas para las pruebas sin pantalla (tools/), no son escenas para jugar:
 //   ?q=low|medium|high  ?hora= ?clima= ?niebla= ?bruma=0  ?metales=lleno|poco|nada  ?en=x,z (dónde aparece el jugador)
@@ -162,7 +162,7 @@ if (playing) {
 }
 // en las salas, sin niebla ni bruma de entrada (se ve toda la sala; el panel las vuelve a poner)
 if (sala) { Object.assign(weather.state, { fog: flags.get('niebla') ?? 'ninguna', mist: false }); weather.apply(); }
-// W16: los 8 metales del jugador (F1 a F9 sin F4; doble toque y mantener aviva; N apaga todo) y su lista a la izquierda
+// W16: los 8 metales del jugador (F1 a F8; doble toque y mantener aviva; N apaga todo) y su lista a la izquierda
 let metals = null, metalList = null;
 if (player) {
   // L11: la progresión de Godot (nivel, puntos, ranuras). Solo se aprende a quemar un metal con puntos en sus poderes, y

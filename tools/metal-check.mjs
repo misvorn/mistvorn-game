@@ -1,5 +1,5 @@
 // Los 8 metales (W16; el atium está pausado): primero las reglas solas en node (reservas, quemar, avivar, vaciarse, sin aprender, drenado,
-// aplacado, el doble toque de las teclas), después el juego en el navegador sin pantalla: F1 a F9 de verdad, que las
+// aplacado, el doble toque de las teclas), después el juego en el navegador sin pantalla: F1 a F8 de verdad, que las
 // reservas bajen al ritmo de la tabla y que la lista de la pantalla responda. Uso: node tools/metal-check.mjs
 // (después de npm run build). Escribe out/metals/metals.json.
 import { writeFileSync } from 'node:fs';
@@ -13,9 +13,9 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 
 function rules() {
   const fails = [], t = (name, ok) => { if (!ok) fails.push(name); };
-  const KEYS = ['F1', 'F2', 'F3', 'F5', 'F6', 'F7', 'F8', 'F9'];
-  t('8 metales, F1 a F9 sin F4, en orden', METAL_IDS.length === 8 && METAL_IDS.every((m, i) => METALS[m].key === KEYS[i]));
-  t('sin atium (pausado) y F4 libre', !('atium' in METALS) && metalsForKey('F4').length === 0);
+  const ORDER = ['steel', 'iron', 'pewter', 'tin', 'zinc', 'brass', 'copper', 'bronze'];
+  t('8 metales en el orden de la tabla, F1 a F8 (L25)', METAL_IDS.join() === ORDER.join() && METAL_IDS.every((m, i) => METALS[m].key === `F${i + 1}`));
+  t('sin atium (pausado) y F9 libre', !('atium' in METALS) && metalsForKey('F9').length === 0);
   t('cada tecla es un metal', METAL_IDS.every((m) => metalsForKey(METALS[m].key).join() === m) && metalsForKey('KeyW').length === 0);
 
   let a = createAllomancy(), evs = [];
@@ -115,6 +115,8 @@ export async function metalCheck() {
       await window.lab.step(1 / 60, 2);
       out.zinc = a.state.zinc;
       out.f4 = (key('keydown', 'F4'), key('keyup', 'F4'), a.burningMetals().join());
+      a.setState('tin', 0);
+      out.f9 = (key('keydown', 'F9'), key('keyup', 'F9'), a.burningMetals().join());
       out.ctrlF1 = (key('keydown', 'F1', { ctrlKey: true }), a.state.steel);
       key('keydown', 'KeyN');
       await window.lab.step(1 / 60, 2);
@@ -158,11 +160,12 @@ export async function metalCheck() {
     t('F3 doble toque y mantener aviva peltre (6/s)', r.pewterHeld.state === 2 && Math.abs(r.pewterHeld.reserve - 94) < 0.1 && r.pewterHeld.cls.includes('flare'));
     t('soltar F3 vuelve a quemar', r.pewterUp.state === 1 && !r.pewterUp.cls.includes('flare'));
     t('F5 enciende cinc sin recargar la página', r.f5Blocked && r.zinc === 1);
-    t('F4 no enciende nada (atium pausado)', r.f4 === 'steel,pewter,zinc');
+    t(`F4 enciende estaño (${r.f4})`, r.f4 === 'steel,pewter,tin,zinc');
+    t(`F9 no enciende nada (${r.f9})`, r.f9 === 'steel,pewter,zinc');
     t('Ctrl+F1 no es un metal', r.ctrlF1 === 1);
     t('F8: jugando, Ctrl+W no es del navegador; en el menú sí; F11 siempre libre', r.playCtrlW && !r.menuCtrlW && !r.playF11);
     t('N apaga todo', r.afterN === 0);
-    t('la lista muestra 8 metales con su tecla', r.slots === 8 && r.keysShown === 'F1,F2,F3,F5,F6,F7,F8,F9');
+    t('la lista muestra 8 metales con su tecla', r.slots === 8 && r.keysShown === 'F1,F2,F3,F4,F5,F6,F7,F8');
     t('clic en el círculo enciende', r.tinClick.state === 1 && r.tinClick.cls.includes(' on'));
     t('vacío no enciende y se ve apagado', e.state === 0 && e.cls.includes('dead') && !e.cls.includes(' on'));
     t('poca reserva titila y al acabarse se apaga', l.lowCls.includes('low') && l.state === 0 && l.reserve === 0);

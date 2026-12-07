@@ -53,7 +53,7 @@ const ALLOMANCY = [
   S('atium_read', 'atium', 16, P, 'Leer la pelea'), S('atium_eternal', 'atium', 20, A, 'Momento eterno'),
 ];
 
-// Ramas de la alomancia: [poder, posición respecto de la raíz (x, y), padres]. Los padres van antes que los hijos.
+// Ramas de la alomancia, en el orden de la tabla y de F1 a F8 (L25): [poder, posición respecto de la raíz (x, y), padres]. Los padres van antes que los hijos.
 const ALLOMANCY_LAYOUT = {
   // Acero: un brazo de ataque a distancia con monedas (arriba) y otro de defensa (abajo).
   steel: [['steel_light_push', [75, -60], ['root']], ['steel_combat_coin', [140, -175], ['steel_light_push']],
@@ -63,14 +63,14 @@ const ALLOMANCY_LAYOUT = {
   iron: [['iron_pull', [75, -65], ['root']], ['iron_drag', [170, -185], ['iron_pull']],
     ['iron_disarm', [335, -240], ['iron_drag']], ['iron_mass_yank', [350, -115], ['iron_drag']],
     ['iron_coin_magnet', [255, 10], ['iron_pull']], ['iron_hook', [80, 150], ['root']]],
-  // Estaño: el oído llega a los sentidos extremos; el foco lleva a marcar; abajo, la cabeza fría.
-  tin: [['tin_senses', [75, -65], ['root']], ['tin_ear', [185, -190], ['tin_senses']],
-    ['tin_extreme', [340, -240], ['tin_ear']], ['tin_focus', [255, -10], ['tin_senses']],
-    ['tin_mark', [345, 105], ['tin_focus']], ['tin_clear_mind', [80, 150], ['root']]],
   // Peltre: la defensa arriba y la ofensa abajo, que acaba en Furia.
   pewter: [['pewter_endurance', [75, -100], ['root']], ['pewter_last_stand', [250, -195], ['pewter_endurance']],
     ['pewter_strike', [110, 95], ['root']], ['pewter_charge', [190, 215], ['pewter_strike']],
     ['pewter_slam', [345, 130], ['pewter_strike']], ['pewter_fury', [355, 255], ['pewter_charge', 'pewter_slam']]],
+  // Estaño: el oído llega a los sentidos extremos; el foco lleva a marcar; abajo, la cabeza fría.
+  tin: [['tin_senses', [75, -65], ['root']], ['tin_ear', [185, -190], ['tin_senses']],
+    ['tin_extreme', [340, -240], ['tin_ear']], ['tin_focus', [255, -10], ['tin_senses']],
+    ['tin_mark', [345, 105], ['tin_focus']], ['tin_clear_mind', [80, 150], ['root']]],
   // Cinc: arriba la ira; abajo, llevar a la gente. Las dos ramas se juntan en la Tormenta.
   zinc: [['zinc_fury', [75, -65], ['root']], ['zinc_contagion', [190, -190], ['zinc_fury']],
     ['zinc_panic', [80, 150], ['root']], ['zinc_greed', [200, 220], ['zinc_panic']],

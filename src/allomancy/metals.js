@@ -8,24 +8,23 @@ export const OFF = 0, BURN = 1, FLARE = 2;
 export const FLARE_STRENGTH = 2;
 
 /** label, tecla, color, reserva máxima y consumo por segundo al quemar y al avivar (Allomancy.METALS de Godot).
- *  Son los 8 metales que se usan, en el orden de la lista de la pantalla: F1 a F9 sin F4. Ritmos: pasivos casi
+ *  Son los 8 metales que se usan, en el orden de la tabla alomántica y de la lista de la pantalla: F1 a F8 (L25). Ritmos: pasivos casi
  *  permanentes (5-7 min) y de combate ~100 s (20-25 s avivando).
  *  El atium está PAUSADO por decisión de Fabrizio (4/12/2026; docs/ATIUM_PAUSADO.md en fabri/integracion): no se
- *  usa, su tecla F4 queda libre y no hay que agregarlo. Sus valores de Godot, solo como registro: max 30, 2/s y 4/s. */
+ *  usa y no hay que agregarlo. Sus valores de Godot, solo como registro: max 30, 2/s y 4/s. */
 export const METALS = {
   steel: { label: 'Acero', key: 'F1', color: [0.35, 0.6, 1.0], max: 100, burn: 1.0, flare: 5.0 },
   iron: { label: 'Hierro', key: 'F2', color: [0.62, 0.66, 0.75], max: 100, burn: 1.0, flare: 5.0 },
   pewter: { label: 'Peltre', key: 'F3', color: [0.95, 0.55, 0.25], max: 100, burn: 1.5, flare: 6.0 },
-  // (F4: libre; era el atium, pausado)
+  tin: { label: 'Estaño', key: 'F4', color: [0.82, 0.86, 0.7], max: 100, burn: 0.33, flare: 1.6 },   // (Alt+F4 agachado cierra la ventana: riesgo aceptado, L25)
   zinc: { label: 'Cinc', key: 'F5', color: [0.85, 0.35, 0.3], max: 100, burn: 1.0, flare: 4.0 },
-  copper: { label: 'Cobre', key: 'F6', color: [0.78, 0.47, 0.3], max: 100, burn: 0.25, flare: 1.6 },
-  bronze: { label: 'Bronce', key: 'F7', color: [0.85, 0.65, 0.35], max: 100, burn: 0.25, flare: 1.6 },
-  tin: { label: 'Estaño', key: 'F8', color: [0.82, 0.86, 0.7], max: 100, burn: 0.33, flare: 1.6 },
-  brass: { label: 'Latón', key: 'F9', color: [0.55, 0.75, 0.6], max: 100, burn: 1.0, flare: 4.0 },
+  brass: { label: 'Latón', key: 'F6', color: [0.55, 0.75, 0.6], max: 100, burn: 1.0, flare: 4.0 },
+  copper: { label: 'Cobre', key: 'F7', color: [0.78, 0.47, 0.3], max: 100, burn: 0.25, flare: 1.6 },
+  bronze: { label: 'Bronce', key: 'F8', color: [0.85, 0.65, 0.35], max: 100, burn: 0.25, flare: 1.6 },
 };
 export const METAL_IDS = Object.keys(METALS);
 
-/** Metales que maneja la tecla `code` (KeyboardEvent.code, 'F1'…'F9'); cada tecla es un metal y F4 ninguno. */
+/** Metales que maneja la tecla `code` (KeyboardEvent.code, 'F1'…'F8'); cada tecla es un metal. */
 export function metalsForKey(code) {
   return METAL_IDS.filter((m) => METALS[m].key === code);
 }

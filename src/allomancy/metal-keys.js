@@ -1,6 +1,6 @@
-// Las teclas de los metales, de player.gd (_metal_key_down/_metal_key_up): F1 a F9, una por metal (F4 libre: atium pausado).
+// Las teclas de los metales, de player.gd (_metal_key_down/_metal_key_up): F1 a F8, una por metal (L25).
 //   Tocar: enciende o apaga.  Doble toque y mantener: aviva mientras la mantengas; al soltar vuelve a quemar.
-//   N: apaga todos (stop_burning).  Ctrl+F1…F9 no son metales (en Godot eran de depuración; acá Ctrl+F3 es el contador).
+//   N: apaga todos (stop_burning).  Ctrl+F1…F8 no son metales (en Godot eran de depuración; acá Ctrl+F3 es el contador).
 // El navegador usa varias F (F1 ayuda, F3 buscar, F5 recargar, F7 cursor): se les saca el comportamiento de siempre
 // mientras el juego tiene el foco. F11 y F12 no se tocan.
 //   const keys = createMetalKeys(allomancy);  keys.attach();  (o keys.down('F1', ms) / keys.up('F1') en las pruebas)

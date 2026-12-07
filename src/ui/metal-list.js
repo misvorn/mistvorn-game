@@ -1,5 +1,5 @@
 // La lista de metales a la izquierda de la pantalla, en HTML (de MetalList, hud.gd): un círculo por metal con su
-// reserva en el anillo y su tecla al lado (F1 a F9 sin F4: 8 metales, el atium está pausado). Discreta: lo apagado se ve tenue, lo que quema se ilumina y lo
+// reserva en el anillo y su tecla al lado (F1 a F8: 8 metales, el atium está pausado). Discreta: lo apagado se ve tenue, lo que quema se ilumina y lo
 // avivado late. Responde a cada cosa: al encender salta un poco, al avivar late más fuerte, si no se puede (sin
 // aprender o sin reserva) tiembla en rojo, y cuando una reserva se acaba destella. Con menos del 15 % el anillo titila.
 // Clic en un círculo enciende o apaga; doble clic y mantener aviva (igual que las teclas). El mouse está libre con

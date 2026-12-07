@@ -26,7 +26,7 @@ Estado: propuesta para confirmar. Todavía no hay código.
 | Tema | Decisión |
 |---|---|
 | Ranuras | 12, con teclas por defecto `1 2 3 4 5 Q E F Z X C V`, reasignables. Las habilidades activas no se asignan solas: las asigna el jugador al aprenderlas. Solo se mantiene fijo el clic derecho para la moneda de combate |
-| Metales | F1 a F9 encienden y apagan cada metal, en el orden de la barra del HUD (acero, hierro, peltre, atium, cinc, cobre, bronce, estaño, latón). También se enciende con clic sobre su icono en el HUD. Se mantiene el doble toque para avivar |
+| Metales | F1 a F8 encienden y apagan cada metal, en el orden de la tabla alomántica (acero, hierro, peltre, estaño, cinc, latón, cobre, bronce; L25, el atium está pausado). También se enciende con clic sobre su icono en el HUD. Se mantiene el doble toque para avivar |
 | Cursor | Mantener `Tab` libera el cursor para clicar los iconos del HUD; al soltarlo vuelve la cámara |
 | Fases | 1) XP, nivel y HUD; 2) panel K; 3) bloqueo de metales y F1-F9; 4) ranuras y habilidades de acero, hierro y peltre; 5) servidor. Un commit por fase |
 | Pasivas | Funcionan mientras su metal esté quemando |
@@ -191,4 +191,4 @@ Total: 51 habilidades base + 36 combinadas = 87. Se propone implementarlas por f
 ## HUD (barra inferior y lista de metales)
 
 - **Barra inferior** (`AbilityHud`), al estilo de League of Legends: retrato en vivo del personaje con la experiencia como un arco dorado alrededor, el nivel en un círculo abajo a la derecha y, abajo a la izquierda, los puntos de alomancia sin gastar. En fila, la Moneda de combate (clic derecho) y las ranuras 1 a 4 con su icono y su tecla; donde van los hechizos del LoL, Empuje básico (Q) y Tirón básico (E); más a la derecha, el resto de las ranuras. Debajo, vida (verde) y resistencia (azul) con sus números.
-- **Lista de metales** (`MetalList`) en el borde izquierdo, vertical y discreta: un icono circular por metal con su reserva y su tecla (F1 a F9); con `Tab` sostenido se puede clicar.
+- **Lista de metales** (`MetalList`) en el borde izquierdo, vertical y discreta: un icono circular por metal con su reserva y su tecla (F1 a F8); con `Tab` sostenido se puede clicar.
