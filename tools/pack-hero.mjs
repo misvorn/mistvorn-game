@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import * as THREE from 'three';
 import { MOVE_CLIPS } from '../src/character/moves.js';
 import { GESTURES } from '../src/character/gestures.js';
+import { fitHeight } from './hero-scale.mjs';
 
 // 'Clip' comes from Vin.glb; 'File:Clip' from a sibling hero with the same skeleton.
 const CLIPS = [...new Set(['Idle_11', 'Walking', 'Running', 'Lean_Forward_Sprint', 'Sneaky_Walk', ...MOVE_CLIPS, ...Object.values(GESTURES).flatMap((g) => g.clip ?? [])])];
@@ -162,6 +163,7 @@ for (const mesh of json.meshes) {
 for (const skin of json.skins) skin.inverseBindMatrices = accessor(skin.inverseBindMatrices);
 for (const image of json.images ?? []) image.bufferView = view(base, image.bufferView);
 Object.assign(json, { animations, accessors, bufferViews: views, buffers: [{ byteLength: size }] });
+fitHeight(json);   // 1,70 m en el archivo, como pide el contrato dimensional (G2)
 
 let text = Buffer.from(JSON.stringify(json));
 text = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, ' ')]);

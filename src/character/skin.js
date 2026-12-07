@@ -2,7 +2,8 @@
 // her own clips on her own skeleton. For everything else (jumps, parkour, flight, ragdoll, powers) each bone is turned
 // to follow the stickman's joints. The two are blended. The stickman stays as the diagnostic view.
 //   const skin = createSkin({ scene, man, height });  skin.toggle() / V key;  skin.update() after man.update
-// vin.glb is made by tools/pack-hero.mjs from the godot branch's assets/meshy/Vin.glb (Meshy; licence not yet audited).
+// vin.glb is made by tools/pack-hero.mjs from the godot branch's assets/meshy/Vin.glb (Meshy, paid plan: ours; G1),
+// already 1.70 m tall in the file (G2).
 // Fingers are posed by hands.js.
 // shortcut: forearm twist and dash after-images still follow the rest pose / the stickman; fix when art asks.
 import * as THREE from 'three';
