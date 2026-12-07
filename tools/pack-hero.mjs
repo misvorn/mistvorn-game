@@ -2,11 +2,11 @@
 // Usage: node tools/pack-hero.mjs <godot worktree>/assets/meshy/Vin.glb [<UAL1.glb> <UAL2.glb>]
 // UAL = Quaternius' Universal Animation Library 1 and 2 (CC0, free "Standard" zips on opengameart.org). Their clips are
 // named ual_<name> here and are retargeted to Vin's skeleton while packing.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import * as THREE from 'three';
 import { MOVE_CLIPS } from '../src/character/moves.js';
-import { GESTURES } from '../src/character/gestures.js';
+import { GESTURES, SKILLS } from '../src/character/gestures.js';
 import { fitHeight } from './hero-scale.mjs';
 
 // 'Clip' comes from Vin.glb; 'File:Clip' from a sibling hero with the same skeleton.
@@ -14,7 +14,8 @@ const CLIPS = [...new Set(['Idle_11', 'Walking', 'Running', 'Lean_Forward_Sprint
 const [source, ...libraries] = process.argv.slice(2);
 if (!source) throw new Error('usage: node tools/pack-hero.mjs <Vin.glb> [<UAL1.glb> <UAL2.glb>]');
 // the flight poses were made on the corrected model, next to Vin.glb
-const wanted = CLIPS.map((n) => (n.startsWith('Vuelo_') ? `VinCorregida:${n}` : n));
+const files = Object.fromEntries(Object.values(SKILLS).filter((s) => s.file).map((s) => [s.clip, s.file]));
+const wanted = CLIPS.map((n) => (n.startsWith('Vuelo_') ? `VinCorregida:${n}` : files[n] ? `${files[n]}:${n}` : n));
 function load(path) {
   const file = readFileSync(path), length = file.readUInt32LE(12);
   return { json: JSON.parse(file.subarray(20, 20 + length)), bin: file.subarray(28 + length), seen: new Map(), seenView: new Map() };
@@ -83,12 +84,12 @@ const stock = libraries.map(load);
 const vin = skeleton(json);
 const at = (o) => o.getWorldPosition(new THREE.Vector3());
 
-/** Plays `name` (of a UAL library) on the library's skeleton and writes the same poses on Vin's, at 30 fps. */
-function retarget(name) {
-  const lib = stock.find((l) => l.json.animations.some((a) => a.name === name));
+/** Plays `name` on the skeleton of its file (a UAL library, or `from`) and writes the same poses on Vin's, at 30 fps. */
+function retarget(name, from = null, as = `ual_${name}`) {
+  const lib = from ?? stock.find((l) => l.json.animations.some((a) => a.name === name));
   if (!lib) throw new Error(`no library clip ${name}: pass both UAL glb files`);
   const src = skeleton(lib.json), anim = lib.json.animations.find((a) => a.name === name);
-  const column = src.byName.pelvis ? 1 : 2;
+  const column = src.byName.pelvis ? 1 : src.byName.Hips ? 0 : 2;
   const map = BONES.map((row) => ({ out: vin.byName[row[0]], in: src.byName[row[column]], toward: row[3] })).filter((m) => m.out && m.in);
   for (const m of map) {
     m.inRest = m.in.getWorldQuaternion(new THREE.Quaternion());
@@ -135,15 +136,19 @@ function retarget(name) {
   const add = (node, path, values, type) => channels.push({ sampler: samplers.push({ input, output: push(values, type), interpolation: 'LINEAR' }) - 1, target: { node: json.nodes.findIndex((n) => n.name === node), path } });
   for (const m of map) add(m.out.name, 'rotation', m.keys, 'VEC4');
   add('Hips', 'translation', moves, 'VEC3');
-  return { name: `ual_${name}`, channels, samplers };
+  return { name: as, channels, samplers };
 }
 
 const animations = wanted.map((spec) => {
   if (spec.startsWith('ual_')) return retarget(spec.slice(4));
   const [name, file] = spec.split(':').reverse();
-  const src = file ? (others[file] ??= load(join(dirname(source), `${file}.glb`))) : base;
+  // (next to Vin.glb, or in the Godot worktree's other asset folders)
+  const where = file && [`${file}.glb`, `../mixamo/${file}.glb`, `../actionforge/${file}.glb`].map((p) => join(dirname(source), p)).find(existsSync);
+  const src = file ? (others[file] ??= load(where)) : base;
   const found = src.json.animations.find((a) => a.name === name);
   if (!found) throw new Error(`no clip ${spec}`);
+  // Mixamo's and ActionForge's armatures are in centimetres and lying down: copying their tracks threw her into the sky
+  if (file && src.json.nodes.some((n) => n.name === 'Armature' && n.scale)) return retarget(name, src, name);
   const channels = [], samplers = [];
   for (const c of found.channels) {
     const bone = src.json.nodes[c.target.node].name, node = json.nodes.findIndex((n) => n.name === bone);

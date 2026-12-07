@@ -1,6 +1,7 @@
 // Vin's mesh (src/character/skin.js): it loads and replaces the stickman, plays her own clips on the ground
 // on the ground and in the air (standing, sprinting, braking, sneaking, jumping), taking turns between variants.
 // Usage: node tools/skin-check.mjs (after npm run build). Leaves screenshots in out/skin/.
+import { SKILLS } from '../src/character/gestures.js';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { openLab, outDir } from './lab.mjs';
@@ -384,6 +385,125 @@ export async function skinCheck() {
     });
     t(`al beber el frasco llega a la boca (a ${drink.at} m de la cabeza) y cae vacío`, drink.at < 0.23 && drink.spent === 1 && drink.empties === 1);
     await bar.close();
+
+    // life (F10): a blow jolts her without stopping her, death takes her to the ground and coming back she gets up
+    const hurt = await lab.open('?q=low&capture&debug&skin=vin&en=-10,160');
+    await hurt.waitForFunction(() => window.game.player.skin.ready);
+    const life = await hurt.evaluate(async () => {
+      const { player: p, vitals } = window.game, step = (n) => window.lab.step(1 / 60, n);
+      const up = (b) => p.skin.bone(b).y - p.ctl.position.y;
+      const seen = async (n) => { const all = new Set(); for (let i = 0; i < n; i++) { await step(1); all.add(p.skin.move.replace(/#\d+/, '')); } return [...all].join(' > '); };
+      vitals.fixed = false;
+      p.drive = { x: 0, y: 0 }; await step(40);
+      const head = p.skin.bone('Head');
+      vitals.hurt(20); await step(8);
+      const jolt = p.skin.bone('Head').distanceTo(head);
+      await step(60);
+      vitals.hurt(500);
+      const dying = await seen(120), hips = up('Hips'), neck = up('Head');
+      const rising = await seen(60);
+      await step(90);
+      const stood = up('Head');
+      // from very high: the ragdoll takes the blow and she stays down instead of standing up to fall again
+      p.ctl.position.y += 60; p.drive = { x: 0, y: 0 };
+      for (let i = 0; i < 400 && !vitals.dead; i++) await step(1);
+      let top = 0;
+      const fall = await seen(60);
+      for (let i = 0; i < 60 && vitals.dead; i++) { await step(1); top = Math.max(top, up('Head')); }
+      return { jolt: +jolt.toFixed(2), dying, hips: +hips.toFixed(2), neck: +neck.toFixed(2), rising, stood: +stood.toFixed(2), top: +top.toFixed(2), fall };
+    });
+    console.log('  vida', JSON.stringify(life));
+    t(`un golpe la sacude (${life.jolt} m la cabeza)`, life.jolt > 0.04);
+    t('al morir cae al piso y al volver se levanta', life.dying.includes('death') && life.neck < 0.6 && life.rising.includes('revive') && life.stood > 1.2);
+    t(`muerta por una caída no se vuelve a parar (cabeza a ${life.top} m)`, life.top < 0.7 && life.fall.includes('slam') && !life.fall.includes('follow'));
+
+    // the left click: a four-blow combo, each fist out in front when melee deals the damage
+    const punched = await hurt.evaluate(async () => {
+      const { melee, player: p } = window.game, step = (n) => window.lab.step(1 / 60, n);
+      await step(200);
+      const fists = [], seen = [];
+      for (const [i, hand] of ['LeftHand', 'RightHand', 'LeftHand', 'RightHand'].entries()) {
+        for (let k = 0; k < 90 && melee.attacking; k++) await step(1);   // (asking early queues it)
+        if (!melee.attack()) break;
+        await step(Math.round(0.4 * [0.45, 0.5, 0.55, 0.7][i] * 60) + 1);
+        const ahead = { x: -Math.sin(p.look.y), z: -Math.cos(p.look.y) }, at = p.skin.bone(hand), hips = p.skin.bone('Hips');
+        fists.push(+((at.x - hips.x) * ahead.x + (at.z - hips.z) * ahead.z).toFixed(2));
+        seen.push(p.skin.move.replace(/#\d+/, ''));
+      }
+      return { fists, seen: seen.join(' ') };
+    });
+    t(`cada golpe del combo llega adelante (${punched.fists.join(', ')} m; ${punched.seen})`, punched.fists.length === 4 && punched.fists.every((d) => d > 0.18) && punched.seen === 'punch0 punch1 punch2 punch3');
+    // F11: pushing off a coin under her feet reads as a launch, not as shoving an object
+    const jump = await hurt.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n), seen = new Set();
+      await step(90);
+      const coin = p.ctl.position.clone(); coin.y -= 0.05;
+      p.ctl.position.y += 1.5; p.ctl.velocity.set(0, 11, 0);
+      let low = 0;
+      for (let i = 0; i < 24; i++) { p.gesture('push', coin); await step(1); seen.add(p.skin.move.replace(/#\d+/, '')); }
+      low = p.skin.bone('RightHand').y - p.skin.bone('RightArm').y;
+      return { seen: [...seen].join(' '), low: +low.toFixed(2) };
+    });
+    t(`el salto sobre una moneda tiene su postura (${jump.seen}; la mano ${jump.low} m del hombro)`, jump.seen.includes('launch') && jump.low < -0.15);
+    // F13-F20: every power plays its own clip standing; on the move her legs keep running
+    const cast = await hurt.evaluate(async (ids) => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n), missing = [];
+      p.ctl.position.set(-10, 0.05, 160); p.ctl.velocity.set(0, 0, 0);   // the coin jump left her high up
+      await step(240);
+      for (const id of ids) {
+        await step(130);
+        p.skill(id, p.ctl.position.clone().setZ(p.ctl.position.z - 5));
+        await step(8);
+        if (!p.skin.move.startsWith(id)) missing.push(`${id}: ${p.skin.move}`);
+      }
+      await step(130);
+      p.drive = { x: 0, y: 1 };
+      await step(60);
+      p.skill(ids[0], p.ctl.position.clone().setZ(p.ctl.position.z - 5));
+      await step(8);
+      const running = p.skin.move;
+      p.drive = { x: 0, y: 0 };
+      return { missing, running };
+    }, Object.keys(SKILLS));
+    t(`los ${Object.keys(SKILLS).length} poderes tienen su gesto (${cast.missing.join(', ') || 'todos'})`, !cast.missing.length);
+    t(`usar un poder corriendo no frena las piernas (${cast.running})`, cast.running.startsWith('ground'));
+    // the finisher thrown sprinting: she passes the point she hits and must not turn back to it
+    const sprint = await hurt.evaluate(async () => {
+      const { melee, player: p } = window.game, step = (n) => window.lab.step(1 / 60, n);
+      p.ctl.position.set(-10, 0.05, 160); p.ctl.velocity.set(0, 0, 0); p.look.set(0, 0, 0);
+      await step(120);
+      p.drive = { x: 0, y: 1, sprint: true };
+      await step(60);
+      let worst = 1;
+      for (let n = 0; n < 4; n++) {
+        for (let k = 0; k < 90 && melee.attacking; k++) await step(1);
+        melee.attack();
+        for (let i = 0; i < 40 && melee.attacking; i++) {
+          await step(1);
+          const chest = p.skin.bone('RightArm').sub(p.skin.bone('LeftArm')), v = p.ctl.velocity;
+          // her front is across the line of her shoulders; 1 = the way she runs, below 0 = turned back
+          worst = Math.min(worst, (chest.z * v.x - chest.x * v.z) / (Math.hypot(chest.x, chest.z) * Math.hypot(v.x, v.z) || 1));
+        }
+      }
+      p.drive = { x: 0, y: 0 };
+      return +worst.toFixed(2);
+    });
+    t(`pegando a la carrera sigue de frente (${sprint})`, sprint > 0.3);
+    // a hard fall that does not kill: down and up on her own clips, the same side she fell on
+    const down = await hurt.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n), seen = [];
+      p.ctl.position.set(-10, 0.05, 160); p.ctl.velocity.set(0, 0, 0);
+      await step(240);
+      p.ctl.position.y += 26;
+      for (let i = 0; i < 100; i++) {
+        await step(4);
+        const m = p.skin.move.replace(/#\d+/, '');
+        if (p.ctl.impact && seen.at(-1) !== m) seen.push(m);
+      }
+      return seen.join(' ');
+    });
+    t(`caída fuerte sin morir: cae y se levanta del mismo lado (${down})`, down === 'slam upBack');
+    await hurt.close();
     t(`pasando una caja apoya una mano arriba (a ${palm} m)`, palm > -0.05 && palm < 0.2);
     t('apagado vuelve el monigote',await page.evaluate(() => { const p = window.game.player; p.skin.toggle(false); return p.man.object.visible && !p.skin.object.visible; }));
     t('sin errores en la página', lab.errors.length === 0);

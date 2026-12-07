@@ -88,7 +88,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       comboWindow = duration + M.COMBO_WINDOW;
       const forward = aim(new THREE.Vector3());
       if (finisher && ctl.onFloor) { ctl.velocity.x = forward.x * M.FINISHER_STEP; ctl.velocity.z = forward.z * M.FINISHER_STEP; }
-      player.gesture('strike', ctl.position.clone().addScaledVector(forward, 2).setY(ctl.position.y + 1.2), null, duration);
+      player.gesture('strike', ctl.position.clone().addScaledVector(forward, 2).setY(ctl.position.y + 1.2), null, duration, combo);
       pending = { t: impact, forward, finisher, damage: M.DAMAGE * dmgMult, knockback: M.KNOCKBACK * knockMult * (finisher ? 1 : M.COMBO_KNOCK) };
       events.push({ type: 'swing', combo, finisher });
       return true;

@@ -2,6 +2,7 @@
 //   const director = createMoves();  director.pick(dt, state) -> null (follow the stickman) | { key, name, ... }
 // `anchor` says how the clip is fitted to the world: 'floor' stands on the ground, 'pelvis' puts her hips on the
 // stickman's (which already follows the real jump or vault path), 'hands' puts her hands on the real ledge.
+import { SKILLS } from './gestures.js';
 
 // Obstacles: only clips that stay open and upright (rolls, dives and hand flips curled into a ball or sank into them),
 // every one also mirrored. Benches and other low things get strides and small hops, as a runner would clear them;
@@ -12,7 +13,26 @@ const HURDLES = [['Running', 0, 0.5], ['Standard_Forward_Charge', 0.05, 0.55], [
 const VAULTS = [['Parkour_Vault_1', 0.18, 0.84], ['Parkour_Vault_2', 0.22, 0.82], ['Jump_Down_from_Wall', 0.42, 0.82]];
 
 /** [clip, from, to, mirrored] with from and to as fractions of the clip. Loops have no range: they run on time. */
+// The left-click combo (melee.COMBO): clip, where it starts, where the fist lands and where it ends, as fractions of it.
+// Jab, cross, and a left hook and a right uppercut that no clip does well: those two hold the jab's guard and skin.js
+// drives the arm and torso by hand.
+const GUARD = ['ual_Punch_Jab', 0.05, 0.05, 0.05];
+const PUNCHES = [['ual_Punch_Jab', 0.13, 0.28, 0.78], ['ual_Punch_Cross', 0.13, 0.3, 0.82], GUARD, GUARD];
+/** Where in its clip a blow is, `p` of the way through the gesture: the contact falls where melee deals the damage. */
+export function punchAt(n, p) {
+  const [name, from, hit, to] = PUNCHES[n];
+  return [name, p < 0.4 ? from + (hit - from) * (p / 0.4) : hit + (to - hit) * Math.min((p - 0.4) / 0.6, 1)];
+}
+/** A gesture that runs on its own clock (a blow or a power): which move it is, its clip and where in it she is. */
+export function timed(g) {
+  if (g?.kind === 'strike') return [`punch${g.n}`, ...punchAt(g.n, g.t / g.dur)];
+  const s = g?.kind === 'skill' && SKILLS[g.clip];
+  if (!s) return null;
+  const lands = g.n;   // seconds in at which the power leaves
+  return [g.clip, s.clip, g.t < lands ? s.from + (s.hit - s.from) * (g.t / lands) : s.hit + (s.to - s.hit) * Math.min((g.t - lands) / (g.dur - lands), 1)];
+}
 export const MOVES = {
+  ...Object.fromEntries(Object.entries(SKILLS).map(([id, s]) => [id, { anchor: 'floor', list: [[s.clip]] }])),
   jump: { anchor: 'pelvis', list: mirrored([['Regular_Jump', 0.3, 0.68], ['Jump_with_Arms_Open', 0.4, 0.62], ['ual_NinjaJump_Start', 0.2, 1], ['ual_Jump_Start', 0.25, 1]]) },
   fall: { anchor: 'pelvis', loop: true, list: [['Fall2'], ['ual_Jump_Loop'], ['ual_NinjaJump_Idle_Loop']] },
   dive: { anchor: 'pelvis', loop: true, list: mirrored([['Fall1']]) },
@@ -42,6 +62,14 @@ export const MOVES = {
   ledgeFeet: { anchor: 'hands', list: [['Hang_and_Push_with_Foot', 0.78, 0.78]] },   // hanging with a wall to brace on
   hardLand: { anchor: 'floor', list: mirrored([['Dive_Down_and_Land_2', 0.18, 0.92], ['Axe_Stance', 0.04, 0.9]]) },
   crash: { anchor: 'pelvis', list: mirrored([['Hit_Reaction_to_Waist', 0.05, 0.85], ['Hit_Reaction', 0.05, 0.85]]) },
+  // F10: dying, getting up on coming back, and the clips of a flinch (skin.js plays those from the waist up)
+  death: { anchor: 'floor', list: [['Fall_Dead_from_Abdominal_Injury', 0.08, 0.8], ['Dead', 0.45, 0.85]] },
+  ...Object.fromEntries(PUNCHES.map(([name], i) => [`punch${i}`, { anchor: 'floor', list: [[name]] }])),
+  // F11: shoved off a coin, stretched out from it
+  launch: { anchor: 'pelvis', list: [['Vuelo_A', 0.12, 0.45]] },
+  slam: { anchor: 'floor', list: [['Knock_Down_1', 0.56, 0.95]] },
+  revive: { anchor: 'floor', list: [['Arise', 0.02, 0.98]] },
+  flinch: { anchor: 'pelvis', list: [['Hit_Reaction', 0.05, 0.6], ['Hit_Reaction_to_Waist', 0.05, 0.6]] },
   upBack: { anchor: 'floor', list: [['Arise', 0.02, 0.98], ['Stand_Up1', 0.25, 0.85]] },   // getting up from her back
   upProne: { anchor: 'floor', list: [['push_up_to_idle', 0.05, 0.9], ['Stand_Up6', 0.1, 0.55]] },   // ... from her front
 };
@@ -52,13 +80,15 @@ const BLENDED = ['Vuelo_A', 'Vuelo_B', 'Vuelo_Moneda', 'Swim_Forward', 'Swim_Idl
 export const MOVE_CLIPS = [...new Set([...Object.values(MOVES).flatMap((m) => m.list.map((v) => v[0])), ...BLENDED])].filter((n) => n !== 'watch');
 /** After this fraction of a 'hurt' blow the ragdoll has landed and she starts getting up (as the stickman does). */
 export const GET_UP = 0.5;
+/** Seconds the death takes, and getting back up (she can walk out of it early). */
+export const DYING = 1.8, REVIVING = 1.6;
 
 const WAIT = 5, JUMP_VY = 5.4, HURT_VY = 17, WINDED = 5, TIRING = 7.5;   // seconds of sprint, and what counts as one (m/s)
 const clamp = (v) => Math.min(Math.max(v, 0), 1);
 
 export function createMoves() {
   const turns = {};
-  let crouched = false, dropped = false, flying = false;
+  let crouched = false, dropped = false, flying = false, fell = false, pace = 0, blow = null, planted = false;
   let current = null, serial = 0, air = 0, fallVy = 0, landing = null, still = 0, tired = 0;
 
   /** The action `kind`: a new variant each time it starts, the same one while it lasts. */
@@ -74,13 +104,26 @@ export function createMoves() {
   }
 
   function choose(dt, s) {
+    if (s.dead != null) {   // killed by a fall: a clip of hitting the ground (copying the ragdoll bent her out of shape)
+      fell ||= !!s.impact;
+      return fell ? act('slam', s.dead / 0.9) : act('death', s.dead / DYING);
+    }
+    fell = false;
+    if (s.risen != null && s.risen < REVIVING && s.speed < 0.5) return act('revive', s.risen / REVIVING);
     if (s.impact) {
       const { kind, t } = s.impact;
-      if (kind === 'hurt') return t < GET_UP ? null : act(s.faceDown ? 'upProne' : 'upBack', (t - GET_UP) / (1 - GET_UP));
+      // down on her own clip, not the stickman's ragdoll (copying it bent her out of shape), then back up
+      if (kind === 'hurt') return t < GET_UP ? act(s.onFloor ? 'slam' : 'crash', Math.min(t / (GET_UP * 0.6), 1)) : act(s.faceDown ? 'upProne' : 'upBack', (t - GET_UP) / (1 - GET_UP));
       return act(kind === 'epic' && s.onFloor ? 'hardLand' : 'crash', t);
     }
     if (s.busy) return null;   // knocked down or braced against a wall by a metal: the stickman knows those
     if (s.swim) return { key: 'swim', kind: 'swim' };
+    const g = s.gesture;   // a blow thrown standing (or the finisher's step) takes the whole body; running, only the top
+    const own = timed(g);
+    if (own) {   // decided as it starts, by how she was going before the finisher's own step
+      if (blow !== g) { blow = g; planted = pace < 1.5; }
+      if (planted && s.onFloor && s.roll == null && !s.ledge && s.speed < 5) return act(own[0], own[2]);
+    }
     if (s.swing) return { key: 'swing', kind: 'swing' };
     if (s.ledge) return act(s.shimmy ? (s.shimmy > 0 ? 'shimmyR' : 'shimmyL') : s.footWall ? 'ledgeFeet' : 'ledge', s.footWall && !s.shimmy ? 0 : null);
     if (s.vault != null) return act(s.low ? 'hurdle' : 'vault', s.vault);
@@ -92,6 +135,7 @@ export function createMoves() {
     if (s.flip != null && !s.onFloor) return act('kick', s.flip);
     if (s.roll != null) return act(s.sliding ? 'slide' : s.onFloor ? 'roll' : 'airRoll', s.roll);
     if (!s.onFloor) {
+      if (s.launch) return act('launch', air / 0.35);
       if (flying && s.vy > -17) return { key: 'fly', kind: 'fly' };   // steel and iron flight, and the arc it leaves her on
       if (air < 0.12 && s.vy <= 0) return { key: 'ground', kind: 'ground' };   // a step down is not a jump
       if (s.vy < -17) return act('dive');
@@ -128,6 +172,7 @@ export function createMoves() {
       if (s.speed > TIRING) tired = Math.min(tired + dt, WINDED * 2); else if (s.speed > 0.1) tired = Math.max(tired - dt, 0);
       flying = !s.onFloor && !s.ledge && !s.swim && !s.swing && !s.impact && (flying || !!s.carried);
       const move = choose(dt, s);
+      pace = s.speed;
       if (!move || !MOVES[move.kind]) current = null; else current.time += dt;   // (the blended ones keep no clock)
       return move;
     },

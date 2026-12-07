@@ -6,7 +6,7 @@ tipo: pasiva
 alcance: activa (a confirmar)
 nivel_godot: 1
 lógica:
-gesto:
+gesto: F15
 vfx:
 integración:
 ---
@@ -33,7 +33,7 @@ Sin implementar.
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | | pendiente |
-| Gesto (F) | | pendiente |
+| Gesto (F) | F15 | no aplica: pasiva, solo el gesto de encender el metal (a confirmar por Fabri) |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

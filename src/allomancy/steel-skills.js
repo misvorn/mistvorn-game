@@ -51,10 +51,10 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
   const pending = [];   // poderes que salen cuando el gesto llega a su golpe: { at, fire }
   const events = [];
 
-  /** El gesto (placeholder: el de tirar) y, en su golpe, el poder. */
+  /** El gesto de la habilidad (F13) y, en su golpe, el poder. */
   function cast(id, delay, fire) {
     const start = coins.chest(new THREE.Vector3());
-    player.gesture?.('throw', start.clone().addScaledVector(coins.aim(start), 5));
+    player.skill?.(id, start.clone().addScaledVector(coins.aim(start), 5), delay);
     pending.push({ at: now() + delay, fire: () => { fire(); slots.emit('cast:hit', id); } });
   }
   const hit = (id) => (body, damage) => slots.emit('impact', id, { target: body, damage });
