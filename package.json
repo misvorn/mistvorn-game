@@ -32,7 +32,8 @@
     "buildings": "node tools/buildings-check.mjs",
     "red": "node tools/net-check.mjs",
     "brecha": "node tools/breach-check.mjs",
-    "progreso": "node tools/progress-check.mjs"
+    "progreso": "node tools/progress-check.mjs",
+    "soldado": "node tools/soldier-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

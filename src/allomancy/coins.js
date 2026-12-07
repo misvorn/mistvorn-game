@@ -7,12 +7,15 @@
 //   const coins = createCoins({ camera, player, heightAt, registry, scene, canvas });  cada cuadro: coins.update(dt)
 //   coins.free(coin) / coins.catch(coin)   (W18: la suelta un metal / la trae a la mano)
 //   coins.throw()  tira una (null si no hay o no pasó la recarga) · coins.drop()  suelta una a los pies · coins.held
+// L27: las que van a más de HARMFUL_SPEED lastiman a quien esté en coins.bodies (el soldado: { position, height, radius,
+// down, takeHit(impulso, daño, atacante) }), como en Godot (coin.gd _on_body_entered); coins.scatter(pos, vel) suelta
+// una que no sale del monedero (el botín).
 import * as THREE from 'three';
 
 export const COIN = {
   SPEED: 60, MAX_FLIGHT: 80, ANCHOR_RANGE: 25, ANCHOR_COOLDOWN: 1.0, COOLDOWN: 0.15, AIM_RANGE: 150,
   START: 1000, MAX_HELD: 9999, MAX_WORLD: 256, PICKUP: 0.8, SHOOTER_CLEAR: 1.5, SHOOTER_GRACE: 4, GRAVITY: 9.8,
-  DRAG: 2.5, BOUNCE: 0.3, WALL_BOUNCE: 0.05, SLIDE: 0.8, REST_SPEED: 1.5, RADIUS: 0.06, THICK: 0.014, CHEST: 1.2, MAX_AIR_TIME: 8,
+  HARMFUL_SPEED: 12, DRAG: 2.5, BOUNCE: 0.3, WALL_BOUNCE: 0.05, SLIDE: 0.8, REST_SPEED: 1.5, RADIUS: 0.06, THICK: 0.014, CHEST: 1.2, MAX_AIR_TIME: 8,
 };
 
 export function createCoins({ camera, player, heightAt, registry, scene = null, canvas = null }) {
@@ -119,8 +122,50 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     return v3.copy(target).sub(start).normalize().clone();
   }
 
+  // --- L27: golpear a alguien (coin.gd _on_body_entered): daño según la velocidad y un empujoncito ---
+  const hitAt = new THREE.Vector3();
+  /** Si en este tramo (de coin.pos hacia `dir`, `step` m) pega en alguien de api.bodies: le pega y rebota. */
+  function hitBody(coin, dir, step) {
+    const speed = coin.vel.length();
+    if (speed < COIN.HARMFUL_SPEED || !api.bodies.length) return false;
+    const n = Math.max(Math.ceil(step / 0.1), 1);
+    for (let k = 1; k <= n; k++) {
+      hitAt.copy(coin.pos).addScaledVector(dir, step * k / n);
+      for (const b of api.bodies) {
+        if (b.down) continue;
+        const p = b.position, up = hitAt.y - p.y;
+        if (up < 0 || up > b.height || Math.hypot(hitAt.x - p.x, hitAt.z - p.z) > b.radius) continue;
+        const damage = THREE.MathUtils.clamp((speed - 10) * 1.1, 3, 25);
+        b.takeHit(v3.copy(dir).multiplyScalar(speed * 0.06), damage, 'player');
+        events.push({ type: 'hitBody', coin, body: b, damage });
+        coin.pos.copy(hitAt).addScaledVector(dir, -0.1);
+        coin.vel.copy(dir).multiplyScalar(-1.5);   // pierde todo el envión y cae al lado
+        api.free(coin);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** ¿Hay alguien de pie entre `start` y `far` m sobre la línea? (lo más cerca del eje de cada cuerpo) */
+  function bodyBefore(start, dir, far) {
+    return api.bodies.some((b) => {
+      if (b.down) return false;
+      const t = (b.position.x - start.x) * dir.x + (b.position.z - start.z) * dir.z;
+      const h = Math.hypot(dir.x, dir.z) ** 2, k = h > 1e-6 ? t / h : 0;
+      if (k <= 0 || k >= far) return false;
+      hitAt.copy(start).addScaledVector(dir, k);
+      const up = hitAt.y - b.position.y;
+      return up >= 0 && up <= b.height && Math.hypot(hitAt.x - b.position.x, hitAt.z - b.position.z) <= b.radius;
+    });
+  }
+
   const api = world;
   Object.assign(api, {
+    /** L27: a quiénes lastiman las monedas rápidas. */
+    bodies: [],
+    /** L27: una moneda suelta que no sale del monedero (el botín de un soldado). */
+    scatter(pos, vel) { const coin = spawn(pos, vel, 'falling'); world.held++; coin.left = true; return coin; },
     coins, events, castWorld, terrainHit, COIN,
     /** Lo que falta para poder anclar otra al instante (1 = recién anclada, 0 = lista), para el HUD. */
     anchorCooldown: () => Math.min(Math.max(anchorAt - time, 0) / COIN.ANCHOR_COOLDOWN, 1),
@@ -133,7 +178,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
       player.gesture?.('throw', start.clone().addScaledVector(dir, 5));
       if (time >= anchorAt) {
         const fixed = castWorld(start, dir, COIN.ANCHOR_RANGE);
-        if (fixed) {   // algo fijo al alcance: llega al instante
+        if (fixed && !bodyBefore(start, dir, fixed.distance)) {   // algo fijo al alcance y nadie en el medio: llega al instante
           anchorAt = time + COIN.ANCHOR_COOLDOWN;
           const coin = spawn(fixed.point, dir.clone().multiplyScalar(COIN.SPEED), 'flying', fixed.normal);
           impact(coin, fixed, true);
@@ -189,6 +234,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
           const sp = coin.vel.length(), step = sp * dt;
           if (step > 0) {
             v2.copy(coin.vel).divideScalar(sp);
+            if (hitBody(coin, v2, step)) continue;
             const hit = castWorld(coin.pos, v2, step);
             if (hit) impact(coin, hit, false);
             else coin.pos.addScaledVector(coin.vel, dt);
@@ -202,6 +248,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
           const step = coin.vel.length() * dt;
           if (step > 0) {
             v2.copy(coin.vel).normalize();
+            if (hitBody(coin, v2, step)) continue;
             const hit = castWorld(coin.pos, v2, step);
             if (hit) impact(coin, hit, true);
             else { coin.pos.addScaledVector(coin.vel, dt); coin.flown += step; }

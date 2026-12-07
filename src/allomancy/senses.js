@@ -86,7 +86,7 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
       const reach = earRange(want);
       this.seen.length = 0;
       people.forEach((person, i) => {
-        const k = tracks[i];
+        const k = (tracks[i] ??= { history: [], nextLos: 0, blocked: true, emit: 0 });   // (la gente que llega después: los soldados)
         k.history.push({ t: time, p: person.position.clone() });
         while (k.history.length > 2 && k.history[0].t < time - HISTORY) k.history.shift();
         const near = person.position.distanceTo(body) <= reach;
