@@ -99,7 +99,7 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
   main.className = 'wp-main';
   const back = document.createElement('button');
   back.textContent = 'Volver al juego';
-  back.addEventListener('click', () => { close(); canvas.requestPointerLock?.(); });
+  back.addEventListener('click', () => { close(); canvas.click(); });   // (toma el mouse y vuelve a pantalla completa)
   const reset = document.createElement('button');
   reset.textContent = 'Reiniciar el mundo';
   reset.addEventListener('click', () => go(sala));
@@ -116,6 +116,7 @@ export function createWorldPanel({ weather, metals, coins, player, terrain, qual
     <li>F3 peltre, F8 estaño (ves a la gente tras las paredes), F7 bronce, F6 cobre</li>
     <li>Salas de práctica: arriba en este panel</li>
     <li>P: pruebas guiadas; I: texto de la mira</li>
+    <li>Al hacer clic para jugar pasa a pantalla completa, así el navegador no usa las teclas del juego; Esc sale</li>
     <li>T, Y y U: hora, clima y niebla sin abrir el panel</li></ul>`;
   box.appendChild(help);
 

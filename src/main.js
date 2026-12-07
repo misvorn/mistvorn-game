@@ -47,6 +47,7 @@ import { createCoinCounter } from './ui/coin-counter.js';
 import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createSlots } from './progression/slots.js';
+import { guardBrowserKeys } from './ui/browser-keys.js';
 import { createProgression, SKILL_USE_XP } from './progression/progression.js';
 import { burnScale, reserveScale } from './progression/skill-tree.js';
 import { createMetalPieces } from './world/metal-pieces.js';
@@ -292,6 +293,7 @@ window.lab = {
   },
 };
 if (!lab) renderer.setAnimationLoop(() => frame());
+if (player) guardBrowserKeys(renderer.domElement);   // F8: las teclas son del juego
 if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, canvas: renderer.domElement });
   createTasksPanel({ metals });
