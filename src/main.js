@@ -177,10 +177,17 @@ const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
 const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces && !sala ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
-if (portico) await portico.settle();
 // la casa que se rompe (G3); con ?test, la B le tira una bala de cañón desde la cámara a un punto al azar de la casa
 const breakHouse = portico ? createBreakHouse({ world: physics, scene, heightAt: terrain.heightAt }) : null;
-if (breakHouse) await breakHouse.settle();
+// L9: el muro viejo del callejón del barrio, con su carro y los cajones (en el juego, no solo en las pruebas).
+// Se crea después de las demás: creado antes, su muro quedaba irrompible (agregar uniones después de armarlo parece
+// borrarle el armado en la GPU).
+const breach = player && physics && !sala ? createBreach({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
+// Todas las estructuras se asientan juntas: cada asentamiento baja y sube la gravedad del mundo entero, y uno que
+// corre después sacude a las que ya están armadas (el pórtico perdía 32 soldaduras en pie).
+const settling = [breach, portico, breakHouse].filter(Boolean);
+while (!settling.map((x) => x.structure.settle(6)).every(Boolean)) await physics.read();
+for (const x of settling) await x.settle();   // (ya armadas: solo lo que cada una anota después)
 if (tests && !sala) {
   const note = (text) => { const el = say(text); setTimeout(() => el.remove(), 3000); };
   addEventListener('keydown', (e) => {
@@ -192,9 +199,6 @@ if (tests && !sala) {
     breakHouse.fire(from.clone().addScaledVector(to.clone().sub(from).normalize(), 2), to);
   });
 }
-// L9: el muro viejo del callejón del barrio, con su carro y los cajones (en el juego, no solo en las pruebas)
-const breach = player && physics && !sala ? createBreach({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
-if (breach) await breach.settle();
 if (sala) player.ctl.setSolids(room.solids);
 else if (breach) player.ctl.setSolids([...breach.solids, ...(pieces ? [...pieces.solids, ...portico.solids, ...(breakHouse?.solids ?? [])] : [])]);
 // al entrar a una sala, sus metales ya encendidos

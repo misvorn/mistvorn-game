@@ -176,7 +176,10 @@ export class Structure {
   private async arm(): Promise<void> {
     const { strength: marginScale, rules: overrides } = this.tuning;
     const floorScale = marginScale;
-    const data = await (this.world.solver as unknown as { readJoints(): Promise<Float32Array> }).readJoints();
+    // Solo las palabras de sus propias soldaduras: escribir el buffer entero (leído antes) pisaba las uniones de las otras
+    // estructuras del mismo mundo (dos que se armaban juntas se borraban el armado, y el pórtico perdía soldaduras).
+    const buffer = jointBuffer(this.world), queue = this.world.device.queue;
+    const put = (word: number, v: number) => queue.writeBuffer(buffer, word * 4, new Float32Array([v]));
     this.welds.forEach((w, i) => {
       const j = this.joints[i];
       if (!j) return;
@@ -200,9 +203,9 @@ export class Structure {
       const y = plastic ? Math.min(s * 0.9, Math.max((rule.yieldFloor ?? 0) * floorScale * bendFloor, rule.yieldMargin! * this.loadAng[i])) : BIG;
       this.yieldAt[i] = plastic ? y : Infinity;
       const o = j.slot * JOINT_FLOATS;
-      data[o + J_LAM_LIN + 3] = pull ? -s : s;
-      data[o + J_YIELD] = y;
-      data[o + J_BREAK_BEND] = plastic ? rule.bend! : BIG;
+      put(o + J_LAM_LIN + 3, pull ? -s : s);
+      put(o + J_YIELD, y);
+      put(o + J_BREAK_BEND, plastic ? rule.bend! : BIG);
       // (lo que miran las lecturas: World.read vigila las uniones rompibles)
       Object.assign(j as unknown as Record<string, unknown>, {
         breakForce: s,
@@ -211,7 +214,6 @@ export class Structure {
         breakBend: plastic ? rule.bend! : Infinity,
       });
     });
-    this.world.device.queue.writeBuffer(jointBuffer(this.world), 0, data.buffer, data.byteOffset, data.byteLength);
   }
 
   /** Saca del mundo todas las piezas, soldaduras y resortes (las uniones en un solo lote). */
