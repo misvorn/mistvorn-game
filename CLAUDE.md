@@ -32,7 +32,8 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
 - `?sala=<id>`: abre una sala de práctica (también desde Escape → Salas de práctica). Las salas de Fabri son fijas;
   las que crea una tarea para probar se borran al mergearla.
 - `?en=x,z`: arranca en ese punto del mundo. `?debug`: expone `window.game`.
-- `?test`: muestra los elementos de prueba. `?capture`: lo mismo, más `?cam=` y `?demo=` para los chequeos.
+- `?test`: muestra los elementos de prueba. Con `?test`, `?capture` o `?sala` la progresión no se guarda ni bloquea
+  metales; `?progreso` la usa igual (para probarla). `?capture`: lo mismo, más `?cam=` y `?demo=` para los chequeos.
 
 ## Código
 

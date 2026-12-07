@@ -47,6 +47,9 @@ import { createCoinCounter } from './ui/coin-counter.js';
 import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createVfx } from './allomancy/vfx.js';
+import { createSlots } from './progression/slots.js';
+import { createProgression, SKILL_USE_XP } from './progression/progression.js';
+import { burnScale, reserveScale } from './progression/skill-tree.js';
 import { createMetalPieces } from './world/metal-pieces.js';
 import { createBreach } from './world/breach.js';
 import { createMetalProps, createSwingCourse, BARRIO_FAROLES } from './world/metal-props.js';
@@ -126,6 +129,8 @@ let houses = null, room = null;
 // Los elementos de prueba (patio, pista de balanceo, pórtico, piezas de metal y monigotes) solo salen con ?capture (los
 // chequeos) o en una prueba del panel P (?test=): en el juego no están
 const tests = flags.has('capture') || flags.has('test');
+const sandbox = (tests || !!sala) && !flags.has('progreso');   // (L11: sin progresión guardada ni metales bloqueados; ?progreso la fuerza)
+let progress = null;
 if (playing) {
   let meshes, start;
   if (sala) {
@@ -158,7 +163,12 @@ if (sala) { Object.assign(weather.state, { fog: flags.get('niebla') ?? 'ninguna'
 // W16: los 8 metales del jugador (F1 a F9 sin F4; doble toque y mantener aviva; N apaga todo) y su lista a la izquierda
 let metals = null, metalList = null;
 if (player) {
-  metals = player.allomancy = createAllomancy();
+  // L11: la progresión de Godot (nivel, puntos, ranuras). Solo se aprende a quemar un metal con puntos en sus poderes, y
+  // su nivel escala consumo y reserva. En los chequeos, las pruebas del panel P y las salas no se guarda ni limita nada.
+  progress = sandbox ? createProgression({ storage: null }) : createProgression();
+  metals = player.allomancy = sandbox ? createAllomancy()
+    : createAllomancy({ canBurn: (m) => progress.metalLevel(m) > 0, metalLevel: progress.metalLevel, burnScale, reserveScale });
+  if (!sandbox) metals.refillAll();   // (la reserva arranca llena con la escala del nivel)
   const start = { poco: 0.12, nada: 0 }[flags.get('metales')];
   if (start != null) for (const m in metals.reserve) metals.reserve[m] = metals.maxReserve(m) * start;
   const keys = player.metalKeys = createMetalKeys(metals);
@@ -166,13 +176,20 @@ if (player) {
   metalList = createMetalList(metals, keys, { canvas: renderer.domElement });
 }
 // W17: las monedas (clic derecho tira, H suelta una a los pies) y el registro de metales que W18 va a empujar y tirar
-let coins = null, coinCounter = null, steel = null, vfx = null;
+let coins = null, coinCounter = null, steel = null, slots = null, vfx = null;
 if (player) {
   coins = createCoins({ camera, player, heightAt: terrain.heightAt, registry, scene, canvas: renderer.domElement });
   coinCounter = createCoinCounter(coins);
   // W18: empujar (acero, Q) y tirar (hierro, E); doble Espacio con acero: salto de acero
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
   vfx = createVfx({ scene, air: post.air, camera, player, allomancy: metals, steel, coins });   // G4: ondas y bruma de los poderes
+  // L13: cada tecla usa la habilidad de su ranura (o la moneda, con su tecla). Usar una da un poco de experiencia
+  // (L11, provisorio hasta que haya combate y misiones). El Empuje y el Tirón se usan si su metal está encendido.
+  slots = createSlots({ progress, canvas: renderer.domElement, now: () => clock.time });
+  slots.handle('steel_light_push', { press: () => { steel.press('push'); return metals.isBurning('steel'); }, release: () => steel.release('push') });
+  slots.handle('iron_pull', { press: () => { steel.pullKey(true); return metals.isBurning('iron'); }, release: () => steel.pullKey(false) });
+  slots.handle('steel_combat_coin', { press: () => !!coins.throw(), cooldown: coins.anchorCooldown });
+  slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
 }
 const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
@@ -278,10 +295,10 @@ window.lab = {
 };
 if (!lab) renderer.setAnimationLoop(() => frame());
 if (player && !lab) {
-  createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, canvas: renderer.domElement });
+  createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {
