@@ -27,7 +27,8 @@ const RUN = 6, SPRINT = 9, WALK = 1.6, TROT_RAMP = 0.3, WALK_RESET = 0.3;   // w
 const GROUND_ACCEL = 30, GROUND_BRAKE = 22, AIR_ACCEL = 8;   // (con peso: frenar de correr lleva 0,27 s)
 // Parkour (esprintando contra algo): hasta VAULT_MAX se salta por encima sin frenar; hasta CLIMB_MAX se corre pared
 // arriba y se sube. En el aire contra una pared, saltar rebota (uno por pared hasta volver a pisar).
-const VAULT_TIMES = { hurdle: 0.46, vault: 0.56, vault2: 0.64, vault3: 0.72 };   // (más lentos que en Godot: que se vea el salto)
+const LOW = 0.75;   // up to here she clears it in stride, without raising her hips much
+const VAULT_TIMES = { vault: 0.56, vault2: 0.64, vault3: 0.72 };   // (más lentos que en Godot: que se vea el salto)
 const RUN_UP = 0.42, MANTLE_FROM = 1.05;   // trepando: la parte que corre pared arriba, y a cuánto bajo el borde pasa a izarse
 const VAULT_MIN = 0.36, VAULT_MAX = 1.35, CLIMB_MAX = 3.8, KICK_OUT = 6, KICK_UP = 5.6, KICK_REACH = 0.35;
 // en el aire, empujando contra una pared mientras cae, se afirma y baja a WALL_SLIDE; saltar desde ahí rebota (Mario)
@@ -61,6 +62,7 @@ const SHOVED_TIME = 0.35, SHOVE_MIN = 2, SHOVED_FRICTION = 0.25, PUSH_FLY = 4;  
 const SLIDE_MIN_SPEED = 4;
 const SWIM_DEPTH = 1.3, SWIM_FLOAT = 0.1, SWIM_SPEED = 0.4;
 const LEDGE_REACH = [1.6, 2.6], HANG_DROP = 2.0, CLIMB_TIME = 0.85;   // (Godot agarra desde 1 m: colgado, los pies quedaban bajo el piso)
+const ROOF_FLOOR = Math.cos(THREE.MathUtils.degToRad(54));   // meshes (tiled roofs go up to 52°); the terrain stays at 45°
 const SNAP = 0.3;          // bajando un escalón o una loma, sigue pegado al suelo si está a menos de esto
 const STEP_UP = 0.35;      // sube solo un escalón de hasta esto; más alto hay que saltar
 const COYOTE = 0.1, JUMP_BUFFER = 0.12;   // (s) notes/port-web-game-feel.md: no estaban en player.gd
@@ -213,8 +215,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   /** Lo que tocó lo frena: contra un piso (normal hacia arriba) queda apoyado; contra una pared pierde lo que iba hacia ella. */
-  function touch(normal) {
-    if (normal.y > FLOOR) { onFloor = true; if (velocity.y < 0) velocity.y = 0; return; }
+  function touch(normal, limit = FLOOR) {
+    if (normal.y > limit) { onFloor = true; if (velocity.y < 0) velocity.y = 0; return; }
     const into = velocity.dot(normal);
     if (into < 0) velocity.addScaledVector(normal, -into);
   }
@@ -230,7 +232,10 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     const p = resolveMeshes();
     if (p.lengthSq() > 1e-12) {
       n.copy(p).normalize();
-      if (!(wasFloor && n.y <= FLOOR && lowContact < pre.y + STEP_UP && climb())) touch(n);
+      if (!(wasFloor && n.y <= ROOF_FLOOR && lowContact < pre.y + STEP_UP && climb())) {
+        if (n.y > ROOF_FLOOR && velocity.y <= 0) standStill(p.length() / n.y);
+        touch(n, ROOF_FLOOR);
+      }
     }
     const ground = heightAt(position.x, position.z);
     if (position.y < ground) {
@@ -251,6 +256,16 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         if (r.x * r.x + r.z * r.z > 1e-6) position.copy(resolved);
       }
     }
+  }
+
+  /** Standing on a slope or an edge, gravity must not creep her downhill: lift her straight up instead of along the
+   * normal (unless that leaves her pushed sideways by something else). */
+  const slid = new THREE.Vector3();
+  function standStill(up) {
+    slid.copy(position);
+    position.copy(pre).y += up;
+    const r = resolveMeshes();
+    if (r.x * r.x + r.z * r.z > 4e-6) position.copy(slid);
   }
 
   /** Chocó algo bajo apoyado en el piso: lo prueba subido STEP_UP y, si arriba está libre, se para encima. */
@@ -276,7 +291,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   /** El piso hallado por groundAt, ¿se puede pisar (no es una pared de más de 45°)? */
   function terrainOrMeshFloor(y) {
     const hit = cast(n.set(position.x, position.y + 0.5, position.z), dir.set(0, -1, 0), 0.5 + SNAP + 0.01);
-    if (hit && Math.abs(hit.point.y - y) < 1e-3) return hit.normal.y > FLOOR;
+    if (hit && Math.abs(hit.point.y - y) < 1e-3) return hit.normal.y > ROOF_FLOOR;
     return terrainNormal(position.x, position.z, n).y > FLOOR;
   }
 
@@ -306,6 +321,17 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   /** ¿Hay un borde para colgarse adelante (`dir`)? Lo deja en `ledge`. */
   const upv2 = new THREE.Vector3();
   const lv = new THREE.Vector3(), lo = new THREE.Vector3(), ld = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), upv = new THREE.Vector3(0, 1, 0);
+  /** Is there something between a point just outside the wall and the place she would end up? (A plinth or a cornice
+   * is not a way in: without this she vaulted or climbed into the houses.) */
+  const gapFrom = new THREE.Vector3(), gapDir = new THREE.Vector3();
+  function walled(face, inward, to, y) {
+    gapFrom.copy(face).addScaledVector(inward, -0.35).setY(y);
+    gapDir.copy(to).setY(y).sub(gapFrom);
+    const far = gapDir.length() + RADIUS;
+    gapDir.normalize();
+    return [0.45, 1.1, 1.6].some((h) => cast(gapFrom.setY(y + h), gapDir, far));
+  }
+
   function findLedge(dir) {
     const wall = cast(lo.copy(position).setY(position.y + 1.2), dir, RADIUS + 0.2);
     if (!wall || Math.abs(wall.normal.y) > 0.3) return false;
@@ -314,6 +340,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     const top = cast(lo, down, LEDGE_REACH[1] + 0.4 - LEDGE_REACH[0]);
     if (!top || top.normal.y < 0.6) return false;
     if (cast(lo.copy(top.point).setY(top.point.y + 0.1), upv, 1.8)) return false;   // libre arriba
+    if (walled(wall.point, nh.clone().negate(), top.point.clone().addScaledVector(nh, -0.1), top.point.y)) return false;
     ledge.top.copy(top.point);
     ledge.normal.copy(nh);
     // que quepa parado arriba
@@ -414,7 +441,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       // demasiado alta: unos pasos pared arriba y resbala
       if (scrambleCd > 0 || !sprinting) return false;
       const from = position.clone(), at = wall.point.clone().addScaledVector(inward, -RADIUS - 0.05).setY(from.y);
-      trav = { kind: 'scramble', t: 0, dur: SCRAMBLE_TIME, from, to: at.clone().setY(from.y + SCRAMBLE_UP), inward, wall: wall.point.clone() };
+      const lid = cast(lo.copy(at).setY(from.y + 1), upv, SCRAMBLE_UP + HEIGHT);   // an overhang stops the run up
+      const up = lid ? THREE.MathUtils.clamp(lid.point.y - from.y - HEIGHT - 0.1, 0, SCRAMBLE_UP) : SCRAMBLE_UP;
+      trav = { kind: 'scramble', t: 0, dur: SCRAMBLE_TIME, from, to: at.clone().setY(from.y + up), inward, wall: wall.point.clone() };
       scrambleCd = 1.6; velocity.set(0, 0, 0); rollT = 0; crouched = false; onFloor = false;
       return true;
     }
@@ -432,17 +461,19 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         const q = wall.point.clone().addScaledVector(inward, d).setY(top.point.y + 0.3);
         const under = cast(q, down, h + 0.6);
         q.y = Math.max(heightAt(q.x, q.z), under ? under.point.y : -Infinity) + 0.02;
-        if (q.y < top.point.y - 0.25 && fitsAt(q)) { to = q; over2 = true; break; }
+        if (q.y < top.point.y - 0.25 && fitsAt(q) && !walled(wall.point, inward, q, top.point.y)) { to = q; over2 = true; break; }
       }
     }
     if (!to) to = top.point.clone().addScaledVector(inward, 0.4).add(upv.clone().multiplyScalar(0.02));
-    if (!fitsAt(to)) return false;
+    if (!fitsAt(to) || walled(wall.point, inward, to, top.point.y)) return false;
     const climbing = h > VAULT_MAX;
+    // nor through an overhang above the way up (jettied upper floors)
+    if (climbing && cast(lo.copy(wall.point).addScaledVector(inward, -RADIUS - 0.05).setY(position.y + 1.6), upv, Math.max(top.point.y - position.y - 0.9, 0.1))) return false;
     const via = climbing ? wall.point.clone().addScaledVector(inward, -RADIUS - 0.05).setY(Math.max(position.y, top.point.y - MANTLE_FROM))
-      : wall.point.clone().setY(top.point.y + 0.3);
+      : wall.point.clone().setY(top.point.y + (h < LOW ? 0.08 : 0.3));
     const edge = wall.point.clone().addScaledVector(inward, -0.12).setY(top.point.y + 0.12);
-    const style = climbing ? null : h < 0.6 ? 'hurdle' : speed > 7.5 && styles % 3 === 2 ? (styles++, 'vault3') : ['vault', 'vault2'][styles++ % 2];
-    trav = { kind: climbing ? 'climb' : 'vault', style, edge, t: 0, dur: climbing ? 0.36 + h * 0.13 : VAULT_TIMES[style], from: position.clone(), via, to, inward,
+    const style = climbing ? null : h < LOW ? 'hurdle' : speed > 7.5 && styles % 3 === 2 ? (styles++, 'vault3') : ['vault', 'vault2'][styles++ % 2];
+    trav = { kind: climbing ? 'climb' : 'vault', style, edge, t: 0, dur: climbing ? 0.36 + h * 0.13 : style === 'hurdle' ? THREE.MathUtils.clamp(position.distanceTo(to) / Math.max(speed, 1), 0.3, 0.44) : VAULT_TIMES[style], from: position.clone(), via, to, inward,
       hangs: climbing && hangs, top: top.point.clone(), wall: wall.point.clone(),
       exit: climbing ? 3 : Math.max(speed, 5), lands: over2 || climbing };
     onFloor = false; jumped = true; jumpBuf = 0; crouched = false; rollT = 0; hanging = false;

@@ -3,35 +3,37 @@
 // `anchor` says how the clip is fitted to the world: 'floor' stands on the ground, 'pelvis' puts her hips on the
 // stickman's (which already follows the real jump or vault path), 'hands' puts her hands on the real ledge.
 
-// vaults: only clips that stay open and upright over an obstacle (rolls, dives and hand flips curled into a ball or sank
-// into it), every one also mirrored. Low fences get leaps; waist-high ones get hand-on-top vaults.
+// Obstacles: only clips that stay open and upright (rolls, dives and hand flips curled into a ball or sank into them),
+// every one also mirrored. Benches and other low things get strides and small hops, as a runner would clear them;
+// only waist-high ones get a vault.
 const mirrored = (list) => list.flatMap((v) => [v, [...v, true]]);
-const HURDLES = [['Regular_Jump', 0.32, 0.68], ['Jump_Down_from_Wall', 0.42, 0.82], ['Jump_with_Arms_Open', 0.36, 0.66], ['Rising_Flying_Kick', 0.1, 0.56]];
-const VAULTS = [['Parkour_Vault_1', 0.18, 0.84], ['Parkour_Vault_2', 0.22, 0.82], ['Jump_Down_from_Wall', 0.42, 0.82], ['Rising_Flying_Kick', 0.1, 0.56]];
+const HURDLES = [['Running', 0, 0.5], ['Standard_Forward_Charge', 0.05, 0.55], ['Regular_Jump', 0.38, 0.62], ['Unicycle_Jump_Dismount', 0.08, 0.52],
+  ['Jumping_Down', 0.32, 0.6], ['Step_in_High_Kick', 0.03, 0.24], ['Parkour_Vault_2', 0.08, 0.3], ['Jump_with_Arms_Open', 0.48, 0.64]];
+const VAULTS = [['Parkour_Vault_1', 0.18, 0.84], ['Parkour_Vault_2', 0.22, 0.82], ['Jump_Down_from_Wall', 0.42, 0.82]];
 
 /** [clip, from, to, mirrored] with from and to as fractions of the clip. Loops have no range: they run on time. */
 export const MOVES = {
-  jump: { anchor: 'pelvis', list: [['Regular_Jump', 0.3, 0.68], ['Jump_with_Arms_Open', 0.4, 0.62]] },
-  fall: { anchor: 'pelvis', loop: true, list: [['Fall2']] },
-  dive: { anchor: 'pelvis', loop: true, list: [['Fall1']] },
-  airRoll: { anchor: 'pelvis', list: [['Run_and_Jump', 0.32, 0.88]] },   // only a forward somersault
-  kick: { anchor: 'pelvis', list: [['Wall_Flip', 0.36, 0.84]] },          // off a wall: a backflip and nothing else
-  wallSlide: { anchor: 'pelvis', list: [['Jump_and_Grab_Wall', 0.74, 0.74]] },
+  jump: { anchor: 'pelvis', list: mirrored([['Regular_Jump', 0.3, 0.68], ['Jump_with_Arms_Open', 0.4, 0.62], ['ual_NinjaJump_Start', 0.2, 1], ['ual_Jump_Start', 0.25, 1]]) },
+  fall: { anchor: 'pelvis', loop: true, list: [['Fall2'], ['ual_Jump_Loop'], ['ual_NinjaJump_Idle_Loop']] },
+  dive: { anchor: 'pelvis', loop: true, list: mirrored([['Fall1']]) },
+  airRoll: { anchor: 'pelvis', list: mirrored([['Run_and_Jump', 0.32, 0.88]]) },   // only a forward somersault
+  kick: { anchor: 'pelvis', list: mirrored([['Wall_Flip', 0.36, 0.84]]) },          // off a wall: a backflip and nothing else
+  wallSlide: { anchor: 'pelvis', list: mirrored([['Jump_and_Grab_Wall', 0.74, 0.74]]) },
   hurdle: { anchor: 'path', list: mirrored(HURDLES) },
   vault: { anchor: 'path', list: mirrored(VAULTS) },
-  wallUp: { anchor: 'hands', list: [['Jump_and_Grab_Wall', 0.42, 0.95], ['diagonal_wall_run', 0.05, 0.32]] },
-  mantle: { anchor: 'path', list: mirrored([['Parkour_Vault_2', 0.35, 0.92]]) },
+  wallUp: { anchor: 'hands', list: mirrored([['Jump_and_Grab_Wall', 0.42, 0.95], ['diagonal_wall_run', 0.05, 0.32]]) },
+  mantle: { anchor: 'path', list: mirrored([['Parkour_Vault_2', 0.35, 0.92], ['ual_ClimbUp_1m_RM', 0.1, 0.9]]) },
   ledge: { anchor: 'hands', loop: true, list: [['Bar_Hang_Idle']] },
   shimmyL: { anchor: 'hands', loop: true, list: [['Hang_and_Climb_Left']] },
   shimmyR: { anchor: 'hands', loop: true, list: [['Hang_and_Climb_Rght']] },
-  slip: { anchor: 'pelvis', list: [['Fall_from_Bar', 0.02, 0.55]] },
-  roll: { anchor: 'floor', list: [['Forward_Roll_and_Fire', 0.08, 0.52], ['Roll_Dodge', 0.24, 0.96], ['Run_and_Jump', 0.52, 0.94]] },
-  slide: { anchor: 'floor', list: [['slide_light', 0.12, 0.8], ['slide_right', 0.14, 0.82]] },
-  stop: { anchor: 'floor', list: [['Sprint_and_Sudden_Stop', 0.16, 0.62]] },
-  land: { anchor: 'floor', time: 0.42, list: [['Jumping_Down', 0.5, 0.82], ['Wall_Support_Jump_to_Ground', 0.55, 0.9], ['Fall_from_Bar', 0.52, 0.85]] },
-  landRoll: { anchor: 'floor', time: 0.6, list: [['Forward_Roll_and_Fire', 0.1, 0.52], ['Roll_Dodge', 0.3, 0.96]] },
+  slip: { anchor: 'pelvis', list: mirrored([['Fall_from_Bar', 0.02, 0.55]]) },
+  roll: { anchor: 'floor', list: mirrored([['Forward_Roll_and_Fire', 0.08, 0.52], ['Roll_Dodge', 0.24, 0.96], ['Run_and_Jump', 0.52, 0.94], ['ual_Roll', 0.05, 0.95]]) },
+  slide: { anchor: 'floor', list: mirrored([['slide_light', 0.12, 0.8], ['slide_right', 0.14, 0.82], ['ual_Slide_Start', 0.2, 1]]) },
+  stop: { anchor: 'floor', list: mirrored([['Sprint_and_Sudden_Stop', 0.16, 0.62], ['ual_Slide_Exit', 0, 0.9]]) },
+  land: { anchor: 'floor', time: 0.42, list: mirrored([['Jumping_Down', 0.5, 0.82], ['Wall_Support_Jump_to_Ground', 0.55, 0.9], ['Fall_from_Bar', 0.52, 0.85], ['ual_NinjaJump_Land', 0, 0.9], ['ual_Jump_Land', 0, 0.9]]) },
+  landRoll: { anchor: 'floor', time: 0.6, list: mirrored([['Forward_Roll_and_Fire', 0.1, 0.52], ['Roll_Dodge', 0.3, 0.96], ['ual_Roll', 0.05, 0.95]]) },
   // 'watch' is not a clip: skin.js raises her wrist over the idle one (no Meshy clip looks at a watch)
-  wait: { anchor: 'floor', whole: true, list: [['watch'], ['Catching_Breath'], ['watch'], ['Long_Breathe_and_Look_Around']] },
+  wait: { anchor: 'floor', whole: true, list: [['watch'], ['Catching_Breath'], ['Idle_02'], ['ual_Idle_FoldArms_Loop'], ['Idle_3'], ['watch'], ['Long_Breathe_and_Look_Around'], ['Idle_6'], ['Idle_8'], ['Idle_12']] },
 };
 export const WATCH_TIME = 5;
 /** Every clip the table needs, for tools/pack-hero.mjs and the loader. */

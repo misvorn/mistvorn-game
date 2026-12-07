@@ -153,7 +153,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       man.update(dt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : null) });
       // what Vin plays her own clips for (character/moves.js); powers, swinging, swimming and the ragdoll stay with the stickman
-      skin.update({ dt, body: shown, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
+      skin.update({ dt, body: shown, cast: ctl.cast, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
         contact: ctl.contact, lip: ctl.lip, heading: ctl.wall, low: tr?.style === 'hurdle', onFloor: ctl.onFloor || ctl.climb != null || !!tr, busy: !!gesture || !!ctl.swinging || ctl.swimming || !!ctl.brace || !!ctl.shoved,
         ledge: !!ctl.ledge, shimmy: ctl.shimmy, slip: ctl.slip, flip: ctl.flip, roll: ctl.roll, sliding: ctl.sliding, skid: skid ? skid.t : null,
         wallSlide: !!ctl.wallSlide, wall: ctl.wallSlide ?? ctl.kickWall, vault: tr?.kind === 'vault' ? tr.t : null, mantle: over > 0 ? over : null,

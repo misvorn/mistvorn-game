@@ -60,7 +60,7 @@ los clips se hornean sobre estas medidas.
 | Salto parado / corriendo (alto) | 1,0 / 1,5 m | `JUMP_HEIGHT` |
 | Salto parado / corriendo (largo) | 2,0 / 3,0 m | `JUMP_DIST` |
 | Escalón que se sube solo | hasta 0,35 m | `STEP_UP` |
-| Pendiente caminable | hasta 45° | `FLOOR` |
+| Pendiente caminable | terreno hasta 45°; techos y mallas hasta 54° | `FLOOR`, `ROOF_FLOOR` |
 | Saltar por encima (vault) | obstáculos de 0,36 a 1,35 m | `VAULT_MIN`, `VAULT_MAX` |
 | Trepar una pared | hasta 3,8 m | `CLIMB_MAX` |
 | Agarrar un borde | entre 1,6 y 2,6 m sobre los pies | `LEDGE_REACH` |

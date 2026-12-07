@@ -138,6 +138,7 @@ export function createHouse(h, { lite = false } = {}) {
   if (shed) {
     rise = S * tan;
     slab(-S / 2, S / 2);
+    add(box(L, rise, WALL), topKind, topColor, [0, y0 + rise / 2, -S / 2 + WALL / 2], [0, 0, 0], null, turn);   // the wall under the high side
   } else {
     rise = S / 2 * tan;
     slab(0, S / 2);

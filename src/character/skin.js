@@ -310,6 +310,36 @@ export function createSkin({ scene, man, height, on = false }) {
     root.updateMatrixWorld(true);
   }
 
+  const probe = new THREE.Vector3(), downward = new THREE.Vector3(0, -1, 0), lifted = [0, 0];
+  let over = 0;
+  /** Over an obstacle, a leg that would go into it tucks up over it instead: knee, shin, ankle and toe are each held
+   * above whatever is under them. */
+  function tuck(dt, { cast, body }) {
+    ahead.set(0, 0, 1).applyAxisAngle(UP, smooth.yaw);
+    ['Left', 'Right'].forEach((side, i) => {
+      const upper = `${side}UpLeg`, lower = `${side}Leg`, tip = `${side}Foot`;
+      const where = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3());
+      const knee = where(lower), ankle = where(tip), toe = where(`${side}ToeBase`);
+      let need = 0;
+      for (const point of [knee, knee.clone().lerp(ankle, 0.5), ankle, toe]) {
+        for (const lead of [0, 0.18]) {   // a bit ahead too, so the leg is already up when it gets to the edge
+          const hit = cast(probe.set(point.x + ahead.x * lead, body.y + 1.6, point.z + ahead.z * lead), downward, 2.4);
+          if (hit && hit.point.y < point.y + 0.7) need = Math.max(need, hit.point.y + 0.11 - point.y);
+        }
+      }
+      lifted[i] += (need - lifted[i]) * (1 - Math.exp(-(need > lifted[i] ? 40 : 12) * dt));
+      if (lifted[i] < 0.005) return;
+      const hip = where(upper), flat = rig.byName[tip].getWorldQuaternion(new THREE.Quaternion());
+      aimed.wrist.copy(ankle).y += lifted[i];
+      aimed.elbow.copy(knee).addScaledVector(ahead, 0.25).y += lifted[i];
+      reach([upper, lower, tip, 'elbow', 'wrist'], aimed);
+      for (const [bone, child] of [[upper, lower], [lower, tip]]) twist(bone, swung.setFromUnitVectors(where(child).sub(where(bone)).normalize(), bent[bone]), 1);
+      const foot = rig.byName[tip];
+      foot.quaternion.copy(foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(flat));
+      foot.updateMatrixWorld(true);
+    });
+  }
+
   /** One of the actions of moves.js, fitted to where the stickman (and so the controller) really is. */
   function action(move, { body, lip }, dt) {
     const watching = move.name === 'watch', clip = watching ? rig.clips.idle : rig.moves[move.name];
@@ -324,7 +354,7 @@ export function createSkin({ scene, man, height, on = false }) {
     wear((at) => (move.anchor === 'floor' ? hipsTo.set(0, at.y, 0).applyAxisAngle(UP, smooth.yaw).add(body)
       // 'path': her hips ride the controller's own arc, not the stickman's pose, which wobbles over obstacles
       : move.anchor === 'path' ? hipsTo.set(body.x, body.y + 0.53 * height, body.z) : hipsTo.copy(J.pelvis)));
-    if (move.anchor === 'path' && lip != null) clear(move, lip, dt);
+    if (move.anchor === 'path' && move.kind !== 'hurdle' && lip != null) clear(move, lip, dt);   // a stride needs no lifting
     if (move.anchor === 'hands') {   // slide the whole body so her hands are where the real grip is
       hands.addVectors(J.handL, J.handR);
       hands.sub(rig.byName.LeftHand.getWorldPosition(hand)).sub(rig.byName.RightHand.getWorldPosition(hand)).multiplyScalar(0.5);
@@ -455,6 +485,8 @@ export function createSkin({ scene, man, height, on = false }) {
     offWall(dt, state.contact);
     shownHips.copy(spot);
     for (const e of rig.list) e.shownQ.copy(e.bone.quaternion);
+    over = move?.anchor === 'path' ? 0.3 : over - dt;   // the trailing foot clears it just after landing
+    if (over > 0) tuck(dt, state); else lifted.fill(0);
     plant(dt, body, move?.kind === 'ground' && !state.contact);   // last, so a pinned leg never feeds the next blend
   }
 
