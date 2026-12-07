@@ -57,6 +57,7 @@ import { createSenses } from './allomancy/senses.js';
 import { createVitals } from './character/vitals.js';
 import { createAbilityBar } from './ui/ability-bar.js';
 import { createPortrait } from './ui/portrait.js';
+import { createDamageVignette } from './ui/damage-vignette.js';
 import { createSkillWindow } from './ui/skill-window.js';
 import { createVials } from './character/vials.js';
 import { createInventoryWindow } from './ui/inventory-window.js';
@@ -275,6 +276,7 @@ if (vitals) {
   });
 }
 // L16: la barra inferior de Godot; L22: con los efectos que te afectan encima
+const hurtVignette = vitals ? createDamageVignette({ vitals }) : null;   // G7: el rojo del daño
 const portrait = vitals && player ? createPortrait({ renderer, scene, player }) : null;   // G8: el personaje en vivo en el retrato
 const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
@@ -326,7 +328,7 @@ function frame(real) {
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
-    portrait?.update(clock.real); abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update();
+    portrait?.update(clock.real); hurtVignette?.update(clock.real); abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update();
     net?.update();
     coins.update(clock.dt);
     vfx.update(clock.dt);
@@ -367,7 +369,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {
