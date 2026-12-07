@@ -76,7 +76,7 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       const id = api.skillFor(code), h = handlers[id];
       if (!id || !h || progress.skillLevel(id) < 1 || now() < (readyAt[id] ?? 0)) return false;
       const metal = find(id).metal;
-      if (!burnOn(metal)) return false;
+      if (h.light !== false && !burnOn(metal)) return false;   // (light: false, las que no encienden su metal)
       if (!h.press()) {
         burnOff(metal);
         if (h.release) held.set(code, { id, used: false });

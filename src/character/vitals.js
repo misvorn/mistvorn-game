@@ -41,6 +41,8 @@ export function createVitals({ allomancy, progress = null, senses = null }) {
     },
     hurt(amount) {
       if (v.dead || v.fixed || amount <= 0) return;
+      amount = v.beforeHurt(amount);   // (L33: el Último aliento)
+      if (amount <= 0) return;
       v.health -= amount;
       sinceHit = 0;
       emit({ type: 'hurt', amount });
@@ -50,9 +52,12 @@ export function createVitals({ allomancy, progress = null, senses = null }) {
     impact(speed, rolled = false) { v.hurt(Math.max(speed * v.impactScale() - V.SAFE_IMPACT, 0) * V.IMPACT_DAMAGE * (rolled ? V.ROLL_LANDING : 1)); },
     /** L32: cuánto cuenta la velocidad de un golpe (recién llegado con el Gancho, 0,7: la soga te frenó un poco). */
     impactScale: () => 1,
+    /** L33: lo que de verdad entra de un golpe (el Último aliento lo recorta o lo anula). */
+    beforeHurt: (amount) => amount,
     /** Lo que multiplica la velocidad (sin aliento, más lento). */
     get speed() { return v.exhausted ? V.EXHAUSTED_SPEED : 1; },
     max: V.MAX_STAMINA,
+    maxHealth: V.MAX_HEALTH,
 
     update(dt, ctl) {
       if (v.fixed) { v.health = V.MAX_HEALTH; v.stamina = V.MAX_STAMINA; v.exhausted = false; }

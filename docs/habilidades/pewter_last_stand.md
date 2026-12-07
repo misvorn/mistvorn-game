@@ -5,7 +5,7 @@ metal: peltre
 tipo: pasiva
 alcance: activa (a confirmar)
 nivel_godot: 16
-lógica:
+lógica: L33
 gesto: F15
 vfx:
 integración:
@@ -27,13 +27,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L33, `src/allomancy/pewter-skills.js`, pasiva; `vitals.beforeHurt`). Un golpe que te dejaría bajo el 20 % te deja con 1 como mínimo; 3 s nada te toca y te curás el 40 % de la vida en ese tiempo. Recarga 60 s. Emite cast:start y cast:hit al saltar, cast:end al terminar.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L33 | hecha |
 | Gesto (F) | F15 | no aplica: pasiva, solo el gesto de encender el metal (a confirmar por Fabri) |
 | VFX (G) | | pendiente |
 

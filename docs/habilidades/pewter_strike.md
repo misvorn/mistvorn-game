@@ -5,7 +5,7 @@ metal: peltre
 tipo: pasiva
 alcance: activa (a confirmar)
 nivel_godot: 8
-lógica:
+lógica: L33
 gesto: F15
 vfx:
 integración:
@@ -25,13 +25,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L33, `src/allomancy/pewter-skills.js`, pasiva). Con peltre (fuerza p, 0 sin la pasiva), el cuerpo a cuerpo (`melee.js`) dura 1/(1 + 0,5 p), pega × (1 + 0,75 p) y empuja × (1 + p).
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L33 | hecha |
 | Gesto (F) | F15 | no aplica: pasiva, solo el gesto de encender el metal (a confirmar por Fabri) |
 | VFX (G) | | pendiente |
 

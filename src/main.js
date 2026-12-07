@@ -49,7 +49,7 @@ import { createVfx } from './allomancy/vfx.js';
 import { createSlots } from './progression/slots.js';
 import { guardBrowserKeys } from './ui/browser-keys.js';
 import { createProgression, SKILL_USE_XP } from './progression/progression.js';
-import { burnScale, reserveScale } from './progression/skill-tree.js';
+import { burnScale, reserveScale, SKILLS, isPaused, isAssignable } from './progression/skill-tree.js';
 import { createMetalPieces } from './world/metal-pieces.js';
 import { createBreach } from './world/breach.js';
 import { createMetalProps, createSwingCourse, BARRIO_FAROLES } from './world/metal-props.js';
@@ -70,6 +70,7 @@ import { createGuard } from './character/guard.js';
 import { createMelee } from './character/melee.js';
 import { createSteelSkills } from './allomancy/steel-skills.js';
 import { createIronSkills } from './allomancy/iron-skills.js';
+import { createPewterSkills } from './allomancy/pewter-skills.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
@@ -183,6 +184,16 @@ if (player) {
   metals = player.allomancy = sandbox ? createAllomancy()
     : createAllomancy({ canBurn: (m) => progress.metalLevel(m) > 0, metalLevel: progress.metalLevel, burnScale, reserveScale });
   if (!sandbox) metals.refillAll();   // (la reserva arranca llena con la escala del nivel)
+  // ?probar=peltre[,hierro…]: para probar a mano, sube de nivel, aprende todas las de esos metales y pone las activas en
+  // las ranuras (1-5, R, F, Z, X, C, en orden)
+  if (flags.get('probar')) {
+    const ES = { acero: 'steel', hierro: 'iron', peltre: 'pewter', estaño: 'tin', cinc: 'zinc', zinc: 'zinc', latón: 'brass', cobre: 'copper', bronce: 'bronze' };
+    const wanted = flags.get('probar').split(',').map((m) => ES[m.trim().toLowerCase()] ?? m.trim());
+    const learn = SKILLS.filter((s) => wanted.includes(s.metal) && !isPaused(s.id));
+    progress.levelUp(learn.length + 10);
+    for (const s of learn) progress.skills[s.id] = Math.max(progress.skillLevel(s.id), 1);
+    learn.filter((s) => isAssignable(s.id)).slice(0, 10).forEach((s, i) => progress.assignToSlot(s.id, i));
+  }
   const start = { poco: 0.12, nada: 0 }[flags.get('metales')];
   if (start != null) for (const m in metals.reserve) metals.reserve[m] = metals.maxReserve(m) * start;
   const keys = player.metalKeys = createMetalKeys(metals);
@@ -270,6 +281,9 @@ const steelSkills = slots && melee ? createSteelSkills({ player, camera, coins, 
 // L32: Arrastre, Atracción masiva, Gancho, Desarme e Imán de monedas de hierro
 const ironSkills = steelSkills ? createIronSkills({ player, camera, coins, allomancy: metals, progress, slots, vitals, steel,
   steelSkills, registry, scene, now: () => clock.time }) : null;
+// L33: Embestida, Golpe reforzado, Martillazo, Último aliento y Furia de peltre
+const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metals, progress, slots, vitals, melee, senses,
+  targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 if (player && vitals && (flags.has('soldados') || (!lab && !sala))) {
   const n = flags.has('soldados') ? Number(flags.get('soldados') || 3) : 3, p0 = player.ctl.position;
   const onDefeat = (npc, [lo, hi]) => {   // Npc._drop_loot_common: experiencia y unas monedas
@@ -352,6 +366,7 @@ function frame(real) {
     melee?.update(clock.dt);
     steelSkills?.update(clock.dt);
     ironSkills?.update(clock.dt);
+    pewterSkills?.update(clock.dt);
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
@@ -396,7 +411,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, melee, steelSkills, ironSkills, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, melee, steelSkills, ironSkills, pewterSkills, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {

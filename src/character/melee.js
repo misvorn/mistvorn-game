@@ -70,6 +70,9 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     events,
     /** L31: si algo desvía el golpe (el Escudo de monedas): (atacante) => true. */
     deflect: null,
+    /** L33: la fuerza del peltre para el golpe (Golpe reforzado; 0 sin él) y lo que multiplica la Furia. */
+    pewter: () => 0,
+    fury: () => 1,
     /** Guardia arriba (Ctrl mantenido, en el suelo, sin rodar ni estar roto). */
     get blocking() { return held && !guardBroken && ctl.onFloor && !ctl.roll && !vitals.dead; },
     get attacking() { return commit > 0 || cd > 0; },
@@ -80,7 +83,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       if (cd > 0 || commit > 0) { buffered = cd < 0.3; return false; }
       if (!vitals.spend('attack')) return false;
       combo = comboWindow > 0 ? (combo + 1) % M.COMBO.length : 0;
-      const [duration, dmgMult, knockMult] = M.COMBO[combo];
+      const [base, dmgMult, knockMult] = M.COMBO[combo];
+      const pw = melee.pewter(), duration = base / (1 + 0.5 * pw);   // con peltre, más rápido
       const finisher = combo === M.COMBO.length - 1;
       const impact = duration * M.IMPACT_AT;
       cd = Math.max(impact + 0.1, duration * 0.6);   // encadenar se puede pasado el impacto, sin esperar la recuperación
@@ -89,7 +93,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       const forward = aim(new THREE.Vector3());
       if (finisher && ctl.onFloor) { ctl.velocity.x = forward.x * M.FINISHER_STEP; ctl.velocity.z = forward.z * M.FINISHER_STEP; }
       player.gesture('strike', ctl.position.clone().addScaledVector(forward, 2).setY(ctl.position.y + 1.2), null, duration, combo);
-      pending = { t: impact, forward, finisher, damage: M.DAMAGE * dmgMult, knockback: M.KNOCKBACK * knockMult * (finisher ? 1 : M.COMBO_KNOCK) };
+      pending = { t: impact, forward, finisher, damage: M.DAMAGE * dmgMult * (1 + 0.75 * pw) * melee.fury(),
+        knockback: M.KNOCKBACK * knockMult * (1 + pw) * (finisher ? 1 : M.COMBO_KNOCK) };
       events.push({ type: 'swing', combo, finisher });
       return true;
     },
