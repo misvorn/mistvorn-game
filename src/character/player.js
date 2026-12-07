@@ -161,15 +161,20 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
       man.update(dt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : null) });
-      // what Vin plays her own clips for (character/moves.js); powers, swinging, swimming and the ragdoll stay with the stickman
-      // powers play on Vin's arms over her own clips, also while steel or iron carry her (the stickman's whole-body pose
+      // what Vin plays her own clips for (character/moves.js); only the ragdoll and a braced wall stay with the stickman.
+      // Powers play on her arms over her own clips, also while steel or iron carry her (the stickman's whole-body pose
       // folded her mesh)
-      const ownGesture = !!gesture && gesture.kind !== 'burn';
+      const pushing = !!gesture && gesture.kind !== 'burn', ledge = ctl.ledge;
+      const footWall = !!ledge && !!ctl.cast(probe.set(shown.x, shown.y + 0.4, shown.z), back.copy(ledge.normal).negate(), 0.9);
       skin.update({ dt, body: shown, cast: ctl.cast, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
-        contact: ctl.contact, lip: ctl.lip, heading: ctl.wall, low: tr?.style === 'hurdle', onFloor: ctl.onFloor || ctl.climb != null || !!tr, gesture: ownGesture ? gesture : null, casting: ownGesture, carried: ownGesture || !!ctl.shoved, drift: ctl.velocity, busy: (!!gesture && !ownGesture) || !!ctl.swinging || ctl.swimming || (!ownGesture && !!ctl.brace),
+        contact: ctl.contact, lip: ctl.lip, heading: ctl.wall, low: tr?.style === 'hurdle', grip: ledge ? ledge.top.y + 0.03 : null, strong: ctl.boost.speed > 1.05, edge: tr?.kind === 'vault' ? tr : null, onFloor: ctl.onFloor || ctl.climb != null || !!tr, gesture, carried: pushing || !!ctl.shoved, drift: ctl.velocity, busy: !pushing && !!ctl.brace,
+        impact: ctl.impact, swim: ctl.swimming, swing: ctl.swinging, footWall,
         ledge: !!ctl.ledge, shimmy: ctl.shimmy, slip: ctl.slip, flip: ctl.flip, roll: ctl.roll, sliding: ctl.sliding, skid: skid ? skid.t : null,
         wallSlide: !!ctl.wallSlide, wall: ctl.wallSlide ?? ctl.kickWall, vault: tr?.kind === 'vault' ? tr.t : null, mantle: over > 0 ? over : null,
-        wallUp: up != null && !(over > 0) ? Math.min(up / ctl.runUp, 1) : tr?.kind === 'climb' ? tr.t : null });
+        wallUp: up != null && !(over > 0) ? Math.min(up / ctl.runUp, 1) : tr?.kind === 'climb' ? tr.t : null,
+        scramble: tr?.kind === 'scramble' ? tr.t : null,
+        below: ctl.onFloor ? 0 : ctl.position.y - ctl.groundAt(ctl.position.x, ctl.position.z),
+        look: { yaw: look.y + Math.PI, pitch: look.x } });
       feel(dt);
       player.view(camera, dt);
       fx.update(dt);

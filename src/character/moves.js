@@ -15,7 +15,6 @@ const VAULTS = [['Parkour_Vault_1', 0.18, 0.84], ['Parkour_Vault_2', 0.22, 0.82]
 export const MOVES = {
   jump: { anchor: 'pelvis', list: mirrored([['Regular_Jump', 0.3, 0.68], ['Jump_with_Arms_Open', 0.4, 0.62], ['ual_NinjaJump_Start', 0.2, 1], ['ual_Jump_Start', 0.25, 1]]) },
   fall: { anchor: 'pelvis', loop: true, list: [['Fall2'], ['ual_Jump_Loop'], ['ual_NinjaJump_Idle_Loop']] },
-  float: { anchor: 'pelvis', loop: true, list: [['ual_Jump_Loop'], ['Fall2']] },
   dive: { anchor: 'pelvis', loop: true, list: mirrored([['Fall1']]) },
   airRoll: { anchor: 'pelvis', list: mirrored([['Run_and_Jump', 0.32, 0.88]]) },   // only a forward somersault
   kick: { anchor: 'pelvis', list: mirrored([['Wall_Flip', 0.36, 0.84]]) },          // off a wall: a backflip and nothing else
@@ -23,7 +22,9 @@ export const MOVES = {
   hurdle: { anchor: 'path', list: mirrored(HURDLES) },
   vault: { anchor: 'path', list: mirrored(VAULTS) },
   wallUp: { anchor: 'hands', list: mirrored([['Jump_and_Grab_Wall', 0.42, 0.95], ['diagonal_wall_run', 0.05, 0.32]]) },
-  mantle: { anchor: 'path', list: mirrored([['Parkour_Vault_2', 0.35, 0.92], ['ual_ClimbUp_1m_RM', 0.1, 0.9]]) },
+  // a wall too tall: a few steps up it before she slides off
+  scramble: { anchor: 'pelvis', list: mirrored([['Running', 0, 1]]) },
+  mantle: { anchor: 'path', list: mirrored([['ual_ClimbUp_1m_RM', 0.1, 0.9]]) },   // (a vault clip here hopped, an arm in the air)
   ledge: { anchor: 'hands', loop: true, list: [['Bar_Hang_Idle']] },
   shimmyL: { anchor: 'hands', loop: true, list: [['Hang_and_Climb_Left']] },
   shimmyR: { anchor: 'hands', loop: true, list: [['Hang_and_Climb_Rght']] },
@@ -34,18 +35,31 @@ export const MOVES = {
   land: { anchor: 'floor', time: 0.42, list: mirrored([['Jumping_Down', 0.5, 0.82], ['Wall_Support_Jump_to_Ground', 0.55, 0.9], ['Fall_from_Bar', 0.52, 0.85], ['ual_NinjaJump_Land', 0, 0.9], ['ual_Jump_Land', 0, 0.9]]) },
   landRoll: { anchor: 'floor', time: 0.6, list: mirrored([['Forward_Roll_and_Fire', 0.1, 0.52], ['Roll_Dodge', 0.3, 0.96], ['ual_Roll', 0.05, 0.95]]) },
   // 'watch' is not a clip: skin.js raises her wrist over the idle one (no Meshy clip looks at a watch)
-  wait: { anchor: 'floor', whole: true, list: [['watch'], ['Catching_Breath'], ['Idle_02'], ['ual_Idle_FoldArms_Loop'], ['Idle_3'], ['watch'], ['Long_Breathe_and_Look_Around'], ['Idle_6'], ['Idle_8'], ['Idle_12']] },
+  wait: { anchor: 'floor', whole: true, list: [['watch'], ['Catching_Breath'], ['Idle_02'], ['ual_Idle_FoldArms_Loop'], ['Idle_3'], ['watch'], ['Long_Breathe_and_Look_Around'], ['Idle_6'], ['Alert'], ['Idle_8'], ['Idle_12']] },
+  breathe: { anchor: 'floor', whole: true, list: [['Catching_Breath']] },   // after a long sprint
+  crouchWait: { anchor: 'floor', whole: true, list: [['CrouchLookAroundBow'], ['ual_Crouch_Idle_Loop'], ['CrouchLookAroundBow', 0, 1, true]] },
+  drop: { anchor: 'pelvis', list: mirrored([['Jump_Down_from_Wall', 0.45, 0.7]]) },   // walked off an edge: no take-off
+  ledgeFeet: { anchor: 'hands', list: [['Hang_and_Push_with_Foot', 0.78, 0.78]] },   // hanging with a wall to brace on
+  hardLand: { anchor: 'floor', list: mirrored([['Dive_Down_and_Land_2', 0.18, 0.92], ['Axe_Stance', 0.04, 0.9]]) },
+  crash: { anchor: 'pelvis', list: mirrored([['Hit_Reaction_to_Waist', 0.05, 0.85], ['Hit_Reaction', 0.05, 0.85]]) },
+  upBack: { anchor: 'floor', list: [['Arise', 0.02, 0.98], ['Stand_Up1', 0.25, 0.85]] },   // getting up from her back
+  upProne: { anchor: 'floor', list: [['push_up_to_idle', 0.05, 0.9], ['Stand_Up6', 0.1, 0.55]] },   // ... from her front
 };
 export const WATCH_TIME = 5;
+/** Poses skin.js mixes by velocity instead of playing one: flight, water and the rope. */
+const BLENDED = ['Vuelo_A', 'Vuelo_B', 'Vuelo_Moneda', 'Swim_Forward', 'Swim_Idle', 'Grab_Bar_and_Swing_Forward'];
 /** Every clip the table needs, for tools/pack-hero.mjs and the loader. */
-export const MOVE_CLIPS = [...new Set(Object.values(MOVES).flatMap((m) => m.list.map((v) => v[0])))].filter((n) => n !== 'watch');
+export const MOVE_CLIPS = [...new Set([...Object.values(MOVES).flatMap((m) => m.list.map((v) => v[0])), ...BLENDED])].filter((n) => n !== 'watch');
+/** After this fraction of a 'hurt' blow the ragdoll has landed and she starts getting up (as the stickman does). */
+export const GET_UP = 0.5;
 
-const WAIT = 5, JUMP_VY = 5.4, HURT_VY = 17;
+const WAIT = 5, JUMP_VY = 5.4, HURT_VY = 17, WINDED = 5, TIRING = 7.5;   // seconds of sprint, and what counts as one (m/s)
 const clamp = (v) => Math.min(Math.max(v, 0), 1);
 
 export function createMoves() {
   const turns = {};
-  let current = null, serial = 0, air = 0, fallVy = 0, landing = null, still = 0;
+  let crouched = false, dropped = false, flying = false;
+  let current = null, serial = 0, air = 0, fallVy = 0, landing = null, still = 0, tired = 0;
 
   /** The action `kind`: a new variant each time it starts, the same one while it lasts. */
   function act(kind, u = null) {
@@ -60,20 +74,31 @@ export function createMoves() {
   }
 
   function choose(dt, s) {
-    if (s.busy) return null;   // powers, swinging, swimming, knocked down: the stickman knows those
-    if (s.ledge) return act(s.shimmy ? (s.shimmy > 0 ? 'shimmyR' : 'shimmyL') : 'ledge');
+    if (s.impact) {
+      const { kind, t } = s.impact;
+      if (kind === 'hurt') return t < GET_UP ? null : act(s.faceDown ? 'upProne' : 'upBack', (t - GET_UP) / (1 - GET_UP));
+      return act(kind === 'epic' && s.onFloor ? 'hardLand' : 'crash', t);
+    }
+    if (s.busy) return null;   // knocked down or braced against a wall by a metal: the stickman knows those
+    if (s.swim) return { key: 'swim', kind: 'swim' };
+    if (s.swing) return { key: 'swing', kind: 'swing' };
+    if (s.ledge) return act(s.shimmy ? (s.shimmy > 0 ? 'shimmyR' : 'shimmyL') : s.footWall ? 'ledgeFeet' : 'ledge', s.footWall && !s.shimmy ? 0 : null);
     if (s.vault != null) return act(s.low ? 'hurdle' : 'vault', s.vault);
     if (s.mantle != null) return act('mantle', s.mantle);
     if (s.wallUp != null) return act('wallUp', s.wallUp);
+    if (s.scramble != null) return act('scramble', s.scramble);
     if (s.wallSlide) return act('wallSlide', 0);
     if (s.slip != null) return act('slip', s.slip);
     if (s.flip != null && !s.onFloor) return act('kick', s.flip);
     if (s.roll != null) return act(s.sliding ? 'slide' : s.onFloor ? 'roll' : 'airRoll', s.roll);
     if (!s.onFloor) {
-      if (s.carried) return act('float');   // steel and iron flight: calm in the air, the arms do the rest
+      if (flying && s.vy > -17) return { key: 'fly', kind: 'fly' };   // steel and iron flight, and the arc it leaves her on
       if (air < 0.12 && s.vy <= 0) return { key: 'ground', kind: 'ground' };   // a step down is not a jump
       if (s.vy < -17) return act('dive');
+      // about to touch down standing: already take the landing's first frame (it carries on from there)
+      if (s.vy < -4.5 && s.speed < 2.5 && s.below < -s.vy * 0.14) return act('land', 0);
       if (s.vy < -10) return act('fall');
+      if (dropped) return act('drop', air / 0.6);
       return act('jump', (JUMP_VY - s.vy) / (2 * JUMP_VY));
     }
     if (landing) {
@@ -83,25 +108,30 @@ export function createMoves() {
       landing = null;
     }
     if (s.skid != null) return act('stop', s.skid);
-    if (still > WAIT && !s.crouch) return act('wait');
+    if (tired > WINDED && still > 0.35 && !s.crouch) return act('breathe');
+    if (still > WAIT) return act(s.crouch ? 'crouchWait' : 'wait');
     return { key: 'ground', kind: 'ground' };
   }
 
   return {
     pick(dt, s) {
-      if (!s.onFloor) { air += dt; fallVy = Math.min(fallVy, s.vy); } else {
-        if (air > 0.25 && !s.busy && fallVy < -4.5 && fallVy > -HURT_VY) {
+      if (!s.onFloor) { if (!air) dropped = s.vy <= 0.5; air += dt; fallVy = Math.min(fallVy, s.vy); } else {
+        if (air > 0.25 && !s.busy && !s.impact && !s.swim && fallVy < -4.5 && fallVy > -HURT_VY) {
           if (s.speed > 3.5 && fallVy < -7.5) landing = { kind: 'landRoll', t: 0 };
           else if (s.speed < 2.5) landing = { kind: 'land', t: 0 };
         }
         air = 0; fallVy = 0;
       }
-      still = s.onFloor && s.speed < 0.1 && !s.crouch && !s.busy && !landing ? still + dt : 0;
+      if (s.impact) landing = null;
+      still = s.onFloor && s.speed < 0.1 && !s.busy && !s.impact && !s.swim && !landing && s.crouch === crouched ? still + dt : 0;
+      crouched = s.crouch;
+      if (s.speed > TIRING) tired = Math.min(tired + dt, WINDED * 2); else if (s.speed > 0.1) tired = Math.max(tired - dt, 0);
+      flying = !s.onFloor && !s.ledge && !s.swim && !s.swing && !s.impact && (flying || !!s.carried);
       const move = choose(dt, s);
-      if (!move || move.kind === 'ground') current = null; else current.time += dt;
+      if (!move || !MOVES[move.kind]) current = null; else current.time += dt;   // (the blended ones keep no clock)
       return move;
     },
     /** A one-off waiting clip has run out: stand for a while before the next one. */
-    rest() { still = 0; current = null; },
+    rest() { still = 0; current = null; tired = 0; },
   };
 }

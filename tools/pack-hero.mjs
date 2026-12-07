@@ -13,7 +13,8 @@ import { fitHeight } from './hero-scale.mjs';
 const CLIPS = [...new Set(['Idle_11', 'Walking', 'Running', 'Lean_Forward_Sprint', 'Sneaky_Walk', ...MOVE_CLIPS, ...Object.values(GESTURES).flatMap((g) => g.clip ?? [])])];
 const [source, ...libraries] = process.argv.slice(2);
 if (!source) throw new Error('usage: node tools/pack-hero.mjs <Vin.glb> [<UAL1.glb> <UAL2.glb>]');
-const wanted = CLIPS;
+// the flight poses were made on the corrected model, next to Vin.glb
+const wanted = CLIPS.map((n) => (n.startsWith('Vuelo_') ? `VinCorregida:${n}` : n));
 function load(path) {
   const file = readFileSync(path), length = file.readUInt32LE(12);
   return { json: JSON.parse(file.subarray(20, 20 + length)), bin: file.subarray(28 + length), seen: new Map(), seenView: new Map() };
