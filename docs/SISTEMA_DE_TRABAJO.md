@@ -41,7 +41,7 @@ la web. El juego en Godot vive en la rama `godot` (copia del `develop` anterior,
 | 12 | Push | Solo al final, con la tarea aprobada. |
 | 13 | Aprobación | El dueño de la tarea, probándola a mano. |
 | 14 | Commit | `git add .` (lo que tocó el agente es parte de la tarea), con un `.gitignore` que deja afuera lo regenerado. |
-| 15 | Chequeos | `npm run check` tiene que pasar entero antes de mergear. Sin Action en GitHub. |
+| 15 | Chequeos | Antes de mergear una tarea pasan los chequeos de lo que se implementó y de lo que afecta directamente (`npm run check -- <nombres>`; ver la tabla de abajo). El `npm run check` completo, solo en las integraciones y al cerrar un hito personal. Sin Action en GitHub. (Cambiada el 2026-12-07 con el acuerdo de los tres: el completo tardaba demasiado en cada tarea.) |
 | 16 | Conflictos | El agente trae `develop` a la rama y resuelve lo obvio; si toca trabajo de otro y no está claro qué lado va, pregunta. Si cambió algo, se vuelve a probar. |
 | 17 | Merge | Directo a `develop`, sin PR. Después se borra la rama local y la remota. |
 | 18 | Habilidades | Cada poder se reparte en lógica (L, Lucho), gesto (F, Fabri) y VFX (G, Gabi). Un archivo por habilidad en el registro. |
@@ -80,7 +80,25 @@ mistvorn-game/            (develop; lo que hoy es web/ pasa a la raíz)
 4. El dueño prueba a mano.
 5. Aprobada: se borra la sala temporal, `git add .`, commit.
 6. Traer `develop` a la rama y resolver conflictos (si cambió algo, volver a probar).
-7. `npm run check` tiene que pasar todo.
+7. Tienen que pasar los chequeos de la tarea: `npm run check -- <nombres>` (lo implementado y lo que afecta
+   directamente). En una integración o al cerrar un hito personal, `npm run check` completo.
+
+### Qué chequeos correr
+
+`npm run check -- --lista` muestra los nombres. Si la tarea toca:
+
+| Lo tocado | Chequeos |
+|---|---|
+| Movimiento, controlador, cámara | `move jump feel agile route roofs` |
+| Personaje, monigote, clips | `anim skin` |
+| Metales, monedas, empujar y tirar, sentidos | `metals coins steel senses` |
+| Física, estructuras, destrucción | `estructuras pieces brecha` |
+| Ciudad, casas, edificios, terreno | `suelo city houses buildings wall kredik gaps` |
+| Salas de práctica | `rooms` |
+| Red | `red` |
+| Render, calidad, rendimiento | `screens perf costos` |
+
+Una tarea que crea un chequeo nuevo lo suma a `tools/check.mjs` y a esta tabla.
 8. Push de la rama, merge a `develop`, push.
 9. Actualizar tareas: marcarla hecha, anotar en las relacionadas, crear la de integración si ya están las tres partes.
 10. Borrar la rama local y la remota.
