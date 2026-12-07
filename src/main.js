@@ -182,10 +182,10 @@ if (player) {
   // W18: empujar (acero, Q) y tirar (hierro, E); doble Espacio con acero: salto de acero
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
   // L13: cada tecla usa la habilidad de su ranura (o la moneda, con su tecla). Usar una da un poco de experiencia
-  // (L11, provisorio hasta que haya combate y misiones). El Empuje y el Tirón se usan si su metal está encendido.
-  slots = createSlots({ progress, canvas: renderer.domElement, now: () => clock.time });
-  slots.handle('steel_light_push', { press: () => { steel.press('push'); return metals.isBurning('steel'); }, release: () => steel.release('push') });
-  slots.handle('iron_pull', { press: () => { steel.pullKey(true); return metals.isBurning('iron'); }, release: () => steel.pullKey(false) });
+  // (L11, provisorio hasta que haya combate y misiones). Cada una enciende y apaga su metal sola (L14).
+  slots = createSlots({ progress, allomancy: metals, canvas: renderer.domElement, now: () => clock.time });
+  slots.handle('steel_light_push', { press: () => { steel.press('push'); return true; }, release: () => steel.release('push') });
+  slots.handle('iron_pull', { press: () => { steel.pullKey(true); return true; }, release: () => steel.pullKey(false) });
   slots.handle('steel_combat_coin', { press: () => !!coins.throw(), cooldown: coins.anchorCooldown });
   slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
 }
@@ -250,6 +250,7 @@ function frame(real) {
   renderer.info.reset();
   while (performance.now() - t0 < lag) { /* ?lag: una máquina lenta */ }
   if (player) {
+    slots.update();
     steel.update(clock.dt);   // (antes que el jugador: su aceleración entra en este cuadro)
     for (const p of people) p.update(clock.dt);
     senses.update(clock.dt, clock.paused ? 0 : clock.real);
