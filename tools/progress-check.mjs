@@ -181,6 +181,8 @@ export async function progressCheck() {
       al.flareBlocked = false;
       await window.lab.step(1 / 30, 1);
       out.estadosSeVan = !icon();
+      // L23: el minimapa saca su foto de la ciudad al cargar
+      out.mapa = window.game.cityMap ? window.game.cityMap.ready : 'sin ciudad';
       // L17: K abre el árbol; + sube, "Poner en 1" la pone en la ranura del 1; cerrado, el 1 la usa
       const press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
       const win = window.game.skillWindow, q = (s) => win.root.querySelector(s);
@@ -240,6 +242,7 @@ export async function progressCheck() {
     t(`T bebe un frasco: una carga menos y 40 de hierro (${r.frasco})`, r.frasco === '1,40');
     t('I abre el inventario con frascos y oro; Esc lo cierra', r.inventario && r.inventarioCierra);
     t('un efecto (aplacado) se ve como ícono sobre la barra y se va al terminar', r.estados && r.estadosSeVan);
+    t(`el minimapa tiene la foto de la ciudad (${r.mapa})`, r.mapa === true);
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
     t(`vista de árbol: clic pone un punto y clic derecho lo saca (${r.arbolSube}, ${r.arbolBaja}); el botón Lista la cambia`,
       r.arbol && r.arbolSube === 1 && r.arbolBaja === 0 && r.lista);

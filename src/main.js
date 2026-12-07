@@ -61,6 +61,7 @@ import { createVials } from './character/vials.js';
 import { createInventoryWindow } from './ui/inventory-window.js';
 import { createHudCorner } from './ui/hud-corner.js';
 import { createEffects } from './ui/effects.js';
+import { createCityMap } from './ui/city-map.js';
 import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
 import { createSky } from './world/sky.js';
@@ -257,6 +258,7 @@ const skillWindow = player ? createSkillWindow({ progress, slots, canvas: render
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
 const inventory = vials ? createInventoryWindow({ vials, coins, slots, canvas: renderer.domElement }) : null;
 const hudCorner = vials ? createHudCorner({ vials, coins }) : null;   // L21: frascos, oro y arma, a la derecha
+const cityMap = player ? createCityMap({ renderer, scene, city, player }) : null;   // L23: minimapa y brújula
 if (vials) {
   vials.onChange = inventory.refresh;
   addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !slots?.blocked && !document.querySelector('.wp.open')) vials.drink(); });
@@ -299,7 +301,7 @@ function frame(real) {
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
-    abilityBar.update(clock.real); hudCorner?.update();
+    abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update();
     net?.update();
     coins.update(clock.dt);
     vfx.update(clock.dt);
@@ -340,7 +342,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, abilityBar, skillWindow, vials, inventory, hudCorner, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {

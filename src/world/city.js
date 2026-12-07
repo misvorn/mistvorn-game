@@ -92,6 +92,15 @@ export function createCity({ scene, reserved = [] }) {
   return {
     houses, variants, chunks: [...chunks.values()],
     stats: { houses: houses.length, chunks: chunks.size, liteTris },
+    /** Para la foto del mapa (L23): todas las casas de lejos a la vista; devuelve cómo dejarlas como estaban. */
+    showAll() {
+      const undo = [];
+      for (const c of chunks.values()) {
+        undo.push([c.far, c.far.visible]); c.far.visible = true;
+        if (c.near) { undo.push([c.near, c.near.visible]); c.near.visible = false; }
+      }
+      return () => { for (const [m, v] of undo) m.visible = v; };
+    },
     /** Cada cuadro, con la posición de la cámara: qué pedazos se ven, y de cuál nivel. Arma una casa completa por cuadro. */
     update(p) {
       let built = false;
