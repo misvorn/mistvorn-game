@@ -81,7 +81,7 @@ export function createSkin({ scene, man, height, on = false }) {
     // the same measure bake-clips.mjs uses: crown to the lowest toe is the stickman's height
     model.scale.multiplyScalar(height / (at('HeadTop_End').y - Math.min(at('LeftToeBase').y, at('RightToeBase').y)));
     model.updateMatrixWorld(true);
-    if (flags.has('capa')) wearCloak(model, byName);
+    if (cloakOn) wearCloak(model, byName);
     const rest = Object.fromEntries(Object.entries(REST).map(([j, b]) => [j, at(b)]));
     rest.head = at('Head').lerp(at('HeadTop_End'), 0.4);
     const list = bones.map((bone) => ({ bone, local: bone.quaternion.clone(), world: bone.getWorldQuaternion(new THREE.Quaternion()),
@@ -105,6 +105,7 @@ export function createSkin({ scene, man, height, on = false }) {
       pelvis0: frame(new THREE.Quaternion(), rest.pelvis, rest.neck, rest.hipL, rest.hipR).invert(),
       chest0: frame(new THREE.Quaternion(), rest.pelvis, rest.neck, rest.shoulderL, rest.shoulderR).invert(),
     };
+    rig.model = model;
     rig.hipsRest = byName.Hips.position.clone();
     rig.hipsAt = new THREE.Vector3();
     rig.clips = Object.fromEntries(Object.entries(NATIVE).map(([key, name]) => [key, prepare(gltf.animations.find((a) => a.name === name), name)]));
@@ -114,11 +115,12 @@ export function createSkin({ scene, man, height, on = false }) {
     api.update();
   }
 
-  /** G5, a prueba (?capa): la capa de bruma. El cuello va atado a los huesos (tools/blender/fit_mistcloak.py); las
+  /** G5 (?capa, o puesta desde el inventario, G10, y recordada): la capa de bruma. El cuello va atado a los huesos (tools/blender/fit_mistcloak.py); las
    * tiras se simulan (cloak.js) y usan su misma tela. Se arma en la pose de reposo, ya escalada. */
-  let cloak = null;
+  let cloak = null, cloakOn = flags.has('capa') || localStorage.getItem('capa') === '1';
   function wearCloak(model, byName) {
     cloak = createCloak(byName);
+    cloak.collar = [];
     scene.add(cloak.mesh);
     new GLTFLoader().load(cloakUrl, (g) => {
       const meshes = [];
@@ -130,7 +132,9 @@ export function createSkin({ scene, man, height, on = false }) {
         body.parent.add(o);
         o.bind(new THREE.Skeleton(o.skeleton.bones.map((b) => byName[b.name]), o.skeleton.boneInverses), o.bindMatrix);
         cloak.useFabric(o.material.map);
+        cloak.collar.push(o);
       }
+      show();
     }, undefined, (e) => console.error('mistcloak.glb', e));
   }
 
@@ -623,13 +627,24 @@ export function createSkin({ scene, man, height, on = false }) {
   function show() {
     root.visible = wanted && !!rig;
     man.object.visible = !root.visible;
-    if (cloak) cloak.mesh.visible = root.visible;
+    if (!cloak) return;
+    if (cloakOn && !cloak.mesh.visible) cloak.reset();   // vuelve a colgar desde el cuello, no desde donde quedó
+    cloak.mesh.visible = root.visible && cloakOn;
+    for (const o of cloak.collar) o.visible = cloakOn;
   }
 
   const api = {
     object: root, ready: false, error: null,
     get on() { return wanted; },
     toggle(value = !wanted) { wanted = value; show(); api.update(); },
+    /** La capa de bruma (G10: se pone y se saca desde el inventario). Solo se ve con Vin. */
+    get cloak() { return cloakOn; },
+    wearCloak(on) {
+      cloakOn = on;
+      localStorage.setItem('capa', on ? '1' : '0');
+      if (on && rig && !cloak) wearCloak(rig.model, rig.byName);
+      show();
+    },
     /** Where a bone is in the world (for the checks). */
     bone(name) { return rig?.byName[name]?.getWorldPosition(new THREE.Vector3()) ?? null; },
     /** `state`: what the controller is doing (see player.js); without it (a toggle) she just follows the stickman. */
@@ -649,7 +664,7 @@ export function createSkin({ scene, man, height, on = false }) {
       pose(bent);
       root.updateMatrixWorld(true);
       if (move) own(move.dt, move);
-      if (cloak && move) { root.updateMatrixWorld(true); cloak.update(move.dt, move.onFloor ? move.body.y : -Infinity); }
+      if (cloak && cloakOn && move) { root.updateMatrixWorld(true); cloak.update(move.dt, move.onFloor ? move.body.y : -Infinity); }
     },
     /** Metres her clips travel per cycle, as measured on her (for the checks). */
     strides() { return Object.fromEntries(Object.entries(rig?.clips ?? {}).map(([k, c]) => [k, +c.stride.toFixed(2)])); },
