@@ -71,7 +71,7 @@ Una consulta de planificación no genera cambios, ramas ni commits.
 | 12 | Push | Solo al final, con la tarea aprobada. |
 | 13 | Aprobación | La da el dueño de la tarea probándola a mano. |
 | 14 | Commit | `git add .` (lo que tocaste es parte de la tarea), con un `.gitignore` que deja fuera lo regenerado. Revisa siempre `git status` antes: mientras L1 no ajuste el `.gitignore`, no deben entrar carpetas locales (`.atl/`), `node_modules`, `dist`, `out`, secretos ni `textures.rar`. |
-| 15 | Chequeos | `npm run check` completo en verde antes de mergear. Sin Action en GitHub. |
+| 15 | Chequeos | Antes de mergear, `npm run check -- <nombres>` con lo implementado y lo que afecta directamente (tabla en `SISTEMA_DE_TRABAJO.md`). Completo solo en integraciones y al cerrar un hito personal. Sin Action en GitHub. |
 | 16 | Conflictos | Trae `develop` a la rama y resuelve lo obvio. Si toca trabajo de otro y no está claro qué lado va, **pregunta**. Si cambió algo, se vuelve a probar. Revisa también choques sin conflicto de Git (contenido superpuesto, comportamiento roto). |
 | 17 | Merge | Directo a `develop`, sin PR. Después se borran la rama local y la remota (verifica antes que esté totalmente mergeada). |
 | 18 | Habilidades | Cada poder se reparte en lógica (L, Lucho), gesto (F, Fabri) y VFX (G, Gabi). Un archivo por habilidad en el registro. |
@@ -90,7 +90,8 @@ Una consulta de planificación no genera cambios, ramas ni commits.
 4. El dueño prueba a mano.
 5. Aprobada: borrar la sala temporal, `git add .`, commit (conventional commits, sin atribución a IA).
 6. Traer `develop` a la rama y resolver conflictos (si cambió algo, volver a probar).
-7. `npm run check` tiene que pasar entero.
+7. Tienen que pasar los chequeos de la tarea (`npm run check -- <nombres>`), una sola vez; el completo, solo en
+   integraciones y al cerrar un hito personal.
 8. Push de la rama, merge a `develop`, push.
 9. Actualizar tareas: marcar hecha, anotar en las relacionadas, crear la de integración si ya están las tres partes (el ajuste para partes reutilizadas o no aplicables está pendiente de coordinar, sección 7).
 10. Borrar la rama local y la remota.
@@ -428,7 +429,7 @@ Horizonte separado: atium, feruquimia, segunda etapa, PvP.
 |---|---|---|
 | Durante desarrollo | Chequeo específico, prueba aislada, sala existente | Comando, caso, resultado |
 | Antes de cerrar | Prueba manual del dueño | Aprobación explícita y límites |
-| Antes de merge | `npm run check` completo | Resultado real |
+| Antes de merge | `npm run check -- <nombres>` (completo en integraciones y cierre de hito) | Resultado real |
 | Integración parcial | Contratos, placeholders, eventos | Positivos, negativos, pendientes |
 | Integración final | Playtest de los tres | Resultado y defectos |
 | Salida de hito | Escenario representativo, modo completo, red | Aceptación, mediciones, excepciones |

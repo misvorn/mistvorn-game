@@ -713,7 +713,7 @@ Integrar componentes parciales compatibles con el contrato; no esperar a termina
 |---|---|---|
 | Durante desarrollo | Chequeo específico, prueba aislada, sala existente. | Comando, caso, resultado. |
 | Antes de cerrar tarea | Prueba manual del dueño y criterios propios. | Aprobación explícita, límites. |
-| Antes de merge | Regresión técnica obligatoria `npm run check`; build cuando sea relevante. | Resultado real y fallo si existe. |
+| Antes de merge | Chequeos de lo implementado y de lo que afecta (`npm run check -- <nombres>`); el completo en integraciones y cierre de hito (regla 15 del Sistema de Trabajo). | Resultado real y fallo si existe. |
 | Integración parcial | Contratos, placeholder, eventos y consumidores. | Casos positivos, negativos y pendientes. |
 | Integración final | Playtest por los tres de las funcionalidades que lo requieren. | Resultado compartido y defectos. |
 | Salida de hito | Escenario representativo en modo completo, red según alcance. | Aceptación del hito, mediciones y excepciones. |

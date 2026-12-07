@@ -20,7 +20,9 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
 ## Comandos
 
 - `npm run dev`: servidor en http://localhost:5173.
-- `npm run check`: build y todos los chequeos sin pantalla (`tools/check.mjs`). Tiene que pasar antes de mergear.
+- `npm run check -- <nombres>`: build y solo esos chequeos (`--lista` los muestra). Antes de mergear una tarea, los de
+  lo implementado y lo que afecta (tabla en `docs/SISTEMA_DE_TRABAJO.md`). `npm run check` sin nombres corre todos:
+  solo en integraciones y al cerrar un hito personal.
 - Chequeos sueltos: `npm run <move|metals|coins|steel|jump|rooms|houses|...>` (ver `package.json`).
 - `node tools/bake-clips.mjs ../mistborn-godot/assets/meshy`: hornea los clips reales de Meshy en
   `src/character/clips.json`.

@@ -1,4 +1,4 @@
-// Todos los chequeos sin pantalla, en orden (npm run check: primero arma dist/). Sale con 1 si alguno falla.
+// Los chequeos sin pantalla, en orden (npm run check: primero arma dist/). Sale con 1 si alguno falla.
 import { screens } from './screens.mjs';
 import { perf } from './perf.mjs';
 import { gaps } from './gaps.mjs';
@@ -27,8 +27,34 @@ import { routeCheck } from './route-check.mjs';
 import { breachCheck } from './breach-check.mjs';
 import { roofCheck } from './roof-check.mjs';
 
+const CHECKS = [
+  ['suelo', 'suelo', groundCheck], ['screens', 'screens', screens], ['perf', 'perf', perf], ['gaps', 'gaps', gaps],
+  ['estructuras', 'estructuras', structureCheck], ['costos', 'costos', cost], ['anim', 'animaciones', animCheck],
+  ['move', 'movimiento', moveCheck], ['metals', 'metales', metalCheck], ['coins', 'monedas', coinCheck],
+  ['steel', 'empujar y tirar', steelCheck], ['pieces', 'piezas despiertas', piecesCheck], ['senses', 'sentidos', sensesCheck],
+  ['jump', 'salto que perdona', jumpCheck], ['houses', 'casas', houseCheck], ['city', 'ciudad', cityCheck],
+  ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['buildings', 'edificios', buildingsCheck],
+  ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['rooms', 'salas de práctica', roomsCheck],
+  ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck],
+  ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],
+];
+
+// Sin nombres corren todos (integraciones y cierre de hito). Con nombres, solo esos: npm run check -- move steel
+// (antes de mergear una tarea: lo que se implementó y lo que afecta directamente; ver SISTEMA_DE_TRABAJO.md).
+// npm run check -- --lista muestra los nombres.
+const args = process.argv.slice(2);
+if (args.includes('--lista')) {
+  for (const [id, label] of CHECKS) console.log(`${id.padEnd(12)} ${label}`);
+  process.exit(0);
+}
+const unknown = args.filter((a) => !CHECKS.some(([id]) => id === a));
+if (unknown.length) {
+  console.log(`no existe: ${unknown.join(', ')} (npm run check -- --lista)`);
+  process.exit(1);
+}
 let ok = true;
-for (const [name, run] of [['suelo', groundCheck], ['screens', screens], ['perf', perf], ['gaps', gaps], ['estructuras', structureCheck], ['costos', cost], ['animaciones', animCheck], ['movimiento', moveCheck], ['metales', metalCheck], ['monedas', coinCheck], ['empujar y tirar', steelCheck], ['piezas despiertas', piecesCheck], ['sentidos', sensesCheck], ['salto que perdona', jumpCheck], ['casas', houseCheck], ['ciudad', cityCheck], ['muralla', wallCheck], ['Kredik Shaw', kredikCheck], ['edificios', buildingsCheck], ['sensación', feelCheck], ['parkour y apuntado', agileCheck], ['salas de práctica', roomsCheck], ['red', netCheck], ['personaje', skinCheck], ['recorrido de referencia', routeCheck], ['techos y paredes', roofCheck], ['brecha del barrio', breachCheck]]) {
+for (const [id, name, run] of CHECKS) {
+  if (args.length && !args.includes(id)) continue;
   const passed = await run();
   console.log(`${passed ? 'OK   ' : 'FALLA'} ${name}`);
   ok &&= passed;

@@ -66,7 +66,10 @@ Solo con la aprobación del dueño de la tarea, que la probó a mano. Si no lo d
 3. `git add .` y commit (conventional commits, en español; el id en el asunto, ej. `feat(alomancia): L7 empuje de acero`).
 4. `git fetch origin` y `git merge origin/develop`. Conflictos: resolver lo obvio; si toca trabajo de otro y no está
    claro qué lado va, preguntar. Si el merge cambió algo, pedirle al dueño que pruebe de nuevo.
-5. `npm run check`. Si falla algo, **no mergear**: decir qué falló y arreglarlo dentro de la tarea.
+5. `npm run check -- <nombres>` con los chequeos de lo que la tarea implementó y de lo que afecta directamente (tabla
+   "Qué chequeos correr" en `docs/SISTEMA_DE_TRABAJO.md`). El completo (`npm run check`), solo en una integración o al
+   cerrar un hito personal. Correrlo una vez, no en cada paso. Si falla algo, **no mergear**: decir qué falló y
+   arreglarlo dentro de la tarea.
 6. `git push -u origin <rama>`, `git checkout develop`, `git merge --ff-only <rama>` (si no avanza rápido, volver al
    paso 4) y `git push origin develop`.
 7. Avisos en las tareas relacionadas (otro commit en develop, mismo mensaje con `docs:`): en cada una, una nota
