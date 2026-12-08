@@ -88,6 +88,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       if (attacker) npc.markCombat();
       npc.onHit?.(attacker);
       if (damage > 0 && attacker) hitT = 0;
+      if (attacker === 'player') damage *= npc.playerHurt;   // (L34: la Marca del cazador, ×1,25)
       npc.health -= damage;
       if (npc.health <= 0) {
         npc.health = 0; npc.down = true; downUntil = npc.time + knockoutTime; riseT = Infinity;
@@ -113,6 +114,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     isArmed: () => false,
     /** Lo que mueve su cabeza: lo decide cada tipo (guard.js). */
     onHit: null,
+    /** L34: lo que multiplica el daño que le hace el jugador (marcado, 1,25). */
+    playerHurt: 1,
     update(dt) {
       if (dt <= 0) return;
       npc.time += dt;

@@ -5,7 +5,7 @@ metal: estaño
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 20
-lógica:
+lógica: L34
 gesto: F16
 vfx:
 integración:
@@ -28,13 +28,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L34, `src/allomancy/tin-skills.js`). Un toque (el estaño arde 12 s): 12 s viendo a todos a 45 m, en tiempo real (sin retraso) y con más humo que el Oído agudo. Recarga 35 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L34 | hecha |
 | Gesto (F) | F16 | `looking_around_mx` 0.05-0.85, golpe 0.35 (como Godot); falta probar |
 | VFX (G) | | pendiente |
 

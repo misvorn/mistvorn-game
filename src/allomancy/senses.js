@@ -3,7 +3,8 @@
 //     neblina rojiza que sale del cuerpo (con cobre no se ve). Si se acaba avivando, 15 s de resaca: lento y salta menos.
 //   - Estaño (tin_senses.gd, tin_vision.gd): aparta la niebla y la bruma y aclara la imagen. Cerca (22 m, avivando 30),
 //     la gente que ves de frente se ilumina y la que tapa una pared se ve como humo donde estaba hace 0,5 s.
-//     (En Godot ver gente es la pasiva "oído agudo"; se separa cuando llegue el árbol, W34.)
+//     Ver gente es la pasiva Oído agudo (`tin.ear()`); L34 suma la Marca del cazador (el marcado, a 80 m, humo denso con
+//     0,2 s de retraso y un borde fuerte) y los Sentidos extremos (todos a 45 m, en tiempo real, más humo): tin_vision.gd.
 //   - Bronce (bronze_sense.gd): pulsos del color del metal de cada alomántico que quema, a través de las paredes.
 //   - Cobre (metals.gd): una nube de 12 m (avivando 24) donde el bronce no siente a nadie.
 //   const senses = createSenses({ player, camera, allomancy, weather, scene, people });
@@ -17,7 +18,10 @@ export const DRAG_TIME = 15;
 const DRAG_SPEED = 0.6, DRAG_JUMP = 0.7;
 const EAR_RANGE = 22, EAR_FLARE = 8, EAR_DELAY = 0.5, HISTORY = 1, LOS_EVERY = 0.12;
 const BRONZE_RANGE = 60, PULSE_EVERY = 0.8, PULSE_LIFE = 0.7;
-const TIN_TINT = [0.82, 0.86, 0.72], HAZE_TINT = [0.6, 0.1, 0.05];
+const TIN_TINT = [0.82, 0.86, 0.72], HAZE_TINT = [0.6, 0.1, 0.05], MARK_TINT = [1, 0.92, 0.65];
+const MARK_RANGE = 80, EXTREME_RANGE = 45;
+/** Por modo: retraso del humo (s), volutas por segundo, borde de frente y color. */
+const MODES = { ear: [EAR_DELAY, 16, 0.35, TIN_TINT], extreme: [0, 25, 0.35, TIN_TINT], mark: [0.2, 44, 0.8, MARK_TINT] };
 
 /** Alcances según la fuerza (1 quemando, 2 avivando; 0 apagado). */
 export const earRange = (s) => (s > 0 ? EAR_RANGE + EAR_FLARE * (s - 1) : 0);
@@ -32,6 +36,7 @@ export function emitsPulses(person, clouds) {
 export function createSenses({ player, camera, allomancy, weather, scene, people = [] }) {
   const haze = createPuffs(scene, { count: 160, color: HAZE_TINT, life: 1.6, size: 0.5, alpha: 0.12, rise: 0.5 });
   const smoke = createPuffs(scene, { count: 480, color: TIN_TINT, life: 1.7, size: 0.6, alpha: 0.2, rise: 0.22, through: true });
+  const markSmoke = createPuffs(scene, { count: 120, color: MARK_TINT, life: 0.9, size: 0.5, alpha: 0.5, rise: 0.22, through: true });
   const tracks = people.map(() => ({ history: [], nextLos: 0, blocked: true, emit: 0 }));
   const pulses = [], sphere = new THREE.SphereGeometry(1, 24, 12);
   const cloud = rim(METALS.copper.color);
@@ -59,7 +64,9 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
   return {
     pulses: 0,       // (cuántos largó el bronce, para el chequeo)
     felt: [],        // la gente que el bronce siente ahora
-    seen: [],        // la gente que el estaño percibe ahora: { person, through }
+    seen: [],        // la gente que el estaño percibe ahora: { person, through, mode }
+    /** L34: Oído agudo aprendido, Sentidos extremos puestos y el marcado (los fija tin-skills.js). */
+    tin: { ear: () => true, extreme: () => false, marked: () => null },
     get drag() { return drag; },
     update(dt, real) {
       time += real;
@@ -83,13 +90,15 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
       const want = s('tin');
       tin += THREE.MathUtils.clamp(want - tin, -2 * real, 2 * real);
       weather.sense = tin;
-      const reach = earRange(want);
+      const reach = earRange(want), ear = want > 0 && this.tin.ear(), extreme = this.tin.extreme(), marked = this.tin.marked();
       this.seen.length = 0;
       people.forEach((person, i) => {
         const k = (tracks[i] ??= { history: [], nextLos: 0, blocked: true, emit: 0 });   // (la gente que llega después: los soldados)
         k.history.push({ t: time, p: person.position.clone() });
         while (k.history.length > 2 && k.history[0].t < time - HISTORY) k.history.shift();
-        const near = person.position.distanceTo(body) <= reach;
+        const d = person.position.distanceTo(body);
+        const mode = person === marked && d <= MARK_RANGE ? 'mark' : extreme && d <= EXTREME_RANGE ? 'extreme' : ear && d <= reach ? 'ear' : null;
+        const near = !!mode;
         if (near && time >= k.nextLos) {
           k.nextLos = time + LOS_EVERY;
           chest.copy(person.position).y += 1;
@@ -97,12 +106,13 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
           const far = dir.length();
           k.blocked = !!player.ctl.cast(camera.position, dir.normalize(), far - 0.3);
         }
-        person.man?.object.children.forEach((mesh) => mesh.material.emissive.setRGB(...TIN_TINT).multiplyScalar(near && !k.blocked ? 0.35 : 0));
+        const [delay, rate, rim, tint] = MODES[mode ?? 'ear'];
+        person.man?.object.children.forEach((mesh) => mesh.material.emissive.setRGB(...tint).multiplyScalar(near && !k.blocked ? rim : 0));
         if (!near) { k.emit = 0; k.nextLos = 0; return; }
-        this.seen.push({ person, through: k.blocked });
+        this.seen.push({ person, through: k.blocked, mode });
         if (!k.blocked) return;
-        const old = sample(k.history, time - EAR_DELAY, person.position);
-        for (k.emit += dt * 16; k.emit >= 1; k.emit--) smoke.spawn(at.copy(old).setY(old.y + 0.95), 0.2, 0.65, time);
+        const old = delay > 0 ? sample(k.history, time - delay, person.position) : person.position;
+        for (k.emit += dt * rate; k.emit >= 1; k.emit--) (mode === 'mark' ? markSmoke : smoke).spawn(at.copy(old).setY(old.y + 0.95), 0.2, 0.65, time);
       });
 
       // cobre: la nube del jugador y las de los demás
@@ -133,6 +143,7 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
       }
       haze.update(time);
       smoke.update(time);
+      markSmoke.update(time);
     },
   };
 }

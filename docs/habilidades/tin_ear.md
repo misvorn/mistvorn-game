@@ -5,7 +5,7 @@ metal: estaño
 tipo: pasiva
 alcance: activa (a confirmar)
 nivel_godot: 8
-lógica:
+lógica: L34
 gesto: F16
 vfx:
 integración:
@@ -25,13 +25,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L34, pasiva; `senses.tin.ear`). Con estaño quemando, la gente a 22 m (30 avivando): de frente, un borde tenue; tras una pared, humo de donde estaba hace 0,5 s. Sin la pasiva el estaño no muestra a nadie (solo aparta la niebla).
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L34 | hecha |
 | Gesto (F) | F16 | no aplica: pasiva, solo el gesto de encender el metal (a confirmar por Fabri) |
 | VFX (G) | | pendiente |
 

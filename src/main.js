@@ -71,6 +71,7 @@ import { createMelee } from './character/melee.js';
 import { createSteelSkills } from './allomancy/steel-skills.js';
 import { createIronSkills } from './allomancy/iron-skills.js';
 import { createPewterSkills } from './allomancy/pewter-skills.js';
+import { createTinSkills } from './allomancy/tin-skills.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
@@ -284,6 +285,9 @@ const ironSkills = steelSkills ? createIronSkills({ player, camera, coins, allom
 // L33: Embestida, Golpe reforzado, Martillazo, Último aliento y Furia de peltre
 const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metals, progress, slots, vitals, melee, senses,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
+// L34: Foco, Oído agudo, Marca del cazador, Mente despejada y Sentidos extremos de estaño
+const tinSkills = steelSkills && senses ? createTinSkills({ player, camera, slots, progress, melee, senses,
+  targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 if (player && vitals && (flags.has('soldados') || (!lab && !sala))) {
   const n = flags.has('soldados') ? Number(flags.get('soldados') || 3) : 3, p0 = player.ctl.position;
   const onDefeat = (npc, [lo, hi]) => {   // Npc._drop_loot_common: experiencia y unas monedas
@@ -367,6 +371,7 @@ function frame(real) {
     steelSkills?.update(clock.dt);
     ironSkills?.update(clock.dt);
     pewterSkills?.update(clock.dt);
+    tinSkills?.update(clock.dt);
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
@@ -411,7 +416,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, melee, steelSkills, ironSkills, pewterSkills, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, melee, steelSkills, ironSkills, pewterSkills, tinSkills, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 
 // L8: lo que el contador (Ctrl+F3) muestra del jugador y de las fuerzas. Solo lee el estado.
 function devInfo() {
