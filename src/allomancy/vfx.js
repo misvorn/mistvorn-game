@@ -87,6 +87,11 @@ export const VFX = {
   pewter_slam: { 'cast:hit': slam, impact: (fx, c) => blow(fx, c.target, 1, ASH, 1.1) },
   pewter_fury: { 'cast:hit': fury },
   pewter_last_stand: { 'cast:hit': lastStand },
+  // G15: las de estaño de L34 (tin-skills.js), como en Godot (player.gd start_focus, start_mark, start_clear_mind, start_extreme)
+  tin_focus: { 'cast:hit': focus },
+  tin_mark: { 'cast:hit': mark },
+  tin_clear_mind: { 'cast:hit': clearMind },
+  tin_extreme: { 'cast:hit': extreme },
 };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
@@ -189,6 +194,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     }
     // G14: el peltre (sus eventos, a quién pega por su ranura y el Golpe reforzado en los golpes de cuerpo a cuerpo)
     fresh(fx.pewter?.events, (e) => { const to = PEWTER_EVENTS[e.type]; if (to) emit(to[0], to[1], e); });
+    fresh(fx.tin?.events, (e) => { if (VFX[e.type]) emit(e.type, 'cast:hit', e); });
     fresh(fx.melee?.events, (e) => {
       const p = e.type === 'hit' ? fx.melee.pewter?.() ?? 0 : 0;
       if (p > 0) emit('pewter_strike', 'impact', { target: e.npc, size: 1 + p * 0.5 + (e.finisher ? 0.5 : 0) });
@@ -545,4 +551,27 @@ function fury(fx, { s }) {
 function lastStand(fx) {
   wave(fx, fx.chestAt().clone(), 5, 0.05, 0.7);
   shell(fx, fx.player, PEWTER_RED, 1.5, () => fx.pewter.lastStand, { count: 5, density: 0.32 });
+}
+
+/** Foco: el aire se cierra sobre la cabeza y un poco de bruma dorada queda alrededor mientras dura. */
+function focus(fx) {
+  waveIn(fx, lift(fx.chestAt(), 0.4), 1.8, 0.03, 0.45);
+  shell(fx, fx.player, TIN_GOLD, 0.8, () => fx.tin.focused, { count: 3, density: 0.3, height: 1.5 });
+}
+/** Marca del cazador: el aire se cierra sobre el marcado y la bruma dorada lo envuelve mientras dure la marca. */
+function mark(fx) {
+  const npc = fx.tin.marked;
+  if (!npc) return;
+  waveIn(fx, lift(npc.position, 1.2), 2, 0.03, 0.5);
+  shell(fx, npc, TIN_GOLD, 1.1, () => fx.tin.marked === npc, { count: 4, density: 0.35, height: 1.1 });
+}
+/** Mente despejada: una onda que se abre desde la cabeza y la bruma que se va para afuera, como sacudiéndose algo. */
+function clearMind(fx) {
+  wave(fx, lift(fx.chestAt(), 0.4), 3.5, 0.04, 0.6);
+  cloud(fx, fx.chestAt().clone(), 1.2, TIN_GOLD, 0.4, 1, 4, 2.5);
+}
+/** Sentidos extremos: el aire se cierra sobre vos desde lejos y la bruma dorada queda girando mientras dura. */
+function extreme(fx) {
+  waveIn(fx, lift(fx.chestAt(), 0.4), 6, 0.045, 0.8);
+  shell(fx, fx.player, TIN_GOLD, 1.3, () => fx.tin.extreme, { count: 5, density: 0.25, height: 1.2 });
 }
