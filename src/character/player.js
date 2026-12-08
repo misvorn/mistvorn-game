@@ -117,7 +117,10 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
     /** Un poder en la mano: tirar moneda (una vez), empujar y tirar (llamar cada cuadro que dure) o encender un metal,
      * hacia `at`. Cada vez toca la variante siguiente. `dur`: un gesto de una vez de esa duración (el golpe). */
     /** F10, from vitals: a blow taken, dying and coming back. */
-    hurt(amount) { if (dead == null) hit = { t: 0, amount, n: hits++ }; },
+    hurt(amount) {   // (whoever hit has already shoved the capsule: that is the way the blow is going)
+      const v = ctl.velocity, fast = Math.hypot(v.x, v.z);
+      if (dead == null) hit = { t: 0, amount, n: hits++, from: fast > 1 ? new THREE.Vector3(v.x / fast, 0, v.z / fast) : null };
+    },
     die() { dead = 0; hit = gesture = null; },
     revive() { dead = null; risen = 0; },
     /** A power's own gesture (skill-poses.js), with its blow `lands` seconds in. False if it has none. */
@@ -156,13 +159,13 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       const pose = tr?.kind === 'vault' || over > 0 ? 'vault' : tr ? 'climb' : ctl.hanging ? 'ledge' : up != null ? 'hang' : ctl.swimming ? 'swim' : ctl.sliding ? 'slide' : null;
       // lo que se superpone con un clip entero: colgado del borde, resbalón, voltereta del rebote y frenada
       const skid = ctl.skid, cues = [];
-      if (ctl.ledge) cues.push({ clip: ctl.shimmy ? (ctl.shimmy > 0 ? 'shimmyR' : 'shimmyL') : 'ledge', loop: true, ledge: ctl.ledge });
+      if (ctl.ledge) cues.push({ clip: ctl.shimmy ? (ctl.shimmy > 0 ? 'shimmyL' : 'shimmyR') : 'ledge', loop: true, ledge: ctl.ledge });
       if (ctl.slip != null) cues.push({ clip: 'slip', u: ctl.slip });
       if (ctl.flip != null && !ctl.onFloor) cues.push({ clip: 'flip', u: ctl.flip });
       if (skid) cues.push({ clip: 'stop', u: skid.t, dir: skid.dir, weight: 1 - THREE.MathUtils.smoothstep(skid.t, 0.65, 1) });
       for (const m in BURNS) {
-        const on = (player.allomancy?.strength(m) ?? 0) > 0;
-        if (on && lit[m] === false && !gesture) player.gesture('burn', probe.copy(ctl.position).add(back.set(-Math.sin(look.y) * 4, 1.3, -Math.cos(look.y) * 4)), BURNS[m]);
+        const on = player.allomancy?.strength(m) ?? 0;   // lighting it, and again on flaring it
+        if (on > lit[m] && !gesture) player.gesture('burn', probe.copy(ctl.position).add(back.set(-Math.sin(look.y) * 4, 1.3, -Math.cos(look.y) * 4)), BURNS[m]);
         lit[m] = on;
       }
       const poseT = over > 0 ? 0.2 + 0.75 * over : tr?.t, style = tr?.kind === 'vault' ? tr.style : 'vault';
@@ -185,10 +188,11 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       // folded her mesh)
       const pushing = !!gesture && gesture.kind !== 'burn' && gesture.kind !== 'drink', ledge = ctl.ledge;
       const footWall = !!ledge && !!ctl.cast(probe.set(shown.x, shown.y + 0.4, shown.z), back.copy(ledge.normal).negate(), 0.9);
-      skin.update({ dt, body: shown, cast: ctl.cast, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
-        contact: ctl.contact, lip: ctl.lip, heading: ctl.wall, low: tr?.style === 'hurdle', grip: ledge ? ledge.top.y + 0.03 : null, strong: ctl.boost.speed > 1.05, edge: tr?.kind === 'vault' ? tr : null, onFloor: ctl.onFloor || ctl.climb != null || !!tr, gesture, carried: pushing || !!ctl.shoved, drift: ctl.velocity, busy: !pushing && !!ctl.brace,
+      skin.update({ dt, body: shown, cast: ctl.cast, ground: ctl.groundAt, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
+        // sliding off a wall she keeps her palms on it
+        contact: ctl.slip != null && ctl.contact ? { ...ctl.contact, rise: 0.2 } : ctl.contact, ledgeEnd: ctl.ledgeEnd, lip: ctl.lip, heading: ctl.wall, low: tr?.style === 'hurdle', grip: ledge ? ledge.top.y + 0.03 : null, strong: ctl.boost.speed > 1.05, edge: tr?.kind === 'vault' ? tr : null, onFloor: ctl.onFloor || ctl.climb != null || !!tr, gesture, carried: pushing || !!ctl.shoved, drift: ctl.velocity, busy: !pushing && !!ctl.brace,
         impact: ctl.impact, swim: ctl.swimming, swing: ctl.swinging, footWall,
-        ledge: !!ctl.ledge, shimmy: ctl.shimmy, slip: ctl.slip, flip: ctl.flip, roll: ctl.roll, sliding: ctl.sliding, skid: skid ? skid.t : null,
+        ledge: !!ctl.ledge, shimmy: ctl.shimmy, slip: ctl.slip, flip: ctl.flip, roll: ctl.roll, sliding: ctl.sliding, skid: skid ? skid.t : null, turning: skid?.kind === 'turn',
         wallSlide: !!ctl.wallSlide, wall: ctl.wallSlide ?? ctl.kickWall, vault: tr?.kind === 'vault' ? tr.t : null, mantle: over > 0 ? over : null,
         wallUp: up != null && !(over > 0) ? Math.min(up / ctl.runUp, 1) : tr?.kind === 'climb' ? tr.t : null,
         dead, risen, hit,

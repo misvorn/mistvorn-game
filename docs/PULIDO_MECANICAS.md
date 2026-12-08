@@ -75,3 +75,16 @@ moneda).
 - Dirección contraria de golpe, dos teclas opuestas, perder el foco de la ventana.
 - Espacio muy bajo (agachada bajo una viga y tratar de pararse), pasillos angostos, esquinas.
 - 30, 60 y 144 cuadros por segundo; cámara pegada a una pared.
+
+## Estado al 2026-12-08
+
+F21 a F24 probadas y aprobadas por Fabri. Esto de la lista quedó fuera; si se quiere, va como tarea nueva.
+
+- **Sin clip propio (se resuelve por código):** arranques, pivotes, giros caminando o corriendo, golpes según el lado,
+  caída larga.
+- **No existe la mecánica:** andar de costado o para atrás (Vin mira hacia donde va), giro en el lugar con la cámara,
+  esquinas del borde, correr la pared en diagonal, trepada lenta y rápida.
+- **Clips sin usar:** `Parkour_Vault_3`, `vault` (Mixamo), `Leap_of_Faith`, `swimming_to_edge`.
+- **Espera a Lucho:** gesto de fallo (el juego no avisa que un poder falló); apoyo que se rompe colgada o en un vault.
+- **Casos borde sin probar a propósito:** espacio muy bajo, pasillos angostos, cámara pegada a una pared, metal que se
+  rompe o se queda sin reserva mientras se usa.

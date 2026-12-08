@@ -38,6 +38,18 @@ const SCENES = {
   hurtFall: { drop: 26, input: still, every: 8, count: 30, far: 4 },
   coinJump: { coinJump: true, input: still, every: 4, count: 20, far: 4 },
   swim: { water: true, input: fwd, every: 6, count: 10 },
+  // F21-F24: waiting on a ledge, running out of ledge, a drop at her toes, blows from each side, powers over parkour
+  hangWait: { sala: 'parkour', at: [18, 0.05, 2], before: [[sprint, 62], [fwd, 10], [still, 40]], input: still, every: 36, count: 15, behind: true },
+  ledgeEnd: { sala: 'parkour', at: [23.6, 0.05, 2], before: [[sprint, 62], [fwd, 10], [still, 40]], input: { x: 1, y: 0 }, every: 12, count: 15, behind: true },
+  edge: { sala: 'parkour', at: [7, 1.85, -0.55], before: [[{ ...fwd, walk: true }, 24], [still, 40]], input: still, every: 10, count: 10 },
+  hitFront: { blow: [0, 5], input: still, every: 3, count: 10, far: 2.6 },
+  hitBack: { blow: [0, -5], input: still, every: 3, count: 10, far: 2.6 },
+  hitSide: { blow: [5, 0], input: still, every: 3, count: 10, front: true, far: 2.6 },
+  hangPush: { sala: 'parkour', at: [18, 0.05, 2], before: [[sprint, 62], [fwd, 10], [still, 40]], gesture: 'push', input: still, every: 4, count: 10, behind: true },
+  hangSkill: { sala: 'parkour', at: [18, 0.05, 2], before: [[sprint, 62], [fwd, 10], [still, 40]], skill: 'steel_spear', input: still, every: 6, count: 10, behind: true },
+  rollPush: { before: [[fwd, 40]], gesture: 'push', input: { ...fwd, roll: true }, every: 4, count: 10 },
+  alert: { punch: true, input: still, every: 20, count: 15, far: 2.6, front: true },
+  longFall: { drop: 30, input: still, every: 3, count: 10 },
 };
 
 const lab = await openLab({ width: 400, height: 400 });
@@ -56,6 +68,7 @@ try {
         base(cam, dt);
         const b = p.ctl.position;
         if (s.near) { cam.position.set(b.x + 0.55, b.y + 1.5, b.z + 1.25); cam.lookAt(b.x, b.y + 1.3, b.z); return; }
+        if (s.behind) { cam.position.set(b.x + 1.2, b.y + 1.9, b.z + 3); cam.lookAt(b.x, b.y + 1.1, b.z); return; }
         if (s.front) cam.position.set(b.x, b.y + 1.6, b.z - 3.4); else cam.position.set(b.x + (s.far ?? 3.2), b.y + 1.2, b.z);
         cam.lookAt(b.x, b.y + 0.85, b.z);
       };
@@ -91,6 +104,10 @@ try {
         p.ctl.position.y += 0.4; p.ctl.velocity.set(0, 14, 0);
         window.holding = () => { if (p.ctl.velocity.y > 0) p.gesture('push', coin); };
       }
+      if (s.blow) {   // a blow shoving her that way (+z: from the front, as she looks to -z)
+        await step(30); p.ctl.velocity.set(s.blow[0], 0, s.blow[1]); p.hurt(25);
+      }
+      if (s.skill) p.skill(s.skill, p.ctl.position.clone().add(p.ctl.position.clone().set(3, 1, -6)));
       if (s.drink) { await step(30); window.game.vials.drink(); }
       if (s.gesture) {
         const to = p.ctl.position.clone(); to.z -= 8; to.y += 1.4;
