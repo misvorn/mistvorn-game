@@ -169,6 +169,24 @@ export async function steelCheck() {
       res.detrasDePared = { agarro: !!steel.grips.pull.target };
       registry.remove(hidden);
 
+      // 10 (L41): el agarre se queda en el elegido aunque la mira pase por otro; perdido, no agarra otro hasta volver a apretar
+      await put(0, 66);
+      const G = farol(-6, 60);
+      metals.toggleBurn('iron'); await step(2);
+      await aimAt(F.position); steel.press('pull'); await step(3);
+      res.fijo = { primero: steel.grips.pull.target === F };
+      await aimAt(G.position); await step(3);
+      res.fijo.sigue = steel.grips.pull.target === F;
+      steel.release('pull'); await put(0, 66); metals.toggleBurn('iron'); await step(2);
+      const tmpA = registry.addFixed(new V(0, terrain.heightAt(0, 58) + 1.5, 58), 'prueba');
+      await aimAt(tmpA.position); steel.press('pull'); await step(3);
+      res.fijo.agarroPrueba = steel.grips.pull.target === tmpA;
+      registry.remove(tmpA); await aimAt(F.position); await step(3);
+      res.fijo.noOtro = !steel.grips.pull.target;
+      steel.release('pull'); steel.press('pull'); await step(3);
+      res.fijo.otraVez = steel.grips.pull.target === F;
+      steel.release('pull');
+
       // 9: sin metal encendido no agarra nada
       await put(6, 64);
       await aimAt(F.position);
@@ -179,6 +197,8 @@ export async function steelCheck() {
     });
     const t = (name, ok) => { if (!ok) fails.push(name); };
     t(`tirón: agarra el farol (${r.tiron.agarro})`, r.tiron.agarro === 'farol');
+    t(`L41: se queda en el elegido; perdido, no agarra otro hasta volver a apretar (${JSON.stringify(r.fijo)})`,
+      r.fijo.primero && r.fijo.sigue && r.fijo.agarroPrueba && r.fijo.noOtro && r.fijo.otraVez);
     t(`tirón: te lleva al farol (de ${r.tiron.desde} a ${r.tiron.minimo} m; a 3 m en ${r.tiron.tA3m} s)`, r.tiron.minimo < 1.5 && r.tiron.tA3m != null && r.tiron.tA3m < 1.6);
     t(`tirón: el FOV se cierra ~2,5° (${r.tiron.fov})`, Math.abs(r.tiron.fov - 72.5) < 0.6);
     t(`tirón: el FOV vuelve al soltar (${r.tiron.fovVuelve})`, Math.abs(r.tiron.fovVuelve - 75) < 0.3);

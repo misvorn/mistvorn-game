@@ -1,6 +1,7 @@
 // Acero (empujar) y hierro (tirar), W18, de steel_iron.gd y metals.gd: dos agarres independientes que pueden ir a la vez.
-// Q mantenida empuja (acero) y E mantenida tira (hierro); el clic derecho queda para la moneda. Mientras mantenés la tecla, agarra el metal del registro (metal-registry.js) más alineado con la mira, dentro de
-// SELECT_CONE y de su alcance según la masa (una moneda sirve de cerca, un farol desde lejos), con línea de vista. La fuerza
+// Q mantenida empuja (acero) y E mantenida tira (hierro); el clic derecho queda para la moneda. Al apretar agarra el metal del registro (metal-registry.js) más alineado con la mira, dentro de
+// SELECT_CONE y de su alcance según la masa (una moneda sirve de cerca, un farol desde lejos), con línea de vista, y se queda en ese (L41: aunque la mira pase por otro; si algo se interpone o se
+// sale del alcance se suelta, y para agarrar otro hay que volver a apretar). La fuerza
 // es la de metals.js pushPull (1800 N a distancia 0 quemando, el doble avivando, 3ª ley): lo anclado (un farol, una moneda
 // o pared contra la que apretás una moneda) te mueve a vos; una moneda suelta sale disparada (empujar) o
 // vuela a tu mano (tirar). Arranca al 35 % y llega entera en RAMP_TIME s. Líneas azules del pecho a cada metal a tu alcance
@@ -157,8 +158,10 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     return registry.list().filter((i) => chest.distanceTo(i.position) <= reachFor(i, strength, 1));
   }
 
+  /** L41: el agarre queda en lo que elegiste; si se pierde (algo se interpone, se aleja o desaparece) no agarra otro
+   *  hasta que sueltes la tecla (`only`). */
   function grab(grip, item) {
-    grip.target = item; grip.held = 0; stats.grabs++;
+    grip.target = item; grip.held = 0; grip.only = true; stats.grabs++;
     trauma = Math.min(1, trauma + (grip.sign > 0 ? STEEL.TRAUMA_PUSH : STEEL.TRAUMA_PULL));
   }
   function drop(grip) { grip.target = null; grip.held = 0; }
