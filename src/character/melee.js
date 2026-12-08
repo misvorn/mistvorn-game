@@ -111,6 +111,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     /** Un golpe cuerpo a cuerpo que te llega (take_hit): parry, guardia o entero. */
     takeHit(impulse, damage, attacker = null) {
       if (vitals.dead || sinceDamage < M.IFRAMES) return;
+      if (attacker?.disheartened) damage *= 0.6;   // L29: un desalentado pega menos
       const facing = attacker && (to.subVectors(attacker.position, ctl.position).setY(0).length() < 0.1 || aim(fwd).angleTo(to) <= M.BLOCK_ARC);
       if (facing) {
         if (time - blockPressedAt <= M.PARRY_WINDOW) {

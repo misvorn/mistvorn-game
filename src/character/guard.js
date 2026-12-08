@@ -1,5 +1,6 @@
 // El soldado de prueba (L27): el guardia de Godot tal como estaba (scripts/npc/guard.gd, rama `godot`), sin koloss a
-// quienes pegarle ni lo emocional (L29). Lleva armadura y lanza de metal (95 kg: el acero y el hierro lo mueven).
+// quienes pegarle. Lo emocional (L29): enardecido te ve a 24 m, corre un 30 % más y te pega aunque no lo provoques;
+// aplacado deja de perseguirte y de pegarte (lo demás, en npc.js). Lleva armadura y lanza de metal (95 kg: el acero y el hierro lo mueven).
 // Espera, recorre unos puntos cerca de su casa y, si te ve (a 14 m), se acerca en guardia y se queda a 2,8 m mirándote.
 // Te pega con la lanza solo si lo provocaste (un golpe tuyo en los últimos PROVOKED_TIME s): el golpe llega al 40 % del
 // ataque si sigue a tiro. Si te alejás a más de 24 m, se queda un rato y vuelve a su ronda.
@@ -28,9 +29,10 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     const target = player.position();
     to.subVectors(target, npc.position).setY(0);
     const d = to.length();
-    const foe = !player.down() && npc.time < provokedUntil;
-    if (mode !== 'chase' && d < G.NOTICE && !npc.knockedBack) { mode = 'chase'; replanAt = 0; }
-    else if (mode === 'chase' && d > G.LOSE) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); }
+    const foe = !player.down() && !npc.soothed && (npc.time < provokedUntil || npc.rioted);
+    const notice = npc.rioted ? G.LOSE : G.NOTICE;
+    if (mode !== 'chase' && d < notice && !npc.knockedBack && !npc.soothed) { mode = 'chase'; replanAt = 0; }
+    else if (mode === 'chase' && (d > G.LOSE || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); }
 
     if (mode === 'chase') {
       npc.facePoint = target;
@@ -40,7 +42,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
         // corre y, cerca, afloja según lo que le falta: la orden llega hasta ~1,1 s tarde (replaneo + decisionLead) y a
         // toda carrera se pasaría de largo y te quedaría encima
         const gap = d - (foe ? 2 : 2.8);
-        npc.planVelocity(gap > 0.1 ? v.copy(to).normalize().multiplyScalar(Math.min(npc.runSpeed, gap / 1.2)) : v.set(0, 0, 0));
+        npc.planVelocity(gap > 0.1 ? v.copy(to).normalize().multiplyScalar(Math.min(npc.runSpeed * (npc.rioted ? 1.3 : 1), gap / 1.2)) : v.set(0, 0, 0));
       }
     } else if (mode === 'wait') {
       npc.facePoint = null;

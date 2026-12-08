@@ -15,6 +15,15 @@ const GRAVITY = 9.8, RADIUS = 0.32, KNOCKBACK = 0.7;
 export const COMBAT_TIMEOUT = 6;
 const HIT_TIME = 0.45, RISE_TIME = 1.6;
 const UP = new THREE.Vector3(0, 1, 0);
+/** L29: lo emocional (npc.gd): a qué distancia pega el domado o enfurecido, cuánto, y cada cuánto. */
+export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY: 0.9, RIOTED_SPEED: 1.3, RIOTED_HURT: 1.25,
+  DISHEARTEN_HIT: 0.6, DISHEARTEN_SPEED: 0.6, TOUCH: 2, TAME_FOLLOW: 3, TAME_FOE: 14, SURRENDER_HEALTH: 0.3, ATTACK_LEN: 0.6, IMPACT_AT: 0.4 };
+/** Todos los NPC vivos (para que el domado encuentre a quién pegarle: _tame_foe). */
+export const NPCS = new Set();
+/** El cartel provisional de cada estado (hasta los efectos de Gabi), del más al menos importante. */
+const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado', '#7fd17f'], ['panicked', 'Huyendo', '#f0c040'],
+  ['lost', 'Te perdió', '#9aa8c0'], ['rioted', 'Enardecido', '#e85a3a'], ['soothed', 'Aplacado', '#5aa0e8'],
+  ['disheartened', 'Desalentado', '#8a7ac8'], ['disarmed', 'Desarmado', '#b0b0b0']];
 
 export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 1.8, color = 0x9a8f80, think = null,
   registry = null, metal = null, mass = 75, maxHealth = 60, knockoutTime = 8, walkSpeed = 1.5, runSpeed = 5,
@@ -26,6 +35,10 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   const flat = new THREE.Vector3(), o = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
   let switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, hitT = Infinity, riseT = Infinity, combatAt = -Infinity;
   let looted = false, gesture = null, onFloor = true, disarmedUntil = -1;
+  // L29: hasta cuándo dura cada estado (s de su tiempo); el domado sigue a `tamedBy` ({ position }) y pelea por él
+  let riotedUntil = -1, soothedUntil = -1, disheartenUntil = -1, panicUntil = -1, tameUntil = -1, lostUntil = -1, cloudUntil = -1;
+  let tamedBy = null, nextEmotionStrike = 0, emotionAttack = null, emotionReplan = 0;
+  const panicFrom = new THREE.Vector3();
 
   /** El piso bajo (x, z) cerca de `y`: el terreno o lo que haya encima (techos, escalones). */
   function floorAt(x, z, y) {
@@ -85,7 +98,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     takeHit(impulse, damage, attacker = null) {
       npc.applyImpulse(o.copy(impulse).addScaledVector(UP, impulse.length() * 0.25));
       if (npc.down) return;
-      if (attacker) npc.markCombat();
+      if (attacker) { npc.markCombat(); soothedUntil = -1; }   // un golpe rompe la calma
+      if (npc.rioted) damage *= EMOTION.RIOTED_HURT;
+      if (attacker?.disheartened) damage *= EMOTION.DISHEARTEN_HIT;
       npc.onHit?.(attacker);
       if (damage > 0 && attacker) hitT = 0;
       if (attacker === 'player') damage *= npc.playerHurt;   // (L34: la Marca del cazador, ×1,25)
@@ -97,7 +112,62 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       }
     },
     /** Lo pone de pie con toda la vida (para probar). */
-    revive() { npc.down = false; npc.health = maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; disarmedUntil = -1; },
+    revive() {
+      npc.down = false; npc.health = maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; disarmedUntil = -1;
+      riotedUntil = soothedUntil = disheartenUntil = panicUntil = tameUntil = lostUntil = cloudUntil = -1; tamedBy = null;
+      npc.surrendered = false; emotionAttack = null;
+    },
+
+    // --- L29: estados (npc.gd, emotions.gd) ---
+    /** Rendido (latón avivado con poca vida): quieto, sin pelear, para siempre. */
+    surrendered: false,
+    /** Si le hacen efecto las emociones: en pie, sin rendirse y fuera de una nube de cobre. */
+    get feelsEmotions() { return !npc.down && !npc.surrendered && npc.time >= cloudUntil; },
+    /** Cinc: imprudente, te ve de más lejos, corre y pega más rápido y recibe +25 %. */
+    get rioted() { return npc.time < riotedUntil; },
+    /** Latón: deja de atacarte hasta que se le pase o le peguen. */
+    get soothed() { return npc.time < soothedUntil; },
+    /** Latón: pega un 40 % menos y es más lento. */
+    get disheartened() { return npc.time < disheartenUntil; },
+    /** Huye (Pánico). */
+    get panicked() { return npc.time < panicUntil; },
+    /** Domado: te sigue y pelea por vos. */
+    get tamed() { return npc.time < tameUntil && !!tamedBy; },
+    /** Te perdió de vista (cobre): se queda buscando. */
+    get lost() { return npc.time < lostUntil; },
+    /** Cinc o latón de alguien (strength 2 = avivado), 2 s que se renuevan mientras lo quemen (apply_emotion). */
+    applyEmotion(metal, strength) {
+      if (!npc.feelsEmotions) return false;
+      if (metal === 'zinc') { riotedUntil = Math.max(riotedUntil, npc.time + 2); soothedUntil = -1; }
+      else {
+        soothedUntil = npc.time + 2; riotedUntil = -1;
+        if (strength > 1 && npc.health < maxHealth * EMOTION.SURRENDER_HEALTH) npc.surrender();
+      }
+      return true;
+    },
+    riot(time) { if (!npc.feelsEmotions) return false; riotedUntil = Math.max(riotedUntil, npc.time + time); soothedUntil = -1; return true; },
+    soothe(time) { if (!npc.feelsEmotions) return false; soothedUntil = Math.max(soothedUntil, npc.time + time); riotedUntil = -1; return true; },
+    dishearten(time) { if (!npc.feelsEmotions) return false; disheartenUntil = Math.max(disheartenUntil, npc.time + time); return true; },
+    /** Huye de `from` `time` s (y deja de estar domado). */
+    panic(time, from) {
+      if (!npc.feelsEmotions) return false;
+      panicUntil = Math.max(panicUntil, npc.time + time); panicFrom.copy(from); tameUntil = -1; emotionReplan = 0;
+      return true;
+    },
+    /** Te sigue a `who` ({ position }) y pelea por él `time` s (los fuertes, menos: el que lo llama lo decide). */
+    tame(time, who) {
+      if (!npc.feelsEmotions) return false;
+      tameUntil = npc.time + time; tamedBy = who; panicUntil = -1; emotionReplan = 0;
+      return true;
+    },
+    untame() { tameUntil = -1; tamedBy = null; },
+    /** Deja de seguirte `time` s y se queda buscando (cobre). */
+    loseTrack(time) { if (!npc.down && !npc.tamed) lostUntil = Math.max(lostUntil, npc.time + time); },
+    /** `time` s bajo una nube de cobre: inmune a las emociones. */
+    cloud(time) { cloudUntil = Math.max(cloudUntil, npc.time + time); },
+    surrender() { npc.surrendered = true; npc.untame(); npc.markCombat(); },
+    /** El estado que se le ve (el más importante), o null. */
+    get state() { return STATE_LABELS.find(([k]) => npc[k])?.[0] ?? null; },
     /** L32: el hierro lo arrastra hacia `dir` a `speed` m/s (pull_toward). */
     pullToward(dir, speed, dt) {
       const h = Math.hypot(dir.x, dir.z);
@@ -120,8 +190,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       if (dt <= 0) return;
       npc.time += dt;
       if (npc.down && npc.time >= downUntil) { npc.down = false; npc.health = maxHealth; riseT = 0; }
-      if (npc.down || npc.stunned) { desired.set(0, 0, 0); switchAt = Infinity; }
-      else think?.(npc, dt);
+      if (npc.down || npc.stunned) { desired.set(0, 0, 0); switchAt = Infinity; emotionAttack = null; }
+      else if (!emotionThink()) think?.(npc, dt);
+      updateEmotionAttack(dt);
       if (npc.time >= switchAt) { desired.copy(pending); switchAt = Infinity; }
       if (knockback > 0) {
         knockback -= dt;
@@ -131,8 +202,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
         }
       } else {
         const step = accel * dt;
-        velocity.x += THREE.MathUtils.clamp(desired.x - velocity.x, -step, step);
-        velocity.z += THREE.MathUtils.clamp(desired.z - velocity.z, -step, step);
+        const k = npc.disheartened ? EMOTION.DISHEARTEN_SPEED : 1;   // (_speed_scale)
+        velocity.x += THREE.MathUtils.clamp(desired.x * k - velocity.x, -step, step);
+        velocity.z += THREE.MathUtils.clamp(desired.z * k - velocity.z, -step, step);
       }
       velocity.y -= GRAVITY * dt;
       slide(dt);
@@ -152,11 +224,102 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       else if (riseT < RISE_TIME) impact = { kind: 'hurt', t: 0.47 + 0.53 * riseT / RISE_TIME };
       else if (hitT < HIT_TIME) impact = { kind: 'hit', t: hitT / HIT_TIME };
       man.update(dt, { position, velocity, onFloor, face: npc.facePoint ? face : null, impact,
-        gesture: gesture && !impact ? { kind: 'push', clip: 'push2', u: gesture.u, at: gesture.at } : null });
+        gesture: (gesture ?? emotionGesture()) && !impact ? { kind: 'push', clip: 'push2', ...(gesture ?? emotionGesture()) } : null });
       bar.update();
+      label.update();
     },
-    dispose() { scene.remove(man.object); bar.dispose(); if (npc.item) registry?.remove(npc.item); },
+    dispose() { scene.remove(man.object); bar.dispose(); label.dispose(); NPCS.delete(npc); if (npc.item) registry?.remove(npc.item); },
   };
+  NPCS.add(npc);
+
+  /** _emotion_move: la orden llega con la demora de siempre, replaneando de a poco. */
+  function emotionMove(v) {
+    if (npc.time < emotionReplan) return;
+    emotionReplan = npc.time + decisionLead + 0.2;
+    npc.planVelocity(v);
+  }
+  /** Lo que manda lo emocional en vez de pensar (_emotion_think). False si no hay nada en marcha. */
+  function emotionThink() {
+    if (npc.surrendered || (npc.lost && !npc.tamed)) { emotionMove(o.set(0, 0, 0)); npc.facePoint = null; return true; }
+    if (npc.panicked) {
+      const away = o.subVectors(position, panicFrom).setY(0);
+      emotionMove(away.lengthSq() > 0.01 ? away.normalize().multiplyScalar(npc.runSpeed) : o.copy(npc.heading).multiplyScalar(npc.runSpeed));
+      npc.facePoint = null;
+      return true;
+    }
+    if (npc.tamed) {
+      const foe = tameFoe();
+      if (foe) emotionFight(foe);
+      else {
+        const to = o.subVectors(tamedBy.position, position).setY(0);
+        npc.facePoint = tamedBy.position;
+        // (afloja al acercarse, como el guardia: la orden llega tarde y a toda carrera se te pegaría encima)
+        const gap = to.length() - EMOTION.TAME_FOLLOW;
+        emotionMove(gap > 0 ? to.normalize().multiplyScalar(Math.min(npc.runSpeed, gap / 1.2)) : to.set(0, 0, 0));
+      }
+      return true;
+    }
+    return false;
+  }
+  /** El domado le pega al que esté peleando más cerca de su dueño (_tame_foe). */
+  function tameFoe() {
+    let best = null, bestD = EMOTION.TAME_FOE;
+    for (const other of NPCS) {
+      if (other === npc || other.down || other.tamed || other.surrendered || !other.inCombat) continue;
+      const d = other.position.distanceTo(tamedBy.position);
+      if (d < bestD) { best = other; bestD = d; }
+    }
+    return best;
+  }
+  /** Va hacia `foe` y le pega cuando lo tiene a tiro (_emotion_fight). */
+  function emotionFight(foe) {
+    npc.facePoint = foe.position;
+    const to = o.subVectors(foe.position, position).setY(0), d = to.length();
+    emotionMove(d > EMOTION.REACH * 0.8 ? to.normalize().multiplyScalar(npc.runSpeed * (npc.rioted ? EMOTION.RIOTED_SPEED : 1)) : to.set(0, 0, 0));
+    if (d > EMOTION.REACH || npc.time < nextEmotionStrike) return;
+    nextEmotionStrike = npc.time + (npc.rioted ? EMOTION.RIOTED_EVERY : EMOTION.STRIKE_EVERY);
+    emotionAttack = { t: 0, foe, hit: false };
+  }
+  function updateEmotionAttack(dt) {
+    const a = emotionAttack;
+    if (!a) return;
+    a.t += dt;
+    if (!a.hit && a.t >= EMOTION.ATTACK_LEN * EMOTION.IMPACT_AT) {
+      a.hit = true;
+      const to = o.subVectors(a.foe.position, position).setY(0);
+      if (!a.foe.down && to.length() <= EMOTION.REACH + 0.5) a.foe.takeHit(to.normalize().multiplyScalar(5), EMOTION.DAMAGE, npc);
+    }
+    if (a.t >= EMOTION.ATTACK_LEN) emotionAttack = null;
+  }
+  const emotionGesture = () => (emotionAttack ? { u: Math.min(emotionAttack.t / EMOTION.ATTACK_LEN, 1), at: emotionAttack.foe.position.clone().setY(emotionAttack.foe.position.y + 1.2) } : null);
+
+  // el cartel del estado sobre la cabeza (provisional, hasta los efectos de G)
+  const label = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 48;
+    const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    s.scale.set(1.9, 0.36, 1); s.renderOrder = 12; s.visible = false; scene.add(s);
+    let shown = null;
+    return {
+      update() {
+        const st = npc.down ? null : npc.state;
+        s.visible = !!st;
+        if (!st) { shown = null; return; }
+        s.position.set(position.x, position.y + height + 0.6, position.z);
+        if (st === shown) return;
+        shown = st;
+        const [, text, color] = STATE_LABELS.find(([k]) => k === st);
+        g.clearRect(0, 0, 256, 48);
+        g.font = 'bold 30px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.strokeText(text, 128, 24);
+        g.fillStyle = color; g.fillText(text, 128, 24);
+        tex.needsUpdate = true;
+      },
+      dispose() { scene.remove(s); s.material.map.dispose(); s.material.dispose(); },
+    };
+  })();
+
   if (registry && metal) npc.item = registry.add({ kind: 'npc', metal, position: new THREE.Vector3(), mass, label: 'soldado', ref: npc });
 
   // la barra de vida sobre la cabeza, mientras pelea (la de Godot: roja sobre un fondo oscuro, con la vida que se va)
