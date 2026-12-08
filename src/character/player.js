@@ -114,6 +114,8 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   const player = {
     ctl, man, skin, fx, look, drive: null, fovOffset: 0, senseFov: 0, fovScale: 1, shake: null, blocking: false,   // (W18: el FOV y el temblor que pide la alomancia)
     get position() { return ctl.position; },
+    /** L48: tirada por un golpe (hasta levantarse) o muerta: no actúa (monedas, habilidades, golpes). */
+    get down() { return dead != null || ctl.impact?.kind === 'hurt'; },
     /** Un poder en la mano: tirar moneda (una vez), empujar y tirar (llamar cada cuadro que dure) o encender un metal,
      * hacia `at`. Cada vez toca la variante siguiente. `dur`: un gesto de una vez de esa duración (el golpe). */
     /** F10, from vitals: a blow taken, dying and coming back. */

@@ -131,6 +131,26 @@ export async function progressCheck() {
       out.peltre = [metals.isBurning('pewter')];
       out.recargando = slots.press('Digit1');
       out.recarga = +slots.cooldown('pewter_charge').toFixed(2);
+      out.segundos = +slots.secondsLeft('pewter_charge').toFixed(1);   // (L45: el número de la barra)
+      // L47: el panel de prueba (º): fijar las monedas en 7 y la vida en 30; sin recargas, la Embestida sale dos veces seguidas
+      const tp = window.game.testPanel, casts0 = casts.length;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Backquote' }));
+      out.panel = { abre: tp.open };
+      const val = (n) => tp.values.find((v) => v.name === n);
+      val('Monedas').locked = 7; val('Vida').locked = 30;
+      await window.lab.step(1 / 30, 2);
+      window.game.coins.held = 500; window.game.vitals.health = 100;
+      await window.lab.step(1 / 30, 2);
+      Object.assign(out.panel, { monedas: window.game.coins.held, vida: Math.round(window.game.vitals.health) });
+      val('Monedas').locked = null; val('Vida').locked = null; window.game.coins.held = 1000;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Backquote' }));
+      out.panel.cierra = !tp.open;
+      slots.noCooldown = true;
+      await window.lab.step(1 / 30, 250);
+      out.panel.seguido = [slots.press('Digit1'), (await window.lab.step(1 / 30, 3), slots.press('Digit1'))];
+      slots.noCooldown = false;
+      await window.lab.step(1 / 30, 250);
+      casts.length = casts0;   // (los usos de esta prueba no cuentan para la de los eventos)
       await window.lab.step(1 / 30, 245);
       out.peltre.push(metals.isBurning('pewter'));
       out.peltre = out.peltre.join();
@@ -156,6 +176,15 @@ export async function progressCheck() {
       out.muerto = vitals.dead && !!player.drive;
       await window.lab.step(1 / 30, 80);
       out.vuelve = !vitals.dead && vitals.health === 100 && player.drive === null;
+      // L48: caído (de 24 m) ni la moneda ni el golpe salen; al levantarse, sí
+      const coinNow = async () => { const c = coins.held; renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true })); dispatchEvent(new MouseEvent('mouseup', { button: 2 })); await window.lab.step(1 / 30, 20); return c - coins.held; };
+      player.ctl.position.y += 24; player.ctl.velocity.set(0, 0, 0);
+      for (let i = 0; i < 200 && player.ctl.impact?.kind !== 'hurt'; i++) await window.lab.step(1 / 30, 1);
+      vitals.health = 100;
+      out.caido = { tirado: player.down, moneda: await coinNow(), golpe: window.game.melee.attack() };
+      for (let i = 0; i < 200 && player.down; i++) await window.lab.step(1 / 30, 1);
+      await window.lab.step(1 / 30, 30);
+      Object.assign(out.caido, { levantado: !player.down, monedaDespues: await coinNow() });
       // L16: la barra dibuja la resistencia en azul y, sin aliento, en naranja (un punto al principio de la barra)
       const bar = window.game.abilityBar.canvas, k = bar.width / 622;
       const px = () => [...bar.getContext('2d').getImageData(Math.round(190 * k), Math.round((32 + 151) * k), 1, 1).data].slice(0, 3);
@@ -253,6 +282,9 @@ export async function progressCheck() {
     t(`sostenida: enciende el acero y al soltar lo apaga; encendido a mano queda (${r.auto})`, r.auto === 'true,false,true,false');
     t('sin reserva de hierro el Tirón no se usa', r.sinReserva === false);
     t(`de un toque: enciende el peltre y se apaga solo (${r.peltre})`, r.peltre === 'true,false');
+    t(`L45: la barra sabe cuántos segundos faltan (${r.segundos})`, r.segundos > 7.5 && r.segundos <= 8);
+    t(`L47: el panel de prueba abre, fija valores y deja usar sin recarga (${JSON.stringify(r.panel)})`,
+      r.panel.abre && r.panel.monedas === 7 && r.panel.vida === 30 && r.panel.cierra && r.panel.seguido.join() === 'true,true');
     t(`L40: F3 mientras la habilidad tiene el peltre encendido lo deja encendido (${r.aMano})`, r.aMano === true);
     t(`el clic derecho tira la moneda (${r.moneda})`, r.moneda === 1);
     t(`eventos cast:start y cast:end (${r.casts})`,
@@ -260,6 +292,8 @@ export async function progressCheck() {
     t('fuera de las salas y los chequeos, vida y resistencia no están fijas', r.fijas0 === false);
     t(`un salto gasta 7 de resistencia (${r.salto})`, r.salto === 7);
     t('muerto queda sin control y a los 2,5 s vuelve', r.muerto && r.vuelve);
+    t(`L48: caído no tira monedas ni pega; levantado, sí (${JSON.stringify(r.caido)})`,
+      r.caido.tirado && r.caido.moneda === 0 && r.caido.golpe === false && r.caido.levantado && r.caido.monedaDespues === 1);
     t(`la barra: resistencia azul y sin aliento naranja (${r.azul} → ${r.naranja})`, r.azul[2] > r.azul[0] + 60 && r.naranja[0] > r.naranja[2] + 60);
     t(`T bebe un frasco: una carga menos y 40 de hierro (${r.frasco})`, r.frasco === '1,40');
     t(`T y rodar enseguida corta el trago: sin gastar el frasco ni recuperar (${r.cortado})`, r.cortado === '0,0');

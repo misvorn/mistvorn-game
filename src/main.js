@@ -4,7 +4,7 @@
 // P abre las pruebas guiadas (tasks-panel.js).
 //   T, Y y U cambian la hora, el clima y la niebla (W8). WASD, Shift esprinta, Bloq Mayús camina, Espacio salta, Alt agacha, doble toque de dirección rueda (W13–W14), V monigote/Vin (F1)
 //   F1–F8: metales; doble toque y mantener aviva; N apaga todo (W16). Clic derecho o G tira una moneda; H suelta
-//   una a los pies (W17). Acero (F1) Q empuja y hierro (F2) E tira; doble Espacio, salto de acero (W18)
+//   una a los pies (W17). Acero (F1) Q empuja y hierro (F2) E tira (W18)
 // Banderas para las pruebas sin pantalla (tools/), no son escenas para jugar:
 //   ?q=low|medium|high  ?hora= ?clima= ?niebla= ?bruma=0  ?metales=lleno|poco|nada  ?en=x,z (dónde aparece el jugador)
 //   ?capture&cam=x,z,alto,mirax,miraz   una vista fija sin jugador (capturas)
@@ -59,6 +59,7 @@ import { createAbilityBar } from './ui/ability-bar.js';
 import { createPortrait } from './ui/portrait.js';
 import { createDamageVignette } from './ui/damage-vignette.js';
 import { createSkillWindow } from './ui/skill-window.js';
+import { createTestPanel } from './ui/test-panel.js';
 import { createVials } from './character/vials.js';
 import { createInventoryWindow } from './ui/inventory-window.js';
 import { createHudCorner } from './ui/hud-corner.js';
@@ -214,7 +215,7 @@ if (player) {
 let coins = null, steel = null, slots = null, vfx = null;
 if (player) {
   coins = createCoins({ camera, player, heightAt: terrain.heightAt, registry, scene, canvas: renderer.domElement });
-  // W18: empujar (acero, Q) y tirar (hierro, E); doble Espacio con acero: salto de acero
+  // W18: empujar (acero, Q) y tirar (hierro, E) (L44: sin el salto de acero del doble Espacio)
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
   vfx = createVfx({ scene, air: post.air, camera, player, allomancy: metals, steel, coins });   // G4: ondas y bruma de los poderes
   // L13: cada tecla usa la habilidad de su ranura (o la moneda, con su tecla). Usar una da un poco de experiencia
@@ -231,6 +232,7 @@ if (player) {
     cooldown: coins.anchorCooldown,
   });
   // L43: si se corta el lazo del empuje (lejos, algo en el medio), se suelta el poder y el acero que encendió
+  slots.downed = () => player.down;   // L48: caído no usa habilidades ni monedas
   steel.onLost = (name) => { if (name === 'push') { slots.end('steel_combat_coin'); slots.end('steel_light_push'); } };
   slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
   // F14-F20: the gesture of the powers of the other metals, once their logic casts them (steel times its own)
@@ -384,6 +386,8 @@ const hurtVignette = vitals ? createDamageVignette({ vitals }) : null;   // G7: 
 const portrait = vitals && player ? createPortrait({ player }) : null;   // G8: Vin pintada en el retrato
 const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
+// L47: el panel de prueba del personaje (º), solo probando
+const testPanel = player && vitals && (tests || flags.has('debug')) ? createTestPanel({ vitals, coins, metals, progress, slots }) : null;
 // L20: frascos (T bebe uno) y el inventario (I), por ahora solo con frascos y oro
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
 const inventory = vials ? createInventoryWindow({ vials, coins, slots, skin: player?.skin, canvas: renderer.domElement }) : null;
@@ -450,7 +454,7 @@ function frame(real) {
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
-    hurtVignette?.update(clock.real); abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update();
+    hurtVignette?.update(clock.real); abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update(); testPanel?.update();
     net?.update();
     coins.update(clock.dt);
     vfx.update(clock.dt);
@@ -491,7 +495,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { testPanel, soldiers, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

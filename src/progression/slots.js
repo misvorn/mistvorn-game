@@ -45,6 +45,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     started[m] = Infinity; lit.add(m);
     return true;
   };
+  /** L50: si se podría encender (aprendido, con reserva) sin encenderlo. */
+  const canBurn = (m) => allomancy.isBurning(m) || (allomancy.isLearned(m) && allomancy.reserve[m] > 0);
   const burnOff = (m) => {
     delete started[m];
     if (!lit.has(m)) return;
@@ -62,6 +64,10 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     has: (id) => id in handlers,
     /** Con una ventana abierta (el árbol), las teclas no usan habilidades. */
     blocked: false,
+    /** L47: sin recargas (el panel de prueba). */
+    noCooldown: false,
+    /** L48: si el jugador está caído (no usa habilidades ni monedas, y suelta las que mantenía). */
+    downed: () => false,
     on(type, f) { listeners[type].push(f); },
     /** Habilidad de una tecla ('' si ninguna). */
     skillFor: (code) => (code === progress.coinKey ? COIN : progress.slots[progress.slotForKey(code)] ?? ''),
@@ -72,19 +78,22 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       if (handlers[id]?.cooldown) return handlers[id].cooldown();
       return COOLDOWNS[id] ? Math.min(Math.max((readyAt[id] ?? 0) - now(), 0) / COOLDOWNS[id], 1) : 0;
     },
+    /** L45: los segundos que le faltan a la recarga (0 si está lista o no tiene), para el número de la barra. */
+    secondsLeft: (id) => (COOLDOWNS[id] && !handlers[id]?.cooldown ? Math.max((readyAt[id] ?? 0) - now(), 0) : 0),
     /** Usa la habilidad de esa tecla. Devuelve si se usó. */
     press(code) {
-      if (held.has(code) || api.blocked) return false;
+      if (held.has(code) || api.blocked || api.downed()) return false;
       const id = api.skillFor(code), h = handlers[id];
       if (!id || !h || progress.skillLevel(id) < 1 || now() < (readyAt[id] ?? 0)) return false;
       const metal = find(id).metal;
-      if (h.light !== false && !burnOn(metal)) return false;   // (light: false, las que no encienden su metal)
+      // (light: false, las que no encienden su metal; L50: las que se apuntan lo encienden al salir, al soltar)
+      if (h.light !== false && (h.aimed ? !canBurn(metal) : !burnOn(metal))) return false;
       if (!h.press()) {
-        burnOff(metal);
+        if (!h.aimed) burnOff(metal);
         if (h.release) held.set(code, { id, used: false });
         return false;
       }
-      if (COOLDOWNS[id] && !h.aimed) readyAt[id] = now() + COOLDOWNS[id];   // (L42: las que se apuntan, al soltar)
+      if (COOLDOWNS[id] && !h.aimed && !api.noCooldown) readyAt[id] = now() + COOLDOWNS[id];   // (L42: las que se apuntan, al soltar)
       emit('cast:start', id);
       if (h.release) held.set(code, { id, used: true });
       else {
@@ -97,16 +106,24 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       const was = held.get(code);
       if (!was) return;
       held.delete(code);
-      handlers[was.id].release?.();
-      if (was.used && handlers[was.id].aimed && COOLDOWNS[was.id]) readyAt[was.id] = now() + COOLDOWNS[was.id];
-      const metal = find(was.id).metal;
-      // (las que se apuntan salen al soltar: su metal queda TAP_BURN más, como las de un toque)
-      if (handlers[was.id].aimed && was.used && lit.has(metal)) started[metal] = now() + TAP_BURN;
-      else burnOff(metal);
+      const h = handlers[was.id], metal = find(was.id).metal;
+      if (h.aimed) {   // (salen al soltar: recién ahí enciende su metal, que queda TAP_BURN más, como las de un toque)
+        if (was.used && (h.light === false || burnOn(metal))) {
+          h.release();
+          if (COOLDOWNS[was.id] && !api.noCooldown) readyAt[was.id] = now() + COOLDOWNS[was.id];
+          if (lit.has(metal)) started[metal] = now() + TAP_BURN;
+        }
+      } else {
+        h.release?.();
+        burnOff(metal);
+      }
       if (was.used) emit('cast:end', was.id);
     },
     /** Apaga los metales de las habilidades de un toque que ya terminaron. */
-    update() { for (const m in started) if (now() >= started[m]) burnOff(m); },
+    update() {
+      if (api.downed()) api.releaseAll();
+      for (const m in started) if (now() >= started[m]) burnOff(m);
+    },
     releaseAll() { for (const code of [...held.keys()]) api.release(code); },
     /** L43: termina la habilidad `id` aunque su tecla siga apretada (se cortó el lazo): como soltarla. */
     end(id) { for (const [code, h] of [...held]) if (h.id === id) api.release(code); },

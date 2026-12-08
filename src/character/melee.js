@@ -79,12 +79,12 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     /** L30: enardecido (el cinc de un Encendedor): pegás ×1,15 y recibís ×1,25. */
     rioted: () => false,
     /** Guardia arriba (Ctrl mantenido, en el suelo, sin rodar ni estar roto). */
-    get blocking() { return held && !guardBroken && ctl.onFloor && !ctl.roll && !vitals.dead; },
+    get blocking() { return held && !guardBroken && ctl.onFloor && !ctl.roll && !vitals.dead && !player.down; },
     get attacking() { return commit > 0 || cd > 0; },
     get combo() { return combo; },
     /** Clic izquierdo: el golpe siguiente del combo (o lo deja pedido si todavía está en el anterior). */
     attack() {
-      if (vitals.dead || melee.blocking) return false;
+      if (vitals.dead || player.down || melee.blocking) return false;   // (L48: caído no pega)
       if (cd > 0 || commit > 0) { buffered = cd < 0.3; return false; }
       if (!vitals.spend('attack')) return false;
       combo = comboWindow > 0 ? (combo + 1) % M.COMBO.length : 0;
@@ -151,6 +151,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     update(dt) {
       time += dt; sinceDamage += dt;
       player.blocking = melee.blocking;
+      if (player.down && (pending || buffered)) cancel();   // L48: el golpe que tiraba se corta al caer
       cd = Math.max(cd - dt, 0); commit = Math.max(commit - dt, 0); comboWindow = Math.max(comboWindow - dt, 0);
       if (pending && (pending.t -= dt) <= 0) { const p = pending; pending = null; if (!vitals.dead) resolveHit(p); }
       if (buffered && cd <= 0 && commit <= 0) { buffered = false; melee.attack(); }

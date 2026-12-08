@@ -24,7 +24,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const RADIUS = 0.3, HEIGHT = 1.7;
 const GRAVITY = 9.8;
 const RUN = 6, SPRINT = 9, WALK = 1.6, TROT_RAMP = 0.3, WALK_RESET = 0.3;   // walk_speed y _walk_limit
-const GROUND_ACCEL = 30, GROUND_BRAKE = 22, AIR_ACCEL = 8;   // (con peso: frenar de correr lleva 0,27 s)
+const GROUND_ACCEL = 30, GROUND_BRAKE = 22, AIR_ACCEL = 8;
+// L44: en un salto común (no empujado ni volando rápido) se corrige menos y cuesta más frenarlo o darlo vuelta
+const JUMP_AIR_ACCEL = 4, JUMP_AIR_BACK = 0.4;   // (con peso: frenar de correr lleva 0,27 s)
 // Parkour (esprintando contra algo): hasta VAULT_MAX se salta por encima sin frenar; hasta CLIMB_MAX se corre pared
 // arriba y se sube. En el aire contra una pared, saltar rebota (uno por pared hasta volver a pisar).
 const LOW = 0.75;   // up to here she clears it in stride, without raising her hips much
@@ -655,7 +657,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     /** L33: la Embestida: `time` s a `speed` m/s hacia `dir` (en el plano), pise o no (player.gd _charge_t). */
     charge(dir, speed, time) { chargeDir.set(dir.x, 0, dir.z).normalize(); chargeSpeed = speed; chargeT = time; },
     get charging() { return chargeT > 0; },
-    /** W18: salir lanzado con esta velocidad (salto de acero): el aire no la recorta. */
+    /** W18: salir lanzado con esta velocidad: el aire no la recorta. */
     launch(v) {
       blow = null; rope = null; velocity.copy(v); onFloor = false; hcap = Math.max(hcap, Math.hypot(v.x, v.z)); shovedT = SHOVED_TIME;
       hanging = false; climbT = -1; rollT = 0; crouched = false; jumped = false; trav = null;
@@ -803,8 +805,14 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
           const x = velocity.x * cs + velocity.z * sn, z = velocity.z * cs - velocity.x * sn;
           velocity.x = x; velocity.z = z;
         }
-        velocity.x += move.x * AIR_ACCEL * dt;
-        velocity.z += move.z * AIR_ACCEL * dt;
+        let ax = move.x, az = move.z, k = AIR_ACCEL;
+        if (jumped && shovedT <= 0 && fast <= STEER_FROM) {   // L44: salto común
+          k = JUMP_AIR_ACCEL;
+          const back = fast > 0.5 ? (ax * velocity.x + az * velocity.z) / fast : 0;   // lo que va contra donde ibas
+          if (back < 0) { ax -= velocity.x / fast * back * (1 - JUMP_AIR_BACK); az -= velocity.z / fast * back * (1 - JUMP_AIR_BACK); }
+        }
+        velocity.x += ax * k * dt;
+        velocity.z += az * k * dt;
         const s = Math.hypot(velocity.x, velocity.z);
         if (s > hcap) { velocity.x *= hcap / s; velocity.z *= hcap / s; }
       }

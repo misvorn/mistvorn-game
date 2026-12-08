@@ -104,7 +104,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     remove(old);
   }
   function rest(coin, hit) {
-    coin.state = 'rest';
+    coin.state = 'rest'; coin.spent = false;   // (L50: apoyada vuelve a ser un ancla)
     coin.vel.set(0, 0, 0);
     coin.normal.copy(hit.normal);
     coin.wall = null;
@@ -162,6 +162,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         coin.pos.copy(hitAt).addScaledVector(dir, -0.1);
         coin.vel.copy(dir).multiplyScalar(-1.5);   // pierde todo el envión y cae al lado
         api.free(coin);
+        coin.boost = false; coin.spent = true;   // (L50: gastada: el acero la suelta)
         return true;
       }
     }
@@ -233,7 +234,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
       const hit = castWorld(start, dir, COIN.MAX_FLIGHT);
       return hit ? { point: hit.point, instant: time >= anchorAt && start.distanceTo(hit.point) <= COIN.ANCHOR_RANGE } : null;
     },
-    /** W18: deja una apoyada en `point` (el salto de acero la deja en el piso). Null si no hay monedas. */
+    /** W18: deja una apoyada en `point`. Null si no hay monedas. */
     place(point, normal = up) {
       if (api.held <= 0) return null;
       const coin = spawn(point, v2.set(0, 0, 0), 'rest', normal);
