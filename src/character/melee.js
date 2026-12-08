@@ -6,7 +6,7 @@
 // Ctrl mantenido: guardia (caminás y no pegás); los golpes de frente hacen el 20 % y gastan resistencia; sin resistencia la
 // guardia se rompe. Pulsar Ctrl hasta 0,2 s antes del golpe: parry, sin daño, y el atacante queda aturdido 1,5 s.
 //   const melee = createMelee({ player, vitals, targets: () => soldados, scene });
-//   melee.attack() · melee.block(true|false) · melee.takeHit(impulso, daño, atacante) · cada cuadro: melee.update(dt)
+//   melee.attack() · melee.block(true|false) · melee.takeHit(impulso, daño, atacante, aDistancia) · cada cuadro: melee.update(dt)
 import * as THREE from 'three';
 
 // Godot: WEAPONS[0] (Puños) y lo de alrededor
@@ -76,6 +76,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     /** L34: más probabilidad de crítico (el Foco, +0,25) y la Mente despejada (casi no te empujan; la guardia no se rompe). */
     critBonus: () => 0,
     steady: () => false,
+    /** L30: enardecido (el cinc de un Encendedor): pegás ×1,15 y recibís ×1,25. */
+    rioted: () => false,
     /** Guardia arriba (Ctrl mantenido, en el suelo, sin rodar ni estar roto). */
     get blocking() { return held && !guardBroken && ctl.onFloor && !ctl.roll && !vitals.dead; },
     get attacking() { return commit > 0 || cd > 0; },
@@ -96,7 +98,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       const forward = aim(new THREE.Vector3());
       if (finisher && ctl.onFloor) { ctl.velocity.x = forward.x * M.FINISHER_STEP; ctl.velocity.z = forward.z * M.FINISHER_STEP; }
       player.gesture('strike', ctl.position.clone().addScaledVector(forward, 2).setY(ctl.position.y + 1.2), null, duration, combo);
-      pending = { t: impact, forward, finisher, damage: M.DAMAGE * dmgMult * (1 + 0.75 * pw) * melee.fury(),
+      pending = { t: impact, forward, finisher, damage: M.DAMAGE * dmgMult * (1 + 0.75 * pw) * melee.fury() * (melee.rioted() ? 1.15 : 1),
         knockback: M.KNOCKBACK * knockMult * (1 + pw) * (finisher ? 1 : M.COMBO_KNOCK) };
       events.push({ type: 'swing', combo, finisher });
       return true;
@@ -109,10 +111,11 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       if (melee.blocking) cancel();
     },
     /** Un golpe cuerpo a cuerpo que te llega (take_hit): parry, guardia o entero. */
-    takeHit(impulse, damage, attacker = null) {
+    takeHit(impulse, damage, attacker = null, ranged = false) {
       if (vitals.dead || sinceDamage < M.IFRAMES) return;
       if (attacker?.disheartened) damage *= 0.6;   // L29: un desalentado pega menos
-      const facing = attacker && (to.subVectors(attacker.position, ctl.position).setY(0).length() < 0.1 || aim(fwd).angleTo(to) <= M.BLOCK_ARC);
+      if (melee.rioted()) damage *= 1.25;   // L30: enardecido por un Encendedor
+      const facing = attacker && !ranged && (to.subVectors(attacker.position, ctl.position).setY(0).length() < 0.1 || aim(fwd).angleTo(to) <= M.BLOCK_ARC);
       if (facing) {
         if (time - blockPressedAt <= M.PARRY_WINDOW) {
           blockPressedAt = -Infinity;   // un parry por pulsación
@@ -133,7 +136,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
           popup(ctl.position.clone().setY(ctl.position.y + 2.4), 'Guardia rota', '#e8e8e8');
         }
       }
-      if (melee.deflect?.(attacker)) {   // L31: el Escudo de monedas lo desvía, sin daño ni empuje
+      if (!ranged && melee.deflect?.(attacker)) {   // L31: el Escudo de monedas lo desvía, sin daño ni empuje
         popup(ctl.position.clone().setY(ctl.position.y + 2.4), '¡Bloqueado!', '#c8d6e5');
         events.push({ type: 'deflected', attacker });
         return;
