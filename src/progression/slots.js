@@ -37,16 +37,18 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
   const readyAt = {};
   /** Metales que encendió una habilidad (no el jugador) → cuándo apagarlos (Infinity: mientras se sostenga). */
   const started = {};
+  const lit = allomancy.lit ?? new Set();   // (L40: los que encendió una habilidad; si los encendiste vos, no se tocan)
   const burnOn = (m) => {
-    if (allomancy.isBurning(m)) { if (m in started) started[m] = Infinity; return true; }
+    if (allomancy.isBurning(m)) { if (lit.has(m)) started[m] = Infinity; return true; }
     allomancy.setState(m, BURN);
     if (!allomancy.isBurning(m)) return false;
-    started[m] = Infinity;
+    started[m] = Infinity; lit.add(m);
     return true;
   };
   const burnOff = (m) => {
-    if (!(m in started)) return;
     delete started[m];
+    if (!lit.has(m)) return;
+    lit.delete(m);
     allomancy.setState(m, OFF);
   };
   /** Tecla → habilidad que empezó con ella (para terminarla al soltar, aunque la ranura cambie en el medio). */
@@ -86,7 +88,7 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       emit('cast:start', id);
       if (h.release) held.set(code, { id, used: true });
       else {
-        if (metal in started) started[metal] = now() + (h.burn ?? TAP_BURN);   // (burn: lo suyo, como el Imán)
+        if (lit.has(metal)) started[metal] = now() + (h.burn ?? TAP_BURN);   // (burn: lo suyo, como el Imán)
         emit('cast:end', id);
       }
       return true;
@@ -98,7 +100,7 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       handlers[was.id].release?.();
       const metal = find(was.id).metal;
       // (las que se apuntan salen al soltar: su metal queda TAP_BURN más, como las de un toque)
-      if (handlers[was.id].aimed && was.used && metal in started) started[metal] = now() + TAP_BURN;
+      if (handlers[was.id].aimed && was.used && lit.has(metal)) started[metal] = now() + TAP_BURN;
       else burnOff(metal);
       if (was.used) emit('cast:end', was.id);
     },

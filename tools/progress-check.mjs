@@ -135,6 +135,10 @@ export async function progressCheck() {
       out.peltre.push(metals.isBurning('pewter'));
       out.peltre = out.peltre.join();
       out.recargada = slots.press('Digit1');
+      // L40: encendido por la habilidad, F3 lo hace tuyo: queda encendido después del toque
+      window.game.player.metalKeys.down('F3', 0); window.game.player.metalKeys.up('F3');
+      await window.lab.step(1 / 30, 60);
+      out.aMano = metals.isBurning('pewter'); metals.stopAll();
       const coins0 = coins.held;
       renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
       dispatchEvent(new MouseEvent('mouseup', { button: 2 }));
@@ -249,6 +253,7 @@ export async function progressCheck() {
     t(`sostenida: enciende el acero y al soltar lo apaga; encendido a mano queda (${r.auto})`, r.auto === 'true,false,true,false');
     t('sin reserva de hierro el Tirón no se usa', r.sinReserva === false);
     t(`de un toque: enciende el peltre y se apaga solo (${r.peltre})`, r.peltre === 'true,false');
+    t(`L40: F3 mientras la habilidad tiene el peltre encendido lo deja encendido (${r.aMano})`, r.aMano === true);
     t(`el clic derecho tira la moneda (${r.moneda})`, r.moneda === 1);
     t(`eventos cast:start y cast:end (${r.casts})`,
       r.casts === 'start:pewter_charge,end:pewter_charge,start:pewter_charge,end:pewter_charge,start:steel_combat_coin,end:steel_combat_coin');

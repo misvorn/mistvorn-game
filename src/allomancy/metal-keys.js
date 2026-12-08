@@ -24,8 +24,9 @@ export function createMetalKeys(allomancy, { now = () => performance.now() } = {
         return true;
       }
       lastKey = code; lastMs = ms;
-      const anyOn = group.some((m) => allomancy.isBurning(m));
-      for (const m of group) allomancy.setState(m, anyOn ? OFF : BURN);
+      // (L40: lo que encendió una habilidad no cuenta: la tecla lo enciende para vos y queda encendido)
+      const anyOn = group.some((m) => allomancy.isBurning(m) && !allomancy.lit?.has(m));
+      for (const m of group) { allomancy.setState(m, anyOn ? OFF : BURN); allomancy.lit?.delete(m); }
       return true;
     },
     /** Se soltó `code`: si estaba avivando por doble toque, vuelve a quemar. */
