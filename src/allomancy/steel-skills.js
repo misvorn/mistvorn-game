@@ -10,7 +10,7 @@
 // - Ráfaga o Campo con el Escudo puesto: el escudo revienta (sus monedas y 40 más en todas direcciones) con una onda
 //   magnética que hiere y empuja alrededor (8 m).
 // El poder sale cuando el gesto llega a su golpe (el cuadro de impacto del clip de Godot, proporcional a su tramo).
-// Sin gesto ni efecto propios todavía (F13, G12): el gesto de tirar y un escudo y un campo de prueba.
+// Las ondas y la bruma de cada una las pone G12 (vfx.js, con `events`); acá quedan las monedas del escudo girando.
 //   const steelSkills = createSteelSkills({ player, camera, coins, allomancy, progress, slots, melee, targets, scene, now });
 //   cada cuadro: steelSkills.update(dt)
 import * as THREE from 'three';
@@ -192,15 +192,35 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
   });
   if (melee) melee.deflect = api.deflect;
 
-  // --- de prueba hasta los efectos de Gabi (G12): las monedas del escudo girando y la burbuja del campo ---
-  let ring = null, bubble = null;
+  // --- las monedas del escudo girando (el campo y las ondas los dibuja vfx.js, G12) ---
+  // G12: un 30 % más chicas, con el borde apenas azul y una bruma azul muy tenue alrededor de cada una
+  let ring = null, haze = null;
+  const hazeTime = { value: 0 };
   if (scene) {
-    ring = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.014, 12),
-      new THREE.MeshStandardMaterial({ color: 0xb9bec7, metalness: 0.9, roughness: 0.35, emissive: 0x3a3836, emissiveIntensity: 0.5 }), 24);
+    const metal = new THREE.MeshStandardMaterial({ color: 0xb9bec7, metalness: 0.9, roughness: 0.35, emissive: 0x3a3836, emissiveIntensity: 0.5 });
+    metal.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(0.3, 0.55, 1.0) * 0.45 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);`);
+    };
+    ring = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.042, 0.042, 0.01, 12), metal, 24);
     ring.count = 0; ring.frustumCulled = false; scene.add(ring);
-    bubble = new THREE.Mesh(new THREE.SphereGeometry(S.FIELD_RADIUS, 32, 16),
-      new THREE.MeshBasicMaterial({ color: 0x8fb4d8, transparent: true, opacity: 0.08, depthWrite: false }));
-    bubble.visible = false; scene.add(bubble);
+    haze = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.ShaderMaterial({
+      uniforms: { uTime: hazeTime },
+      vertexShader: `varying vec3 vN, vV, vP;
+        void main() {
+          vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0), mv = viewMatrix * w;
+          vP = position * 10.0; vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `uniform float uTime; varying vec3 vN, vV, vP;
+        void main() {
+          float face = pow(abs(dot(normalize(vN), normalize(vV))), 2.0);
+          float n = 0.6 + 0.4 * sin(vP.x * 3.0 + uTime * 2.3) * sin(vP.y * 3.7 - uTime * 1.7) * sin(vP.z * 2.9 + uTime);
+          gl_FragColor = vec4(0.45, 0.65, 1.0, 0.13 * face * n);
+        }`,
+      transparent: true, depthWrite: false,
+    }), 24);
+    haze.count = 0; haze.frustumCulled = false; scene.add(haze);
   }
   const dummy = new THREE.Object3D(), tilt = new THREE.Euler();
   function draw() {
@@ -216,8 +236,8 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
       ring.setMatrixAt(i, dummy.matrix);
     }
     ring.count = n; ring.instanceMatrix.needsUpdate = true;
-    bubble.visible = api.fieldOn;
-    if (bubble.visible) bubble.position.copy(c);
+    haze.instanceMatrix.copyArray(ring.instanceMatrix.array); haze.count = n; haze.instanceMatrix.needsUpdate = true;
+    hazeTime.value = spin;
   }
   return api;
 }

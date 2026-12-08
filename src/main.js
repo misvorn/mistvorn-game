@@ -280,6 +280,7 @@ if (melee) {
 // L31: Ráfaga, Escudo y Lanza de acero y Campo magnético (por sus ranuras)
 const steelSkills = slots && melee ? createSteelSkills({ player, camera, coins, allomancy: metals, progress, slots, melee, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
+if (vfx && steelSkills) vfx.steelSkills = steelSkills;   // G12: sus ondas y bruma
 // L32: Arrastre, Atracción masiva, Gancho, Desarme e Imán de monedas de hierro
 const ironSkills = steelSkills ? createIronSkills({ player, camera, coins, allomancy: metals, progress, slots, vitals, steel,
   steelSkills, registry, scene, now: () => clock.time }) : null;
