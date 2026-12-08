@@ -29,13 +29,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L38, `src/allomancy/bronze-skills.js`). Un toque: 6 s (+15 % por nivel) en que ves, a 40 m y a través de las paredes, lo que quema cada alomántico ("◆ Bronce" arriba de la cabeza), aunque no quemes bronce; a los que están en una nube de cobre, no. Quemando bronce, de cerca (el alcance del bronce), lo ves siempre, sin el ◆. Recarga 12 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L38 | hecha |
 | Gesto (F) | F20 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

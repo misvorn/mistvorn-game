@@ -38,6 +38,7 @@ import { allomancerCheck } from './allomancer-check.mjs';
 import { zincSkillsCheck } from './zinc-skills-check.mjs';
 import { brassSkillsCheck } from './brass-skills-check.mjs';
 import { copperSkillsCheck } from './copper-skills-check.mjs';
+import { bronzeSkillsCheck } from './bronze-skills-check.mjs';
 
 const CHECKS = [
   ['suelo', 'suelo', groundCheck], ['screens', 'screens', screens], ['perf', 'perf', perf], ['gaps', 'gaps', gaps],
@@ -55,6 +56,7 @@ const CHECKS = [
   ['estaño', 'habilidades de estaño', tinSkillsCheck], ['estados', 'estados de los NPC', npcStatesCheck],
   ['alomantico', 'alomántico enemigo', allomancerCheck], ['cinc', 'habilidades de cinc', zincSkillsCheck],
   ['latón', 'habilidades de latón', brassSkillsCheck], ['cobre', 'habilidades de cobre', copperSkillsCheck],
+  ['bronce', 'habilidades de bronce', bronzeSkillsCheck],
 ];
 
 // Sin nombres corren todos (integraciones y cierre de hito). Con nombres, solo esos: npm run check -- move steel

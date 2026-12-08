@@ -25,13 +25,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L38, `src/allomancy/bronze-skills.js`). Pasiva, con bronce encendido: pegarle a un alomántico desde el aviso de Anticipar hasta 0,4 s después de su golpe es un crítico (×2, `PLAYER_AURA.strikeBonus`).
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L38 | hecha |
 | Gesto (F) | F20 | no aplica: pasiva, solo el gesto de encender el metal (a confirmar por Fabri) |
 | VFX (G) | | pendiente |
 

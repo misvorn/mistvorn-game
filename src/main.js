@@ -76,6 +76,7 @@ import { createEmotions } from './allomancy/emotions.js';
 import { createZincSkills } from './allomancy/zinc-skills.js';
 import { createBrassSkills } from './allomancy/brass-skills.js';
 import { createCopperSkills } from './allomancy/copper-skills.js';
+import { createBronzeSkills } from './allomancy/bronze-skills.js';
 import { createAllomancer, KINDS } from './character/allomancer.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
@@ -307,6 +308,9 @@ const brassSkills = steelSkills ? createBrassSkills({ player, camera, slots, pro
 // el Fantasma se suma al Sosiego en PLAYER_AURA)
 const copperSkills = steelSkills ? createCopperSkills({ player, slots, progress, allomancy: metals,
   targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
+// L38: las de bronce (Pulso, Anticipar, Ritmo, Cazar, Resonancia, Contrapulso; Ritmo y Resonancia, después del cobre)
+const bronzeSkills = steelSkills ? createBronzeSkills({ player, scene, senses, slots, progress, allomancy: metals,
+  targets: () => people, now: () => clock.time }) : null;
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
 const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: experiencia y unas monedas (L35: o una parte, sin botín)
@@ -382,7 +386,7 @@ const skillWindow = player ? createSkillWindow({ progress, slots, canvas: render
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
 const inventory = vials ? createInventoryWindow({ vials, coins, slots, skin: player?.skin, canvas: renderer.domElement }) : null;
 const hudCorner = vials ? createHudCorner({ vials, coins }) : null;   // L21: frascos, oro y arma, a la derecha
-const cityMap = player ? createCityMap({ renderer, scene, city, player }) : null;   // L23: minimapa y brújula
+const cityMap = player ? createCityMap({ renderer, scene, city, player, marks: () => bronzeSkills?.tracked() ?? [] }) : null;   // L23: minimapa y brújula
 if (vials) {
   vials.onChange = inventory.refresh;
   vials.on((e) => {
@@ -434,6 +438,7 @@ function frame(real) {
     pewterSkills?.update(clock.dt);
     tinSkills?.update(clock.dt);
     copperSkills?.update();
+    bronzeSkills?.update();
     emotions?.update();
     if (allomancers.length) {   // L30: el latón de un Aplacador no te deja avivar; el cinc de un Encendedor, enardecido
       const soothed = clock.time < feel.soothed;
@@ -484,7 +489,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, allomancers, zincSkills, brassSkills, copperSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

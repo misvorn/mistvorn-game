@@ -7,7 +7,8 @@
 // G9: con el estilo de la barra y la esquina (L16, L21): el minimapa redondo con aro dorado, la foto en tinta y papel
 // viejo (oscura, que no encandila de noche), la flecha dorada con su cono de vista, la N en una medalla sobre el aro y
 // el barrio en una placa; la brújula, un panel de esquinas cortadas con marcas cada 15° y los rumbos intermedios.
-//   const map = createCityMap({ renderer, scene, city, player });   cada cuadro: map.update()
+// L38: `marks()` (los alománticos que marca Cazar, del bronce) son puntos del color del bronce en el minimapa y la brújula.
+//   const map = createCityMap({ renderer, scene, city, player, marks });   cada cuadro: map.update()
 import * as THREE from 'three';
 import { district, inside } from '../world/city-plan.js';
 import { css, pen, ring, alpha, GOLD, GOLD_LIGHT } from './glyphs.js';
@@ -20,6 +21,7 @@ const COMPASS = [560, 34], SPAN = Math.PI * 0.75;   // la tira abarca 135°
 const CARDINALS = [['N', 0], ['NE', -Math.PI / 4], ['E', -Math.PI / 2], ['SE', -Math.PI * 0.75], ['S', Math.PI],
   ['SO', Math.PI * 0.75], ['O', Math.PI / 2], ['NO', Math.PI / 4]];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const MARK = [0.85, 0.65, 0.3];   // Cazar (compass_bar.gd)
 
 /** La foto cenital de la ciudad, ya en pergamino (un canvas de MAP_PX). */
 function capture(renderer, scene, city) {
@@ -66,7 +68,7 @@ function capture(renderer, scene, city) {
   return out;
 }
 
-export function createCityMap({ renderer, scene, city, player }) {
+export function createCityMap({ renderer, scene, city, player, marks = () => [] }) {
   const layer = (style) => { const c = document.createElement('canvas'); c.style.cssText = `position:fixed;pointer-events:none;z-index:5;${style}`; document.body.appendChild(c); return c; };
   const mini = city ? layer(`top:${MARGIN - PAD}px;right:${MARGIN - PAD}px`) : null;
   const label = city ? document.createElement('div') : null;
@@ -111,6 +113,11 @@ export function createCityMap({ renderer, scene, city, player }) {
     ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.62, s * 0.7); ctx.lineTo(0, s * 0.3); ctx.lineTo(-s * 0.62, s * 0.7); ctx.closePath();
     ctx.fillStyle = css(GOLD_LIGHT); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(10,8,5,.9)'; ctx.stroke();
     ctx.restore();
+    const k = MINI_SIZE / MINI_METERS;   // Cazar: los alománticos, más grandes y del color del bronce
+    for (const m of marks()) {
+      const dx = (m.x - x) * k, dz = (m.z - z) * k;
+      if (Math.hypot(dx, dz) < R - 4) g.circle([c[0] + dx, c[1] + dz], 5, MARK);
+    }
     ring(g, c, R + 1, 5, GOLD);
     // la medalla de la N, sobre el aro arriba
     const n = [c[0], c[1] - R - 1];
@@ -145,6 +152,11 @@ export function createCityMap({ renderer, scene, city, player }) {
       ctx.fillText(t, at(rel), t.length > 1 ? 20 : 22);
     }
     g.fill([[w / 2 - 6, 0], [w / 2 + 6, 0], [w / 2, 7]], GOLD_LIGHT);   // hacia dónde mirás
+    const p = player.ctl.position;
+    for (const m of marks()) {   // Cazar: los alománticos, como puntos del color del bronce
+      const rel = wrap(Math.atan2(-(m.x - p.x), -(m.z - p.z)) - yaw);
+      if (Math.abs(rel) <= SPAN / 2) g.circle([at(rel), h / 2], 4.5, MARK);
+    }
   }
 
   return {
