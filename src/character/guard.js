@@ -6,7 +6,7 @@
 // ataque si sigue a tiro. Si te alejás a más de 24 m, se queda un rato y vuelve a su ronda.
 //   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, player: { position(), down(), hit(impulso, daño, atacante) } })
 import * as THREE from 'three';
-import { createNpc } from './npc.js';
+import { createNpc, PLAYER_AURA } from './npc.js';
 
 export const GUARD = {
   STRIKE_REACH: 2.4, STRIKE_DAMAGE: 12, STRIKE_EVERY: 1.4, PROVOKED_TIME: 12, NOTICE: 14, LOSE: 24,
@@ -21,7 +21,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   const to = new THREE.Vector3(), v = new THREE.Vector3();
 
   function strike(npc) {
-    nextStrike = npc.time + G.STRIKE_EVERY;
+    nextStrike = npc.time + G.STRIKE_EVERY * PLAYER_AURA.attackDelay(npc.position);   // (L36: el Sosiego)
     attack = { t: 0, hit: false };
   }
 
@@ -30,7 +30,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     to.subVectors(target, npc.position).setY(0);
     const d = to.length();
     const foe = !player.down() && !npc.soothed && (npc.time < provokedUntil || npc.rioted);
-    const notice = npc.rioted ? G.LOSE : G.NOTICE;
+    const notice = npc.rioted ? G.LOSE : G.NOTICE * PLAYER_AURA.concealment();
     if (mode !== 'chase' && d < notice && !npc.knockedBack && !npc.soothed) { mode = 'chase'; replanAt = 0; }
     else if (mode === 'chase' && (d > G.LOSE || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); }
 
@@ -75,7 +75,8 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     npc.gesture = attack ? { u: Math.min(attack.t / G.ATTACK_LEN, 1), at: player.position().clone().setY(player.position().y + 1.2) } : null;
     baseUpdate(dt);
   };
-  npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + G.PROVOKED_TIME; };
+  // (L36: con el Sosiego cerca, se olvida en la mitad del tiempo)
+  npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + G.PROVOKED_TIME * (PLAYER_AURA.attackDelay(npc.position) > 1 ? 0.5 : 1); };
   npc.isArmed = () => !npc.disarmed;   // la lanza (sin ella pega igual: así estaba en Godot)
   npc.mode = () => mode;
   npc.provoked = () => npc.time < provokedUntil;

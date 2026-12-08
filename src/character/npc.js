@@ -18,6 +18,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** L29: lo emocional (npc.gd): a qué distancia pega el domado o enfurecido, cuánto, y cada cuánto. */
 export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY: 0.9, RIOTED_SPEED: 1.3, RIOTED_HURT: 1.25,
   DISHEARTEN_HIT: 0.6, DISHEARTEN_SPEED: 0.6, TOUCH: 2, TAME_FOLLOW: 3, TAME_FOE: 14, SURRENDER_HEALTH: 0.3, ATTACK_LEN: 0.6, IMPACT_AT: 0.4 };
+/** L36: el Sosiego del jugador (latón, brass_powers.gd): cuánto se achica la distancia a la que te ven (concealment) y
+ *  cuánto más tarda en pegarte quien está cerca (attack_delay_scale). Lo llena brass-skills.js. */
+export const PLAYER_AURA = { concealment: () => 1, attackDelay: () => 1 };
 /** Todos los NPC vivos (para que el domado encuentre a quién pegarle: _tame_foe). */
 export const NPCS = new Set();
 /** El cartel provisional de cada estado (hasta los efectos de Gabi), del más al menos importante. */
@@ -189,6 +192,13 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     /** `time` s bajo una nube de cobre: inmune a las emociones. */
     cloud(time) { cloudUntil = Math.max(cloudUntil, npc.time + time); },
     surrender() { npc.surrendered = true; npc.untame(); npc.markCombat(); },
+    /** L36 (yield_to): con poca vida se rinde, suelta el arma y su botín y te da `share` de su experiencia sin caer. */
+    yieldTo(share) {
+      if (!npc.feelsEmotions || npc.health > maxHealth * EMOTION.SURRENDER_HEALTH) return false;
+      npc.surrender(); npc.disarm(1e6);
+      if (!looted) { looted = true; onDefeat?.(npc, lootCoins, share); }
+      return true;
+    },
     /** El estado que se le ve (el más importante), o null. */
     get state() { return STATE_LABELS.find(([k]) => npc[k])?.[0] ?? null; },
     /** L32: el hierro lo arrastra hacia `dir` a `speed` m/s (pull_toward). */

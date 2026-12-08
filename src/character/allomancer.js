@@ -19,7 +19,7 @@
 //   foe: { position(), velocity, chest(out), down(), hit(impulso, daño, atacante), burning(), carriesMetal(),
 //          push(aceleración), emotion(metal) }
 import * as THREE from 'three';
-import { createNpc } from './npc.js';
+import { createNpc, PLAYER_AURA } from './npc.js';
 import { createAllomancy } from '../allomancy/allomancy.js';
 import { METAL_IDS, BURN, FLARE, OFF, pushPull } from '../allomancy/metals.js';
 import { sightRange } from '../world/weather.js';
@@ -71,7 +71,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
   }
   function perceives() {
     const d = npc.position.distanceTo(foe.position());
-    const sight = sightRange(weather.state) * (1 + 1.4 * metals.strength('tin'));
+    const sight = sightRange(weather.state) * (1 + 1.4 * metals.strength('tin')) * PLAYER_AURA.concealment();   // (L36: el Sosiego)
     if (d <= sight && lineOfSight()) return true;
     const bronze = metals.strength('bronze'), burning = foe.burning();
     return bronze > 0 && d <= A.BRONZE * bronze && !burning.includes('copper') && burning.some((m) => m !== 'copper');
@@ -134,7 +134,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
   function melee(damage, knockback, reach, every) {
     if (npc.disarmed) damage *= 0.3;   // sin su arma pega poco
     const p = metals.strength('pewter');
-    meleeCd = every / (1 + 0.5 * p);
+    meleeCd = every / (1 + 0.5 * p) * PLAYER_AURA.attackDelay(npc.position);
     attack = { t: 0, len: A.ATTACK_LEN / (1 + 0.4 * p), hit: false, damage: damage * (1 + 0.75 * p), knock: knockback * (1 + p), reach };
   }
   function updateAttack(dt) {

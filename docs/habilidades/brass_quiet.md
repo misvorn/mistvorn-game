@@ -28,13 +28,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L36, `src/allomancy/brass-skills.js`). Pasiva (con puntos y latón encendido): los soldados y los alománticos te ven desde la mitad de distancia, a 8 m sus golpes tardan ×1/0,75 y un soldado que provocaste se olvida en la mitad del tiempo (`PLAYER_AURA` en `npc.js`).
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L36 | hecha |
 | Gesto (F) | F18 | no aplica: pasiva, solo el gesto de encender el metal (a confirmar por Fabri) |
 | VFX (G) | | pendiente |
 

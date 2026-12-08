@@ -28,13 +28,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L36, `src/allomancy/brass-skills.js`). Un toque: a 15 m, 15 s de calma para todos; si golpeás a uno, despierta solo ese. No hay jefes en la web (nadie queda solo desalentado). Recarga 60 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L36 | hecha |
 | Gesto (F) | F18 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

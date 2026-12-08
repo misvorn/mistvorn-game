@@ -27,13 +27,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L36, `src/allomancy/brass-skills.js`). Un toque al NPC de la mira (25 m): 10 s pegando un 40 % menos y más lento (`npc.dishearten`). Recarga 15 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L36 | hecha |
 | Gesto (F) | F18 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

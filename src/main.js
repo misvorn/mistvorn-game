@@ -74,6 +74,7 @@ import { createPewterSkills } from './allomancy/pewter-skills.js';
 import { createTinSkills } from './allomancy/tin-skills.js';
 import { createEmotions } from './allomancy/emotions.js';
 import { createZincSkills } from './allomancy/zinc-skills.js';
+import { createBrassSkills } from './allomancy/brass-skills.js';
 import { createAllomancer, KINDS } from './character/allomancer.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
@@ -169,6 +170,9 @@ if (playing) {
     meshes.push(...createWorkshop({ scene, terrain }).meshes);   // W27a: el taller de Clubs con sótano
     meshes.push(...createManor({ scene, heightAt: terrain.heightAt }).meshes, ...createVillage({ scene, heightAt: terrain.heightAt }).meshes);   // W27b: la mansión Venture y la aldea del sur
     start = [0, 44];
+    // con ?test y enemigos pedidos (?soldados, ?alomanticos), la pelea es en el lado este de la plaza, despejado: en el
+    // patio de pruebas de movimiento (z ≈ 34) aparecían entre columnas y escaleras (los chequeos usan ?capture y siguen ahí)
+    if (flags.has('test') && !flags.has('capture') && (flags.has('soldados') || flags.has('alomanticos'))) start = [40, 62];
   }
   const [sx, sz] = flags.get('en')?.split(',').map(Number) ?? start;
   player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes,
@@ -295,6 +299,9 @@ const tinSkills = steelSkills && senses ? createTinSkills({ player, camera, slot
 // L35: Ira, Pánico, Avaricia, Domar, Contagio emocional y Tormenta de emociones de cinc
 const zincSkills = steelSkills ? createZincSkills({ player, camera, coins, slots, progress,
   targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
+// L36: Calma, Desaliento, Sosiego, Rendición, Sosegar multitud y Paz absoluta de latón
+const brassSkills = steelSkills ? createBrassSkills({ player, camera, slots, progress, allomancy: metals,
+  targets: () => people.filter((p) => p.applyEmotion) }) : null;
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
 const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: experiencia y unas monedas (L35: o una parte, sin botín)
@@ -471,7 +478,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, allomancers, zincSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, allomancers, zincSkills, brassSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

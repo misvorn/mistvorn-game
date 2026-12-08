@@ -28,13 +28,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L36, `src/allomancy/brass-skills.js`). Un toque al NPC de la mira con menos del 30 % de vida: se rinde (`npc.yieldTo`), suelta el arma y su botín y te da la mitad de su experiencia sin caer. Recarga 20 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L36 | hecha |
 | Gesto (F) | F18 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

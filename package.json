@@ -41,7 +41,8 @@
     "estaño": "node tools/tin-skills-check.mjs",
     "estados": "node tools/npc-states-check.mjs",
     "alomantico": "node tools/allomancer-check.mjs",
-    "cinc": "node tools/zinc-skills-check.mjs"
+    "cinc": "node tools/zinc-skills-check.mjs",
+    "laton": "node tools/brass-skills-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",
