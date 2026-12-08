@@ -131,6 +131,7 @@ export async function progressCheck() {
       out.peltre = [metals.isBurning('pewter')];
       out.recargando = slots.press('Digit1');
       out.recarga = +slots.cooldown('pewter_charge').toFixed(2);
+      out.segundos = +slots.secondsLeft('pewter_charge').toFixed(1);   // (L45: el número de la barra)
       await window.lab.step(1 / 30, 245);
       out.peltre.push(metals.isBurning('pewter'));
       out.peltre = out.peltre.join();
@@ -253,6 +254,7 @@ export async function progressCheck() {
     t(`sostenida: enciende el acero y al soltar lo apaga; encendido a mano queda (${r.auto})`, r.auto === 'true,false,true,false');
     t('sin reserva de hierro el Tirón no se usa', r.sinReserva === false);
     t(`de un toque: enciende el peltre y se apaga solo (${r.peltre})`, r.peltre === 'true,false');
+    t(`L45: la barra sabe cuántos segundos faltan (${r.segundos})`, r.segundos > 7.5 && r.segundos <= 8);
     t(`L40: F3 mientras la habilidad tiene el peltre encendido lo deja encendido (${r.aMano})`, r.aMano === true);
     t(`el clic derecho tira la moneda (${r.moneda})`, r.moneda === 1);
     t(`eventos cast:start y cast:end (${r.casts})`,

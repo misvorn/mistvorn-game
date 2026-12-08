@@ -72,6 +72,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       if (handlers[id]?.cooldown) return handlers[id].cooldown();
       return COOLDOWNS[id] ? Math.min(Math.max((readyAt[id] ?? 0) - now(), 0) / COOLDOWNS[id], 1) : 0;
     },
+    /** L45: los segundos que le faltan a la recarga (0 si está lista o no tiene), para el número de la barra. */
+    secondsLeft: (id) => (COOLDOWNS[id] && !handlers[id]?.cooldown ? Math.max((readyAt[id] ?? 0) - now(), 0) : 0),
     /** Usa la habilidad de esa tecla. Devuelve si se usó. */
     press(code) {
       if (held.has(code) || api.blocked) return false;

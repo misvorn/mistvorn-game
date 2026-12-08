@@ -42,6 +42,8 @@ export function createAbilityBar({ progress, slots, vitals, effects = null, port
       else { g.rect(x + 3, y + 3, size - 6, size - 6, [0, 0, 0, 0.45]); padlock([x + size / 2, y + size / 2]); }
       const cd = learned ? slots.cooldown(skill) : 0;
       if (cd > 0) g.rect(x + 1, y + 1, size - 2, (size - 2) * cd, [0, 0, 0, 0.62]);
+      const left = learned ? slots.secondsLeft(skill) : 0;   // L45: cuánto falta, en el medio del cuadro
+      if (left > 0) text(left < 1 ? left.toFixed(1) : String(Math.ceil(left)), x + size / 2, y + size / 2 + 6, 17, [1, 1, 1, 0.95], 3);
     }
     g.frame(x, y, size, size, alpha(active ? GOLD_LIGHT : GOLD, active ? 0.95 : 0.7), active ? 2 : 1.4);
     const tw = Math.max(22, key.length * 8 + 8), tx = x + size / 2 - tw / 2, ty = y + size - 7;
