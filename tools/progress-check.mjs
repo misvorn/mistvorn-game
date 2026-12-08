@@ -176,6 +176,15 @@ export async function progressCheck() {
       out.muerto = vitals.dead && !!player.drive;
       await window.lab.step(1 / 30, 80);
       out.vuelve = !vitals.dead && vitals.health === 100 && player.drive === null;
+      // L48: caído (de 24 m) ni la moneda ni el golpe salen; al levantarse, sí
+      const coinNow = async () => { const c = coins.held; renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true })); dispatchEvent(new MouseEvent('mouseup', { button: 2 })); await window.lab.step(1 / 30, 20); return c - coins.held; };
+      player.ctl.position.y += 24; player.ctl.velocity.set(0, 0, 0);
+      for (let i = 0; i < 200 && player.ctl.impact?.kind !== 'hurt'; i++) await window.lab.step(1 / 30, 1);
+      vitals.health = 100;
+      out.caido = { tirado: player.down, moneda: await coinNow(), golpe: window.game.melee.attack() };
+      for (let i = 0; i < 200 && player.down; i++) await window.lab.step(1 / 30, 1);
+      await window.lab.step(1 / 30, 30);
+      Object.assign(out.caido, { levantado: !player.down, monedaDespues: await coinNow() });
       // L16: la barra dibuja la resistencia en azul y, sin aliento, en naranja (un punto al principio de la barra)
       const bar = window.game.abilityBar.canvas, k = bar.width / 622;
       const px = () => [...bar.getContext('2d').getImageData(Math.round(190 * k), Math.round((32 + 151) * k), 1, 1).data].slice(0, 3);
@@ -283,6 +292,8 @@ export async function progressCheck() {
     t('fuera de las salas y los chequeos, vida y resistencia no están fijas', r.fijas0 === false);
     t(`un salto gasta 7 de resistencia (${r.salto})`, r.salto === 7);
     t('muerto queda sin control y a los 2,5 s vuelve', r.muerto && r.vuelve);
+    t(`L48: caído no tira monedas ni pega; levantado, sí (${JSON.stringify(r.caido)})`,
+      r.caido.tirado && r.caido.moneda === 0 && r.caido.golpe === false && r.caido.levantado && r.caido.monedaDespues === 1);
     t(`la barra: resistencia azul y sin aliento naranja (${r.azul} → ${r.naranja})`, r.azul[2] > r.azul[0] + 60 && r.naranja[0] > r.naranja[2] + 60);
     t(`T bebe un frasco: una carga menos y 40 de hierro (${r.frasco})`, r.frasco === '1,40');
     t(`T y rodar enseguida corta el trago: sin gastar el frasco ni recuperar (${r.cortado})`, r.cortado === '0,0');

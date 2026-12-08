@@ -232,6 +232,7 @@ if (player) {
     cooldown: coins.anchorCooldown,
   });
   // L43: si se corta el lazo del empuje (lejos, algo en el medio), se suelta el poder y el acero que encendió
+  slots.downed = () => player.down;   // L48: caído no usa habilidades ni monedas
   steel.onLost = (name) => { if (name === 'push') { slots.end('steel_combat_coin'); slots.end('steel_light_push'); } };
   slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
   // F14-F20: the gesture of the powers of the other metals, once their logic casts them (steel times its own)

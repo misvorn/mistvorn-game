@@ -64,6 +64,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     blocked: false,
     /** L47: sin recargas (el panel de prueba). */
     noCooldown: false,
+    /** L48: si el jugador está caído (no usa habilidades ni monedas, y suelta las que mantenía). */
+    downed: () => false,
     on(type, f) { listeners[type].push(f); },
     /** Habilidad de una tecla ('' si ninguna). */
     skillFor: (code) => (code === progress.coinKey ? COIN : progress.slots[progress.slotForKey(code)] ?? ''),
@@ -78,7 +80,7 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     secondsLeft: (id) => (COOLDOWNS[id] && !handlers[id]?.cooldown ? Math.max((readyAt[id] ?? 0) - now(), 0) : 0),
     /** Usa la habilidad de esa tecla. Devuelve si se usó. */
     press(code) {
-      if (held.has(code) || api.blocked) return false;
+      if (held.has(code) || api.blocked || api.downed()) return false;
       const id = api.skillFor(code), h = handlers[id];
       if (!id || !h || progress.skillLevel(id) < 1 || now() < (readyAt[id] ?? 0)) return false;
       const metal = find(id).metal;
@@ -110,7 +112,10 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       if (was.used) emit('cast:end', was.id);
     },
     /** Apaga los metales de las habilidades de un toque que ya terminaron. */
-    update() { for (const m in started) if (now() >= started[m]) burnOff(m); },
+    update() {
+      if (api.downed()) api.releaseAll();
+      for (const m in started) if (now() >= started[m]) burnOff(m);
+    },
     releaseAll() { for (const code of [...held.keys()]) api.release(code); },
     /** L43: termina la habilidad `id` aunque su tecla siga apretada (se cortó el lazo): como soltarla. */
     end(id) { for (const [code, h] of [...held]) if (h.id === id) api.release(code); },
