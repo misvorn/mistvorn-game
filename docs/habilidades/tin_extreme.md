@@ -35,7 +35,7 @@ Sí (L34, `src/allomancy/tin-skills.js`). Un toque (el estaño arde 12 s): 12 s 
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L34 | hecha |
-| Gesto (F) | F16 | `looking_around_mx` 0.05-0.85, golpe 0.35 (como Godot); falta probar |
+| Gesto (F) | F16 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

@@ -13,9 +13,9 @@ import * as THREE from 'three';
  * cuerpo (las de afuera más, así quedan encima de las otras).
  */
 const LAYERS = [
-  { strips: 17, seg: 12, ring: { dy: 0.018, rx: 0.12, rz: 0.1 }, open: 1.7, hem: 0.3, width: [0.12, 0.09], skin: 0.012, shade: 0.8 },
-  { strips: 14, seg: 10, ring: { dy: 0.021, rx: 0.125, rz: 0.105 }, open: 1.75, length: [0.72, 0.9], width: [0.13, 0.1], skin: 0.026, shade: 0.92 },
-  { strips: 12, seg: 8, ring: { dy: 0.024, rx: 0.13, rz: 0.11 }, open: 1.8, length: [0.45, 0.62], width: [0.14, 0.11], skin: 0.04, shade: 1 },
+  { strips: 17, seg: 12, ring: { dy: 0.018, rx: 0.12, rz: 0.1 }, open: 1.85, hem: 0.3, width: [0.12, 0.09], skin: 0.012, shade: 0.8 },
+  { strips: 14, seg: 10, ring: { dy: 0.021, rx: 0.125, rz: 0.105 }, open: 1.9, length: [0.72, 0.9], width: [0.13, 0.1], skin: 0.026, shade: 0.92 },
+  { strips: 12, seg: 8, ring: { dy: 0.024, rx: 0.13, rz: 0.11 }, open: 1.95, length: [0.45, 0.62], width: [0.14, 0.11], skin: 0.04, shade: 1 },
 ];
 const TIED = 3;                      // cuántas partículas de arriba van atadas a las tiras vecinas de su capa
 /** Lo que las tiras no atraviesan: [hueso, hueso, radio]. */
@@ -30,15 +30,24 @@ const GRAVITY = new THREE.Vector3(0, -9.8, 0);
 // cuerpo, rígidas). El resto se lo lleva el cuerpo. Es el "inertia scale" de la tela de Unreal y Unity.
 const INERTIA = 0.385;
 const MAX_SPEED = 3.85;              // m/s: una tira no se mueve más rápido que esto respecto del cuerpo (no sale volando)
+// En el aire (G21): con el tope del piso volando aleteaba solo ~13° de punta a punta y se veía tiesa. Con más margen la
+// tela se mueve, y el viento del vuelo (m/s² por m/s, hasta GUST) la lleva hacia atrás en vez de dejarla colgando.
+const MAX_SPEED_AIR = 6.5;
+const STREAM = 3;
 const MAX_LAG = [4.5, 3];            // m/s: lo más que se queda atrás, en horizontal y en vertical (cayendo o subiendo
                                      // rápido se estiraban como varas; el esprint queda como estaba)
+// G21: en el piso la tela se queda atrás solo esta parte de lo que se quedaría en el aire: corriendo se estiraba casi
+// como volando (33° de media corriendo, 57° esprintando, 79° volando)
+const GROUND_LAG = 0.4;
 const LENGTH = 1.1;                  // todas un 10% más largas que lo que dicen las capas
 const WIDTH_SPREAD = 0.3;            // cada tira, entre un 30% más angosta y un 30% más ancha (más irregular)
-const SUB = 3;                       // la malla dibuja 3 filas por cada partícula (curva suave entre ellas): 3 veces las caras
+const SUB = 4;                       // la malla dibuja 4 filas por cada partícula (curva suave entre ellas): 4 veces las caras
 const DAMPING = 0.98;                // por subpaso: el aire frena la lana
 // Aleteo: con el cuerpo en movimiento, cada tira flamea (afuera y adentro, y un poco de costado) con su propio ritmo,
 // más fuerte hacia la punta y cuanto más rápido va (m/s² por cada m/s). Y se tuerce sobre su largo (rad por m/s).
-const FLUTTER = 2.2;
+const FLUTTER = 3.6;                 // en el aire (G21: era 2,2; Gabi quería que se notara más)
+// en el piso aletea menos, y cada tira con su fuerza (entre 0,4 y 1,6 veces): si van todas iguales se mueven pegadas
+const FLUTTER_GROUND = 2.2, FLUTTER_SPREAD = 0.6;
 const GUST = 10;                     // m/s: de acá para arriba no aletea más fuerte
 const TWIST = 0.08;
 
@@ -47,9 +56,10 @@ export function createCloak(byName) {
   spine.updateWorldMatrix(true, false);
   const toLocal = spine.matrixWorld.clone().invert();
   const neck = byName.Neck.getWorldPosition(new THREE.Vector3());
-  // el frente de Vin en reposo: hacia donde apuntan los dedos de los pies
-  const front = byName.LeftToeBase.getWorldPosition(new THREE.Vector3()).sub(byName.LeftFoot.getWorldPosition(new THREE.Vector3())).setY(0).normalize();
-  const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), front);   // hacia la izquierda de ella
+  // el frente de Vin en reposo, perpendicular a la línea de los hombros (antes, hacia donde apunta el pie izquierdo:
+  // abierto hacia afuera, giraba toda la capa y las tiras de la derecha caían sobre el brazo)
+  const side = byName.LeftArm.getWorldPosition(new THREE.Vector3()).sub(byName.RightArm.getWorldPosition(new THREE.Vector3())).setY(0).normalize();   // hacia la izquierda de ella
+  const front = new THREE.Vector3().crossVectors(side, new THREE.Vector3(0, 1, 0));
   const floor = Math.min(byName.LeftToeBase.getWorldPosition(new THREE.Vector3()).y, byName.RightToeBase.getWorldPosition(new THREE.Vector3()).y);
   const strips = [];
   let count = 0;
@@ -70,7 +80,7 @@ export function createCloak(byName) {
         anchor: at.clone().applyMatrix4(toLocal), out: out.clone().transformDirection(toLocal), tangent: tangent.transformDirection(toLocal),
         p: [], q: [], last: new THREE.Vector3(Infinity, 0, 0), at: new THREE.Vector3(), dir: new THREE.Vector3(), breeze: 0,
         // cada tira pesa distinto y aletea a su ritmo: así no se mueven todas juntas como un bloque
-        inertia: INERTIA * (0.7 + 0.6 * seed2), freq: 2 * Math.PI * (1.6 + 2 * seed2), flank: new THREE.Vector3(), w: [],
+        inertia: INERTIA * (0.7 + 0.6 * seed2), amp: 1 + FLUTTER_SPREAD * (2 * ((seed * 3.17 + 0.53) % 1) - 1), freq: 2 * Math.PI * (1.6 + 2 * seed2), flank: new THREE.Vector3(), w: [],
         thin: 1 + WIDTH_SPREAD * (2 * seed3 - 1),
       });
       count += (L.seg * SUB + 1) * 2;
@@ -109,7 +119,7 @@ export function createCloak(byName) {
   const d = new THREE.Vector3(), w = new THREE.Vector3(), dir = new THREE.Vector3();
   let time = 0;
   const carry = new THREE.Matrix4(), lastSpine = new THREE.Matrix4(), moved = new THREE.Vector3(), turn = new THREE.Vector3();
-  const delta = new THREE.Vector3(), extra = new THREE.Vector3();
+  const delta = new THREE.Vector3(), extra = new THREE.Vector3(), wind = new THREE.Vector3();
   let started = false, gust = 0;
 
   /** Deja colgando quieta una tira (al empezar, o si Vin se teletransportó). */
@@ -139,6 +149,8 @@ export function createCloak(byName) {
     useFabric(map) { fabric.value = map; mesh.material.needsUpdate = true; },
     /** Que el próximo cuadro la vuelva a colgar del cuello (al ponérsela de nuevo). */
     reset() { started = false; },
+    /** Para los chequeos: las tiras (partículas `p`, anclaje `at`, capa) y las cápsulas del cuerpo. */
+    debug: { strips, capsules },
     /** `floor`: alto del piso bajo ella (F5); en el aire, -Infinity. shortcut: piso plano a la altura de los pies, un
      * rayo por tira si en escaleras o aleros se nota. */
     update(dt, floor = -Infinity) {
@@ -160,15 +172,17 @@ export function createCloak(byName) {
         // pasa del tope se lo lleva el cuerpo
         delta.setFromMatrixPosition(spine.matrixWorld).sub(moved.setFromMatrixPosition(lastSpine));
         gust = Math.min(delta.length() / Math.max(dt, 1e-4), GUST);
+        wind.copy(delta).normalize().multiplyScalar(floor > -Infinity ? 0 : -STREAM * gust);
         carry.multiplyMatrices(spine.matrixWorld, lastSpine.invert());
         for (const s of strips) {
-          extra.copy(delta).multiplyScalar(s.inertia);
+          const inertia = s.inertia * (floor > -Infinity ? GROUND_LAG : 1);
+          extra.copy(delta).multiplyScalar(inertia);
           const flat = Math.hypot(extra.x, extra.z), maxFlat = MAX_LAG[0] * dt, maxUp = MAX_LAG[1] * dt;
           const over = flat > maxFlat ? (flat - maxFlat) / flat : 0;
           extra.set(extra.x * over, extra.y - THREE.MathUtils.clamp(extra.y, -maxUp, maxUp), extra.z * over);
           for (let k = 1; k <= s.layer.seg; k++) {
-            s.p[k].lerp(moved.copy(s.p[k]).applyMatrix4(carry), 1 - s.inertia).add(extra);
-            s.q[k].lerp(moved.copy(s.q[k]).applyMatrix4(carry), 1 - s.inertia).add(extra);
+            s.p[k].lerp(moved.copy(s.p[k]).applyMatrix4(carry), 1 - inertia).add(extra);
+            s.q[k].lerp(moved.copy(s.q[k]).applyMatrix4(carry), 1 - inertia).add(extra);
           }
         }
       }
@@ -183,17 +197,19 @@ export function createCloak(byName) {
         s.breeze = 0.12 * Math.sin(time * 1.7 + i * 0.9) + 0.08 * Math.sin(time * 3.1 + s.seed * 7);
       }
       started = true;
+      const top = floor > -Infinity ? MAX_SPEED : MAX_SPEED_AIR;
       for (let step = 0; step < steps; step++) {
         for (const s of strips) {
           const n = s.layer.seg;
           for (let k = 1; k <= n; k++) {
             const p = s.p[k], q = s.q[k];
             v.subVectors(p, q).multiplyScalar(damping);
-            if (v.lengthSq() > (MAX_SPEED * h) ** 2) v.setLength(MAX_SPEED * h);
+            if (v.lengthSq() > (top * h) ** 2) v.setLength(top * h);
             q.copy(p);
-            p.add(v).addScaledVector(GRAVITY, h * h).addScaledVector(s.dir, s.breeze * h * h * (k / n));
-            const flap = FLUTTER * gust * (k / n) * h * h, phase = time * s.freq - k * 0.9;   // una onda que baja por la tira
-            if (flap) p.addScaledVector(s.dir, flap * Math.sin(phase)).addScaledVector(s.flank, 0.6 * flap * Math.sin(phase * 0.73 + s.seed * 9));
+            p.add(v).addScaledVector(GRAVITY, h * h).addScaledVector(wind, h * h).addScaledVector(s.dir, s.breeze * h * h * (k / n));
+            const flap = (floor > -Infinity ? FLUTTER_GROUND * s.amp : FLUTTER) * gust * (k / n) * h * h, phase = time * s.freq - k * 0.9;   // una onda que baja por la tira
+            // sobre todo de costado (G21): hacia afuera y adentro la estiraba, porque el cuerpo frena lo que va hacia adentro
+            if (flap) p.addScaledVector(s.dir, 0.35 * flap * Math.sin(phase)).addScaledVector(s.flank, flap * Math.sin(phase * 0.73 + s.seed * 9));
           }
           s.p[0].copy(s.at);
         }

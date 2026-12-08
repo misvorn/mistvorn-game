@@ -11,12 +11,12 @@ const CSS = `
 .th,.th *{position:fixed;pointer-events:none;z-index:4;font:600 12px system-ui,sans-serif}
 .th [hidden]{display:none}
 .th-dot{left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#f0e6d8;box-shadow:0 0 0 1px #000}
-.th-ring{width:54px;height:54px;margin:-27px;border-radius:50%;--c:#59a0ff;--d:#59a0ff;opacity:.8;box-shadow:0 0 12px 4px rgba(10,14,22,.22),inset 0 0 12px rgba(10,14,22,.22)}
+.th-ring{width:54px;height:54px;margin:-27px;border-radius:50%;--c:#59a0ff;--d:#59a0ff;opacity:.56;box-shadow:0 0 12px 4px rgba(10,14,22,.22),inset 0 0 12px rgba(10,14,22,.22)}
 .th-ring::before,.th-ring::after{content:'';position:absolute;inset:0;border-radius:50%;filter:blur(2px);
   -webkit-mask:radial-gradient(closest-side,transparent 45%,#000 70%,transparent 100%);mask:radial-gradient(closest-side,transparent 45%,#000 70%,transparent 100%);
   background:conic-gradient(var(--c),transparent 22%,var(--d) 50%,transparent 72%,var(--c));animation:th-mist 3.2s linear infinite}
 .th-ring::after{inset:4px;filter:blur(4px);animation:th-mist 5s linear infinite reverse}
-.th-ring.on{width:42px;height:42px;margin:-21px;opacity:1}
+.th-ring.on{width:42px;height:42px;margin:-21px;opacity:.7}   /* G12: el anillo un 30 % más tenue */
 @keyframes th-mist{to{transform:rotate(360deg)}}
 .th-tag{white-space:pre;transform:translate(-50%,0);color:#e8f4ff;background:rgba(8,14,24,.62);padding:4px 8px;border-radius:4px;text-align:center;line-height:1.35}
 .th-mark{width:12px;height:12px;margin:-6px;border-radius:50%;background:radial-gradient(closest-side,var(--c,#59a0ff),transparent);opacity:.45}
@@ -39,7 +39,7 @@ export function createTargetHud({ camera, steel, coins }) {
   const marks = Array.from({ length: MAX_MARKS }, () => make('th-mark'));
   dot.hidden = false;
   const p = new THREE.Vector3();
-  let showText = localStorage.getItem('mira.texto') !== '0';
+  let showText = localStorage.getItem('mira.texto') === '1';   // G12: sin texto salvo que se pida en Escape (Gabi no lo quería)
   const setText = (v) => { showText = v; localStorage.setItem('mira.texto', v ? '1' : '0'); };
 
   /** Pone `el` sobre el punto del mundo; lo esconde si queda detrás de la cámara o fuera de pantalla. */

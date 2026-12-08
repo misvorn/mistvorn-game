@@ -281,6 +281,7 @@ if (melee) {
 // L31: Ráfaga, Escudo y Lanza de acero y Campo magnético (por sus ranuras)
 const steelSkills = slots && melee ? createSteelSkills({ player, camera, coins, allomancy: metals, progress, slots, melee, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
+if (vfx && steelSkills) vfx.steelSkills = steelSkills;   // G12: sus ondas y bruma
 // L32: Arrastre, Atracción masiva, Gancho, Desarme e Imán de monedas de hierro
 const ironSkills = steelSkills ? createIronSkills({ player, camera, coins, allomancy: metals, progress, slots, vitals, steel,
   steelSkills, registry, scene, now: () => clock.time }) : null;
@@ -358,7 +359,7 @@ if (vitals) {
 }
 // L16: la barra inferior de Godot; L22: con los efectos que te afectan encima
 const hurtVignette = vitals ? createDamageVignette({ vitals }) : null;   // G7: el rojo del daño
-const portrait = vitals && player ? createPortrait({ renderer, scene, player }) : null;   // G8: el personaje en vivo en el retrato
+const portrait = vitals && player ? createPortrait({ player }) : null;   // G8: Vin pintada en el retrato
 const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 // L20: frascos (T bebe uno) y el inventario (I), por ahora solo con frascos y oro
@@ -421,7 +422,7 @@ function frame(real) {
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
-    portrait?.update(clock.real); hurtVignette?.update(clock.real); abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update();
+    hurtVignette?.update(clock.real); abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update();
     net?.update();
     coins.update(clock.dt);
     vfx.update(clock.dt);

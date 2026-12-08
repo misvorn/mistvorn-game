@@ -34,7 +34,7 @@ Sí (L33, `src/allomancy/pewter-skills.js`). Un toque (no se puede con la resaca
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L33 | hecha |
-| Gesto (F) | F15 | `roar_mx` 0.15-0.85, golpe 0.35 (como Godot); falta probar |
+| Gesto (F) | F15 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
