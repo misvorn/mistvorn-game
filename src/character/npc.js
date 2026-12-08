@@ -23,7 +23,7 @@ export const NPCS = new Set();
 /** El cartel provisional de cada estado (hasta los efectos de Gabi), del más al menos importante. */
 const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado', '#7fd17f'], ['panicked', 'Huyendo', '#f0c040'],
   ['lost', 'Te perdió', '#9aa8c0'], ['rioted', 'Enardecido', '#e85a3a'], ['soothed', 'Aplacado', '#5aa0e8'],
-  ['disheartened', 'Desalentado', '#8a7ac8'], ['disarmed', 'Desarmado', '#b0b0b0']];
+  ['disheartened', 'Desalentado', '#8a7ac8'], ['greedy', 'Avaricia', '#e0c050'], ['raging', 'Furia', '#e85a3a'], ['disarmed', 'Desarmado', '#b0b0b0']];
 
 export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 1.8, color = 0x9a8f80, think = null,
   registry = null, metal = null, mass = 75, maxHealth = 60, knockoutTime = 8, walkSpeed = 1.5, runSpeed = 5,
@@ -39,6 +39,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   let riotedUntil = -1, soothedUntil = -1, disheartenUntil = -1, panicUntil = -1, tameUntil = -1, lostUntil = -1, cloudUntil = -1;
   let tamedBy = null, nextEmotionStrike = 0, emotionAttack = null, emotionReplan = 0;
   const panicFrom = new THREE.Vector3();
+  // L35: Avaricia (va a la moneda), la Tormenta (pelea contra `rageFoe`) y a quién le da experiencia lo que mate
+  let greedUntil = -1, rageUntil = -1, rageFoe = null, xpTo = null, xpShare = 0, xpUntil = -1;
+  const greedPoint = new THREE.Vector3();
 
   /** El piso bajo (x, z) cerca de `y`: el terreno o lo que haya encima (techos, escalones). */
   function floorAt(x, z, y) {
@@ -109,12 +112,14 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
         npc.health = 0; npc.down = true; downUntil = npc.time + knockoutTime; riseT = Infinity;
         npc.planVelocity(o.set(0, 0, 0)); desired.set(0, 0, 0);
         if (attacker === 'player' && !looted) { looted = true; onDefeat?.(npc, lootCoins); }
+        else if (attacker?.xpReceiver?.() && !looted) { looted = true; onDefeat?.(npc, [0, 0], attacker.xpShare); }   // L35: sin botín
       }
     },
     /** Lo pone de pie con toda la vida (para probar). */
     revive() {
       npc.down = false; npc.health = maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; disarmedUntil = -1;
       riotedUntil = soothedUntil = disheartenUntil = panicUntil = tameUntil = lostUntil = cloudUntil = -1; tamedBy = null;
+      greedUntil = rageUntil = xpUntil = -1; rageFoe = xpTo = null;
       npc.surrendered = false; emotionAttack = null;
     },
 
@@ -146,7 +151,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       return true;
     },
     riot(time) { if (!npc.feelsEmotions) return false; riotedUntil = Math.max(riotedUntil, npc.time + time); soothedUntil = -1; return true; },
-    soothe(time) { if (!npc.feelsEmotions) return false; soothedUntil = Math.max(soothedUntil, npc.time + time); riotedUntil = -1; return true; },
+    soothe(time) { if (!npc.feelsEmotions) return false; soothedUntil = Math.max(soothedUntil, npc.time + time); riotedUntil = rageUntil = -1; return true; },
     dishearten(time) { if (!npc.feelsEmotions) return false; disheartenUntil = Math.max(disheartenUntil, npc.time + time); return true; },
     /** Huye de `from` `time` s (y deja de estar domado). */
     panic(time, from) {
@@ -157,10 +162,28 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     /** Te sigue a `who` ({ position }) y pelea por él `time` s (los fuertes, menos: el que lo llama lo decide). */
     tame(time, who) {
       if (!npc.feelsEmotions) return false;
-      tameUntil = npc.time + time; tamedBy = who; panicUntil = -1; emotionReplan = 0;
+      tameUntil = npc.time + time; tamedBy = who; panicUntil = greedUntil = -1; emotionReplan = 0;
+      npc.shareXp(who, 1, time);
       return true;
     },
-    untame() { tameUntil = -1; tamedBy = null; },
+    untame() { tameUntil = -1; tamedBy = null; xpUntil = -1; },
+    /** L35 (greed_for): va a buscar la moneda de `point` `time` s, sin hacerte caso. */
+    greed(time, point) {
+      if (!npc.feelsEmotions) return false;
+      greedUntil = npc.time + time; greedPoint.copy(point); emotionReplan = 0;
+      return true;
+    },
+    get greedy() { return npc.time < greedUntil; },
+    /** L35 (rage_at): pelea contra `foe` `time` s (la Tormenta). */
+    rage(foe, time) { rageFoe = foe; rageUntil = npc.time + time; emotionReplan = 0; },
+    get raging() { return npc.time < rageUntil && !!rageFoe && !rageFoe.down; },
+    /** L35 (_share_xp): si mata a alguien en `time` s, `share` de su experiencia es de `who`. */
+    shareXp(who, share, time) {
+      if (!who) return;
+      xpShare = Math.max(share, npc.xpReceiver() ? xpShare : 0); xpTo = who; xpUntil = Math.max(xpUntil, npc.time + time);
+    },
+    xpReceiver: () => (npc.time < xpUntil ? xpTo : null),
+    get xpShare() { return xpShare; },
     /** Deja de seguirte `time` s y se queda buscando (cobre). */
     loseTrack(time) { if (!npc.down && !npc.tamed) lostUntil = Math.max(lostUntil, npc.time + time); },
     /** `time` s bajo una nube de cobre: inmune a las emociones. */
@@ -259,6 +282,13 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       }
       return true;
     }
+    if (npc.greedy) {
+      const to = o.subVectors(greedPoint, position).setY(0);
+      npc.facePoint = greedPoint;
+      emotionMove(to.length() > 1 ? to.normalize().multiplyScalar(npc.runSpeed) : to.set(0, 0, 0));
+      return true;
+    }
+    if (npc.raging) { emotionFight(rageFoe); return true; }
     return false;
   }
   /** El domado le pega al que esté peleando más cerca de su dueño (_tame_foe). */
@@ -275,7 +305,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   function emotionFight(foe) {
     npc.facePoint = foe.position;
     const to = o.subVectors(foe.position, position).setY(0), d = to.length();
-    emotionMove(d > EMOTION.REACH * 0.8 ? to.normalize().multiplyScalar(npc.runSpeed * (npc.rioted ? EMOTION.RIOTED_SPEED : 1)) : to.set(0, 0, 0));
+    // (afloja al acercarse: la orden llega tarde y a toda carrera lo rodearía sin alcanzarlo)
+    const gap = d - EMOTION.REACH * 0.8;
+    emotionMove(gap > 0 ? to.normalize().multiplyScalar(Math.min(npc.runSpeed * (npc.rioted ? EMOTION.RIOTED_SPEED : 1), gap / 1.2 + 0.5)) : to.set(0, 0, 0));
     if (d > EMOTION.REACH || npc.time < nextEmotionStrike) return;
     nextEmotionStrike = npc.time + (npc.rioted ? EMOTION.RIOTED_EVERY : EMOTION.STRIKE_EVERY);
     emotionAttack = { t: 0, foe, hit: false };

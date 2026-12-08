@@ -73,6 +73,7 @@ import { createIronSkills } from './allomancy/iron-skills.js';
 import { createPewterSkills } from './allomancy/pewter-skills.js';
 import { createTinSkills } from './allomancy/tin-skills.js';
 import { createEmotions } from './allomancy/emotions.js';
+import { createZincSkills } from './allomancy/zinc-skills.js';
 import { createAllomancer, KINDS } from './character/allomancer.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
@@ -291,10 +292,13 @@ const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metal
 // L34: Foco, Oído agudo, Marca del cazador, Mente despejada y Sentidos extremos de estaño
 const tinSkills = steelSkills && senses ? createTinSkills({ player, camera, slots, progress, melee, senses,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
+// L35: Ira, Pánico, Avaricia, Domar, Contagio emocional y Tormenta de emociones de cinc
+const zincSkills = steelSkills ? createZincSkills({ player, camera, coins, slots, progress,
+  targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
-const onDefeat = (npc, [lo, hi]) => {   // Npc._drop_loot_common: experiencia y unas monedas
-  progress.addXp(npc.xpReward);
+const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: experiencia y unas monedas (L35: o una parte, sin botín)
+  progress.addXp(Math.round(npc.xpReward * share));
   for (let i = lo + Math.floor(Math.random() * (hi - lo + 1)); i > 0; i--) {
     const a = Math.random() * Math.PI * 2;
     coins?.scatter(npc.position.clone().setY(npc.position.y + 0.8), new THREE.Vector3(Math.cos(a) * (1 + Math.random() * 1.5), 2.5 + Math.random() * 2, Math.sin(a) * (1 + Math.random() * 1.5)));
@@ -467,7 +471,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, allomancers, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, allomancers, zincSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

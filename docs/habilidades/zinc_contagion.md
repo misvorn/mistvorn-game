@@ -27,13 +27,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L35, `src/allomancy/zinc-skills.js`). Pasiva (con puntos): la Ira y el Pánico pasan a los NPC a 6 m del primero, con la mitad de duración.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L35 | hecha |
 | Gesto (F) | F17 | no aplica: pasiva, solo el gesto de encender el metal (a confirmar por Fabri) |
 | VFX (G) | | pendiente |
 

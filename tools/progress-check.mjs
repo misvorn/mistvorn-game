@@ -220,7 +220,7 @@ export async function progressCheck() {
       out.paginas = win.root.querySelectorAll('.sk-dot').length;
       q('.sk-dot[data-page="1"]').click();
       out.mentales = !!q('.sk-row[data-id="bronze_pulse"]') && !q('.sk-row[data-id="steel_light_push"]');
-      out.sinLogica &&= q('.sk-row[data-id="zinc_panic"] .sk-nolog') !== null;   // (L34: las de la primera página ya tienen lógica)
+      out.sinLogica &&= q('.sk-row[data-id="brass_calm"] .sk-nolog') !== null;   // (L34-L35: las de la primera página y el cinc ya tienen lógica)
       out.sinAtium = !win.root.querySelector('.sk-row[data-id^="atium_"]');
       q('.sk-dot[data-page="0"]').click();
       q('.sk-row[data-id="steel_light_push"]').click();
@@ -264,7 +264,7 @@ export async function progressCheck() {
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
     t(`vista de árbol: clic pone un punto y clic derecho lo saca (${r.arbolSube}, ${r.arbolBaja}); el botón Lista la cambia`,
       r.arbol && r.arbolSube === 1 && r.arbolBaja === 0 && r.lista);
-    t(`+ sube el Empuje (${r.sube}); el Pánico dice "sin lógica todavía" y el Gancho no`, r.sube === 1 && r.sinLogica);
+    t(`+ sube el Empuje (${r.sube}); la Calma dice "sin lógica todavía" y el Gancho no`, r.sube === 1 && r.sinLogica);
     t(`lista de a 4 metales (${r.porPagina}) en 2 páginas (${r.paginas}): físicos y mentales, sin atium (L26)`, r.porPagina === 4 && r.paginas === 2 && r.mentales && r.sinAtium);
     t(`"Poner en 1" lo pone en la ranura del 1 (${r.ranura}); Esc cierra y el 1 empuja`, r.ranura === 'steel_light_push' && r.cierra && r.usa);
     t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 7 && after.tecla === 'Digit1');   // (L17 subió cuatro y puso el Empuje en el 1)

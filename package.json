@@ -40,7 +40,8 @@
     "peltre": "node tools/pewter-skills-check.mjs",
     "estaño": "node tools/tin-skills-check.mjs",
     "estados": "node tools/npc-states-check.mjs",
-    "alomantico": "node tools/allomancer-check.mjs"
+    "alomantico": "node tools/allomancer-check.mjs",
+    "cinc": "node tools/zinc-skills-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",
