@@ -39,7 +39,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       if (d > M.REACH || (d > 0.05 && forward.angleTo(to) > M.ARC)) continue;
       to.normalize();
       const behind = npc.heading && npc.heading.dot(to) > 0.4;   // te da la espalda: mira hacia donde lo empujás
-      const crit = Math.random() < M.CRIT_CHANCE || npc.stunned || behind;
+      const crit = Math.random() < M.CRIT_CHANCE + melee.critBonus() || npc.stunned || behind;
       npc.takeHit(to.clone().multiplyScalar(knockback * (crit ? M.CRIT_KNOCK : 1)), damage * (crit ? M.CRIT_MULT : 1), 'player');
       if (crit) {
         npc.stun(0, ctl.position);   // el crítico lo saca del aturdimiento y lo tira para atrás
@@ -73,6 +73,9 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     /** L33: la fuerza del peltre para el golpe (Golpe reforzado; 0 sin él) y lo que multiplica la Furia. */
     pewter: () => 0,
     fury: () => 1,
+    /** L34: más probabilidad de crítico (el Foco, +0,25) y la Mente despejada (casi no te empujan; la guardia no se rompe). */
+    critBonus: () => 0,
+    steady: () => false,
     /** Guardia arriba (Ctrl mantenido, en el suelo, sin rodar ni estar roto). */
     get blocking() { return held && !guardBroken && ctl.onFloor && !ctl.roll && !vitals.dead; },
     get attacking() { return commit > 0 || cd > 0; },
@@ -118,7 +121,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
           return;
         }
         if (melee.blocking) {
-          if (vitals.spend('block', damage * M.BLOCK_STAMINA)) {
+          if (vitals.spend('block', damage * M.BLOCK_STAMINA) || melee.steady()) {
             ctl.velocity.addScaledVector(impulse, 0.3);
             vitals.hurt(damage * M.BLOCK_DAMAGE);
             sinceDamage = 0;
@@ -134,6 +137,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
         events.push({ type: 'deflected', attacker });
         return;
       }
+      if (melee.steady()) impulse = impulse.clone().multiplyScalar(0.3);
       ctl.velocity.add(impulse).addScaledVector(up, impulse.length() * 0.2);
       if (damage >= 20 || guardBroken) cancel();
       vitals.hurt(damage);

@@ -5,7 +5,7 @@ metal: estaño
 tipo: activa
 alcance: activa (a confirmar)
 nivel_godot: 16
-lógica:
+lógica: L34
 gesto: F16
 vfx:
 integración:
@@ -27,13 +27,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L34, `src/allomancy/tin-skills.js`). Un toque (el estaño arde 12 s): 12 s en que los golpes te empujan un 30 % y la guardia no se rompe aunque no tengas resistencia (`melee.steady`). Lo de no encandilarte ni ser aplacado o enardecido queda expuesto (`tinSkills.clearMinded`) para cuando existan (cinc y latón, L35-L36). Recarga 30 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L34 | hecha |
 | Gesto (F) | F16 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 
