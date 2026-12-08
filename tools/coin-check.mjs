@@ -57,7 +57,7 @@ export async function coinCheck() {
         monedero: coins.held, registro: registry.list('coin').length, anclada: A?.item.anchored };
       // B: la recarga
       res.recarga = { inmediata: coins.throw() === null };
-      await step(15);   // 0,25 s: ya pasó la recarga de 0,15 pero no la de anclar (1 s): sale volando y pega en la pared
+      await step(30);   // 0,5 s: ya pasó la recarga de 0,45 (L43) pero no la de anclar (1 s): sale volando y pega en la pared
       const B = coins.throw();
       res.recarga.sale = B?.state;
       for (let i = 0; i < 120 && B.state !== 'rest'; i++) await step();
@@ -114,6 +114,32 @@ export async function coinCheck() {
       res.registro = { pick: !!mirada, metal: mirada?.metal, anchored: mirada?.anchored };
       res.contador = coins.held;
 
+      // L43: sale de la mano (13 m/s), se acelera a 60 en ~0,3 s mientras se mantiene; soltada, deja de acelerarse y cae
+      await put(0, 90, 0.1); await clear();
+      const J = coins.throw();
+      res.mano = { sale: +J.vel.length().toFixed(1) };
+      await step(30);
+      res.mano.mantenida = +J.vel.length().toFixed(1);
+      await clear();
+      const K = coins.throw(); await step(6);
+      coins.release(K); const v0 = K.vel.length(); await step(20);
+      res.mano.soltada = { estado: K.state, antes: +v0.toFixed(1), despues: +K.vel.length().toFixed(1) };
+
+      // L43: con el clic mantenido, el acero la sigue hasta 30 m; ahí se corta y se suelta el poder (y el acero que encendió)
+      await put(0, 90, 0.15); await clear();
+      const { slots, progress, metals } = window.game;
+      metals.stopAll();
+      slots.press(progress.coinKey);
+      const L = coins.coins.at(-1), lazo = { a20: null, a35: null };
+      for (let i = 0; i < 120; i++) {
+        await step(1);
+        const d = L.pos.distanceTo(p.position);
+        if (lazo.a20 == null && d > 20) lazo.a20 = slots.active('steel_combat_coin');
+        if (lazo.a35 == null && d > 35) { lazo.a35 = slots.active('steel_combat_coin'); lazo.acero = metals.isBurning('steel'); }
+      }
+      slots.release(progress.coinKey);
+      res.lazo = lazo;
+
       // I: el clic derecho tira una (ya pasó la recarga y la de anclar)
       await clear();
       const n0 = coins.coins.length;
@@ -137,6 +163,9 @@ export async function coinCheck() {
     t(`cielo: vuela hasta 80 m en línea recta (${r.cielo.vueloMax} m)`, r.cielo.vueloMax > 75 && r.cielo.vueloMax < 86);
     t('cielo: cae y queda apoyada, suelta (no anclada) y en el piso', r.cielo.estado === 'rest' && r.cielo.y < 0.05 && r.cielo.anclada === false && r.cielo.monedero === 999);
     t('vacío: sin monedas no tira', r.vacio.tira === null);
+    t(`L43: el lazo llega a 30 m y al cortarse suelta el poder y el acero (${JSON.stringify(r.lazo)})`, r.lazo.a20 === true && r.lazo.a35 === false && r.lazo.acero === false);
+    t(`L43: sale de la mano y el acero la lleva a 60 mientras mantenés; soltada cae (${JSON.stringify(r.mano)})`,
+      r.mano.sale === 13 && r.mano.mantenida === 60 && r.mano.soltada.estado !== 'flying' && r.mano.soltada.antes < 30 && r.mano.soltada.despues < r.mano.soltada.antes);
     t(`tope: nunca más de ${r.tope.tope} en el mundo y no se pierde ninguna`, r.tope.enMundo <= r.tope.tope && r.tope.suma === 1000 && r.tope.registro === r.tope.enMundo);
     t('registro: la moneda de la mira es acero y está suelta', r.registro.pick && r.registro.metal === 'steel' && r.registro.anchored === false);
     t(`el monedero baja a 999 (${r.contador})`, r.contador === 999);

@@ -171,8 +171,12 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   function stepGrip(grip, dt) {
     const strength = allomancy.strength(grip.metal);
     if (!grip.input || strength <= 0) { if (grip.target) drop(grip); return; }
+    const shot = grip.target?.kind === 'coin' && grip.target.ref?.shot;   // (L43: la del clic derecho llega más lejos)
     if (grip.target && (!registry.list().includes(grip.target) || (grip.target.kind === 'body' && !grip.target.ref.body.alive) || !visible(grip.target)
-      || chest.distanceTo(grip.target.position) > reachFor(grip.target, strength, grip.sign) * 1.1)) drop(grip);
+      || chest.distanceTo(grip.target.position) > (shot ? coins.COIN.SHOT_RANGE : reachFor(grip.target, strength, grip.sign) * 1.1))) {
+      drop(grip); api.onLost?.(grip.name);   // (L43: se cortó: se suelta el poder)
+      return;
+    }
     if (!grip.target) { if (grip.only) return; const item = pick(grip, strength); if (item) grab(grip, item); else return; }
     const item = grip.target, c = item.kind === 'coin' ? item.ref : null;
     grip.held += dt;
@@ -195,7 +199,12 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     const target = {
       center: item.position, mass: anchored ? 0 : item.mass,
       velocity: c ? c.vel : pb ? bodyVel.fromArray(pb.body.velocity) : np ? np.velocity : zero,
-      impulse: c ? (dv) => { coins.free(c); c.vel.x += dv.x; c.vel.y += dv.y; c.vel.z += dv.z; }
+      impulse: c ? (dv) => {
+        if (c.boost) return;   // (L43: la del clic derecho la acelera coins.js)
+        coins.free(c); c.vel.x += dv.x; c.vel.y += dv.y; c.vel.z += dv.z;
+        const sp = c.vel.length(), cap = coins.COIN.PUSHED_SPEED;   // (L43: suelta, no sale disparada a más de 20 m/s)
+        if (sp > cap) c.vel.multiplyScalar(cap / sp);
+      }
         : pb ? (dv) => { pb.body.applyImpulse([dv.x * pb.mass, dv.y * pb.mass, dv.z * pb.mass]); stats.kicks++; }
         : np ? (dv) => np.applyImpulse(dv) : null,
     };

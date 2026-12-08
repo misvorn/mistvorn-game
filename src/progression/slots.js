@@ -108,6 +108,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     /** Apaga los metales de las habilidades de un toque que ya terminaron. */
     update() { for (const m in started) if (now() >= started[m]) burnOff(m); },
     releaseAll() { for (const code of [...held.keys()]) api.release(code); },
+    /** L43: termina la habilidad `id` aunque su tecla siga apretada (se cortó el lazo): como soltarla. */
+    end(id) { for (const [code, h] of [...held]) if (h.id === id) api.release(code); },
   };
 
   if (canvas) {

@@ -222,14 +222,16 @@ if (player) {
   slots = createSlots({ progress, allomancy: metals, canvas: renderer.domElement, now: () => clock.time });
   slots.handle('steel_light_push', { press: () => { steel.press('push'); return true; }, release: () => steel.release('push') });
   slots.handle('iron_pull', { press: () => { steel.pullKey(true); return true; }, release: () => steel.pullKey(false) });
-  // L24: la moneda sale y el acero la empuja mientras se mantiene; contra el piso o una pared te empuja a vos. Al
-  // soltar se corta y, si seguía volando, casi se frena (player.gd _end_coin_push).
+  // L24: la moneda sale y el acero la empuja mientras se mantiene; contra el piso o una pared te empuja a vos. L43: sale
+  // de la mano y se acelera mientras mantenés; al soltar deja de empujarse y cae (coins.release).
   let shot = null;
   slots.handle('steel_combat_coin', {
     press: () => { shot = coins.throw(); if (shot) steel.pushCoin(shot); return !!shot; },
-    release: () => { steel.release('push'); if (shot?.state === 'flying') shot.vel.multiplyScalar(0.2); shot = null; },
+    release: () => { steel.release('push'); coins.release(shot); shot = null; },   // (L43: deja de acelerarla y cae)
     cooldown: coins.anchorCooldown,
   });
+  // L43: si se corta el lazo del empuje (lejos, algo en el medio), se suelta el poder y el acero que encendió
+  steel.onLost = (name) => { if (name === 'push') { slots.end('steel_combat_coin'); slots.end('steel_light_push'); } };
   slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
   // F14-F20: the gesture of the powers of the other metals, once their logic casts them (steel times its own)
   slots.on('cast:start', ({ skill_id }) => {
