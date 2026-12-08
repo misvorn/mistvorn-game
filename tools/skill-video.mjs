@@ -90,11 +90,24 @@ try {
       await run(async (k) => { await window.film.tap(k); await window.film.step(30); }, i); await shot(files[i]); await run(() => window.film.step(150));
     }
   } else if (which === 'trago') {
-    await say('Trago de un frasco'); await run(() => window.film.put());
-    // la cámara de frente, para ver la mano con el frasco
-    await run(async () => { const { player: p } = window.game; p.look.y += Math.PI * 0.8; await window.film.step(30); });
+    await say('Trago de un frasco'); await run(() => window.film.put([[0, -40], [-6, -40], [6, -40]]));
+    // de cerca y de frente (hacia donde apuntan sus pies): para ver la mano con el frasco
+    await run(async () => {
+      const { player: p, camera } = window.game, view = p.view;
+      p.view = (cam, dt) => {
+        view(cam, dt);
+        const sk = p.skin, toes = sk.bone('LeftToeBase').add(sk.bone('RightToeBase')).multiplyScalar(0.5), hips = sk.bone('Hips');
+        const f = toes.sub(hips).setY(0).normalize(), at = p.position.clone().setY(p.position.y + 1.4);   // su frente
+        cam.position.set(at.x + f.x * 1.25 - f.z * 0.35, at.y + 0.05, at.z + f.z * 1.25 + f.x * 0.35);
+        cam.lookAt(at.x, at.y - 0.05, at.z);
+      };
+      p.view(camera, 0);
+      await window.film.step(30);
+    });
     for (let n = 0; n < 2; n++) {
-      await run(async () => { window.game.vials.drink(); await window.film.step(30); }); await shot(`trago${n}`); await run(() => window.film.step(80));
+      await run(() => window.game.vials.drink());
+      for (const [f, k] of [[28, 28], [8, 36], [8, 44], [8, 52]]) { await run((k) => window.film.step(k), f); await shot(`${n}_${k}`); }   // la mano en la boca y cómo baja
+      await run(() => window.film.step(90));
     }
   }
   const { type, data } = await run(() => window.film.stop());

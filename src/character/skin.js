@@ -1033,6 +1033,16 @@ export function createSkin({ scene, man, height, on = false }) {
     const neck = new THREE.Vector3().copy(UP).lerp(mouth.clone().sub(held).normalize(), tipping).normalize();
     vial.quaternion.setFromUnitVectors(UP, neck);
     vial.position.copy(held).addScaledVector(neck, -0.04);
+    drain(vial.getObjectByName('vial_liquid'), 1 - THREE.MathUtils.smoothstep(g.t, AT_MOUTH, TOSS - 0.06));   // G11
+  }
+  /** G11: el líquido baja mientras toma: se achica hacia el fondo del frasco (f = lo que queda, 1 lleno). */
+  function drain(liquid, f) {
+    if (!liquid) return;
+    const u = liquid.userData;
+    if (u.y0 === undefined) { u.y0 = liquid.position.y; u.s0 = liquid.scale.y; liquid.geometry.computeBoundingBox(); }
+    liquid.visible = f > 0.01;
+    liquid.scale.y = u.s0 * Math.max(f, 0.01);
+    liquid.position.y = u.y0 + liquid.geometry.boundingBox.min.y * (u.s0 - liquid.scale.y);
   }
 
   const tilt = new THREE.Quaternion(), tipped = new THREE.Vector3();
