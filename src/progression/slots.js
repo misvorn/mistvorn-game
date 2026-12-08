@@ -62,6 +62,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     has: (id) => id in handlers,
     /** Con una ventana abierta (el árbol), las teclas no usan habilidades. */
     blocked: false,
+    /** L47: sin recargas (el panel de prueba). */
+    noCooldown: false,
     on(type, f) { listeners[type].push(f); },
     /** Habilidad de una tecla ('' si ninguna). */
     skillFor: (code) => (code === progress.coinKey ? COIN : progress.slots[progress.slotForKey(code)] ?? ''),
@@ -86,7 +88,7 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
         if (h.release) held.set(code, { id, used: false });
         return false;
       }
-      if (COOLDOWNS[id] && !h.aimed) readyAt[id] = now() + COOLDOWNS[id];   // (L42: las que se apuntan, al soltar)
+      if (COOLDOWNS[id] && !h.aimed && !api.noCooldown) readyAt[id] = now() + COOLDOWNS[id];   // (L42: las que se apuntan, al soltar)
       emit('cast:start', id);
       if (h.release) held.set(code, { id, used: true });
       else {
@@ -100,7 +102,7 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       if (!was) return;
       held.delete(code);
       handlers[was.id].release?.();
-      if (was.used && handlers[was.id].aimed && COOLDOWNS[was.id]) readyAt[was.id] = now() + COOLDOWNS[was.id];
+      if (was.used && handlers[was.id].aimed && COOLDOWNS[was.id] && !api.noCooldown) readyAt[was.id] = now() + COOLDOWNS[was.id];
       const metal = find(was.id).metal;
       // (las que se apuntan salen al soltar: su metal queda TAP_BURN más, como las de un toque)
       if (handlers[was.id].aimed && was.used && lit.has(metal)) started[metal] = now() + TAP_BURN;

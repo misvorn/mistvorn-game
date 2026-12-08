@@ -59,6 +59,7 @@ import { createAbilityBar } from './ui/ability-bar.js';
 import { createPortrait } from './ui/portrait.js';
 import { createDamageVignette } from './ui/damage-vignette.js';
 import { createSkillWindow } from './ui/skill-window.js';
+import { createTestPanel } from './ui/test-panel.js';
 import { createVials } from './character/vials.js';
 import { createInventoryWindow } from './ui/inventory-window.js';
 import { createHudCorner } from './ui/hud-corner.js';
@@ -384,6 +385,8 @@ const hurtVignette = vitals ? createDamageVignette({ vitals }) : null;   // G7: 
 const portrait = vitals && player ? createPortrait({ player }) : null;   // G8: Vin pintada en el retrato
 const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
+// L47: el panel de prueba del personaje (º), solo probando
+const testPanel = player && vitals && (tests || flags.has('debug')) ? createTestPanel({ vitals, coins, metals, progress, slots }) : null;
 // L20: frascos (T bebe uno) y el inventario (I), por ahora solo con frascos y oro
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
 const inventory = vials ? createInventoryWindow({ vials, coins, slots, skin: player?.skin, canvas: renderer.domElement }) : null;
@@ -450,7 +453,7 @@ function frame(real) {
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
-    hurtVignette?.update(clock.real); abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update();
+    hurtVignette?.update(clock.real); abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update(); testPanel?.update();
     net?.update();
     coins.update(clock.dt);
     vfx.update(clock.dt);
@@ -491,7 +494,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { testPanel, soldiers, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];
