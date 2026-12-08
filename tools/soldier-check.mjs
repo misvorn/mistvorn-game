@@ -56,7 +56,7 @@ export async function soldierCheck() {
       hurt = 0; await step(300);
       res.persigue = { modo: S.mode(), distancia: +flat(S.position, p.ctl.position).toFixed(2), daño: hurt };
 
-      // 3: el acero lo empuja y el hierro lo trae (95 kg)
+      // 3 (L49): ni el acero lo empuja ni el hierro lo trae, armado o no (a la gente, solo con las habilidades de hierro)
       await put(0, 90, 6);
       metals.toggleBurn('steel'); await step(2);
       await aimAt(chest());
@@ -71,6 +71,13 @@ export async function soldierCheck() {
       steel.press('pull'); await step(30);
       res.tiron = { agarro: steel.grips.pull.target?.label, desde: +t0.toFixed(2), hasta: +flat(S.position, p.ctl.position).toFixed(2) };
       steel.release('pull'); metals.stopAll();
+      // L49: desarmado (sin metal en la mano) no es un blanco
+      await put(0, 90, 12);
+      S.disarm(30); metals.toggleBurn('iron'); await step(2);
+      await aimAt(chest());
+      steel.press('pull'); await step(10);
+      res.desarmado = { agarro: steel.grips.pull.target?.label ?? null };
+      steel.release('pull'); metals.stopAll(); S.disarm(0);
 
       // 4: sin vida: noqueado, experiencia y monedas una sola vez; a los 8 s se levanta con toda la vida
       await put(0, 90, 6);
@@ -99,8 +106,9 @@ export async function soldierCheck() {
       r.moneda.tirada && r.moneda.evento && r.moneda.daño >= 3 && r.moneda.provocado && r.moneda.enCombate);
     t(`provocado te persigue y te pega con la lanza (${JSON.stringify(r.persigue)})`,
       r.persigue.modo === 'chase' && r.persigue.distancia < 2.6 && r.persigue.daño >= 24);
-    t(`el acero lo empuja (${JSON.stringify(r.empuje)})`, r.empuje.agarro === 'soldado' && r.empuje.hasta - r.empuje.desde > 2);
-    t(`el hierro lo trae (${JSON.stringify(r.tiron)})`, r.tiron.agarro === 'soldado' && r.tiron.desde - r.tiron.hasta > 2);
+    t(`L49: el acero no lo empuja (${JSON.stringify(r.empuje)})`, r.empuje.agarro !== 'soldado');
+    t(`L49: el hierro no lo trae (${JSON.stringify(r.tiron)})`, r.tiron.agarro !== 'soldado');
+    t(`L49: desarmado tampoco (${JSON.stringify(r.desarmado)})`, r.desarmado.agarro !== 'soldado');
     t(`sin vida queda noqueado, da 180 de experiencia y 4 a 8 monedas una vez (${JSON.stringify(r.noqueado)})`,
       r.noqueado.abajo && r.noqueado.xp === 180 && r.noqueado.monedas >= 4 && r.noqueado.monedas <= 8);
     t('a los 8 s se levanta con toda la vida', r.noqueado.sigueAbajo && r.noqueado.levantado);

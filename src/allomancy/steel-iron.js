@@ -121,6 +121,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   function pick(grip, strength) {
     const cands = [];
     for (const item of registry.list()) {
+      if (item.kind === 'npc') continue;   // (L49: a la gente no se la empuja ni se la tira; sí con las habilidades de hierro)
       to.copy(item.position).sub(camera.position);
       const dc = to.length();
       if (dc < 1e-3) continue;
@@ -155,7 +156,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   function reachable() {
     const strength = Math.max(allomancy.strength('steel'), allomancy.strength('iron'));
     if (strength <= 0) return [];
-    return registry.list().filter((i) => chest.distanceTo(i.position) <= reachFor(i, strength, 1));
+    return registry.list().filter((i) => i.kind !== 'npc' && chest.distanceTo(i.position) <= reachFor(i, strength, 1));
   }
 
   /** L41: el agarre queda en lo que elegiste; si se pierde (algo se interpone, se aleja o desaparece) no agarra otro

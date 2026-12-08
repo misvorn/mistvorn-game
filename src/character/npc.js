@@ -82,7 +82,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     burning: [],
     /** Hacia dónde mira, en el plano (para los golpes por la espalda, L28). */
     heading: new THREE.Vector3(0, 0, -1),
-    /** Su lugar en el registro de metales (si lleva metal: el acero y el hierro lo mueven). */
+    /** Su lugar en el registro de metales, solo con metal en la mano (isArmed, L49): lo usan las habilidades de hierro (Arrastre, Tirón masivo); el empuje y el tirón de Q y E no lo agarran. */
     item: null,
     /** Mientras golpea: { u (0 a 1), at (Vector3) } para el gesto del cuerpo. */
     set gesture(g) { gesture = g; },
@@ -252,7 +252,10 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       const floor = floorAt(position.x, position.z, position.y);
       if (position.y + velocity.y * dt <= floor) { position.y = floor; velocity.y = 0; onFloor = true; }
       else { position.y += velocity.y * dt; onFloor = false; }
-      if (npc.item) npc.item.position.set(position.x, position.y + height * 0.667, position.z);
+      if (npc.item) {
+        npc.item.position.set(position.x, position.y + height * 0.667, position.z);
+        registry?.show(npc.item, npc.isArmed());   // (L49: sin metal en la mano no lo alcanzan las habilidades de hierro)
+      }
       // hacia dónde mira: hacia donde anda o, quieto, al punto que le interesa
       const sp = Math.hypot(velocity.x, velocity.z);
       if (npc.facePoint && sp < 0.4) face.set(npc.facePoint.x - position.x, 0, npc.facePoint.z - position.z);
