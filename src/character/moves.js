@@ -58,6 +58,7 @@ export const MOVES = {
   wait: { anchor: 'floor', whole: true, list: [['watch'], ['Catching_Breath'], ['Idle_02'], ['ual_Idle_FoldArms_Loop'], ['Idle_3'], ['watch'], ['Long_Breathe_and_Look_Around'], ['Idle_6'], ['Alert'], ['Idle_8'], ['Idle_12']] },
   breathe: { anchor: 'floor', whole: true, list: [['Catching_Breath']] },   // after a long sprint
   crouchWait: { anchor: 'floor', whole: true, list: [['CrouchLookAroundBow'], ['ual_Crouch_Idle_Loop'], ['CrouchLookAroundBow', 0, 1, true]] },
+  letGo: { anchor: 'pelvis', list: [['Fall_from_Bar', 0.1, 0.48]] },   // let go of a ledge: hangs on to the shape and drops
   drop: { anchor: 'pelvis', list: mirrored([['Jump_Down_from_Wall', 0.45, 0.7]]) },   // walked off an edge: no take-off
   ledgeFeet: { anchor: 'hands', list: [['Hang_and_Push_with_Foot', 0.78, 0.78]] },   // hanging with a wall to brace on
   hardLand: { anchor: 'floor', list: mirrored([['Dive_Down_and_Land_2', 0.18, 0.92], ['Axe_Stance', 0.04, 0.9]]) },
@@ -81,6 +82,7 @@ export const MOVE_CLIPS = [...new Set([...Object.values(MOVES).flatMap((m) => m.
 /** After this fraction of a 'hurt' blow the ragdoll has landed and she starts getting up (as the stickman does). */
 export const GET_UP = 0.5;
 /** Seconds the death takes, and getting back up (she can walk out of it early). */
+const WADING = 0.8;
 export const DYING = 1.8, REVIVING = 1.6;
 
 const WAIT = 5, JUMP_VY = 5.4, HURT_VY = 17, WINDED = 5, TIRING = 7.5;   // seconds of sprint, and what counts as one (m/s)
@@ -89,6 +91,8 @@ const clamp = (v) => Math.min(Math.max(v, 0), 1);
 export function createMoves() {
   const turns = {};
   let crouched = false, dropped = false, flying = false, fell = false, pace = 0, blow = null, planted = false;
+  let wet = 0;   // seconds left of having just been in the water
+  let hung = false;   // in the air off a ledge she was holding
   let current = null, serial = 0, air = 0, fallVy = 0, landing = null, still = 0, tired = 0;
 
   /** The action `kind`: a new variant each time it starts, the same one while it lasts. */
@@ -137,6 +141,8 @@ export function createMoves() {
     if (!s.onFloor) {
       if (s.launch) return act('launch', air / 0.35);
       if (flying && s.vy > -17) return { key: 'fly', kind: 'fly' };   // steel and iron flight, and the arc it leaves her on
+      if (wet && s.vy < 3) return { key: 'ground', kind: 'ground' };   // wading out onto the bank: just walking
+      if (hung && s.vy <= 0.5) return act('letGo', air / 0.6);
       if (air < 0.12 && s.vy <= 0) return { key: 'ground', kind: 'ground' };   // a step down is not a jump
       if (s.vy < -17) return act('dive');
       // about to touch down standing: already take the landing's first frame (it carries on from there)
@@ -159,7 +165,10 @@ export function createMoves() {
 
   return {
     pick(dt, s) {
-      if (!s.onFloor) { if (!air) dropped = s.vy <= 0.5; air += dt; fallVy = Math.min(fallVy, s.vy); } else {
+      wet = s.swim ? WADING : s.vy >= 3 ? 0 : Math.max(wet - dt, 0);   // (jumping out is a jump, all of it)
+      // floating is not falling: it used to count as air, and wading out played the hop down off a wall
+      if (s.ledge) hung = true; else if (s.onFloor || s.swim) hung = false;
+      if (!s.onFloor && !s.swim && !s.ledge) { if (!air) dropped = s.vy <= 0.5; air += dt; fallVy = Math.min(fallVy, s.vy); } else {
         if (air > 0.25 && !s.busy && !s.impact && !s.swim && fallVy < -4.5 && fallVy > -HURT_VY) {
           if (s.speed > 3.5 && fallVy < -7.5) landing = { kind: 'landRoll', t: 0 };
           else if (s.speed < 2.5) landing = { kind: 'land', t: 0 };

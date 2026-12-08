@@ -136,6 +136,16 @@ export async function skinCheck() {
       await place(18, -6.9); p.look.set(0, Math.PI, 0); p.drive = { ...base }; await window.lab.step(1 / 60, 60);
       const cam = window.game.camera.position, head = p.ctl.position.clone().setY(p.ctl.position.y + 1.6);
       out.camera = { z: +cam.z.toFixed(2), blocked: !!p.ctl.cast(head, cam.clone().sub(head).normalize(), cam.distanceTo(head)) };
+      {   // hang from the ledge again and let go (S); last, so it does not change how the others start
+        await place(18, 2);
+        await go(null, { y: 1, sprint: true }, 200, () => p.ctl.traverse?.kind === 'climb');
+        await go(null, { y: 1 }, 90);
+        await go(null, {}, 30);
+        const seen = new Set();
+        await go(null, { y: -1 }, 1);
+        await go(null, {}, 40, () => { seen.add(p.skin.move.replace(/#\d+/, '')); return false; });
+        out.release = [...seen].join(' ');
+      }
       return out;
     });
     console.log(JSON.stringify(wall));
@@ -144,6 +154,7 @@ export async function skinCheck() {
     t('en la pared demasiado alta, saltar la despide', wall.high.flip && wall.high.vz > 2);
     t('de espaldas a una pared, la cámara no pasa al otro lado', !wall.camera.blocked);
     t('trepando con Shift apretado sube arriba', !wall.held.hanging && wall.held.top > 3);
+    t(`soltándose del borde cae sin el salto de parkour (${wall.release})`, wall.release.includes('letGo') && !wall.release.includes('drop'));
     t('trepando y soltando Shift queda colgada', wall.let.hanging && wall.let.move.startsWith('ledge'));
     t('colgada, el cuerpo y los pies no se meten en la pared', wall.hang.body > 0.05);
     t('colgada, las manos siguen a la altura del borde', wall.hang.hands < 0.15);
@@ -368,6 +379,17 @@ export async function skinCheck() {
       return { went: +from.distanceTo(p.ctl.position).toFixed(1), moved: +moved.toFixed(2) };
     });
     t(`nadando avanza y da brazadas (${swim.went} m y la mano recorre ${swim.moved} m en 1,5 s)`, swim.went > 3 && swim.moved > 0.8);
+    // swimming to the bank and walking out: no hop down off a wall
+    const out = await river.evaluate(async () => {
+      const p = window.game.player, seen = new Set();
+      let dry = 0;
+      for (let i = 0; i < 600 && dry < 60; i++) {
+        await window.lab.step(1 / 60, 2);
+        if (!p.ctl.swimming) { seen.add(p.skin.move.replace(/#\d+/, '')); if (p.ctl.onFloor) dry++; }
+      }
+      return { seen: [...seen].join(' '), dry };
+    });
+    t(`saliendo del agua camina (${out.seen})`, out.dry > 10 && out.seen === 'ground');
     await river.close();
 
     // drinking (T): a vial leaves the belt, reaches her lips as the metal comes back, and is thrown away
