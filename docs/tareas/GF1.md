@@ -38,4 +38,6 @@ paso a Gabi como tarea.
   - Chequeos `skin anim feel move acero` en verde.
 - 2026-12-08 — Fabri — Probada a mano y aprobada: efectos y capa van bien con las animaciones. Comentario aparte: los
   efectos de acero los haría más visibles y representativos (más azules, destellos en el reventón, una lanza que se vea).
-
+- 2026-12-08 — Fabri — Al mergear, el chequeo `skin` quedaba en rojo en `develop` (tres de pared) por L44: la prueba
+  dejaba caer a Vin quieta y esperaba llegar a la pared con el control aéreo viejo. Ahora arranca ya yendo hacia ella
+  (1,1 m/s); lo que se exige no cambió. Chequeos `skin anim feel move acero` en verde.

@@ -113,7 +113,7 @@ export async function skinCheck() {
           hands: +Math.max(...[['LeftHand', 'handL'], ['RightHand', 'handR']].map(([b, j]) => p.skin.bone(b).y - p.man.joints[j].y).map(Math.abs)).toFixed(3) };
       }
       await place(18, -5.4, 4.5);
-      p.ctl.position.set(18, 4.5, -5.4); p.ctl.velocity.set(0, -1, 0);
+      p.ctl.position.set(18, 4.5, -5.4); p.ctl.velocity.set(0, -1, -1.1);   // already heading into it (L44: little air control)
       out.slid = await go(null, { y: 1 }, 90, () => !!p.ctl.wallSlide);
       out.slideMove = p.skin.move; const z = p.ctl.position.z;
       await go(null, { jump: true }, 12);
