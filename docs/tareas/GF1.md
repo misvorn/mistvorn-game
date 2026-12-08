@@ -3,8 +3,8 @@ id: GF1
 dueño: Fabri
 tipo: otra
 prioridad: media
-estado: no hecho
-relacionadas: [G12, G21, G20, F13, F5]
+estado: hecho
+relacionadas: [G12, G21, G20, F13, F5, FG1]
 ---
 ## Qué hay que hacer
 Revisar y validar, jugando con Vin, que mis efectos y la capa van bien con tus animaciones:
@@ -25,3 +25,17 @@ paso a Gabi como tarea.
 ## Notas
 - 2026-12-08 — Gabi — Creada al cerrar G12 (y G20, G21): que Fabri revise que los efectos y la capa encajan con las
   animaciones y deje su comentario acá.
+- 2026-12-08 — Fabri — Revisión técnica (medida en el juego; falta mi prueba a mano):
+  - Efectos de acero: salen en el cuadro del golpe del gesto (Ráfaga y reventón 49, Escudo 27, Campo 43, Lanza 33
+    cuadros desde soltar). Quieta, corriendo y en el aire nacen a 3-28 cm del pecho. Colgada nacen 55 cm abajo, y el
+    anillo de la Lanza sale 50 cm debajo de la mano: pedí FG1 a Gabi.
+  - De mi lado (arreglado en esta rama): apuntando hacia atrás de donde corría, solo giraban cabeza y un poco el torso
+    y los brazos se deformaban; ahora la cadera va al blanco y retrocede de espaldas. Agachada, un poder la paraba.
+  - Capa (hojas con `node tools/move-sheet.mjs <escena> capa`: rodar, deslizarse, volar, trepar): sigue bien los
+    movimientos y no vi tiras atravesando brazos. Para que Fabri juzgue a ojo: al salir de rodar y al trepar quedan
+    un par de tiras tiesas hacia atrás; volando tendida, la capa tapa casi todo el cuerpo. La moneda básica (G20) no
+    la miré en imágenes.
+  - Chequeos `skin anim feel move acero` en verde.
+- 2026-12-08 — Fabri — Probada a mano y aprobada: efectos y capa van bien con las animaciones. Comentario aparte: los
+  efectos de acero los haría más visibles y representativos (más azules, destellos en el reventón, una lanza que se vea).
+

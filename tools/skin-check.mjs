@@ -181,6 +181,14 @@ export async function skinCheck() {
         twisted = Math.max(twisted, flat('LeftArm', 'RightArm').angleTo(flat('LeftUpLeg', 'RightUpLeg')));
       }
       out.twisted = Math.round(twisted * 180 / Math.PI);
+      // running one way and aiming the other, her hips come round to what she aims at (she walks backwards)
+      for (let i = 0; i < 40; i++) {
+        const ahead = p.ctl.position.clone(); ahead.z -= 8; ahead.y += 1.4;
+        p.drive = { x: 0, y: -1 }; p.gesture('push', ahead); await window.lab.step(1 / 60, 1);
+      }
+      const hips = flat('LeftUpLeg', 'RightUpLeg');   // left to right: facing -z it points to +x
+      out.retreat = Math.round(Math.abs(Math.atan2(hips.z, hips.x)) * 180 / Math.PI);
+      p.drive = { x: 0, y: 0 }; await window.lab.step(1 / 60, 60);
       // the three coin flicks: the elbow stays bent all along (a straight one looked like a stick)
       let straightest = 180;
       for (let n = 0; n < 3; n++) {
@@ -210,6 +218,7 @@ export async function skinCheck() {
     console.log(JSON.stringify(powers));
     t('empujando y tirando sigue con sus piernas', powers.push.move === 'ground' && powers.pull.move === 'ground');
     t('con el metal atrás el torso no se retuerce', powers.twisted < 80);
+    t(`corriendo hacia atrás de donde apunta, la cadera mira al blanco (${powers.retreat}°)`, powers.retreat < 30);
     t('al tirar la moneda el codo no queda tieso', powers.elbowBend > 12);
     t('la mano toma la moneda con dos dedos y después se abre', powers.pinch[1] - powers.pinch[0] > 30 && powers.flung < powers.pinch[1] - 30);
     t('la mano apunta al metal', powers.push.aim < 15 && powers.pull.aim < 15);
@@ -619,11 +628,18 @@ export async function skinCheck() {
       const swap = await watch(300, (i) => { if (i < 100) p.gesture('push', aim(1.2)); else if (i === 100) p.gesture('throw', aim(-1.2)); else if (i > 170 && i < 220) p.gesture('push', aim(0)); });
       await home();
       const around = await watch(430, (i) => p.gesture('push', aim(i / 144 * 2.1)));
-      return { roll, swap, around };
+      // crouched, a power plays on her arms: she does not stand up for it
+      await home();
+      p.drive = { x: 0, y: 0, crouch: true }; await step(1); p.drive = { x: 0, y: 0 }; await step(200);
+      p.skill('steel_spear', aim(0), 0.55); await step(90);
+      const crouched = p.skin.move;
+      p.drive = { x: 0, y: 0, crouch: true }; await step(1); p.drive = { x: 0, y: 0 };
+      return { roll, swap, around, crouched };
     });
     t(`rodando desde parada no hay latigazo (${lash.roll} m por cuadro)`, lash.roll < 0.25);
     t(`empujar, tirar una moneda y soltar sin saltos de brazo (${lash.swap} m por cuadro)`, lash.swap < 0.25);
     t(`el metal pasando por detrás no le revolea el brazo (${lash.around} m por cuadro)`, lash.around < 0.25);
+    t(`agachada, un poder no la para (${lash.crouched})`, !lash.crouched.startsWith('steel_spear'));
     await hurt.close();
     t(`pasando una caja apoya una mano arriba (a ${palm} m)`, palm > -0.05 && palm < 0.2);
     // the edge of a platform and the ledge: balance at the drop, shimmy to the side she goes, powers with one hand
