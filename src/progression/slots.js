@@ -45,6 +45,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     started[m] = Infinity; lit.add(m);
     return true;
   };
+  /** L50: si se podría encender (aprendido, con reserva) sin encenderlo. */
+  const canBurn = (m) => allomancy.isBurning(m) || (allomancy.isLearned(m) && allomancy.reserve[m] > 0);
   const burnOff = (m) => {
     delete started[m];
     if (!lit.has(m)) return;
@@ -84,9 +86,10 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       const id = api.skillFor(code), h = handlers[id];
       if (!id || !h || progress.skillLevel(id) < 1 || now() < (readyAt[id] ?? 0)) return false;
       const metal = find(id).metal;
-      if (h.light !== false && !burnOn(metal)) return false;   // (light: false, las que no encienden su metal)
+      // (light: false, las que no encienden su metal; L50: las que se apuntan lo encienden al salir, al soltar)
+      if (h.light !== false && (h.aimed ? !canBurn(metal) : !burnOn(metal))) return false;
       if (!h.press()) {
-        burnOff(metal);
+        if (!h.aimed) burnOff(metal);
         if (h.release) held.set(code, { id, used: false });
         return false;
       }
@@ -103,12 +106,17 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       const was = held.get(code);
       if (!was) return;
       held.delete(code);
-      handlers[was.id].release?.();
-      if (was.used && handlers[was.id].aimed && COOLDOWNS[was.id] && !api.noCooldown) readyAt[was.id] = now() + COOLDOWNS[was.id];
-      const metal = find(was.id).metal;
-      // (las que se apuntan salen al soltar: su metal queda TAP_BURN más, como las de un toque)
-      if (handlers[was.id].aimed && was.used && lit.has(metal)) started[metal] = now() + TAP_BURN;
-      else burnOff(metal);
+      const h = handlers[was.id], metal = find(was.id).metal;
+      if (h.aimed) {   // (salen al soltar: recién ahí enciende su metal, que queda TAP_BURN más, como las de un toque)
+        if (was.used && (h.light === false || burnOn(metal))) {
+          h.release();
+          if (COOLDOWNS[was.id] && !api.noCooldown) readyAt[was.id] = now() + COOLDOWNS[was.id];
+          if (lit.has(metal)) started[metal] = now() + TAP_BURN;
+        }
+      } else {
+        h.release?.();
+        burnOff(metal);
+      }
       if (was.used) emit('cast:end', was.id);
     },
     /** Apaga los metales de las habilidades de un toque que ya terminaron. */

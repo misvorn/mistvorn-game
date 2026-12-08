@@ -170,7 +170,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     const strength = allomancy.strength(grip.metal);
     if (!grip.input || strength <= 0) { if (grip.target) drop(grip); return; }
     const shot = grip.target?.kind === 'coin' && grip.target.ref?.shot;   // (L43: la del clic derecho llega más lejos)
-    if (grip.target && (!registry.list().includes(grip.target) || (grip.target.kind === 'body' && !grip.target.ref.body.alive) || !visible(grip.target)
+    if (grip.target && (!registry.list().includes(grip.target) || grip.target.ref?.spent || (grip.target.kind === 'body' && !grip.target.ref.body.alive) || !visible(grip.target)
       || chest.distanceTo(grip.target.position) > (shot ? coins.COIN.SHOT_RANGE : reachFor(grip.target, strength, grip.sign) * 1.1))) {
       drop(grip); api.onLost?.(grip.name);   // (L43: se cortó: se suelta el poder)
       return;

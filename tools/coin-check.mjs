@@ -139,6 +139,20 @@ export async function coinCheck() {
       }
       slots.release(progress.coinKey);
       res.lazo = lazo;
+      // L50: con el clic mantenido le pega a alguien: queda gastada, se suelta el poder y la moneda no sigue de largo por el piso
+      await put(0, 90, 0.15); await clear(); metals.stopAll();
+      const ahead = camera.position.clone().addScaledVector(dir(), 10), hits = []; ahead.y -= 1;   // (alguien bajo la mira)
+      const dummy = { position: ahead, height: 1.8, radius: 0.4, down: false, takeHit: (imp, dmg) => hits.push(dmg) };
+      coins.bodies.push(dummy);
+      slots.press(progress.coinKey);
+      const G = coins.coins.at(-1), gastada = {};
+      for (let i = 0; i < 150; i++) {
+        await step(1);
+        if (hits.length && gastada.lazo == null) { await step(2); gastada.lazo = slots.active('steel_combat_coin'); gastada.en = G.pos.clone(); }
+      }
+      slots.release(progress.coinKey); coins.bodies.splice(coins.bodies.indexOf(dummy), 1);
+      Object.assign(gastada, { pega: hits.length, estado: G.state, siguio: gastada.en ? +Math.hypot(G.pos.x - gastada.en.x, G.pos.z - gastada.en.z).toFixed(2) : null });
+      delete gastada.en; res.gastada = gastada;
 
       // I: el clic derecho tira una (ya pasó la recarga y la de anclar)
       await clear();
@@ -163,6 +177,8 @@ export async function coinCheck() {
     t(`cielo: vuela hasta 80 m en línea recta (${r.cielo.vueloMax} m)`, r.cielo.vueloMax > 75 && r.cielo.vueloMax < 86);
     t('cielo: cae y queda apoyada, suelta (no anclada) y en el piso', r.cielo.estado === 'rest' && r.cielo.y < 0.05 && r.cielo.anclada === false && r.cielo.monedero === 999);
     t('vacío: sin monedas no tira', r.vacio.tira === null);
+    t(`L50: la que pega a alguien se suelta y no sigue por el piso (${JSON.stringify(r.gastada)})`,
+      r.gastada.pega === 1 && r.gastada.lazo === false && r.gastada.estado === 'rest' && r.gastada.siguio < 1.5);
     t(`L43: el lazo llega a 30 m y al cortarse suelta el poder y el acero (${JSON.stringify(r.lazo)})`, r.lazo.a20 === true && r.lazo.a35 === false && r.lazo.acero === false);
     t(`L43: sale de la mano y el acero la lleva a 60 mientras mantenés; soltada cae (${JSON.stringify(r.mano)})`,
       r.mano.sale === 13 && r.mano.mantenida === 60 && r.mano.soltada.estado !== 'flying' && r.mano.soltada.antes < 30 && r.mano.soltada.despues < r.mano.soltada.antes);

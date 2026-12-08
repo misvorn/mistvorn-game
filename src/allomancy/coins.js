@@ -104,7 +104,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     remove(old);
   }
   function rest(coin, hit) {
-    coin.state = 'rest';
+    coin.state = 'rest'; coin.spent = false;   // (L50: apoyada vuelve a ser un ancla)
     coin.vel.set(0, 0, 0);
     coin.normal.copy(hit.normal);
     coin.wall = null;
@@ -162,6 +162,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         coin.pos.copy(hitAt).addScaledVector(dir, -0.1);
         coin.vel.copy(dir).multiplyScalar(-1.5);   // pierde todo el envión y cae al lado
         api.free(coin);
+        coin.boost = false; coin.spent = true;   // (L50: gastada: el acero la suelta)
         return true;
       }
     }
