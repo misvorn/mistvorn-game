@@ -80,7 +80,7 @@ export async function pewterSkillsCheck() {
       await step(60 * 3);   // vuelve a la vida
       vitals.fixed = true;
 
-      // 5: Furia: peltre avivado y lleno, ×1,3 de daño; a los 8 s se apaga y quedás sin aliento
+      // 5: Furia: peltre avivado y lleno, ×1,3 de daño; a los 12 s (L46) se apaga y quedás sin aliento
       await put(30, 34, 0);
       res.furia = { usa: await tap('pewter_fury') };
       await step(10);
@@ -89,7 +89,7 @@ export async function pewterSkillsCheck() {
       res.furia.avivado = metals.isFlaring('pewter'); res.furia.lleno = metals.reserve.pewter > 0.99 * metals.maxReserve('pewter');
       res.furia.mult = melee.fury();
       vitals.fixed = false;
-      await step(60 * 8.2);
+      await step(60 * 12.2);
       res.furia.termina = !K.furious && !metals.isBurning('pewter');
       res.furia.sinAliento = vitals.exhausted;   // (la resistencia ya empezó a volver)
       vitals.fixed = true;

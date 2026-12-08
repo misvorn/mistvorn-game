@@ -61,7 +61,7 @@ export async function steelSkillsCheck() {
       res.rafaga.impacto = ev.some((e) => e.type === 'impact' && e.skill_id === 'steel_coin_burst' && e.target === A);
       // al máximo: 19 (impar), 15 en círculo y 4 arriba y abajo
       progress.skills.steel_coin_burst = 5;
-      await put(); await step(40);
+      await put(); await step(60 * 3);   // (L46: recarga de 3 s)
       await tap('steel_coin_burst'); await step(60);
       res.rafaga.alMaximo = K.events.find((e) => e.type === 'burst')?.count;
       progress.skills.steel_coin_burst = 1;

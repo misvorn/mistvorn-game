@@ -40,7 +40,7 @@ export async function zincSkillsCheck() {
       await put(10, [3, 80], far);
       res.ira = { usa: await tap('zinc_fury'), a: A.rioted, parte: A.xpShare, b: B.rioted, recarga: await tap('zinc_fury') };
       progress.skills.zinc_contagion = 1;
-      await step(60 * 13);
+      await step(60 * 17);   // (L46: recarga de 16 s)
       await put(10, [3, 80], far);
       await tap('zinc_fury');
       res.ira.contagio = B.rioted; res.ira.lejos = C.rioted;
@@ -69,7 +69,7 @@ export async function zincSkillsCheck() {
       // 4: Domar: A te sigue; domar a B suelta a A; lo que mata B te da su experiencia entera
       await put(10, [4, 70], [8, 70]);
       res.domar = { usa: await tap('zinc_tame'), a: A.tamed };
-      await step(60 * 41);
+      await step(60 * 46);   // (L46: recarga de 45 s)
       await put(10, [0, 80], [3, 80]);
       A.position.set(15, terrain.heightAt(15, 80), 80);
       const aim = B.position.clone().setY(B.position.y + 1.1), d = aim.clone().sub(camera.position);

@@ -127,7 +127,9 @@ export async function progressCheck() {
       p.assignToSlot('pewter_charge', 0);
       out.sinPuntos = slots.press('Digit1') || used > 0;
       p.skills.pewter_charge = 1;   // (atajo de la prueba: sin pasar por sus requisitos)
+      const pw0 = metals.reserve.pewter;
       out.usa = slots.press('Digit1');
+      out.gasto = +(pw0 - metals.reserve.pewter).toFixed(1);   // (L46: la Embestida gasta 5 de reserva)
       out.peltre = [metals.isBurning('pewter')];
       out.recargando = slots.press('Digit1');
       out.recarga = +slots.cooldown('pewter_charge').toFixed(2);
@@ -277,12 +279,13 @@ export async function progressCheck() {
     t('cambiar la tecla del Empuje a 2: el 2 empuja', r.empujaCon2 === true);
     t('una ranura vacía no hace nada', r.vacia === false);
     t('una habilidad sin puntos no hace nada', r.sinPuntos === false);
-    t(`con puntos se usa y después recarga 8 s (${r.usa}, ${r.recargando}, ${r.recarga}, ${r.recargada})`,
+    t(`con puntos se usa y después recarga 7 s (${r.usa}, ${r.recargando}, ${r.recarga}, ${r.recargada})`,
       r.usa && !r.recargando && r.recarga === 1 && r.recargada);
     t(`sostenida: enciende el acero y al soltar lo apaga; encendido a mano queda (${r.auto})`, r.auto === 'true,false,true,false');
     t('sin reserva de hierro el Tirón no se usa', r.sinReserva === false);
     t(`de un toque: enciende el peltre y se apaga solo (${r.peltre})`, r.peltre === 'true,false');
-    t(`L45: la barra sabe cuántos segundos faltan (${r.segundos})`, r.segundos > 7.5 && r.segundos <= 8);
+    t(`L45: la barra sabe cuántos segundos faltan (${r.segundos})`, r.segundos > 6.5 && r.segundos <= 7);
+    t(`L46: la Embestida gasta 5 de reserva de peltre (${r.gasto})`, r.gasto >= 5 && r.gasto < 5.5);
     t(`L47: el panel de prueba abre, fija valores y deja usar sin recarga (${JSON.stringify(r.panel)})`,
       r.panel.abre && r.panel.monedas === 7 && r.panel.vida === 30 && r.panel.cierra && r.panel.seguido.join() === 'true,true');
     t(`L40: F3 mientras la habilidad tiene el peltre encendido lo deja encendido (${r.aMano})`, r.aMano === true);

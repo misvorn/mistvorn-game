@@ -18,13 +18,13 @@ import { equivLevel } from '../progression/skill-tree.js';
 import { fanCount, fanAngle, shieldCount, shieldBlockChance, BURST_MIN_LEVEL, BURST_CIRCLE } from '../progression/skill-text.js';
 
 export const STEEL = {
-  COIN_HAND_SPEED: 13, COIN_STEEL_SPEED: 14, BURST_COOLDOWN: 0.5,
+  COIN_HAND_SPEED: 13, COIN_STEEL_SPEED: 14, BURST_COOLDOWN: 3,
   SHIELD_DURATION: 5.5, SHIELD_RADIUS: 0.95,
   FIELD_RADIUS: 3.5, FIELD_DURATION: 5, ARMS_OPEN_TIME: 0.18,
   SPEAR_COST: 5, SPEAR_SPEED: 60, SPEAR_PIERCE: 4, SPEAR_LIFE: 3,
   NOVA_EXTRA_COINS: 40, NOVA_RADIUS: 8, NOVA_DAMAGE: 25, NOVA_FORCE: 14,
   /** Cuándo sale cada poder (s desde que empieza el gesto): (golpe − desde) / (hasta − desde) × duración del clip. */
-  IMPACT: { burst: 0.77, shield: 0.45, field: 0.67, spear: 0.51 },
+  IMPACT: { burst: 0.3, shield: 0.45, field: 0.67, spear: 0.51 },
 };
 
 /** Hacia dónde sale cada moneda de la Ráfaga: [giro a la derecha, elevación] respecto a la mira (SkillTree.burst_dirs). */
