@@ -3,7 +3,7 @@ id: GL1
 dueño: Lucho
 tipo: otra
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [G12, L31, F6]
 ---
 ## Qué hay que hacer
@@ -24,3 +24,4 @@ Lucho anota abajo si lo valida o qué hay que cambiar. Si es algo mío, se lo pa
 ## Notas
 - 2026-12-08 — Gabi — Creada al cerrar G12: que Lucho revise que los efectos de acero acompañan bien su lógica y deje
   su comentario acá.
+- 2026-12-08 — Lucho — Validado jugando (3 soldados, y Lanzamonedas y Nacido de L30): los efectos de acero acompañan bien la lógica de L31. Sin cambios. Hecha y aprobada por Lucho.

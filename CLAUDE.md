@@ -43,6 +43,8 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
   ranuras (1-5, R, F, Z, X, C). Para probar a mano una tarea de habilidades.
 - `?estado=domado` (con `?soldados`): le pone ese estado al primer soldado 10 minutos (L29: enardecido, aplacado,
   desalentado, huyendo, domado, perdido, desarmado, rendido). Con `?debug`, `game.poner('domado')` al más cerca.
+- `?alomanticos=violento,lanzamonedas` (o `=todos`): alománticos enemigos a ~20 m adelante (L30). Tipos: violento,
+  lanzamonedas, atraedor, ojo, humeador, buscador, nacido, aplacador, encendedor.
 - `?en=x,z`: arranca en ese punto del mundo. `?debug`: expone `window.game`.
 - `?test`: muestra los elementos de prueba. Con `?test`, `?capture` o `?sala` la progresión no se guarda ni bloquea
   metales; `?progreso` la usa igual (para probarla). `?capture`: lo mismo, más `?cam=` y `?demo=` para los chequeos.

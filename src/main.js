@@ -73,6 +73,8 @@ import { createIronSkills } from './allomancy/iron-skills.js';
 import { createPewterSkills } from './allomancy/pewter-skills.js';
 import { createTinSkills } from './allomancy/tin-skills.js';
 import { createEmotions } from './allomancy/emotions.js';
+import { createZincSkills } from './allomancy/zinc-skills.js';
+import { createAllomancer, KINDS } from './character/allomancer.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
@@ -290,17 +292,20 @@ const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metal
 // L34: Foco, Oído agudo, Marca del cazador, Mente despejada y Sentidos extremos de estaño
 const tinSkills = steelSkills && senses ? createTinSkills({ player, camera, slots, progress, melee, senses,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
+// L35: Ira, Pánico, Avaricia, Domar, Contagio emocional y Tormenta de emociones de cinc
+const zincSkills = steelSkills ? createZincSkills({ player, camera, coins, slots, progress,
+  targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
+const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: experiencia y unas monedas (L35: o una parte, sin botín)
+  progress.addXp(Math.round(npc.xpReward * share));
+  for (let i = lo + Math.floor(Math.random() * (hi - lo + 1)); i > 0; i--) {
+    const a = Math.random() * Math.PI * 2;
+    coins?.scatter(npc.position.clone().setY(npc.position.y + 0.8), new THREE.Vector3(Math.cos(a) * (1 + Math.random() * 1.5), 2.5 + Math.random() * 2, Math.sin(a) * (1 + Math.random() * 1.5)));
+  }
+};
 if (player && vitals && (flags.has('soldados') || (!lab && !sala))) {
   const n = flags.has('soldados') ? Number(flags.get('soldados') || 3) : 3, p0 = player.ctl.position;
-  const onDefeat = (npc, [lo, hi]) => {   // Npc._drop_loot_common: experiencia y unas monedas
-    progress.addXp(npc.xpReward);
-    for (let i = lo + Math.floor(Math.random() * (hi - lo + 1)); i > 0; i--) {
-      const a = Math.random() * Math.PI * 2;
-      coins?.scatter(npc.position.clone().setY(npc.position.y + 0.8), new THREE.Vector3(Math.cos(a) * (1 + Math.random() * 1.5), 2.5 + Math.random() * 2, Math.sin(a) * (1 + Math.random() * 1.5)));
-    }
-  };
   for (let i = 0; i < n; i++) {
     const at = [p0.x + (i % 3 - 1) * 5, p0.z - 14 - Math.floor(i / 3) * 5 - (i % 2) * 2];
     soldiers.push(createGuard({ scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
@@ -308,6 +313,33 @@ if (player && vitals && (flags.has('soldados') || (!lab && !sala))) {
   }
   people.push(...soldiers);   // (se mueven con la gente, y el estaño los ve)
   coins?.bodies.push(...soldiers);
+}
+// L30: alománticos enemigos (allomancer_npc.gd) a unos 20 m adelante: ?alomanticos=violento,lanzamonedas (o =todos). Solo
+// si se piden (shortcut: sin el spawner de Godot que los repartía por el mundo; cuando haya zonas de combate, portarlo).
+const allomancers = [];
+// lo que te hacen el cinc y el latón de un Encendedor o un Aplacador (player.gd apply_emotion): 2 s que se renuevan
+const feel = { rioted: -1, soothed: -1 };
+if (player && vitals && coins && flags.has('alomanticos')) {
+  const asked = flags.get('alomanticos') || 'todos', p0 = player.ctl.position;
+  const kinds = asked === 'todos' ? Object.keys(KINDS) : asked.split(',').filter((k) => KINDS[k]);
+  const foe = {
+    position: () => player.ctl.position, velocity: player.ctl.velocity, chest: (out) => coins.chest(out), down: () => vitals.dead,
+    hit: melee.takeHit, burning: () => metals.burningMetals(), carriesMetal: () => coins.held > 0,
+    push: (accel) => player.ctl.allomantic(accel),
+    emotion(metal) {
+      if (vitals.dead || metals.isBurning('copper') || tinSkills?.clearMinded) return false;
+      feel[metal === 'zinc' ? 'rioted' : 'soothed'] = clock.time + 2;
+      return true;
+    },
+  };
+  kinds.forEach((kind, i) => {
+    const at = [p0.x + (i - (kinds.length - 1) / 2) * 4, p0.z - 20 - (i % 2) * 3];
+    allomancers.push(createAllomancer({ kind, scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, coins, weather, foe, onDefeat }));
+  });
+  people.push(...allomancers);
+  coins.bodies.push(...allomancers, { isPlayer: true, position: player.ctl.position, height: 1.8, radius: 0.4, get down() { return vitals.dead; },
+    takeHit: (impulse, damage, attacker) => melee.takeHit(impulse, damage, attacker, true) });   // (una moneda: ni guardia ni escudo)
+  melee.rioted = () => clock.time < feel.rioted;
 }
 // L29: un estado a un soldado (para probar). ?estado=domado se lo pone al primero (el de la izquierda) por 10 minutos
 function putState(npc, estado, segundos = 30) {
@@ -341,7 +373,10 @@ const hudCorner = vials ? createHudCorner({ vials, coins }) : null;   // L21: fr
 const cityMap = player ? createCityMap({ renderer, scene, city, player }) : null;   // L23: minimapa y brújula
 if (vials) {
   vials.onChange = inventory.refresh;
-  vials.on((e) => { if (e.type === 'start') player?.gesture('drink', player.position, 'drink'); });   // F9
+  vials.on((e) => {
+    if (e.type === 'start') player?.gesture('drink', player.position, 'drink');   // F9
+    else if (e.type === 'cancel') player?.dropGesture('drink');   // FL1: el frasco vuelve al cinturón
+  });
   addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !slots?.blocked && !document.querySelector('.wp.open')) vials.drink(); });
 }
 const net = player && flags.has('red') ? createNet({ scene, player }) : null;   // L10: experimento de red
@@ -374,6 +409,7 @@ function frame(real) {
   if (player) {
     slots.update();
     vitals.update(clock.dt, player.ctl);
+    if (vials?.drinking > 0 && player.ctl.roll != null) vials.cancel();   // FL1: rodar corta el trago (_start_roll)
     vials?.update(clock.dt);
     if (vials) player?.skin.belt?.set(vials.kind, vials.charges);   // G6
     player.ctl.tired = vitals.speed;
@@ -386,6 +422,11 @@ function frame(real) {
     pewterSkills?.update(clock.dt);
     tinSkills?.update(clock.dt);
     emotions?.update();
+    if (allomancers.length) {   // L30: el latón de un Aplacador no te deja avivar; el cinc de un Encendedor, enardecido
+      const soothed = clock.time < feel.soothed;
+      if (metals.flareBlocked !== soothed) metals.flareBlocked = soothed;
+      metals.rioted = clock.time < feel.rioted;
+    }
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
@@ -430,7 +471,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, allomancers, zincSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

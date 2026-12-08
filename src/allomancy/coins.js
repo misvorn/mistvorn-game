@@ -14,6 +14,8 @@
 // Ráfaga y la Lanza de acero): `pierce` atraviesa a tantos, `power` > 1 pega como la lanza (45 de daño, empujón de 30),
 // `life` s y desaparece, `onHit(cuerpo, daño)` avisa cada golpe. `owner`: de quién es (null: tuya; un enemigo para las
 // que tire él, que el Campo magnético devuelve). coins.chest(out) y coins.aim(desde) dan el pecho y la mira.
+// L30: la de un enemigo (`owner`) no sale de tu monedero; en coins.bodies puede estar tu cuerpo (`isPlayer`): solo le
+// pegan las de otros.
 import * as THREE from 'three';
 
 export const COIN = {
@@ -139,7 +141,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         if (b.down) continue;
         const p = b.position, up = hitAt.y - p.y;
         if (up < 0 || up > b.height || Math.hypot(hitAt.x - p.x, hitAt.z - p.z) > b.radius) continue;
-        if (coin.passed?.has(b) || coin.owner === b) continue;
+        if (coin.passed?.has(b) || coin.owner === b || (b.isPlayer && !coin.owner)) continue;   // (las tuyas no te pegan)
         const strong = coin.power > 1;   // la lanza (coin.gd hit_power)
         const damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 1.1, 3, 25);
         b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : speed * 0.06), damage, coin.owner ?? 'player');
@@ -181,8 +183,9 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     coins, events, castWorld, terrainHit, COIN, chest, aim,
     /** L31: dispara una del monedero derecho, sin caer (ver arriba). Null sin monedas. */
     launch(pos, vel, { pierce = 0, power = 1, life = 0, onHit = null, owner = null } = {}) {
-      if (api.held <= 0) return null;
+      if (!owner && api.held <= 0) return null;
       const coin = spawn(pos, vel, 'flying');
+      if (owner) { world.held++; coin.left = true; }   // (L30: la de un enemigo sale de su bolsa, no de la tuya)
       Object.assign(coin, { straight: true, pierce, power, life, onHit, owner });
       events.push({ type: 'launch', coin });
       return coin;

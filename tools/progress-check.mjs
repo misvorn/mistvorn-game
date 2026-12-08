@@ -168,6 +168,16 @@ export async function progressCheck() {
       dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT' }));
       await window.lab.step(1 / 30, 20);
       out.frasco = [c0 - vials.charges, Math.round(al.reserve.iron)].join(',');
+      // FL1: T y rodar enseguida (antes de los 0,5 s) corta el trago: ni gasta el frasco ni recupera metal
+      al.reserve.iron = 0;
+      const c1 = vials.charges, pl = window.game.player, drive0 = pl.drive;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT' }));
+      await window.lab.step(1 / 30, 4);
+      pl.drive = { x: 0, y: 1, jump: false, walk: false, crouch: false, roll: true };
+      await window.lab.step(1 / 30, 2);
+      pl.drive = drive0;
+      await window.lab.step(1 / 30, 20);
+      out.cortado = [c1 - vials.charges, Math.round(al.reserve.iron)].join(',');
       dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' }));
       out.inventario = inventory.open && inventory.root.querySelector('.inv-gold').textContent.includes('Oro') && inventory.root.querySelector('.inv-tile') !== null;
       dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
@@ -210,7 +220,7 @@ export async function progressCheck() {
       out.paginas = win.root.querySelectorAll('.sk-dot').length;
       q('.sk-dot[data-page="1"]').click();
       out.mentales = !!q('.sk-row[data-id="bronze_pulse"]') && !q('.sk-row[data-id="steel_light_push"]');
-      out.sinLogica &&= q('.sk-row[data-id="zinc_panic"] .sk-nolog') !== null;   // (L34: las de la primera página ya tienen lógica)
+      out.sinLogica &&= q('.sk-row[data-id="brass_calm"] .sk-nolog') !== null;   // (L34-L35: las de la primera página y el cinc ya tienen lógica)
       out.sinAtium = !win.root.querySelector('.sk-row[data-id^="atium_"]');
       q('.sk-dot[data-page="0"]').click();
       q('.sk-row[data-id="steel_light_push"]').click();
@@ -247,13 +257,14 @@ export async function progressCheck() {
     t('muerto queda sin control y a los 2,5 s vuelve', r.muerto && r.vuelve);
     t(`la barra: resistencia azul y sin aliento naranja (${r.azul} → ${r.naranja})`, r.azul[2] > r.azul[0] + 60 && r.naranja[0] > r.naranja[2] + 60);
     t(`T bebe un frasco: una carga menos y 40 de hierro (${r.frasco})`, r.frasco === '1,40');
+    t(`T y rodar enseguida corta el trago: sin gastar el frasco ni recuperar (${r.cortado})`, r.cortado === '0,0');
     t('I abre el inventario con frascos y oro; Esc lo cierra', r.inventario && r.inventarioCierra);
     t('un efecto (aplacado) se ve como ícono sobre la barra y se va al terminar', r.estados && r.estadosSeVan);
     t(`el minimapa tiene la foto de la ciudad (${r.mapa})`, r.mapa === true);
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
     t(`vista de árbol: clic pone un punto y clic derecho lo saca (${r.arbolSube}, ${r.arbolBaja}); el botón Lista la cambia`,
       r.arbol && r.arbolSube === 1 && r.arbolBaja === 0 && r.lista);
-    t(`+ sube el Empuje (${r.sube}); el Pánico dice "sin lógica todavía" y el Gancho no`, r.sube === 1 && r.sinLogica);
+    t(`+ sube el Empuje (${r.sube}); la Calma dice "sin lógica todavía" y el Gancho no`, r.sube === 1 && r.sinLogica);
     t(`lista de a 4 metales (${r.porPagina}) en 2 páginas (${r.paginas}): físicos y mentales, sin atium (L26)`, r.porPagina === 4 && r.paginas === 2 && r.mentales && r.sinAtium);
     t(`"Poner en 1" lo pone en la ranura del 1 (${r.ranura}); Esc cierra y el 1 empuja`, r.ranura === 'steel_light_push' && r.cierra && r.usa);
     t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 7 && after.tecla === 'Digit1');   // (L17 subió cuatro y puso el Empuje en el 1)
