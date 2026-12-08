@@ -16,7 +16,7 @@ import * as THREE from 'three';
 export const ZINC = {
   RANGE: 25, PER_LEVEL: 0.15, AIM_CONE: THREE.MathUtils.degToRad(9),
   FURY_TIME: 10, FURY_XP: 0.5, PANIC_TIME: 8, PANIC_SEEN: 8, GREED_TIME: 6, GREED_RADIUS: 12,
-  TAME_TIME: 45, TAME_STRONG: 0.45, CONTAGION_RADIUS: 6, STORM_TIME: 20, STORM_RADIUS: 15,
+  TAME_TIME: 25, TAME_STRONG: 0.45, CONTAGION_RADIUS: 6, STORM_TIME: 20, STORM_RADIUS: 15,
 };
 
 export function createZincSkills({ player, camera, coins, slots, progress, targets = () => [], now }) {
