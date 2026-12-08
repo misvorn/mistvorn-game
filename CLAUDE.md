@@ -47,6 +47,8 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
   lanzamonedas, atraedor, ojo, humeador, buscador, nacido, aplacador, encendedor.
 - Con `?test` y `?soldados` o `?alomanticos` (sin `?en`), arrancás en el lado este de la plaza (40, 62), despejado.
 - `?en=x,z`: arranca en ese punto del mundo. `?debug`: expone `window.game`.
+- Sin parámetros, Luthadel arranca limpia: sin soldados ni nada de prueba (L56). El panel P de pruebas sale solo con
+  `?test` o `?debug`.
 - `?test`: muestra los elementos de prueba. Con `?test`, `?capture` o `?sala` la progresión no se guarda ni bloquea
   metales; `?progreso` la usa igual (para probarla). `?capture`: lo mismo, más `?cam=` y `?demo=` para los chequeos.
 

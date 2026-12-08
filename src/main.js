@@ -277,8 +277,8 @@ const senses = player ? createSenses({ player, camera, allomancy: metals, weathe
 // L15: vida y resistencia (como en Godot, con más resistencia); muerto, sin control hasta volver al inicio
 const vitals = player ? createVitals({ allomancy: metals, progress, senses }) : null;
 if (metalList && senses) metalList.drag = () => senses.drag;
-// L27: soldados de prueba (el guardia de Godot) un poco adelante de donde empezás; ?soldados=N cambia cuántos (0: ninguno).
-// En los chequeos y las salas, solo si se piden.
+// L27: soldados de prueba (el guardia de Godot) un poco adelante de donde empezás, solo si se piden: ?soldados=N (3 sin
+// número). L56: jugando sin parámetros, Luthadel no tiene nada de prueba.
 const soldiers = [];
 // L28: el cuerpo a cuerpo (clic izquierdo pega, Ctrl guardia y parry) contra la gente que recibe golpes
 const melee = player && vitals ? createMelee({ player, vitals, scene, targets: () => people.filter((p) => p.takeHit) }) : null;
@@ -324,7 +324,7 @@ const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: exp
     coins?.scatter(npc.position.clone().setY(npc.position.y + 0.8), new THREE.Vector3(Math.cos(a) * (1 + Math.random() * 1.5), 2.5 + Math.random() * 2, Math.sin(a) * (1 + Math.random() * 1.5)));
   }
 };
-if (player && vitals && (flags.has('soldados') || (!lab && !sala))) {
+if (player && vitals && flags.has('soldados')) {
   const n = flags.has('soldados') ? Number(flags.get('soldados') || 3) : 3, p0 = player.ctl.position;
   for (let i = 0; i < n; i++) {
     const at = [p0.x + (i % 3 - 1) * 5, p0.z - 14 - Math.floor(i / 3) * 5 - (i % 2) * 2];
@@ -493,7 +493,7 @@ if (!lab) renderer.setAnimationLoop(() => frame());
 if (player) guardBrowserKeys(renderer.domElement);   // F8: las teclas son del juego
 if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
-  createTasksPanel({ metals });
+  if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
 if (flags.has('debug')) window.game = { testPanel, soldiers, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
