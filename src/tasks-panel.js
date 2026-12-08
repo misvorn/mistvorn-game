@@ -22,7 +22,7 @@ const TESTS = [
   ['freno', 'Caídas', 'Frenar la caída', 'en=0,60&alto=30', ['steel'], 'Mantené Espacio mientras caés.', 'Deja una moneda abajo, empuja contra ella y aterriza suave.'],
 
   ['balanceo', 'Vuelo', 'Balanceo', 'sala=balanceo', [], 'Mantené E: te colgás del anillo de adelante. W toma impulso. Soltá E arriba del péndulo y volvé a apretarla.', 'Vas de ancla en ancla sin tocar el piso.'],
-  ['curvar', 'Vuelo', 'Curvar en el aire', 'en=0,64', ['steel'], 'Corré y doble Espacio. En el aire, apretá A o D.', 'El vuelo dobla sin frenarse.'],
+  ['curvar', 'Vuelo', 'Curvar en el aire', 'en=0,64', ['steel'], 'Corré, clic derecho al piso y mantené para salir volando. En el aire, apretá A o D.', 'El vuelo dobla sin frenarse.'],
 
   ['obstaculos', 'Parkour', 'Pasar obstáculos', 'en=-4,41', [], 'Mantené Shift y corré derecho hacia las cajas y la pared.', 'Las pasa o las trepa sin frenar ni apretar nada.'],
   ['pared', 'Parkour', 'Subir la plataforma', 'en=-9,34', [], 'Mantené Shift y corré hacia la plataforma.', 'Corre pared arriba y queda parado encima.'],

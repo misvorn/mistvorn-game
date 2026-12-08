@@ -4,7 +4,7 @@
 // P abre las pruebas guiadas (tasks-panel.js).
 //   T, Y y U cambian la hora, el clima y la niebla (W8). WASD, Shift esprinta, Bloq Mayús camina, Espacio salta, Alt agacha, doble toque de dirección rueda (W13–W14), V monigote/Vin (F1)
 //   F1–F8: metales; doble toque y mantener aviva; N apaga todo (W16). Clic derecho o G tira una moneda; H suelta
-//   una a los pies (W17). Acero (F1) Q empuja y hierro (F2) E tira; doble Espacio, salto de acero (W18)
+//   una a los pies (W17). Acero (F1) Q empuja y hierro (F2) E tira (W18)
 // Banderas para las pruebas sin pantalla (tools/), no son escenas para jugar:
 //   ?q=low|medium|high  ?hora= ?clima= ?niebla= ?bruma=0  ?metales=lleno|poco|nada  ?en=x,z (dónde aparece el jugador)
 //   ?capture&cam=x,z,alto,mirax,miraz   una vista fija sin jugador (capturas)
@@ -214,7 +214,7 @@ if (player) {
 let coins = null, steel = null, slots = null, vfx = null;
 if (player) {
   coins = createCoins({ camera, player, heightAt: terrain.heightAt, registry, scene, canvas: renderer.domElement });
-  // W18: empujar (acero, Q) y tirar (hierro, E); doble Espacio con acero: salto de acero
+  // W18: empujar (acero, Q) y tirar (hierro, E) (L44: sin el salto de acero del doble Espacio)
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
   vfx = createVfx({ scene, air: post.air, camera, player, allomancy: metals, steel, coins });   // G4: ondas y bruma de los poderes
   // L13: cada tecla usa la habilidad de su ranura (o la moneda, con su tecla). Usar una da un poco de experiencia

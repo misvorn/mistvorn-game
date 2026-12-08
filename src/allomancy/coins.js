@@ -233,7 +233,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
       const hit = castWorld(start, dir, COIN.MAX_FLIGHT);
       return hit ? { point: hit.point, instant: time >= anchorAt && start.distanceTo(hit.point) <= COIN.ANCHOR_RANGE } : null;
     },
-    /** W18: deja una apoyada en `point` (el salto de acero la deja en el piso). Null si no hay monedas. */
+    /** W18: deja una apoyada en `point`. Null si no hay monedas. */
     place(point, normal = up) {
       if (api.held <= 0) return null;
       const coin = spawn(point, v2.set(0, 0, 0), 'rest', normal);

@@ -1,6 +1,6 @@
 // Empujar y tirar (W18): primero las reglas en node (rampa del agarre, qué tecla es qué, alcance), después el juego en el
 // navegador sin pantalla: tirón a un farol, empujar un farol, salto de acero empujando una moneda apoyada (con la rampa de
-// 0,12 s), el salto de acero con doble Espacio (parado y corriendo, con su recarga), tirar de una moneda suelta hasta la mano,
+// 0,12 s), que el doble Espacio ya no lanza (L44), tirar de una moneda suelta hasta la mano,
 // fuera de alcance, detrás de una pared, sin metal encendido, FOV (+4 empujando, −2,5 tirando) y líneas azules.
 // Uso: node tools/steel-check.mjs (después de npm run build). Escribe out/steel/steel.json.
 import { writeFileSync } from 'node:fs';
@@ -91,7 +91,7 @@ export async function steelCheck() {
       steel.release('push');
       for (let i = 0; i < 240 && !p.ctl.onFloor; i++) await step();
 
-      // 4: salto de acero con doble Espacio, parado: 5 m para arriba; enseguida otro no sale (recarga)
+      // 4 (L44): doble Espacio con acero ya no es un salto de acero: no gasta moneda ni te lanza
       await put(0, 64);
       metals.toggleBurn('steel'); await step(2);
       const held0 = coins.held;
@@ -101,18 +101,7 @@ export async function steelCheck() {
       const gasto = held0 - coins.held, abajo = coins.coins.some((c) => c.state === 'rest' && flat(c.pos, p.ctl.position) < 1);
       let lh = 0;
       for (let i = 0; i < 150; i++) { await step(); lh = Math.max(lh, up()); }
-      res.saltoParado = { saltos: steel.stats.leaps, altura: +lh.toFixed(2), monedero: gasto, monedaAbajo: abajo, recarga: steel.leap() === false };
-
-      // 5: salto de acero corriendo: 3,5 m de alto y ~10 m hacia adelante
-      await put(0, 64);
-      metals.toggleBurn('steel');
-      p.drive = { ...p.drive, y: 1 }; await step(80);
-      still();
-      const z0 = p.ctl.position.z, y0 = p.ctl.position.y, leapt = steel.leap();
-      let rh = 0;
-      await step(2);
-      for (let i = 0; i < 200 && !p.ctl.onFloor; i++) { await step(); rh = Math.max(rh, p.ctl.position.y - y0); }
-      res.saltoCorriendo = { salio: leapt, altura: +rh.toFixed(2), avance: +Math.abs(p.ctl.position.z - z0).toFixed(2) };
+      res.sinSaltoDeAcero = { altura: +lh.toFixed(2), monedero: gasto, monedaAbajo: abajo };   // (L44: ya no hay salto de acero)
 
       // 6: tirar de una moneda suelta: vuela a la mano y vuelve al monedero
       await put(0, 64);
@@ -212,11 +201,7 @@ export async function steelCheck() {
     t(`Q con la moneda en la pared: la aprieta y te echa para atrás (${r.contraPared.atras} m)`, r.contraPared.apretada && r.contraPared.alto > 0.5 && r.contraPared.atras > 1);
     t('al soltar Q la moneda cae de la pared', r.contraPared.cae);
     t(`la fuerza arranca al ~35 % (${r.empujeMoneda.rampa})`, r.empujeMoneda.rampa > 0.25 && r.empujeMoneda.rampa < 0.5);
-    t(`salto de acero parado: ~5 m (${r.saltoParado.altura})`, r.saltoParado.saltos === 1 && Math.abs(r.saltoParado.altura - 5) < 0.6);
-    t('salto de acero: gasta una moneda y la deja abajo', r.saltoParado.monedero === 1 && r.saltoParado.monedaAbajo);
-    t('salto de acero: recarga de 4 s', r.saltoParado.recarga);
-    t(`salto de acero corriendo: ~3,5 m de alto (${r.saltoCorriendo.altura}) y ~10 m de avance (${r.saltoCorriendo.avance})`,
-      r.saltoCorriendo.salio && Math.abs(r.saltoCorriendo.altura - 3.5) < 0.6 && r.saltoCorriendo.avance > 8.5 && r.saltoCorriendo.avance < 12);
+    t(`L44: doble Espacio con acero no lanza ni gasta monedas (${JSON.stringify(r.sinSaltoDeAcero)})`, r.sinSaltoDeAcero.monedero === 0 && !r.sinSaltoDeAcero.monedaAbajo && r.sinSaltoDeAcero.altura < 2);
     t(`tirar de una moneda suelta la trae a la mano (${r.monedaALaMano.en} s)`, r.monedaALaMano.atrapada && r.monedaALaMano.en < 1.2);
     t('fuera de alcance no agarra', !r.lejos.agarro);
     t('detrás de una pared no agarra', !r.detrasDePared.agarro);
