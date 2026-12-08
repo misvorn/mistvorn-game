@@ -238,7 +238,8 @@ export function createSkin({ scene, man, height, on = false }) {
 
   const director = createMoves(), log = new Set();
   const smooth = { move: 0, run: 0, sprint: 0, sneak: 0, yaw: 0, rise: 0, soar: 0, sink: 0, swim: 0, stroke: 0 };
-  const TURN = 16;   // radians per second her body turns, at most
+  const TURN = 16, AIM_TURN = 24;   // radians per second her body turns, at most (a coin leaves at once)
+  let pointed = null, backing = false;   // where her hips go while she aims, and whether that means walking backwards
   let heading = 0, cycle = 0, idleTime = 0, sneakAt = 0, lastYaw = 0, lastPace = 0, bank = 0, pitch = 0, gazeAt = 0, gazeUp = 0;
   let cut = false, left = 0, stale = false, gather = 0, lastY = 0, backed = false, grabbed = false, toAnchor = null, lap = 0;
   const towards = (key, goal, rate, dt) => (smooth[key] += (goal - smooth[key]) * (1 - Math.exp(-rate * dt)));
@@ -270,12 +271,12 @@ export function createSkin({ scene, man, height, on = false }) {
   function ground(dt, { body, speed, crouch }) {
     towards('move', THREE.MathUtils.smoothstep(speed, 0.1, 1.1), 8, dt);
     towards('run', THREE.MathUtils.smoothstep(speed, 1.9, 4), 8, dt);
-    towards('sprint', THREE.MathUtils.smoothstep(speed, 6.3, 8.8), 6, dt);
+    towards('sprint', backing ? 0 : THREE.MathUtils.smoothstep(speed, 6.3, 8.8), 6, dt);   // nobody sprints backwards
     towards('sneak', crouch ? 1 : 0, 8, dt);
     const { clips } = rig, { move, run, sprint, sneak } = smooth, up = 1 - sneak;
     const gaits = [[clips.walk, up * (1 - run)], [clips.run, up * run * (1 - sprint)], [clips.sprint, up * run * sprint], [clips.sneak, sneak]];
     const stride = gaits.reduce((a, [clip, w]) => a + (clip === clips.sprint ? SPRINT_STRIDE : clip.stride) * w, 0);
-    cycle = (cycle + (speed * dt) / stride) % 1;
+    cycle = (cycle + ((backing ? -1 : 1) * speed * dt) / stride + 1) % 1;   // backwards, the same steps in reverse
     idleTime += dt;
     // stopped while sneaking, she settles on the frame with both feet down instead of freezing mid-step
     const gap = (speed > 0.15 ? clips.sneak.start + cycle : clips.sneak.hold) - sneakAt;
@@ -881,7 +882,7 @@ export function createSkin({ scene, man, height, on = false }) {
     if (!skill) { power.turn = 0; power.arm.Left = power.arm.Right = 0; return; }
     const { clip, from, hit, hands, aim, flicks } = power.skill;
     const dx = power.at.x - body.x, dz = power.at.z - body.z;
-    const off = Math.hypot(dx, dz) > 0.5 ? wrap(Math.atan2(dx, dz) - smooth.yaw) : 0;   // positive: to her left
+    const off = Math.hypot(dx, dz) > 0.5 ? wrap(Math.atan2(dx, dz) - (pointed ?? smooth.yaw)) : 0;   // positive: to her left
     // a flick is one hand, chosen as it starts: the right one unless the target is well round to her left
     if (flicks && fresh) power.side = off > 1.2 ? 'Left' : 'Right';
     // (right behind her the side would flicker: keep the last one)
@@ -1020,6 +1021,17 @@ export function createSkin({ scene, man, height, on = false }) {
     fingers.update(dt, pose('Left'), pose('Right'), power.on && power.skill?.flicks ? 38 : 14);
   }
 
+  /** While she aims a power her hips are never more than 50 degrees off the target (the spine does the rest): with it
+   * behind her she faces it and walks backwards, instead of turning her head and twisting her arms. Null: not aiming. */
+  const AIMS = new Set(['throw', 'push', 'pull', 'skill']);
+  function aimYaw({ gesture: g, body, speed, drift, ledge }) {
+    const dx = g ? g.at.x - body.x : 0, dz = g ? g.at.z - body.z : 0;
+    if (!g || !AIMS.has(g.kind) || SKILLS[g.clip]?.charges || ledge || TUMBLING.has(struck) || Math.hypot(dx, dz) < 1.5) { backing = false; return null; }
+    const aim = Math.atan2(dx, dz), going = speed > 0.5 ? Math.atan2(drift.x, drift.z) : heading;
+    backing = Math.abs(wrap(aim - going)) > (backing ? 1.4 : 2);   // (two limits: right at the side it would flicker)
+    return aim - THREE.MathUtils.clamp(wrap(aim - (backing ? going + Math.PI : going)), -0.87, 0.87);
+  }
+
   /** Lays her own clips over the pose that follows the stickman (already worn), blending from what was shown before. */
   let struck = null;   // the move of the last frame
   function own(dt, state) {
@@ -1040,8 +1052,10 @@ export function createSkin({ scene, man, height, on = false }) {
     const foe = !struck || timed(state.gesture)?.[0] !== struck ? null
       : !SKILLS[struck]?.charges ? Math.atan2(state.gesture.at.x - body.x, state.gesture.at.z - body.z)
       : state.speed > 3 ? Math.atan2(state.drift.x, state.drift.z) : null;   // a charge faces where it is going
+    pointed = aimYaw(state);
+    const fast = pointed == null ? TURN : AIM_TURN;
     // knocked, hit or dead she keeps facing what did it: the stickman's ragdoll spins, and a shove turned her round
-    if (!backed && !state.impact && state.dead == null && !(state.hit && state.hit.t < 0.4)) smooth.yaw += THREE.MathUtils.clamp(wrap((toAnchor ?? foe ?? heading) - smooth.yaw), -TURN * dt, TURN * dt);
+    if (!backed && !state.impact && state.dead == null && !(state.hit && state.hit.t < 0.4)) smooth.yaw += THREE.MathUtils.clamp(wrap((toAnchor ?? foe ?? pointed ?? heading) - smooth.yaw), -fast * dt, fast * dt);
     const move = director.pick(dt, { ...state, faceDown: lie.faceDown });
     struck = move?.kind;
     // against a wall (sliding down it, or flipping off it) she faces the wall, whatever the stickman does

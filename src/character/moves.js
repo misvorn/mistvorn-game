@@ -122,12 +122,12 @@ export function createMoves() {
     }
     if (s.busy) return null;   // knocked down or braced against a wall by a metal: the stickman knows those
     if (s.swim) return { key: 'swim', kind: 'swim' };
-    const g = s.gesture;   // a blow thrown standing (or the finisher's step) takes the whole body; running, only the top
+    const g = s.gesture;   // a blow thrown standing (or the finisher's step) takes the whole body; running or crouched, only the top
     const own = timed(g);
     if (own) {   // decided as it starts, by how she was going before the finisher's own step
       if (blow !== g) { blow = g; planted = pace < 1.5; }
       // a charge is the whole body at full speed
-      if (SKILLS[own[0]]?.charges || (planted && s.onFloor && s.roll == null && !s.ledge && s.speed < 5)) return act(own[0], own[2]);
+      if (SKILLS[own[0]]?.charges || (planted && s.onFloor && !s.crouch && s.roll == null && !s.ledge && s.speed < 5)) return act(own[0], own[2]);
     }
     if (s.swing) return { key: 'swing', kind: 'swing' };
     if (s.ledge) return act(s.shimmy ? (s.shimmy > 0 ? 'shimmyL' : 'shimmyR') : s.footWall ? 'ledgeFeet' : 'ledge', s.footWall && !s.shimmy ? 0 : null);
