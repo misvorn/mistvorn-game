@@ -81,6 +81,17 @@ export const VFX = {
   steel_magnetic_field: { 'cast:hit': field, impact: deflect },
   steel_spear: { 'cast:hit': spear, impact: spearHit },
   steel_shield_nova: { 'cast:hit': nova },
+  // G14: las de peltre de L33 (pewter-skills.js), como en Godot (player.gd start_charge, _slam_hit, start_fury, take_damage)
+  pewter_charge: { 'cast:start': charge, impact: (fx, c) => blow(fx, c.target, 1.2, PEWTER_RED, 1.5) },
+  pewter_strike: { impact: (fx, c) => blow(fx, c.target, 1.2, PEWTER_RED, c.size) },
+  pewter_slam: { 'cast:hit': slam, impact: (fx, c) => blow(fx, c.target, 1, ASH, 1.1) },
+  pewter_fury: { 'cast:hit': fury },
+  pewter_last_stand: { 'cast:hit': lastStand },
+};
+/** Qué efecto va con cada evento de pewterSkills.events. */
+const PEWTER_EVENTS = {
+  charge: ['pewter_charge', 'cast:start'], slam: ['pewter_slam', 'cast:hit'], fury: ['pewter_fury', 'cast:hit'],
+  lastStand: ['pewter_last_stand', 'cast:hit'],
 };
 /** Qué efecto va con cada evento de steelSkills.events. */
 const STEEL_EVENTS = {
@@ -93,7 +104,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   const live = [];
   const time = { value: 0 };
   const threads = [];
-  const fx = { time, spawn, thread, player, camera, skills: null };
+  const fx = { time, spawn, thread, run, player, camera, skills: null, pewter: null, tin: null, melee: null };
 
   /** Agrega una malla por `life` s (en el aire si `inAir`); tick(k 0→1, mesh) la anima. Se saca sola al terminar. */
   function spawn(mesh, inAir, life, tick, delay = 0) {
@@ -102,6 +113,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     (inAir ? air.scene : scene).add(mesh);
     live.push({ mesh, t: -delay, life, tick, inAir });
   }
+  /** Algo que no dibuja pero anima o suelta otros efectos: tick(k, null, t) hasta que devuelva false. */
+  function run(tick, delay = 0) { live.push({ t: -delay, life: Infinity, tick }); }
   /** La hebra que se enciende: una onda que va de 0 a 1 (from → to) en `travel` s. */
   function thread(from, to, color, travel, s, delay = 0) {
     let th = threads.find((t) => !t.busy);
@@ -114,7 +127,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   }
 
   function emit(skillId, event, ctx = {}) {
-    const metal = skillId.startsWith('iron') ? 'iron' : 'steel';
+    const metal = skillId.split('_')[0];
     const full = { s: Math.max(allomancy?.strength(metal) ?? 1, 1), metal, ...ctx };
     const f = VFX[skillId]?.[event];
     if (f) f(fx, full);
@@ -174,6 +187,12 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
         else if (e.type === 'hitBody' && e.coin.onHit) emit('steel_coin_burst', 'impact', { coin: e.coin, target: e.body });
       }
     }
+    // G14: el peltre (sus eventos, a quién pega por su ranura y el Golpe reforzado en los golpes de cuerpo a cuerpo)
+    fresh(fx.pewter?.events, (e) => { const to = PEWTER_EVENTS[e.type]; if (to) emit(to[0], to[1], e); });
+    fresh(fx.melee?.events, (e) => {
+      const p = e.type === 'hit' ? fx.melee.pewter?.() ?? 0 : 0;
+      if (p > 0) emit('pewter_strike', 'impact', { target: e.npc, size: 1 + p * 0.5 + (e.finisher ? 0.5 : 0) });
+    });
     let waves = false;
     for (let i = live.length - 1; i >= 0; i--) {
       const e = live[i];
@@ -186,7 +205,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
         continue;
       }
       if (e.mesh) e.mesh.visible = true;
-      e.tick(e.t / e.life, e.mesh, e.t);
+      if (e.tick(e.t / e.life, e.mesh, e.t) === false) e.t = e.life;   // se termina el cuadro que viene
       if (e.inAir) waves = true;
     }
     if (air) air.active = waves;
@@ -197,7 +216,20 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     emit, update, VFX, get live() { return live.length; },
     /** G12: las habilidades de acero (se crean después que los efectos, en main.js). */
     set steelSkills(v) { fx.skills = v; },
+    /** G14/G15: peltre, estaño y el cuerpo a cuerpo; de la ranura, solo a quién pega cada poder (impact). */
+    others({ pewter = null, tin = null, melee = null, slots = null }) {
+      Object.assign(fx, { pewter, tin, melee });
+      slots?.on('impact', ({ skill_id, target }) => { if (VFX[skill_id]?.impact && /^(pewter|tin)_/.test(skill_id)) emit(skill_id, 'impact', { target }); });
+    },
   };
+}
+
+/** Los eventos nuevos de una lista (cada uno una sola vez: lo marca con fxv). */
+function fresh(list, f) {
+  if (!list) return;
+  let i = list.length;
+  while (i > 0 && !list[i - 1].fxv) i--;
+  for (; i < list.length; i++) { list[i].fxv = true; f(list[i]); }
 }
 
 /** Empujar (+1) o tirar (−1): la hebra se enciende, una onda viaja por ella y revienta en la punta que recibe. */
@@ -277,8 +309,8 @@ function wave(fx, at, radius, amp, life, delay = 0, squash = 1) {
   }, delay);
 }
 /** Bruma corrida por el poder: un copo que crece y se va con `wind`. */
-function mist(fx, at, size, density, life, wind, delay = 0, flat = 1) {
-  fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, STEEL_GREY, wind)), false, life, (k, m) => {
+function mist(fx, at, size, density, life, wind, delay = 0, flat = 1, color = STEEL_GREY) {
+  fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, color, wind)), false, life, (k, m) => {
     m.position.copy(at);
     m.scale.set(1, flat, 1).multiplyScalar(size * (0.35 + 0.65 * ease(k)));
     m.material.uniforms.uDensity.value = density * THREE.MathUtils.smoothstep(k, 0, 0.12) * (1 - k) ** 2;
@@ -402,4 +434,115 @@ function nova(fx, { s, steel }) {
   const feet = fx.player.position.clone().setY(fx.player.position.y + 0.2);
   mist(fx, feet, R * 1.6, 0.45 * s, 1.6, [0, 0.8, 0], 0.05, 0.12);
   mist(fx, at, 2.2, 0.4 * s, 0.9, [0, 1, 0]);
+}
+
+// --- G14/G15: peltre y estaño como los tenía Godot (air_fx.gd: wave, mist, cloud, ground, impact, shell, trail) ---------
+// Los colores de Godot (AirFx.PEWTER, ASH, TIN); la densidad de cada jirón sale de su alfa allá (× 2,5 acá).
+const PEWTER_RED = [0.85, 0.36, 0.2], ASH = [0.42, 0.38, 0.35], TIN_GOLD = [0.9, 0.84, 0.66];
+const lift = (v, y) => v.clone().setY(v.y + y);
+
+/** Una onda que se cierra sobre `at` en vez de abrirse (AirFx.wave inward). */
+function waveIn(fx, at, radius, amp, life) {
+  fx.spawn(new THREE.Mesh(SPHERE, shellAir(amp)), true, life, (k, m) => {
+    m.position.copy(at);
+    m.scale.setScalar(0.1 + radius * (1 - k * k));
+    m.material.uniforms.uAmp.value = amp * bell(k);
+  });
+}
+/** Un jirón que crece, se corre `drift` m/s y se deshace (AirFx.mist). */
+function puff(fx, at, size, color, density, life, drift = null, delay = 0) {
+  const from = at.clone();
+  fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, color, drift ? drift.toArray() : [0, 0.4, 0])), false, life, (k, m, t) => {
+    m.position.copy(from);
+    if (drift) m.position.addScaledVector(drift, life * ease(k) * 0.7);
+    m.scale.setScalar(size * (0.55 + 0.45 * ease(k)));
+    m.material.uniforms.uDensity.value = density * THREE.MathUtils.smoothstep(k, 0, 0.12) * (1 - k) ** 1.5;
+  }, delay);
+}
+/** Varios jirones que salen de un punto (AirFx.cloud). */
+function cloud(fx, at, size, color, density, life, count, speed) {
+  for (let i = 0; i < count; i++) {
+    const out = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 0.9 - 0.3, Math.random() * 2 - 1).normalize();
+    puff(fx, at.clone().addScaledVector(out, size * 0.2), size * (0.7 + 0.4 * Math.random()), color, density, life * (0.75 + 0.35 * Math.random()), out.multiplyScalar(speed));
+  }
+}
+/** Onda por el piso: el aire se dobla chato y un anillo de bruma corre hasta `radius` (AirFx.ground). */
+function ground(fx, feet, radius, color, density, life) {
+  const at = lift(feet, 0.25);
+  wave(fx, at, radius, 0.035, life, 0, 0.15);
+  const n = THREE.MathUtils.clamp(Math.round(radius * 1.5), 4, 9);
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + Math.random() * 0.4, out = new THREE.Vector3(Math.cos(a), 0.05, Math.sin(a));
+    puff(fx, at.clone().addScaledVector(out, radius * 0.15), Math.min(radius * 0.25 + 0.5, 1.8), color, density, life * 1.5, out.multiplyScalar(radius * 0.8));
+  }
+}
+/** Un golpe: onda chica y un poco de bruma donde pegó (AirFx.impact), a `y` m de los pies de `target`. */
+function blow(fx, target, y, color, size = 1) {
+  if (!target?.position) return;
+  const at = lift(target.position, y);
+  wave(fx, at, 1.1 * size, 0.03, 0.3);
+  cloud(fx, at, 0.8 * size, color, 0.45, 0.7, 2, 0.7);
+}
+/** Bruma que gira alrededor de alguien mientras alive() (AirFx.shell): el cuerpo se sigue viendo entre los jirones. */
+function shell(fx, holder, color, radius, alive, { density = 0.5, count = 5, height = 1 } = {}) {
+  let level = 0, ending = false, spin = Math.random() * 6, last = 0;
+  const puffs = [];
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(SPHERE, mistPuff(fx.time, color, [0, 0.5, 0]));
+    m.userData.size = radius * (0.6 + 0.25 * Math.random());
+    puffs.push(m);
+    fx.spawn(m, false, Infinity, () => !(ending && level <= 0));
+  }
+  fx.run((k, _, t) => {
+    const dt = t - last; last = t;
+    ending ||= !alive() || !holder.position;
+    level = ending ? Math.max(level - dt * 1.2, 0) : Math.min(level + dt * 2.5, 1);
+    spin += dt * 0.7;
+    puffs.forEach((m, i) => {
+      const a = spin + (Math.PI * 2 * i) / count;
+      m.position.set(Math.cos(a) * radius, Math.sin(spin * 1.3 + i * 2.1) * radius * 0.45 + height, Math.sin(a) * radius).add(holder.position);
+      m.scale.setScalar(m.userData.size);
+      m.material.uniforms.uDensity.value = density * level;
+    });
+    return !(ending && level <= 0);
+  });
+}
+/** Estela de bruma detrás de alguien mientras alive() (AirFx.trail). */
+function trail(fx, holder, color, size, density, alive, height = 1) {
+  let wait = 0, last = 0;
+  fx.run((k, _, t) => {
+    if (!alive()) return false;
+    wait -= t - last; last = t;
+    if (wait <= 0) { wait = 0.07; puff(fx, lift(holder.position, height), size, color, density, 0.9); }
+  });
+}
+
+/** Embestida: el piso se levanta en ceniza, el aire se abre adelante y queda una estela mientras corre. */
+function charge(fx, { s }) {
+  const p = fx.player, dir = new THREE.Vector3(-Math.sin(p.look.y), 0, -Math.cos(p.look.y));
+  ground(fx, p.position, 2.5, ASH, 0.5, 0.45);
+  const at = fx.chestAt().clone().addScaledVector(dir, 0.8), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.04 * s)), true, 0.35, (k, m) => {
+    m.position.copy(at).addScaledVector(dir, 0.6 * ease(k));
+    m.quaternion.copy(q);
+    m.scale.set(1, 1, 0.3).multiplyScalar(0.2 + 1.4 * ease(k));
+    m.material.uniforms.uAmp.value = 0.04 * s * (1 - k);
+  });
+  trail(fx, p, ASH, 1.3, 0.3, () => p.ctl.charging, 0.7);
+}
+/** Martillazo: dos ondas por el piso, una de ceniza más ancha y una rojiza hasta donde pega. */
+function slam(fx, { s }) {
+  const R = fx.pewter?.PEWTER.SLAM_RADIUS ?? 6, feet = fx.player.position;
+  ground(fx, feet, R * 1.3, ASH, 0.5, 0.8);
+  ground(fx, feet, R, PEWTER_RED, 0.4 * Math.min(s, 1.5), 0.5);
+}
+/** Furia: una onda roja desde el pecho y la bruma rojiza girando alrededor mientras dura. */
+function fury(fx, { s }) {
+  wave(fx, fx.chestAt().clone(), 4.5, 0.05 * Math.min(s, 1.5), 0.6);
+  shell(fx, fx.player, PEWTER_RED, 1.6, () => fx.pewter.furious, { count: 6, density: 0.32 });
+}
+/** Último aliento: lo mismo, más fuerte de entrada, mientras sos intocable. */
+function lastStand(fx) {
+  wave(fx, fx.chestAt().clone(), 5, 0.05, 0.7);
+  shell(fx, fx.player, PEWTER_RED, 1.5, () => fx.pewter.lastStand, { count: 5, density: 0.32 });
 }
