@@ -75,6 +75,7 @@ import { createTinSkills } from './allomancy/tin-skills.js';
 import { createEmotions } from './allomancy/emotions.js';
 import { createZincSkills } from './allomancy/zinc-skills.js';
 import { createBrassSkills } from './allomancy/brass-skills.js';
+import { createCopperSkills } from './allomancy/copper-skills.js';
 import { createAllomancer, KINDS } from './character/allomancer.js';
 import { createSky } from './world/sky.js';
 import { createWeather } from './world/weather.js';
@@ -302,6 +303,10 @@ const zincSkills = steelSkills ? createZincSkills({ player, camera, coins, slots
 // L36: Calma, Desaliento, Sosiego, Rendición, Sosegar multitud y Paz absoluta de latón
 const brassSkills = steelSkills ? createBrassSkills({ player, camera, slots, progress, allomancy: metals,
   targets: () => people.filter((p) => p.applyEmotion) }) : null;
+// L37: Desvanecerse, Señuelo, Golpe a traición, Nube compartida, Mente cerrada y Fantasma de cobre (después del latón:
+// el Fantasma se suma al Sosiego en PLAYER_AURA)
+const copperSkills = steelSkills ? createCopperSkills({ player, slots, progress, allomancy: metals,
+  targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
 const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: experiencia y unas monedas (L35: o una parte, sin botín)
@@ -335,7 +340,7 @@ if (player && vitals && coins && flags.has('alomanticos')) {
     push: (accel) => player.ctl.allomantic(accel),
     emotion(metal) {
       if (vitals.dead || metals.isBurning('copper') || tinSkills?.clearMinded) return false;
-      feel[metal === 'zinc' ? 'rioted' : 'soothed'] = clock.time + 2;
+      feel[metal === 'zinc' ? 'rioted' : 'soothed'] = clock.time + 2 * (copperSkills?.emotionResist() ?? 1);   // (L37: Mente cerrada, la mitad)
       return true;
     },
   };
@@ -428,6 +433,7 @@ function frame(real) {
     ironSkills?.update(clock.dt);
     pewterSkills?.update(clock.dt);
     tinSkills?.update(clock.dt);
+    copperSkills?.update();
     emotions?.update();
     if (allomancers.length) {   // L30: el latón de un Aplacador no te deja avivar; el cinc de un Encendedor, enardecido
       const soothed = clock.time < feel.soothed;
@@ -478,7 +484,7 @@ if (player && !lab) {
   createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
   createTasksPanel({ metals });
 }
-if (flags.has('debug')) window.game = { soldiers, allomancers, zincSkills, brassSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { soldiers, allomancers, zincSkills, brassSkills, copperSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

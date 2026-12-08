@@ -29,13 +29,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L37, `src/allomancy/copper-skills.js`). Un toque: los NPC a 35 m te pierden 4 s (+15 % por nivel) y se quedan buscando (`npc.loseTrack`); tu próximo golpe, hasta 2 s después, es a traición (+50 %). Recarga 20 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L37 | hecha |
 | Gesto (F) | F19 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

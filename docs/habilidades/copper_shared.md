@@ -28,13 +28,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L37, `src/allomancy/copper-skills.js`). Un toque: 15 s tu domado a 8 m queda bajo tu nube, inmune al cinc y al latón ajenos (`npc.cloud`). Recarga 30 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L37 | hecha |
 | Gesto (F) | F19 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

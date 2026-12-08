@@ -29,13 +29,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L37, `src/allomancy/copper-skills.js`). Un toque: una nube falsa donde estás; 6 s los enemigos a 25 m van hacia ella (`npc.lure`, aunque quemen cobre; cartel "Avaricia") y al que llega lo encandila 2 s. Recarga 18 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L37 | hecha |
 | Gesto (F) | F19 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

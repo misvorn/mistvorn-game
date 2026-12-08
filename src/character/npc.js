@@ -19,8 +19,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY: 0.9, RIOTED_SPEED: 1.3, RIOTED_HURT: 1.25,
   DISHEARTEN_HIT: 0.6, DISHEARTEN_SPEED: 0.6, TOUCH: 2, TAME_FOLLOW: 3, TAME_FOE: 14, SURRENDER_HEALTH: 0.3, ATTACK_LEN: 0.6, IMPACT_AT: 0.4 };
 /** L36: el Sosiego del jugador (latón, brass_powers.gd): cuánto se achica la distancia a la que te ven (concealment) y
- *  cuánto más tarda en pegarte quien está cerca (attack_delay_scale). Lo llena brass-skills.js. */
-export const PLAYER_AURA = { concealment: () => 1, attackDelay: () => 1 };
+ *  cuánto más tarda en pegarte quien está cerca (attack_delay_scale). Lo llena brass-skills.js. L37: el cobre suma el
+ *  Fantasma (concealment 0) y lo que multiplica tu golpe (strike_bonus: a traición, desde las sombras). */
+export const PLAYER_AURA = { concealment: () => 1, attackDelay: () => 1, strikeBonus: () => 1 };
 /** Todos los NPC vivos (para que el domado encuentre a quién pegarle: _tame_foe). */
 export const NPCS = new Set();
 /** El cartel provisional de cada estado (hasta los efectos de Gabi), del más al menos importante. */
@@ -104,6 +105,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     takeHit(impulse, damage, attacker = null) {
       npc.applyImpulse(o.copy(impulse).addScaledVector(UP, impulse.length() * 0.25));
       if (npc.down) return;
+      if (attacker === 'player') damage *= PLAYER_AURA.strikeBonus(npc);   // (L37: antes de marcar el combate)
       if (attacker) { npc.markCombat(); soothedUntil = -1; }   // un golpe rompe la calma
       if (npc.rioted) damage *= EMOTION.RIOTED_HURT;
       if (attacker?.disheartened) damage *= EMOTION.DISHEARTEN_HIT;
@@ -177,6 +179,12 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       return true;
     },
     get greedy() { return npc.time < greedUntil; },
+    /** L37 (lure_to, el Señuelo de cobre): va hacia `point` `time` s, como a una moneda, aunque queme cobre. */
+    lure(point, time) {
+      if (npc.down || npc.surrendered || npc.tamed) return false;
+      greedUntil = npc.time + time; greedPoint.copy(point); emotionReplan = 0;
+      return true;
+    },
     /** L35 (rage_at): pelea contra `foe` `time` s (la Tormenta). */
     rage(foe, time) { rageFoe = foe; rageUntil = npc.time + time; emotionReplan = 0; },
     get raging() { return npc.time < rageUntil && !!rageFoe && !rageFoe.down; },
