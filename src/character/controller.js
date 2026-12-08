@@ -364,7 +364,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   let trav = null, kicked = false, styles = 0, blow = null, rope = null;
-  let skid = null, brace = null, onWall = false, upHeld = false, sprintT = 0, slipT = 0, flipT = 0, scrambleCd = 0, shimmy = 0;
+  let skid = null, brace = null, onWall = false, upHeld = false, sprintT = 0, slipT = 0, flipT = 0, scrambleCd = 0, shimmy = 0, ledgeEnd = 0;
   const wallN = new THREE.Vector3(), wallAt = new THREE.Vector3(), slipN = new THREE.Vector3(), slipAt = new THREE.Vector3();
   const tan = new THREE.Vector3(), was3 = new THREE.Vector3();
   /** Colgado: un paso por el borde hacia `s` (±1 a lo largo de la pared), si sigue habiendo borde. */
@@ -608,9 +608,11 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     /** Resbalando de una pared o dando la voltereta del rebote: 0 a 1, o null. */
     get slip() { return slipT > 0 ? 1 - slipT / SLIP_TIME : null; },
     get flip() { return flipT > 0 ? 1 - flipT / FLIP_TIME : null; },
-    /** Colgado: el borde ({ top, wall, normal }) y hacia dónde se desplaza (-1, 0, 1 desde su derecha). */
+    /** Colgado: el borde ({ top, wall, normal }) y hacia dónde se desplaza (-1 a su derecha, 0, 1 a su izquierda). */
     get ledge() { return hanging ? ledge : null; },
     get shimmy() { return shimmy; },
+    /** Colgado, pidiendo seguir donde ya no hay borde (mismo signo que shimmy): solo para la animación. */
+    get ledgeEnd() { return ledgeEnd; },
     /** Resbalando pegada a una pared, o dando la mortal al salir de ella: hacia dónde mira la pared, o null. */
     get wallSlide() { return onWall ? wallN : null; },
     /** La pared que está tocando: { point, normal, rise? (con `rise`, las manos van apoyadas a esa altura del hombro) }. */
@@ -677,6 +679,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       const wasOnWall = onWall;
       onWall = false;
       if (!hanging) shimmy = 0;
+      ledgeEnd = 0;
       // colgado y trepando: no hay física, solo el borde
       if (hanging && ext.length() > SHOVE_MIN) hanging = false;   // un tirón o un empujón fuerte te suelta del borde
       if (hanging) {
@@ -688,7 +691,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
           hanging = false; velocity.copy(ledge.normal).multiplyScalar(KICK_OUT); velocity.y = KICK_UP;
           hcap = KICK_OUT; jumped = true; flipT = FLIP_TIME; ledgeCd = 0.5; facing.copy(ledge.normal); kickN.copy(ledge.normal);
         } else if (input.jump || (input.y > 0.5 && (!upHeld || input.sprint))) { hanging = false; climbT = 0; climbFrom.copy(position); }
-        else if (Math.abs(along) > 0.5) { if (sidle(Math.sign(along), dt)) shimmy = Math.sign(along); }
+        else if (Math.abs(along) > 0.5) { if (sidle(Math.sign(along), dt)) shimmy = Math.sign(along); else ledgeEnd = Math.sign(along); }
         else if (input.y < -0.5 || input.roll) { hanging = false; velocity.copy(ledge.normal).multiplyScalar(2); ledgeCd = 0.5; }
         if (input.y <= 0.5) upHeld = false;   // trepar pide volver a apretar W: quedarse apretando la deja colgada
         input.jump = input.crouch = input.roll = false;

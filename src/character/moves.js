@@ -10,7 +10,7 @@ import { SKILLS } from './gestures.js';
 const mirrored = (list) => list.flatMap((v) => [v, [...v, true]]);
 const HURDLES = [['Running', 0, 0.5], ['Standard_Forward_Charge', 0.05, 0.55], ['Regular_Jump', 0.38, 0.62], ['Unicycle_Jump_Dismount', 0.08, 0.52],
   ['Jumping_Down', 0.32, 0.6], ['Step_in_High_Kick', 0.03, 0.24], ['Parkour_Vault_2', 0.08, 0.3], ['Jump_with_Arms_Open', 0.48, 0.64]];
-const VAULTS = [['Parkour_Vault_1', 0.18, 0.84], ['Parkour_Vault_2', 0.22, 0.82], ['Jump_Down_from_Wall', 0.42, 0.82]];
+const VAULTS = [['Parkour_Vault_1', 0.18, 0.84], ['Parkour_Vault_2', 0.22, 0.82]];   // (Jump_Down_from_Wall left the hand 20 cm over the top)
 
 /** [clip, from, to, mirrored] with from and to as fractions of the clip. Loops have no range: they run on time. */
 // The left-click combo (melee.COMBO): clip, where it starts, where the fist lands and where it ends, as fractions of it.
@@ -55,6 +55,7 @@ export const MOVES = {
   // 'watch' is not a clip: skin.js raises her wrist over the idle one (no Meshy clip looks at a watch)
   wait: { anchor: 'floor', whole: true, list: [['watch'], ['Catching_Breath'], ['Idle_02'], ['ual_Idle_FoldArms_Loop'], ['Idle_3'], ['watch'], ['Long_Breathe_and_Look_Around'], ['Idle_6'], ['Alert'], ['Idle_8'], ['Idle_12']] },
   breathe: { anchor: 'floor', whole: true, list: [['Catching_Breath']] },   // after a long sprint
+  alert: { anchor: 'floor', loop: true, list: [['Alert']] },   // just after a fight
   crouchWait: { anchor: 'floor', whole: true, list: [['CrouchLookAroundBow'], ['ual_Crouch_Idle_Loop'], ['CrouchLookAroundBow', 0, 1, true]] },
   letGo: { anchor: 'pelvis', list: [['Fall_from_Bar', 0.1, 0.48]] },   // let go of a ledge: hangs on to the shape and drops
   drop: { anchor: 'pelvis', list: mirrored([['Jump_Down_from_Wall', 0.45, 0.7]]) },   // walked off an edge: no take-off
@@ -90,6 +91,7 @@ export function createMoves() {
   const turns = {};
   let crouched = false, dropped = false, flying = false, fell = false, pace = 0, blow = null, planted = false;
   let wet = 0;   // seconds left of having just been in the water
+  let wary = 0;   // seconds left of having just fought
   let hung = false;   // in the air off a ledge she was holding
   let current = null, serial = 0, air = 0, fallVy = 0, landing = null, still = 0, tired = 0;
 
@@ -128,7 +130,7 @@ export function createMoves() {
       if (SKILLS[own[0]]?.charges || (planted && s.onFloor && s.roll == null && !s.ledge && s.speed < 5)) return act(own[0], own[2]);
     }
     if (s.swing) return { key: 'swing', kind: 'swing' };
-    if (s.ledge) return act(s.shimmy ? (s.shimmy > 0 ? 'shimmyR' : 'shimmyL') : s.footWall ? 'ledgeFeet' : 'ledge', s.footWall && !s.shimmy ? 0 : null);
+    if (s.ledge) return act(s.shimmy ? (s.shimmy > 0 ? 'shimmyL' : 'shimmyR') : s.footWall ? 'ledgeFeet' : 'ledge', s.footWall && !s.shimmy ? 0 : null);
     if (s.vault != null) return act(s.low ? 'hurdle' : 'vault', s.vault);
     if (s.mantle != null) return act('mantle', s.mantle);
     if (s.wallUp != null) return act('wallUp', s.wallUp);
@@ -156,7 +158,9 @@ export function createMoves() {
       if (landing.t < length && (landing.kind === 'landRoll' || s.speed < 2.5)) return act(landing.kind, landing.t / length);
       landing = null;
     }
-    if (s.skid != null) return act('stop', s.skid);
+    // coming to a halt it ends sooner: past that the arm flings back and pops (turning round, the legs need it all)
+    if (s.skid != null) return act('stop', s.skid * (s.turning ? 1 : 0.85));
+    if (wary && still > 0.8 && !s.crouch) return act('alert');
     if (tired > WINDED && still > 0.35 && !s.crouch) return act('breathe');
     if (still > WAIT) return act(s.crouch ? 'crouchWait' : 'wait');
     return { key: 'ground', kind: 'ground' };
@@ -175,6 +179,7 @@ export function createMoves() {
         air = 0; fallVy = 0;
       }
       if (s.impact) landing = null;
+      wary = s.hit || s.gesture?.kind === 'strike' ? 6 : Math.max(wary - dt, 0);
       still = s.onFloor && s.speed < 0.1 && !s.busy && !s.impact && !s.swim && !landing && s.crouch === crouched ? still + dt : 0;
       crouched = s.crouch;
       if (s.speed > TIRING) tired = Math.min(tired + dt, WINDED * 2); else if (s.speed > 0.1) tired = Math.max(tired - dt, 0);
