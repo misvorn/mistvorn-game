@@ -4,7 +4,7 @@
 // el Empuje básico (Q), el Tirón básico (E) y la moneda de combate (clic derecho); y abajo la vida (verde, con la estela
 // de lo recién perdido) y la resistencia (azul; naranja sin aliento). Se achica con la ventana (HudKit.ui_scale).
 // Encima, los efectos que te afectan (L22), como los del LoL: ver drawEffects.
-// El retrato es el personaje en vivo (G8, ui/portrait.js); sin él (o mientras carga), una silueta dibujada.
+// El retrato es Vin pintada (G8, ui/portrait.js); sin ella (o mientras carga), una silueta dibujada.
 //   const bar = createAbilityBar({ progress, slots, vitals, effects, portrait });   cada cuadro: bar.update(segundos reales)
 import { find } from '../progression/skill-tree.js';
 import { keyName, xpForNext, MAX_LEVEL } from '../progression/progression.js';
