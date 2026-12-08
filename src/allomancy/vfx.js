@@ -163,6 +163,10 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
 
 /** Empujar (+1) o tirar (−1): la hebra se enciende, una onda viaja por ella y revienta en la punta que recibe. */
 function shove(fx, { s, target }, sign) {
+  // el tirón (hierro) más suave que el empuje: 30% menos intenso y más difuminado (ondas y bruma más grandes, que
+  // reparten la deformación en más pantalla). Gabi, probándolo.
+  const soft = sign > 0 ? 1 : 1.4;
+  s *= sign > 0 ? 1 : 0.7;
   const from = fx.chestAt().clone(), to = target.position.clone();
   const dir = to.clone().sub(from), dist = dir.length();
   if (dist < 0.1) return;
@@ -177,27 +181,27 @@ function shove(fx, { s, target }, sign) {
   fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.025 * s)), true, travel, (k, m) => {
     m.position.lerpVectors(from, to, sign > 0 ? ease(k) : 1 - ease(k));
     m.quaternion.copy(q);
-    m.scale.set(0.35, 0.35, 0.55).multiplyScalar(0.8 + 0.6 * bell(k));
+    m.scale.set(0.35, 0.35, 0.55).multiplyScalar((0.8 + 0.6 * bell(k)) * soft);
     m.material.uniforms.uAmp.value = 0.025 * s * bell(k * 0.8 + 0.2);
   });
   // la punta que recibe: en el metal al empujar, en el pecho al tirar
   const end = sign > 0 ? to : from;
   fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.06 * s)), true, 0.4, (k, m) => {
     m.position.copy(end);
-    m.scale.setScalar(0.1 + (sign > 0 ? 1.3 : 0.8) * ease(k) * s);
+    m.scale.setScalar((0.1 + (sign > 0 ? 1.3 : 0.8) * ease(k) * s) * soft);
     m.material.uniforms.uAmp.value = 0.06 * s * (1 - k);
   }, travel * 0.85);
   // el retroceso en quien empuja (fuerzas iguales y opuestas)
   fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.015 * s)), true, 0.3, (k, m) => {
     m.position.copy(from).addScaledVector(dir, -0.35 * sign);
-    m.scale.setScalar(0.2 + 0.6 * ease(k));
+    m.scale.setScalar((0.2 + 0.6 * ease(k)) * soft);
     m.material.uniforms.uAmp.value = 0.015 * s * (1 - k);
   });
   // la bruma que la onda corre de lugar en la punta
   const wind = dir.clone().multiplyScalar(3 * sign).toArray();
   fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, [0.62, 0.66, 0.74], wind)), false, 0.9, (k, m) => {
     m.position.copy(to).addScaledVector(dir, sign * 0.6 * ease(k));
-    m.scale.setScalar(0.3 + 0.9 * ease(k));
+    m.scale.setScalar((0.3 + 0.9 * ease(k)) * soft);
     m.material.uniforms.uDensity.value = 0.55 * s * THREE.MathUtils.smoothstep(k, 0, 0.1) * (1 - k) ** 2;
   }, sign > 0 ? travel * 0.85 : 0);
 }
@@ -210,10 +214,11 @@ function flick(fx, { s, coin, instant }) {
     if (!J) return fx.chestAt();
     return J.handR.clone().sub(J.handL).dot(dir) >= 0 ? J.handR : J.handL;
   };
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.02 * s)), true, 0.22, (k, m) => {
+  // (G20: el chasquido a un 40 %; la onda expansiva de la moneda molestaba, Gabi probándolo)
+  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.008 * s)), true, 0.22, (k, m) => {
     m.position.copy(hand());
     m.scale.setScalar(0.05 + 0.3 * ease(k));
-    m.material.uniforms.uAmp.value = 0.02 * s * (1 - k);
+    m.material.uniforms.uAmp.value = 0.008 * s * (1 - k);
   }, FLICK);
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
   if (instant) return;   // llegó al instante: el golpe lo pone ping (impacto)
@@ -228,13 +233,8 @@ function flick(fx, { s, coin, instant }) {
   });
 }
 
-/** Donde pega una moneda tirada: un golpe de aire chico y la bruma que se levanta del lugar. */
+/** Donde pega una moneda tirada: la bruma que se levanta del lugar (G20: sin la onda expansiva, molestaba). */
 function ping(fx, { s, at, normal, delay = 0 }) {
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.05 * s)), true, 0.35, (k, m) => {
-    m.position.copy(at);
-    m.scale.setScalar(0.05 + 0.8 * ease(k));
-    m.material.uniforms.uAmp.value = 0.05 * s * (1 - k);
-  }, delay);
   fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, [0.78, 0.8, 0.86], normal.clone().multiplyScalar(1.5).toArray())), false, 0.8, (k, m) => {
     m.position.copy(at).addScaledVector(normal, 0.1 + 0.25 * ease(k));
     m.scale.setScalar(0.12 + 0.4 * ease(k));
