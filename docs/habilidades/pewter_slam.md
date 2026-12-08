@@ -34,7 +34,7 @@ Sí (L33, `src/allomancy/pewter-skills.js`). Un toque en el piso (no enciende el
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L33 | hecha |
-| Gesto (F) | F15 | `Charged_Ground_Slam` 0.1-0.95, golpe 0.55 (como Godot); falta probar |
+| Gesto (F) | F15 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

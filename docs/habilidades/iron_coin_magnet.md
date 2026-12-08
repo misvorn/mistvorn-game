@@ -38,7 +38,7 @@ Sí (L32, `src/allomancy/iron-skills.js`). Un toque: las monedas a 15 m en el ab
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L32 | hecha |
-| Gesto (F) | F14 | `mage_soell_cast_7` 0.3-0.9, golpe 0.55 (como Godot); falta probar |
+| Gesto (F) | F14 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

@@ -33,7 +33,7 @@ Sí (L33, `src/allomancy/pewter-skills.js`). Un toque (enciende el peltre 1,2 s)
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L33 | hecha |
-| Gesto (F) | F15 | `pull_heavy_start_mx` 0.45-0.75, golpe 0.6 (como Godot); falta probar |
+| Gesto (F) | F15 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

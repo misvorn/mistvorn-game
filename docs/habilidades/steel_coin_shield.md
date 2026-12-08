@@ -36,7 +36,7 @@ Sí (L31, `src/allomancy/steel-skills.js`). Un toque: a los 0,45 s, `shield_coun
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L31 | hecha |
-| Gesto (F) | F13 | `mage_soell_cast_6` 0.1-0.7, golpe 0.4 (como Godot); falta probar |
+| Gesto (F) | F13 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

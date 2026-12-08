@@ -34,7 +34,7 @@ Sí (L32, `src/allomancy/iron-skills.js`). Un toque: todos los que lleven metal 
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L32 | hecha |
-| Gesto (F) | F14 | `magic_pull_blast_mx` 0.15-0.52, golpe 0.48 (como Godot); falta probar |
+| Gesto (F) | F14 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado

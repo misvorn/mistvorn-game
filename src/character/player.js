@@ -120,12 +120,12 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
     hurt(amount) { if (dead == null) hit = { t: 0, amount, n: hits++ }; },
     die() { dead = 0; hit = gesture = null; },
     revive() { dead = null; risen = 0; },
-    /** A power's own gesture (gestures.SKILLS), with its blow `lands` seconds in. False if it has none. */
+    /** A power's own gesture (skill-poses.js), with its blow `lands` seconds in. False if it has none. */
     skill(id, at, lands = null) {
       const s = SKILLS[id];
       if (!s) return false;
-      const share = (s.hit - s.from) / (s.to - s.from), hit = lands ?? 1.2 * share;
-      player.gesture('skill', at, id, THREE.MathUtils.clamp(hit / share, hit + 0.35, 1.8), hit);
+      const hit = lands ?? s.lands ?? s.hit * s.dur;
+      player.gesture('skill', at, id, hit + (1 - s.hit) * s.dur, hit);
       return true;
     },
     gesture(kind, at, clip = null, dur = null, n = 0) {   // n: which blow of the combo

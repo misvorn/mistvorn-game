@@ -26,13 +26,11 @@ export function punchAt(n, p) {
 /** A gesture that runs on its own clock (a blow or a power): which move it is, its clip and where in it she is. */
 export function timed(g) {
   if (g?.kind === 'strike') return [`punch${g.n}`, ...punchAt(g.n, g.t / g.dur)];
-  const s = g?.kind === 'skill' && SKILLS[g.clip];
-  if (!s) return null;
-  const lands = g.n;   // seconds in at which the power leaves
-  return [g.clip, s.clip, g.t < lands ? s.from + (s.hit - s.from) * (g.t / lands) : s.hit + (s.to - s.hit) * Math.min((g.t - lands) / (g.dur - lands), 1)];
+  if (g?.kind !== 'skill' || !SKILLS[g.clip]) return null;
+  return [g.clip, 'Idle_11', (g.t * 0.12) % 1];   // her own breathing underneath; perform.js does the power
 }
 export const MOVES = {
-  ...Object.fromEntries(Object.entries(SKILLS).map(([id, s]) => [id, { anchor: 'floor', list: [[s.clip]] }])),
+  ...Object.fromEntries(Object.keys(SKILLS).map((id) => [id, { anchor: 'floor', list: [['Idle_11']] }])),
   jump: { anchor: 'pelvis', list: mirrored([['Regular_Jump', 0.3, 0.68], ['Jump_with_Arms_Open', 0.4, 0.62], ['ual_NinjaJump_Start', 0.2, 1], ['ual_Jump_Start', 0.25, 1]]) },
   fall: { anchor: 'pelvis', loop: true, list: [['Fall2'], ['ual_Jump_Loop'], ['ual_NinjaJump_Idle_Loop']] },
   dive: { anchor: 'pelvis', loop: true, list: mirrored([['Fall1']]) },
@@ -126,7 +124,8 @@ export function createMoves() {
     const own = timed(g);
     if (own) {   // decided as it starts, by how she was going before the finisher's own step
       if (blow !== g) { blow = g; planted = pace < 1.5; }
-      if (planted && s.onFloor && s.roll == null && !s.ledge && s.speed < 5) return act(own[0], own[2]);
+      // a charge is the whole body at full speed
+      if (SKILLS[own[0]]?.charges || (planted && s.onFloor && s.roll == null && !s.ledge && s.speed < 5)) return act(own[0], own[2]);
     }
     if (s.swing) return { key: 'swing', kind: 'swing' };
     if (s.ledge) return act(s.shimmy ? (s.shimmy > 0 ? 'shimmyR' : 'shimmyL') : s.footWall ? 'ledgeFeet' : 'ledge', s.footWall && !s.shimmy ? 0 : null);

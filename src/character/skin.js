@@ -14,7 +14,8 @@ import { flags } from '../flags.js';
 import { createCloak } from './cloak.js';
 import { createVialBelt } from './vial-belt.js';
 import { createMoves, timed, MOVES, MOVE_CLIPS, WATCH_TIME, GET_UP } from './moves.js';
-import { GESTURES, SKILL_OF } from './gestures.js';
+import { GESTURES, SKILL_OF, SKILLS } from './gestures.js';
+import { createPerformer } from './perform.js';
 import { createHands, HAND } from './hands.js';
 
 /** Bone -> [joint it starts at, joint it points to]. Torso, neck and head are handled apart. */
@@ -310,6 +311,15 @@ export function createSkin({ scene, man, height, on = false }) {
     bone.quaternion.copy(pq.invert().multiply(bq));
     bone.updateMatrixWorld(true);
   }
+
+  const performer = createPerformer({
+    bone: (n) => rig.byName[n], root, reach, twist, bent,
+    bind: (side) => {
+      const s = side[0], held = (n) => rig.list.find((e) => e.bone === rig.byName[`${side}${n}`]).world;
+      return { upper: rig.rest[`elbow${s}`].clone().sub(rig.rest[`shoulder${s}`]).normalize(), lower: rig.rest[`hand${s}`].clone().sub(rig.rest[`elbow${s}`]).normalize(),
+        arm: held('Arm'), fore: held('ForeArm'), hand: held('Hand') };
+    },
+  });
 
   /** Waiting: she raises her left wrist, reads it, looks around, reads it again, taps a foot and lets it down. */
   const aimed = { elbow: new THREE.Vector3(), wrist: new THREE.Vector3() }, swung = new THREE.Quaternion();
@@ -838,10 +848,10 @@ export function createSkin({ scene, man, height, on = false }) {
     layer(name, THREE.MathUtils.lerp(from, to, Math.min(hit.t / 0.55, 1)), w, /^(Spine|Neck|Head)/);
   }
 
-  /** A blow or a power on the move: the same clip from the waist up, her legs keep going. */
+  /** A blow on the move: the same clip from the waist up, her legs keep going. */
   function jab(move, { gesture: g }) {
     const own = timed(g);
-    if (!own || move?.kind === own[0]) return;
+    if (!own || g.kind === 'skill' || move?.kind === own[0]) return;
     const p = g.t / g.dur;
     layer(own[1], own[2], THREE.MathUtils.smoothstep(p, 0, 0.15) * (1 - THREE.MathUtils.smoothstep(p, 0.75, 1)), /^(Spine|Neck|Head|(Left|Right)(Shoulder|Arm|ForeArm|Hand))/);
   }
@@ -888,6 +898,7 @@ export function createSkin({ scene, man, height, on = false }) {
     const idle = move?.anchor === 'hands' ? HAND.grip : speed > 3.5 && move?.kind === 'ground' ? HAND.run : HAND.rest;
     const pose = (side) => {
       if (gesture?.kind === 'strike') return HAND.fist;
+      if (gesture?.kind === 'skill') return performer.shape(side) ?? idle;
       if (!power.on || !power.skill || power.arm[side] < 0.4) return idle;
       const { flicks, hands } = power.skill, t = power.t;
       if (flicks) return side !== power.side || t > OUT + 0.08 ? idle : t < SNAP + 0.03 ? HAND.pinch : HAND.flung;
@@ -914,7 +925,9 @@ export function createSkin({ scene, man, height, on = false }) {
     if (state.swing && toAnchor == null) toAnchor = Math.atan2(state.swing.x - body.x, state.swing.z - body.z);
     if (!state.swing) toAnchor = null;
     // she faces who she hits only while the blow has her whole body: running, she goes past the point and would turn back
-    const foe = struck && timed(state.gesture)?.[0] === struck ? Math.atan2(state.gesture.at.x - body.x, state.gesture.at.z - body.z) : null;
+    const foe = !struck || timed(state.gesture)?.[0] !== struck ? null
+      : !SKILLS[struck]?.charges ? Math.atan2(state.gesture.at.x - body.x, state.gesture.at.z - body.z)
+      : state.speed > 3 ? Math.atan2(state.drift.x, state.drift.z) : null;   // a charge faces where it is going
     if (!backed) smooth.yaw += THREE.MathUtils.clamp(wrap((toAnchor ?? foe ?? heading) - smooth.yaw), -TURN * dt, TURN * dt);
     const move = director.pick(dt, { ...state, faceDown: lie.faceDown });
     struck = move?.kind;
@@ -963,6 +976,7 @@ export function createSkin({ scene, man, height, on = false }) {
     gaze(dt, state, (move?.kind === 'ground' || move?.kind === 'breathe') && !state.contact && !state.gesture);
     jab(move, state);
     blow(state);
+    performer.update(dt, state.gesture, state.body, smooth.yaw, move?.kind === state.gesture?.clip);
     flinch(state);
     cast(dt, state);   // after the blend snapshot: it fades by its own weight
     handsFor(dt, move, state);

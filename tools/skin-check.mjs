@@ -487,6 +487,12 @@ export async function skinCheck() {
       p.drive = { x: 0, y: 0 };
       return { missing, running };
     }, Object.keys(SKILLS));
+    const broken = Object.entries(SKILLS).filter(([, s]) => !(s.hit > 0 && s.hit < 1 && s.keys.every((k, i) => k.at > (s.keys[i - 1]?.at ?? 0) && k.at < 1))).map(([id]) => id);
+    t(`las coreografías tienen sus cuadros en orden (${broken.join(', ') || 'todas'})`, !broken.length);
+    // iron, pewter and tin act on the key press (steel tells its own moment): the gesture must not lag behind
+    const late = Object.entries(SKILLS).filter(([id, s]) => /^(iron|pewter|tin)_/.test(id) && (s.lands ?? s.hit * s.dur) > 0.45).map(([id]) => id);
+    t(`los poderes que ya funcionan pegan a tiempo (${late.join(', ') || 'todos'})`, !late.length);
+    t(`ningún poder repite la coreografía de otro`, new Set(Object.values(SKILLS).map((s) => JSON.stringify(s.keys))).size === Object.keys(SKILLS).length);
     t(`los ${Object.keys(SKILLS).length} poderes tienen su gesto (${cast.missing.join(', ') || 'todos'})`, !cast.missing.length);
     t(`usar un poder corriendo no frena las piernas (${cast.running})`, cast.running.startsWith('ground'));
     // the finisher thrown sprinting: she passes the point she hits and must not turn back to it
@@ -525,6 +531,46 @@ export async function skinCheck() {
       return seen.join(' ');
     });
     t(`caída fuerte sin morir: cae y se levanta del mismo lado (${down})`, down === 'slam upBack');
+    // the choreographies themselves: Foco takes both hands to her temples; a lunge faces where it goes
+    const acted = await hurt.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
+      p.ctl.position.set(-10, 0.05, 160); p.ctl.velocity.set(0, 0, 0);
+      await step(300);
+      p.skill('tin_focus', p.ctl.position.clone().setZ(p.ctl.position.z - 5));
+      await step(40);
+      const head = p.skin.bone('Head').clone(), temples = Math.max(p.skin.bone('LeftHand').distanceTo(head), p.skin.bone('RightHand').distanceTo(head));
+      await step(180);
+      p.skill('pewter_charge', p.ctl.position.clone().setZ(p.ctl.position.z - 5));
+      p.ctl.charge({ x: 0, z: -1 }, 19, 0.4);
+      await step(22);
+      // forward is -z here: her head leads her hips
+      return { temples: +temples.toFixed(2), lead: +(p.skin.bone('Hips').z - p.skin.bone('Head').z).toFixed(2), move: p.skin.move };
+    });
+    // no power may break an arm: how folded the elbow and how bent the wrist get, over every one of them
+    const joints = await hurt.evaluate(async (ids) => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n), at = (n) => p.skin.bone(n).clone();
+      let elbow = [180, ''], wrist = [0, ''];
+      p.ctl.position.set(-10, 0.05, 160); p.ctl.velocity.set(0, 0, 0);
+      await step(240);
+      for (const id of ids) {
+        await step(150);
+        p.skill(id, p.ctl.position.clone().setZ(p.ctl.position.z - 5));
+        for (let i = 0; i < 8; i++) {
+          await step(9);
+          for (const side of ['Left', 'Right']) {
+            const s = at(`${side}Arm`), e = at(`${side}ForeArm`), h = at(`${side}Hand`), f = at(`${side}HandMiddle1`);
+            const inside = s.sub(e).angleTo(h.clone().sub(e)) * 180 / Math.PI, bend = h.clone().sub(e).angleTo(f.sub(h)) * 180 / Math.PI;
+            if (inside < elbow[0]) elbow = [inside, id];
+            if (bend > wrist[0]) wrist = [bend, id];
+          }
+        }
+      }
+      return { elbow: [Math.round(elbow[0]), elbow[1]], wrist: [Math.round(wrist[0]), wrist[1]] };
+    }, Object.keys(SKILLS));
+    t(`ningún poder pliega el codo de más (mínimo ${joints.elbow[0]}° en ${joints.elbow[1]})`, joints.elbow[0] > 40);
+    t(`ningún poder quiebra la muñeca (máximo ${joints.wrist[0]}° en ${joints.wrist[1]})`, joints.wrist[0] < 80);
+    t(`Foco: las dos manos a las sienes (a ${acted.temples} m de la cabeza)`, acted.temples < 0.24);
+    t(`Embestida: carga con el cuerpo hacia donde va (${acted.move}, cabeza ${acted.lead} m delante)`, acted.move.startsWith('pewter_charge') && acted.lead > 0.2);
     await hurt.close();
     t(`pasando una caja apoya una mano arriba (a ${palm} m)`, palm > -0.05 && palm < 0.2);
     t('apagado vuelve el monigote',await page.evaluate(() => { const p = window.game.player; p.skin.toggle(false); return p.man.object.visible && !p.skin.object.visible; }));
