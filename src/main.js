@@ -369,7 +369,10 @@ const hudCorner = vials ? createHudCorner({ vials, coins }) : null;   // L21: fr
 const cityMap = player ? createCityMap({ renderer, scene, city, player }) : null;   // L23: minimapa y brújula
 if (vials) {
   vials.onChange = inventory.refresh;
-  vials.on((e) => { if (e.type === 'start') player?.gesture('drink', player.position, 'drink'); });   // F9
+  vials.on((e) => {
+    if (e.type === 'start') player?.gesture('drink', player.position, 'drink');   // F9
+    else if (e.type === 'cancel') player?.dropGesture('drink');   // FL1: el frasco vuelve al cinturón
+  });
   addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !slots?.blocked && !document.querySelector('.wp.open')) vials.drink(); });
 }
 const net = player && flags.has('red') ? createNet({ scene, player }) : null;   // L10: experimento de red
@@ -402,6 +405,7 @@ function frame(real) {
   if (player) {
     slots.update();
     vitals.update(clock.dt, player.ctl);
+    if (vials?.drinking > 0 && player.ctl.roll != null) vials.cancel();   // FL1: rodar corta el trago (_start_roll)
     vials?.update(clock.dt);
     if (vials) player?.skin.belt?.set(vials.kind, vials.charges);   // G6
     player.ctl.tired = vitals.speed;
