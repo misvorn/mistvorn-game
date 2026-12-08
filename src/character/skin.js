@@ -1091,6 +1091,8 @@ export function createSkin({ scene, man, height, on = false }) {
     toggle(value = !wanted) { wanted = value; show(); api.update(); },
     /** La capa de bruma (G10: se pone y se saca desde el inventario). Solo se ve con Vin. */
     get cloak() { return cloakOn; },
+    /** Las tiras de la capa (cloak.js), para los chequeos. */
+    get cloakSim() { return cloak; },
     /** G6: el cinturón con los frascos (vial-belt.js); null hasta que carga Vin. */
     get belt() { return belt; },
     wearCloak(on) {
