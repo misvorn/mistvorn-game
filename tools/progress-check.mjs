@@ -221,6 +221,14 @@ export async function progressCheck() {
       pl.drive = drive0;
       await window.lab.step(1 / 30, 20);
       out.cortado = [c1 - vials.charges, Math.round(al.reserve.iron)].join(',');
+      // L55: tirada por un golpe, T no bebe
+      al.reserve.iron = 0;
+      const c2 = vials.charges;
+      pl.ctl.knockDown(); await window.lab.step(1 / 30, 2);
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT' }));
+      await window.lab.step(1 / 30, 20);
+      out.caidoT = [pl.down, c2 - vials.charges, Math.round(al.reserve.iron)].join(',');
+      await window.lab.step(1 / 30, 150);
       dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' }));
       out.inventario = inventory.open && inventory.root.querySelector('.inv-gold').textContent.includes('Oro') && inventory.root.querySelector('.inv-tile') !== null;
       dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
@@ -341,6 +349,7 @@ export async function progressCheck() {
       r.caido.tirado && r.caido.moneda === 0 && r.caido.golpe === false && r.caido.levantado && r.caido.monedaDespues === 1);
     t(`la barra: resistencia azul y sin aliento naranja (${r.azul} → ${r.naranja})`, r.azul[2] > r.azul[0] + 60 && r.naranja[0] > r.naranja[2] + 60);
     t(`T bebe un frasco: una carga menos y 40 de hierro (${r.frasco})`, r.frasco === '1,40');
+    t(`L55: caído, T no bebe el frasco (${r.caidoT})`, r.caidoT === 'true,0,0');
     t(`T y rodar enseguida corta el trago: sin gastar el frasco ni recuperar (${r.cortado})`, r.cortado === '0,0');
     t('I abre el inventario con frascos y oro; Esc lo cierra', r.inventario && r.inventarioCierra);
     t('un efecto (aplacado) se ve como ícono sobre la barra y se va al terminar', r.estados && r.estadosSeVan);

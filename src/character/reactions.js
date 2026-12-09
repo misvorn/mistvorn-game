@@ -10,7 +10,7 @@
 // from his left) and mirrored for the other side. `loop(time, t)` adds a looping part after the keys (dazed).
 //   poseAt(REACTIONS.front, t, mirror, time) → the pose at that moment · weightAt(REACTIONS.front, t) → how much it shows
 
-const REST = { pelvis: [0, 0, 0], trunk: [0, 0, 0], head: [0, 0, 0], armL: [0.12, 0.14, 0.35], armR: [0.12, 0.14, 0.35], kneel: [0], spear: null };
+export const REST = { pelvis: [0, 0, 0], trunk: [0, 0, 0], head: [0, 0, 0], armL: [0.12, 0.14, 0.35], armR: [0.12, 0.14, 0.35], kneel: [0], spear: null };
 // spear (F28): where both hands hold it, [fwd, up, right] of the middle of the grips from the chest (fractions of h, in his
 // own frame, not the trunk's), [pitch (+ tip down), yaw (+ tip to his left)], and the gap between the hands (m); the arms
 // reach for it (two-bone IK), the right hand behind. Without it the arms follow their angles.
@@ -172,6 +172,31 @@ export const ATTACK_POSES = {
     { t: 1, pelvis: [0.04, -0.03, 0], trunk: [0.22, 0, 0.3], head: [-0.1, 0, -0.3], armL: [0.9, 0.1, 1.9], armR: [1.55, 0, 0.1] },
     { t: 2.2, pelvis: [0.03, -0.03, 0], trunk: [0.2, 0, 0.25], head: [-0.05, 0, -0.25], armL: [0.9, 0.1, 1.9], armR: [1.35, 0.05, 0.4] },
     { t: 3, trunk: [0.1, 0, 0], armL: [1.2, 0.1, 1.9], armR: [0.9, 0.2, 2.0] } ] },
+  // LF2 (koloss, no spear: both fists). smash: weight onto the back foot, torso arched back, both arms raised high behind
+  // the head (held a beat so it reads), then the whole body thrown forward and down, fists into the ground ahead at t = 1;
+  // then left bent over, arms low, exposed, slowly straightening (the counterattack window)
+  kolossSmash: { keys: [
+    { t: 0, pelvis: [0, -0.03, 0], trunk: [0.12, 0, 0], head: [0, 0, 0], armL: [0.45, 0.3, 0.5], armR: [0.45, 0.3, 0.5] },
+    { t: 0.3, pelvis: [-0.04, -0.04, 0], trunk: [-0.12, 0, 0], head: [-0.2, 0, 0], armL: [1.9, 0.2, 0.3], armR: [1.9, 0.2, 0.3] },
+    { t: 0.68, pelvis: [-0.07, -0.03, 0], trunk: [-0.42, 0, 0], head: [-0.35, 0, 0], armL: [2.8, 0.12, 0.2], armR: [2.8, 0.12, 0.2] },
+    { t: 0.84, pelvis: [-0.08, -0.05, 0], trunk: [-0.5, 0, 0], head: [-0.4, 0, 0], armL: [2.95, 0.12, 0.2], armR: [2.95, 0.12, 0.2] },
+    { t: 1, pelvis: [0.12, -0.15, 0], trunk: [1.1, 0, 0], head: [0.15, 0, 0], armL: [1.85, 0.1, 0.2], armR: [1.85, 0.1, 0.2] },
+    { t: 1.5, pelvis: [0.12, -0.14, 0], trunk: [1.05, 0, 0], head: [0.2, 0, 0], armL: [1.7, 0.12, 0.2], armR: [1.7, 0.12, 0.2] },
+    { t: 2.1, pelvis: [0.1, -0.13, 0], trunk: [1.0, 0, 0], head: [0.25, 0, 0], armL: [1.5, 0.2, 0.2], armR: [1.5, 0.2, 0.2] },
+    { t: 2.6, pelvis: [0.06, -0.08, 0], trunk: [0.62, 0, 0], head: [0.15, 0, 0], armL: [0.95, 0.28, 0.3], armR: [0.95, 0.28, 0.3] },
+    { t: 3, pelvis: [0, -0.03, 0], trunk: [0.12, 0, 0], head: [0, 0, 0], armL: [0.45, 0.3, 0.5], armR: [0.45, 0.3, 0.5] } ] },
+  // slam: a deep crouch, then up on his toes with both arms flung wide and high (a V, around him), then the whole body
+  // dropped onto the ground with the fists out at his sides at t = 1; then crouched with the hands flat, pushing back up
+  kolossSlam: { keys: [
+    { t: 0, pelvis: [0, -0.03, 0], trunk: [0.12, 0, 0], head: [0, 0, 0], armL: [0.45, 0.3, 0.5], armR: [0.45, 0.3, 0.5] },
+    { t: 0.4, pelvis: [-0.02, -0.15, 0], trunk: [0.4, 0, 0], head: [-0.35, 0, 0], armL: [0.7, 1.0, 0.3], armR: [0.7, 1.0, 0.3] },
+    { t: 0.8, pelvis: [-0.02, 0.0, 0], trunk: [-0.18, 0, 0], head: [-0.4, 0, 0], armL: [0.1, 2.6, 0.1], armR: [0.1, 2.6, 0.1] },
+    { t: 0.88, pelvis: [-0.02, 0.01, 0], trunk: [-0.22, 0, 0], head: [-0.45, 0, 0], armL: [0.1, 2.75, 0.1], armR: [0.1, 2.75, 0.1] },
+    { t: 1, pelvis: [0.05, -0.25, 0], trunk: [1.0, 0, 0], head: [0.1, 0, 0], armL: [1.05, 0.9, 0.1], armR: [1.05, 0.9, 0.1] },
+    { t: 1.6, pelvis: [0.05, -0.26, 0], trunk: [1.0, 0, 0], head: [0.15, 0, 0], armL: [1.0, 0.95, 0.1], armR: [1.0, 0.95, 0.1] },
+    { t: 2.2, pelvis: [0.05, -0.25, 0], trunk: [0.95, 0, 0], head: [0.1, 0, 0], armL: [0.95, 0.95, 0.1], armR: [0.95, 0.95, 0.1] },
+    { t: 2.7, pelvis: [0.03, -0.13, 0], trunk: [0.5, 0, 0], head: [0, 0, 0], armL: [0.7, 0.8, 0.2], armR: [0.7, 0.8, 0.2] },
+    { t: 3, pelvis: [0, -0.03, 0], trunk: [0.12, 0, 0], head: [0, 0, 0], armL: [0.45, 0.3, 0.5], armR: [0.45, 0.3, 0.5] } ] },
 };
 /** F28: how much an attack covers what he was doing (eased in over the first fifth of the wind-up, out over the last). */
 export const attackWeight = (t) => ease(Math.min(t / 0.2, 1)) * (1 - ease(Math.min(Math.max((t - 2.8) / 0.2, 0), 1)));

@@ -50,10 +50,13 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
   crea cualquier enemigo siempre cerca tuyo.
 - `?encuentro`: el encuentro de referencia de H2 (L52): arena al este de la plaza (altura, cobertura, anclas) y cuatro oleadas
   (soldados, lanzamonedas, koloss). Empieza al entrar a la arena; Y lo reinicia; te podés morir. Con `?dificultad=`.
+- `?silencio`: sin sonido ambiente (L67: viento, forja, campana y zumbido de Kredik, procedurales).
 - `?dificultad=facil|medio|dificil`: la de los enemigos que piden `?soldados`, `?alomanticos` y `?koloss` (medio si no); el panel º la elige
   para los que crea (L51).
 - Con `?test` y `?soldados`, `?alomanticos` o `?koloss` (sin `?en`), arrancás en el lado este de la plaza (40, 62), despejado.
 - `?en=x,z`: arranca en ese punto del mundo. `?debug`: expone `window.game`.
+- `?sonidos`: panel para elegir la grabación de cada sonido de moneda y del puño (▶ la escucha sola, "usar" la guarda en
+  `localStorage`) y escuchar los sonidos del juego (monedas, puño, empujar, tirar, la Ráfaga, el spam) (F12).
 - Sin parámetros, Luthadel arranca limpia: sin soldados ni nada de prueba (L56). El panel P de pruebas sale solo con
   `?test` o `?debug`.
 - `?test`: muestra los elementos de prueba. Con `?test`, `?capture` o `?sala` la progresión no se guarda ni bloquea

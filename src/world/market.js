@@ -24,7 +24,7 @@ export function createMarket({ scene, heightAt }) {
   water.position.set(mx, heightAt(mx, mz) + 0.8, mz);
   scene.add(water);
   // 8 puestos a 12,5 m (lona y carpa), 3 carretas a 7,5 m
-  const tones = ['#8a3b2e', '#c9b27a', '#3e5a6b', '#5d7a43'];
+  const tones = ['#8a3b2e', '#c9b27a', '#3e5a6b', '#a08a3a'];
   for (let i = 0; i < 8; i++) {
     const a = Math.PI * 2 * i / 8 + 0.2;
     kit.stall(mx + Math.cos(a) * 12.5, mz + Math.sin(a) * 12.5, Math.atan2(-Math.cos(a), -Math.sin(a)), tones[i % 4]);

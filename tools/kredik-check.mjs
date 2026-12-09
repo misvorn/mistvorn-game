@@ -61,6 +61,61 @@ export async function kredikCheck() {
   }
   t('se recorre: de la rampa por la Gran Entrada, el patio y la puerta, hasta la galería a 7 m sobre el salón', r.fin.y > PLINTH + 6.5, JSON.stringify(r.fin));
   t('las varas de hierro son anclas para el acero y el hierro (tres por vara)', r.varas >= 60, `${r.varas}`);
+  // L64: el interior (vitral, pared del Pozo, salas)
+  const lab2 = await openLab();
+  let q = null;
+  try {
+    const page = await lab2.open(`?q=low&capture&debug&en=${HILL[0] + 40},${HILL[1] - 8}`);
+    q = await page.evaluate(async () => {
+      const { player: p, kredik: k, registry } = window.game, ins = k.inside, [ox, oz] = k.origin, P = k.P, DT = 1 / 60, res = {};
+      const still = () => { p.drive = { x: 0, y: 0, jump: false, walk: false, crouch: false, roll: false }; };
+      const put = (x, y, z, vx = 0, vy = 0, vz = 0) => { p.ctl.position.set(ox + x, P + y, oz + z); p.ctl.velocity.set(vx, vy, vz); still(); };
+      await window.lab.step(DT, 30);
+      // vitral: parado no lo rompe (y no lo atravesás); a velocidad, sí
+      put(30, 7.5, -8); await window.lab.step(DT, 20);
+      res.solid = !ins.vitral.broken; res.v = [];
+      put(25, 8, -8, -3, 0, 0); p.drive = { x: 0, y: 1, jump: false, walk: false, crouch: false, roll: false }; p.look.set(0, Math.PI / 2, 0);
+      await window.lab.step(DT, 40); still();
+      res.walkOk = !ins.vitral.broken && p.ctl.position.x > ox + 22.1;
+      put(26, 8, -8); p.ctl.launch(new p.ctl.position.constructor(-22, 1, 0)); for (let i = 0; i < 30; i++) { await window.lab.step(DT, 1); res.v.push(+p.ctl.velocity.x.toFixed(1)); }
+      res.broke = ins.vitral.broken; res.shards = ins.shards.length;
+      put(26, 8, -8); p.look.set(0, Math.PI / 2, 0); p.drive = { x: 0, y: 1, jump: false, walk: false, crouch: false, roll: false }; await window.lab.step(DT, 90); still();
+      res.through = p.ctl.position.x < ox + 21;
+      // pared del Pozo: tirón flojo no abre, tirón fuerte sostenido sí
+      for (let i = 0; i < 100; i++) ins.pullPanel(1.0, DT);
+      res.weak = !ins.panel.open;
+      for (let i = 0; i < 100; i++) ins.pullPanel(1.8, DT);
+      res.open = ins.panel.open;
+      for (let i = 0; i < 200; i++) { window.game.kredik.update(DT, p.ctl.position); }
+      // el pasillo baja a la cámara
+      put(20, 0.3, -32); p.look.set(0, -Math.PI / 2, 0); p.drive = { x: 0, y: 1, jump: false, walk: false, crouch: false, roll: false };
+      for (let i = 0; i < 700 && p.ctl.position.x < ox + 38; i++) await window.lab.step(DT, 1);
+      still(); await window.lab.step(DT, 20);
+      res.well = { y: +(p.ctl.position.y - P).toFixed(1), x: +(p.ctl.position.x - ox).toFixed(1), room: ins.roomAt(p.ctl.position.x, p.ctl.position.y, p.ctl.position.z) };
+      res.rooms = ['Salón del Trono', 'Estudio del Lord Legislador', 'Pasillo del Pozo', 'Cámara del Pozo de la Ascensión', 'Celdas', 'Sala de la cúpula', 'Casita terrisana'].filter((n) => ins.rooms.some((r) => r[0] === n)).length;
+      res.lamps = registry.list('fixed').filter((i) => i.label === 'lámpara de hierro').length;
+      // a la sala de la cúpula y a la celda de la derecha, a pie
+      const go = async (x, z) => { for (let i = 0; i < 500; i++) { const dx = ox + x - p.ctl.position.x, dz = oz + z - p.ctl.position.z; if (Math.hypot(dx, dz) < 1) break; p.look.set(0, Math.atan2(-dx, -dz), 0); p.drive = { x: 0, y: 1, jump: false, walk: false, crouch: false, roll: false }; await window.lab.step(DT, 1); } still(); };
+      put(-15, 0.3, -2); await go(-30, -2); await go(-40, -2);
+      res.dome = ins.roomAt(p.ctl.position.x, p.ctl.position.y, p.ctl.position.z);
+      put(18, 0.3, 6.5); await go(30, 6.5); await go(30, 6.5);
+      res.cells = ins.roomAt(p.ctl.position.x, p.ctl.position.y, p.ctl.position.z);
+      put(-10.5, 0.3, -20); await go(-10.5, -26); await go(-5, -30);
+      res.study = ins.roomAt(p.ctl.position.x, p.ctl.position.y, p.ctl.position.z);
+      put(0, 0.3, 80); await window.lab.step(DT, 3); await window.game.kredik.update(DT, p.ctl.position);
+      res.auraFar = ins.aura.level; put(0, 0.3, 20); window.game.kredik.update(DT, p.ctl.position); res.auraNear = ins.aura.level;
+      return res;
+    });
+  } finally {
+    await lab2.close();
+  }
+  t('el vitral no se rompe si caminás contra él, y se rompe chocándolo a velocidad', q.solid && q.walkOk && q.broke && q.shards > 20, JSON.stringify([q.solid, q.walkOk, q.broke, q.shards, q.v.slice(0, 12)]));
+  t('roto el vitral se pasa por el hueco', q.through);
+  t('la pared del Pozo no abre con un tirón flojo y abre con uno fuerte sostenido', q.weak && q.open);
+  t('el pasillo del Pozo baja ocho metros hasta la cámara', q.well.y < -7 && q.well.room === 'Cámara del Pozo de la Ascensión', JSON.stringify(q.well));
+  t('están las siete salas y las lámparas de hierro del estudio', q.rooms === 7 && q.lamps === 2, `${q.rooms} salas, ${q.lamps} lámparas`);
+  t('se camina a la sala de la cúpula, a las celdas y al estudio', q.dome === 'Sala de la cúpula' && q.cells === 'Celdas' && q.study === 'Estudio del Lord Legislador', JSON.stringify([q.dome, q.cells, q.study]));
+  t('el aura de aplacamiento: sin efecto a 80 m, fuerte pegado a la colina', q.auraFar < 0.5 && q.auraNear > 0.9, `${q.auraFar.toFixed(2)} / ${q.auraNear.toFixed(2)}`);
   for (const f of fails) console.log(`FALLA ${f}`);
   return fails.length === 0;
 }

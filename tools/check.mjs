@@ -17,9 +17,14 @@ import { houseCheck } from './house-check.mjs';
 import { feelCheck } from './feel-check.mjs';
 import { agileCheck } from './agile-check.mjs';
 import { roomsCheck } from './rooms-check.mjs';
+import { sfxCheck } from './sfx-check.mjs';
 import { cityCheck } from './city-check.mjs';
 import { wallCheck } from './wall-check.mjs';
 import { kredikCheck } from './kredik-check.mjs';
+import { hallsCheck } from './halls-check.mjs';
+import { regionCheck } from './region-check.mjs';
+import { lifeCheck } from './life-check.mjs';
+import { terrisCheck } from './terris-check.mjs';
 import { buildingsCheck } from './buildings-check.mjs';
 import { netCheck } from './net-check.mjs';
 import { skinCheck } from './skin-check.mjs';
@@ -32,6 +37,8 @@ import { crowdCheck } from './crowd-check.mjs';
 import { kolossCheck } from './koloss-check.mjs';
 import { aiCheck } from './ai-check.mjs';
 import { encounterCheck } from './encounter-check.mjs';
+import { navCheck } from './nav-check.mjs';
+import { defenseCheck } from './defense-check.mjs';
 import { meleeCheck } from './melee-check.mjs';
 import { steelSkillsCheck } from './steel-skills-check.mjs';
 import { ironSkillsCheck } from './iron-skills-check.mjs';
@@ -50,11 +57,11 @@ const CHECKS = [
   ['move', 'movimiento', moveCheck], ['metals', 'metales', metalCheck], ['coins', 'monedas', coinCheck],
   ['steel', 'empujar y tirar', steelCheck], ['pieces', 'piezas despiertas', piecesCheck], ['senses', 'sentidos', sensesCheck],
   ['jump', 'salto que perdona', jumpCheck], ['houses', 'casas', houseCheck], ['city', 'ciudad', cityCheck],
-  ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['buildings', 'edificios', buildingsCheck],
-  ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['rooms', 'salas de práctica', roomsCheck],
+  ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['halls', 'salones de baile', hallsCheck], ['region', 'afueras', regionCheck], ['life', 'vida y ambiente', lifeCheck], ['terris', 'Terris bloqueada', terrisCheck], ['buildings', 'edificios', buildingsCheck],
+  ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['rooms', 'salas de práctica', roomsCheck], ['sfx', 'sonidos', sfxCheck],
   ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck],
   ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],
-  ['progreso', 'progresión', progressCheck], ['soldado', 'soldado de prueba', soldierCheck], ['grupo', 'combate en grupo', crowdCheck], ['koloss', 'koloss', kolossCheck], ['inteligencia', 'enemigos inteligentes', aiCheck], ['encuentro', 'encuentro de referencia', encounterCheck],
+  ['progreso', 'progresión', progressCheck], ['soldado', 'soldado de prueba', soldierCheck], ['grupo', 'combate en grupo', crowdCheck], ['koloss', 'koloss', kolossCheck], ['inteligencia', 'enemigos inteligentes', aiCheck], ['encuentro', 'encuentro de referencia', encounterCheck], ['navmesh', 'navmesh de los NPC', navCheck], ['defensa', 'defensa del jugador', defenseCheck],
   ['golpe', 'cuerpo a cuerpo', meleeCheck], ['acero', 'habilidades de acero', steelSkillsCheck],
   ['hierro', 'habilidades de hierro', ironSkillsCheck], ['peltre', 'habilidades de peltre', pewterSkillsCheck],
   ['estaño', 'habilidades de estaño', tinSkillsCheck], ['estados', 'estados de los NPC', npcStatesCheck],

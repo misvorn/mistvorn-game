@@ -32,14 +32,20 @@ export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY
  *  Fantasma (concealment 0) y lo que multiplica tu golpe (strike_bonus: a traición, desde las sombras). */
 export const PLAYER_AURA = { concealment: () => 1, attackDelay: () => 1, strikeBonus: () => 1 };
 /** Todos los NPC vivos (para que el domado encuentre a quién pegarle: _tame_foe). */
+/** FL5: cuánto más dura la recuperación del que erró contra una esquiva perfecta (s). */
+export const EXPOSED = 0.3;
 export const NPCS = new Set();
+/** FL2: la navmesh (world/navmesh.js) que usan todos para rodear paredes; null y van derecho. */
+let navigator = null;
+export const setNavigator = (nav) => { navigator = nav; };
+export const NAV_STEER = { REPATH: 0.5, MOVED: 1.5, STUCK_TIME: 1, STUCK_DIST: 0.2, MIN_DIST: 2.5, AHEAD: 0.5 };
 /** FL4: los eventos de los ataques de los NPC (como cast:start/hit/end de las habilidades), para el gesto (F28) y los
  *  efectos (FG2): NPC_EVENTS.on('attack:start', ({ npc, kind, windup, active, recover }) => …); también 'attack:hit'
  *  ({ hit, result, point }: pegó o no, y qué pasó: 'hurt', 'blocked', 'parry', 'deflected' o null si no te alcanzó),
  *  'attack:end' y 'attack:cancel' ({ reason }: 'stunned', 'down', 'knocked'). L51: también 'alarm' ({ npc, kind, radius }): el que
  *  da la voz de alarma al verte (el soldado, el Ojo de estaño, el Buscador): el sonido del grito es de Fabri (LF3). */
 export const NPC_EVENTS = (() => {
-  const listeners = { 'attack:start': [], 'attack:hit': [], 'attack:end': [], 'attack:cancel': [], alarm: [] };
+  const listeners = { 'attack:start': [], 'attack:hit': [], 'attack:end': [], 'attack:cancel': [], 'attack:dodge': [], alarm: [] };
   return { on(type, f) { listeners[type].push(f); }, emit(type, data) { for (const f of listeners[type]) f({ type, ...data }); } };
 })();
 /** L51: qué tan bueno es un enemigo jugando (el panel º). `health`, `power` (daño que hace), `tempo` (qué tan seguido ataca),
@@ -66,14 +72,33 @@ const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado',
 
 export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 1.8, color = 0x9a8f80, think = null,
   registry = null, metal = null, mass = 75, maxHealth = 60, knockoutTime = 8, walkSpeed = 1.5, runSpeed = 5,
-  decisionLead = 0.5, accel = 10, xpReward = 60, lootCoins = [1, 3], onDefeat = null }) {
-  const man = createStickman({ height, color, groundAt: heightAt, cast });
+  decisionLead = 0.5, accel = 10, xpReward = 60, lootCoins = [1, 3], onDefeat = null, heavy = 0 }) {   // (LF2: `heavy`, el paso pesado del monigote)
+  const man = createStickman({ height, color, groundAt: heightAt, cast, heavy });
   scene.add(man.object);
   const position = new THREE.Vector3(at[0], heightAt(at[0], at[1]), at[1]), velocity = new THREE.Vector3();
   const desired = new THREE.Vector3(), pending = new THREE.Vector3(), face = new THREE.Vector3(0, 0, -1), local = { fwd: 0, side: 0 };
   const flat = new THREE.Vector3(), o = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), still = new THREE.Vector3();
   let corpseT = 0, switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, riseT = Infinity, combatAt = -Infinity;
   let looted = false, gesture = null, onFloor = true, disarmedUntil = -1;
+  // FL2: el camino a `pursue` (el punto al que va, que pone quien lo piensa) por la navmesh, y la detección de trabado
+  let stuckTotal = 0, walledAt = -Infinity, walled = false;
+  let route = null, routeAt = -Infinity, routeFor = null, routeI = 1, stuckAt = 0, stuckFrom = null, stuckN = 0;
+  const waypoint = new THREE.Vector3(), routeGoal = new THREE.Vector3(), aimed = new THREE.Vector3();
+  /** El punto al que apuntar para llegar a `goal`: él mismo si el camino está libre, o la próxima esquina de la navmesh. */
+  function steerPoint(goal) {
+    const S = NAV_STEER, dx = goal.x - position.x, dz = goal.z - position.z, dist = Math.hypot(dx, dz);
+    if (dist < S.MIN_DIST || !navigator?.ready) return null;
+    flat.set(dx / dist, 0, dz / dist);
+    if (cast && !stuckN && ![0.5, 1.3].some((h) => cast(o.set(position.x, position.y + h, position.z), flat, Math.min(dist, 12)))) { route = null; return null; }   // despejado: derecho
+    if (npc.time >= routeAt || !routeFor || routeFor.distanceTo(goal) > S.MOVED) {
+      routeAt = npc.time + S.REPATH; routeFor = (routeFor ?? routeGoal).copy(goal); routeI = 1;
+      route = navigator.path(position, goal);
+      if (stuckN) stuckN = 0;
+    }
+    if (!route) return null;
+    while (routeI < route.length - 1 && Math.hypot(route[routeI].x - position.x, route[routeI].z - position.z) < navigator.corner) routeI++;
+    return waypoint.copy(route[Math.min(routeI, route.length - 1)]);
+  }
   // F29: what his body is reacting to (reactions.js): { name, t, dur, mirror }
   let reaction = null, mood = null, stopT = 0, guardW = 0;   // (F27: guardW, how much he is on guard)   // (F30: stopT, his hitstop)
   // L29: hasta cuándo dura cada estado (s de su tiempo); el domado sigue a `tamedBy` ({ position }) y pelea por él
@@ -125,7 +150,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     const f = impulse.x * hx + impulse.z * hz, r = impulse.x * -hz + impulse.z * hx;   // along him and to his right
     const heavy = impulse.length() >= HEAVY_PUSH, side = Math.abs(r) > Math.abs(f);
     const name = side ? 'side' : f < 0 ? 'front' : 'back';
-    return { name: heavy ? `heavy${name[0].toUpperCase()}${name.slice(1)}` : name, t: 0, dur: heavy ? 1 : 0.55, mirror: side && r < 0 };
+    return { name: heavy ? `heavy${name[0].toUpperCase()}${name.slice(1)}` : name, t: 0, dur: heavy ? 1 : 0.55, mirror: side && r < 0, amp: npc.flinch };
   }
 
   const npc = {
@@ -157,7 +182,27 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     markCombat() { combatAt = npc.time; },
     /** Programa una velocidad que se aplica dentro de decisionLead s (plan_velocity); si ya había una en camino, la
      *  reemplaza sin correr la espera (si no, replanear más seguido que decisionLead no lo dejaría moverse nunca). */
-    planVelocity(v) { pending.copy(v); if (switchAt === Infinity) switchAt = npc.time + decisionLead; },
+    planVelocity(v) {
+      pending.copy(v);
+      const S = NAV_STEER, speed = v.length();
+      if (npc.pursue && speed > 0.1 && navigator) {   // FL2: yendo hacia `pursue` con una pared en el medio, va por la navmesh
+        const gx = npc.pursue.x - position.x, gz = npc.pursue.z - position.z, gl = Math.hypot(gx, gz) || 1;
+        if ((v.x * gx + v.z * gz) / (speed * gl) > S.AHEAD) {
+          const w = steerPoint(npc.pursue);
+          if (w) { aimed.set(w.x - position.x, 0, w.z - position.z).normalize().multiplyScalar(speed); pending.copy(aimed); }
+        }
+      }
+      if (switchAt === Infinity) switchAt = npc.time + decisionLead;
+    },
+    /** FL2: ¿hay una pared entre él y `goal` (con camino por la navmesh)? Se mira cada 0,3 s. Así los que esperan en el anillo de FL3 saben que no llegaron. */
+    walledOff(goal) {
+      if (npc.time >= walledAt) { walledAt = npc.time + 0.3; walled = !!steerPoint(goal); }
+      return walled;
+    },
+    /** FL2: el punto al que persigue (lo pone quien lo piensa cada vez que va a por alguien, o null). */
+    pursue: null,
+    /** FL2: cuántas veces se trabó (quiso moverse y casi no avanzó en un segundo), para los chequeos. */
+    get stuckCount() { return stuckTotal; },
     /** Empujón alomántico o de un golpe (apply_allomantic_impulse). */
     applyImpulse(dv) { velocity.add(dv); knockback = KNOCKBACK; if (dv.y > 0.5) onFloor = false; },
     /** Aturdido `time` s por un golpe que vino de `from` (0: solo el tambaleo). */
@@ -165,7 +210,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       stunUntil = time > 0 ? npc.time + time : -1;
       npc.planVelocity(o.set(0, 0, 0)); desired.set(0, 0, 0);
       // (a parry: reeling, then dazed for as long as it lasts; a critical's stun(0) keeps the blow it came with)
-      if (!npc.down && time > 0) reaction = { name: 'parried', t: 0, dur: time, mirror: false };
+      if (!npc.down && time > 0) reaction = { name: 'parried', t: 0, dur: time, mirror: false, amp: npc.flinch };
     },
     /** Golpe cuerpo a cuerpo o de moneda: empujón, daño y, sin vida, noqueado (take_hit). attacker: 'player', otro npc o null. */
     takeHit(impulse, damage, attacker = null, kind = null) {   // (FL4: kind 'melee' para los puños, que el soldado puede bloquear)
@@ -300,6 +345,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     onRemove: null,
     /** L51: dificultad (setDifficulty): daño, ritmo de ataque, aviso antes de pegar y alcance de la vista, todos ×1 por defecto. */
     power: 1, tempo: 1, windupScale: 1, sight: 1, level: 'medio',
+    /** LF2: cuánto se le nota un golpe en el cuerpo, de 0 a 1 (el koloss, pesado, apenas se mueve). */
+    flinch: 1,
     /** F30: freeze his animation `s` seconds (a blow's hitstop); he keeps moving and thinking. */
     hitstop(s) { stopT = Math.max(stopT, s); },
     update(dt) {
@@ -327,6 +374,11 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       }
       velocity.y -= GRAVITY * dt;
       slide(dt);
+      // FL2: trabado = quiso moverse y en un segundo casi no avanzó; rehace el camino
+      if (npc.time >= stuckAt) {
+        if (stuckFrom && desired.lengthSq() > 1 && !npc.down && !npc.stunned && !(knockback > 0) && Math.hypot(position.x - stuckFrom.x, position.z - stuckFrom.z) < NAV_STEER.STUCK_DIST) { stuckN++; stuckTotal++; routeAt = 0; }
+        stuckFrom = (stuckFrom ?? new THREE.Vector3()).copy(position); stuckAt = npc.time + NAV_STEER.STUCK_TIME;
+      }
       const floor = floorAt(position.x, position.z, position.y);
       if (position.y + velocity.y * dt <= floor) { position.y = floor; velocity.y = 0; onFloor = true; }
       else { position.y += velocity.y * dt; onFloor = false; }
@@ -338,7 +390,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       const sp = Math.hypot(velocity.x, velocity.z);
       if (npc.facePoint && sp < 0.4) face.set(npc.facePoint.x - position.x, 0, npc.facePoint.z - position.z);
       // (F27: fighting, armed, not running, he keeps facing his foe and steps sideways or back)
-      const squared = npc.inCombat && npc.isArmed?.() && !!npc.facePoint && sp < STRAFE_MAX && !npc.knockedBack;
+      const squared = npc.inCombat && npc.isArmed?.() && !npc.heavy && !!npc.facePoint && sp < STRAFE_MAX && !npc.knockedBack;
       if (squared && face.set(npc.facePoint.x - position.x, 0, npc.facePoint.z - position.z).lengthSq() > 1e-4) npc.heading.copy(face).normalize();
       else if (sp >= 0.4 && !npc.knockedBack) npc.heading.set(velocity.x / sp, 0, velocity.z / sp);
       else if (npc.facePoint && face.lengthSq() > 1e-4) npc.heading.copy(face).normalize();

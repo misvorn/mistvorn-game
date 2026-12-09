@@ -20,6 +20,12 @@ export const MELEE = {
   IMPACT_AT: 0.4,
   CRIT_CHANCE: 0.05, CRIT_MULT: 2, CRIT_KNOCK: 1.5,
   IFRAMES: 0.4, BLOCK_ARC: 1.2, BLOCK_DAMAGE: 0.2, BLOCK_STAMINA: 1.2, PARRY_WINDOW: 0.2, PARRY_STUN: 1.5,
+  /** FL5 (hipótesis): el aguante. Un golpe de menos de LIGHT no te interrumpe (el remate sigue); de LIGHT a HEAVY te tambalea
+   *  STAGGER s (y corta tu golpe, salvo el remate); de HEAVY para arriba (o de un pesado, el koloss, desde HEAVY_BIG) te tira. */
+  POISE: { LIGHT: 12, HEAVY: 22, HEAVY_BIG: 14, STAGGER: 0.3 },
+  /** FL5: qué ataques no se paran. 'slam' (el golpe en área del koloss) ni se para ni se bloquea, solo se esquiva; el 'lunge'
+   *  rompe la guardia si no se esquiva (el parry a tiempo sí lo frena). */
+  UNBLOCKABLE: ['slam'], BREAKS_GUARD: ['lunge'],
 };
 
 export function createMelee({ player, vitals, targets = () => [], scene = null }) {
@@ -47,7 +53,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
         npc.stun(0, ctl.position);   // el crítico lo saca del aturdimiento y lo tira para atrás
         popup(npc.position.clone().setY(npc.position.y + npc.height + 0.5), '¡Crítico!', '#ffd95a');
       }
-      events.push({ type: 'hit', npc, damage: damage * (crit ? M.CRIT_MULT : 1), crit, finisher });
+      events.push({ type: 'hit', npc, damage: damage * (crit ? M.CRIT_MULT : 1), crit, finisher, guarded });
       // F30: the weight of it: both bodies hold an instant, the camera kicks the way the blow goes, a finisher punches the FOV
       const kind = guarded ? 'guarded' : crit ? 'crit' : finisher ? 'finisher' : 'light';
       player.hitstop?.(HIT_FEEL.STOP[kind]); npc.hitstop?.(HIT_FEEL.STOP[kind]);
@@ -58,6 +64,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
 
   /** F30: a blow turns to the nearest standing target within reach and HIT_FEEL.SNAP of where you aim. */
   function snap(forward) {
+    const locked = melee.lockTarget();   // F31: locked on, every blow goes to him
+    if (locked && !locked.down && to.subVectors(locked.position, ctl.position).setY(0).lengthSq() > 1e-4) return forward.copy(to).normalize();
     let best = null, bestD = M.REACH + 0.6;
     for (const npc of targets()) {
       if (npc.down) continue;
@@ -89,6 +97,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     events,
     /** L31: si algo desvía el golpe (el Escudo de monedas): (atacante) => true. */
     deflect: null,
+    /** F31: el enemigo fijado (lock-on.js) o null. */
+    lockTarget: () => null,
     /** L33: la fuerza del peltre para el golpe (Golpe reforzado; 0 sin él) y lo que multiplica la Furia. */
     pewter: () => 0,
     fury: () => 1,
@@ -135,7 +145,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       if (vitals.dead || sinceDamage < M.IFRAMES) return null;
       if (attacker?.disheartened) damage *= 0.6;   // L29: un desalentado pega menos
       if (melee.rioted()) damage *= 1.25;   // L30: enardecido por un Encendedor
-      const facing = attacker && !ranged && (to.subVectors(attacker.position, ctl.position).setY(0).length() < 0.1 || aim(fwd).angleTo(to) <= M.BLOCK_ARC);
+      const kind = attacker?.attack?.kind;
+      const facing = attacker && !ranged && !M.UNBLOCKABLE.includes(kind) && (to.subVectors(attacker.position, ctl.position).setY(0).length() < 0.1 || aim(fwd).angleTo(to) <= M.BLOCK_ARC);
       if (facing) {
         if (time - blockPressedAt <= M.PARRY_WINDOW) {
           blockPressedAt = -Infinity;   // un parry por pulsación
@@ -145,7 +156,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
           player.hitstop?.(HIT_FEEL.STOP.parry); attacker.hitstop?.(HIT_FEEL.STOP.parry); player.kick?.(...HIT_FEEL.KICK.guarded);
           return 'parry';
         }
-        if (melee.blocking) {
+        if (melee.blocking && !M.BREAKS_GUARD.includes(kind)) {
           if (vitals.spend('block', damage * M.BLOCK_STAMINA) || melee.steady()) {
             ctl.velocity.addScaledVector(impulse, 0.3);
             vitals.hurt(damage * M.BLOCK_DAMAGE);
@@ -165,7 +176,13 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       }
       if (melee.steady()) impulse = impulse.clone().multiplyScalar(0.3);
       ctl.velocity.add(impulse).addScaledVector(up, impulse.length() * 0.2);
-      if (damage >= 20 || guardBroken) cancel();
+      if (facing && M.BREAKS_GUARD.includes(kind) && melee.blocking) {   // (el lunge rompió la guardia que tenías)
+        guardBroken = true;
+        popup(ctl.position.clone().setY(ctl.position.y + 2.4), 'Guardia rota', '#e8e8e8');
+      }
+      const P = M.POISE, heavy = damage >= P.HEAVY || (attacker?.heavy && damage >= P.HEAVY_BIG);
+      if (heavy) { cancel(); ctl.knockDown?.(); }
+      else if (damage >= P.LIGHT || guardBroken) { if (!pending?.finisher) cancel(); ctl.stagger?.(P.STAGGER); }
       vitals.hurt(damage);
       sinceDamage = 0;
       events.push({ type: 'hurt', attacker, damage });

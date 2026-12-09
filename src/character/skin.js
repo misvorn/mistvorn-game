@@ -1022,12 +1022,15 @@ export function createSkin({ scene, man, height, on = false }) {
   }
 
   /** While she aims a power her hips are never more than 50 degrees off the target (the spine does the rest): with it
-   * behind her she faces it and walks backwards, instead of turning her head and twisting her arms. Null: not aiming. */
+   * behind her she faces it and walks backwards, instead of turning her head and twisting her arms. Null: not aiming.
+   * F31: locked on an enemy (`lock`, the flat way to him) she aims at him the same way, running, jumping or burning a
+   * metal, unless a power aims elsewhere; not hanging, swimming, on the rope, sliding or tumbling. */
   const AIMS = new Set(['throw', 'push', 'pull', 'skill']);
-  function aimYaw({ gesture: g, body, speed, drift, ledge }) {
+  function aimYaw({ gesture: g, body, speed, drift, ledge, lock, swim, swing, sliding, wallSlide }) {
     const dx = g ? g.at.x - body.x : 0, dz = g ? g.at.z - body.z : 0;
-    if (!g || !AIMS.has(g.kind) || SKILLS[g.clip]?.charges || ledge || TUMBLING.has(struck) || Math.hypot(dx, dz) < 1.5) { backing = false; return null; }
-    const aim = Math.atan2(dx, dz), going = speed > 0.5 ? Math.atan2(drift.x, drift.z) : heading;
+    const powered = g && AIMS.has(g.kind) && !SKILLS[g.clip]?.charges && Math.hypot(dx, dz) >= 1.5;
+    if (ledge || TUMBLING.has(struck) || (!powered && (!lock || swim || swing || sliding || wallSlide))) { backing = false; return null; }
+    const aim = powered ? Math.atan2(dx, dz) : Math.atan2(lock.x, lock.z), going = speed > 0.5 ? Math.atan2(drift.x, drift.z) : heading;
     backing = Math.abs(wrap(aim - going)) > (backing ? 1.4 : 2);   // (two limits: right at the side it would flicker)
     return aim - THREE.MathUtils.clamp(wrap(aim - (backing ? going + Math.PI : going)), -0.87, 0.87);
   }
