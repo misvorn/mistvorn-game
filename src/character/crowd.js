@@ -10,6 +10,7 @@
 //  - separación: no se atraviesan entre sí ni te atraviesan (empuje suave por radio, como `separationWeight` de
 //    DetourCrowd); el que sale despedido (acero) no se empuja: puede chocar y voltear a otro;
 //  - reacción: si cae uno cerca, los otros dudan 0,3-0,5 s (o retroceden un paso).
+// Solo lo usan los soldados de la ciudad (guard.js): los koloss van derecho a pegarte y los alománticos pelean cada uno a lo suyo.
 //   const crowd = crowdFor(player.position());   (la clave es el Vector3 del blanco: todos los que lo miran lo comparten)
 //   cada cuadro, cada uno: crowd.join(npc, { ranged, cost }); crowd.tick(npc, dt, yaw);
 //   atacar: if (crowd.request(npc)) …;  al terminar el ataque: crowd.release(npc);  esperando: npc.planVelocity(crowd.ringVelocity(npc, v))
@@ -20,6 +21,7 @@ export const CROWD = {
   MELEE_TOKENS: 2, RANGED_TOKENS: 1,
   RING: [3.5, 5], ARC: Math.PI * 5 / 6, FLANK_MIN: 3, BEHIND_WAIT: 0.5, BEHIND: 1.75,   // (m; rad: el frente que usan; cuántos para flanquear; peso de esperar a tu espalda; desde cuántos rad es "espalda")
   ENGAGE: 24,   // (m) los que están más lejos que esto vienen sin turno: todavía no hacen cola
+  ARC_STEP: 0.5,   // (rad) cuánto se corre por tramo hacia su lugar
   SEPARATION: 1.0, PLAYER_RADIUS: 0.9,
   HESITATE: [0.3, 0.5], HESITATE_NEAR: 8, HESITATE_RETREAT: 0.5,
   DRIFT: 0.35, DRIFT_PERIOD: 7, FEINT_EVERY: [4, 8], FEINT_TIME: 1.2, FEINT_DEPTH: 1,
@@ -165,11 +167,15 @@ function createCrowd(P) {
         if (u < 1) r -= C.FEINT_DEPTH * Math.sin(Math.PI * u);
         else m.feintAt = time + C.FEINT_EVERY[0] + ((m.seed * 7) % 1) * (C.FEINT_EVERY[1] - C.FEINT_EVERY[0]);
       }
-      const a = fwd + m.rel + drift;
-      out.set(P.x + Math.sin(a) * r - npc.position.x, 0, P.z + Math.cos(a) * r - npc.position.z);
+      // va hacia su lugar por el costado, sin cortar camino a través tuyo: apunta a un punto del anillo apenas corrido de
+      // donde está (como mucho C.ARC_STEP rad) y primero se acomoda al radio; así rodea en arco y no pasa a tu lado
+      const goal = fwd + m.rel + drift, here = angleOf(npc), dist = Math.hypot(npc.position.x - P.x, npc.position.z - P.z);
+      const a = here + Math.max(-C.ARC_STEP, Math.min(C.ARC_STEP, wrap(goal - here)));
+      const rr = dist < r - 1 ? Math.max(dist, 1.5) + 1 : r;   // (muy encima: primero se abre)
+      out.set(P.x + Math.sin(a) * rr - npc.position.x, 0, P.z + Math.cos(a) * rr - npc.position.z);
       const d = out.length();
       if (d < 0.25) return out.set(0, 0, 0);
-      return out.multiplyScalar((d > 6 ? npc.runSpeed : Math.min(npc.walkSpeed * 1.4, d / 0.8)) / d);
+      return out.multiplyScalar((dist > r + 4 ? npc.runSpeed : Math.min(npc.walkSpeed * 1.4, d / 0.8)) / d);
     },
     /** Para los chequeos: quiénes están, quiénes llevan turno y quién flanquea. */
     stats: () => ({ members: members.size, tokens: [...holders.keys()], waiting: [...members.keys()].filter((n) => !n.down && !holders.has(n) && !advance.has(n)), flanker }),

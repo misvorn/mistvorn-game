@@ -79,7 +79,7 @@ export async function soldierCheck() {
       res.desarmado = { agarro: steel.grips.pull.target?.label ?? null };
       steel.release('pull'); metals.stopAll(); S.disarm(0);
 
-      // 4: sin vida: noqueado, experiencia y monedas una sola vez; a los 8 s se levanta con toda la vida
+      // 4: sin vida: muere, experiencia y monedas una sola vez; no se levanta (L51)
       await put(0, 90, 6);
       const n0 = coins.coins.length;
       xp = 0;
@@ -89,7 +89,7 @@ export async function soldierCheck() {
       await step(60 * 5);
       res.noqueado.sigueAbajo = S.down;
       await step(60 * 4);
-      res.noqueado.levantado = !S.down && S.health === S.maxHealth;
+      res.noqueado.levantado = !S.down;   // (L51: muerto no se levanta)
 
       // 5: lejos de todo, recorre su ronda
       await put(0, 90, 60);
@@ -177,7 +177,7 @@ export async function soldierCheck() {
     t(`L49: desarmado tampoco (${JSON.stringify(r.desarmado)})`, r.desarmado.agarro !== 'soldado');
     t(`sin vida queda noqueado, da 180 de experiencia y 4 a 8 monedas una vez (${JSON.stringify(r.noqueado)})`,
       r.noqueado.abajo && r.noqueado.xp === 180 && r.noqueado.monedas >= 4 && r.noqueado.monedas <= 8);
-    t('a los 8 s se levanta con toda la vida', r.noqueado.sigueAbajo && r.noqueado.levantado);
+    t('a los 9 s sigue muerto (L51: no se levanta)', r.noqueado.sigueAbajo && !r.noqueado.levantado);
     t(`solo, recorre su ronda (${JSON.stringify(r.ronda)})`, r.ronda.patrulla && r.ronda.anduvo > 1);
     t(`FL4: un ataque con sus tres fases en orden y sus eventos (${JSON.stringify(r.contrato)})`,
       r.contrato.fases.length === 3 && /:windup$/.test(r.contrato.fases[0]) && /:active$/.test(r.contrato.fases[1]) && /:recover$/.test(r.contrato.fases[2])

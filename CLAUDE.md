@@ -46,7 +46,11 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
 - `?hostiles` (con `?soldados`): los soldados pelean sin que los provoques (FL4, para encuentros).
 - `?alomanticos=violento,lanzamonedas` (o `=todos`): alománticos enemigos a ~20 m adelante (L30). Tipos: violento,
   lanzamonedas, atraedor, ojo, humeador, buscador, nacido, aplacador, encendedor.
-- Con `?test` y `?soldados` o `?alomanticos` (sin `?en`), arrancás en el lado este de la plaza (40, 62), despejado.
+- `?koloss=N` (con `&tamano=1.5..3`, el alto en m; al azar si no): koloss (enemigo pesado, L51; los de 3 m son más viejos, fuertes y lentos) a ~16 m adelante; persiguen y pegan sin provocarlos. El panel º (pestaña Enemigos)
+  crea cualquier enemigo siempre cerca tuyo.
+- `?dificultad=facil|medio|dificil`: la de los enemigos que piden `?soldados`, `?alomanticos` y `?koloss` (medio si no); el panel º la elige
+  para los que crea (L51).
+- Con `?test` y `?soldados`, `?alomanticos` o `?koloss` (sin `?en`), arrancás en el lado este de la plaza (40, 62), despejado.
 - `?en=x,z`: arranca en ese punto del mundo. `?debug`: expone `window.game`.
 - Sin parámetros, Luthadel arranca limpia: sin soldados ni nada de prueba (L56). El panel P de pruebas sale solo con
   `?test` o `?debug`.

@@ -71,6 +71,8 @@ import { createCityMap } from './ui/city-map.js';
 import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
 import { createGuard } from './character/guard.js';
+import { createKoloss, randomSize } from './character/koloss.js';
+import { DIFFICULTY, setDifficulty } from './character/npc.js';
 import { crowdFor } from './character/crowd.js';
 import { NPC_EVENTS } from './character/npc.js';
 import { createMelee } from './character/melee.js';
@@ -181,7 +183,7 @@ if (playing) {
     start = [0, 44];
     // con ?test y enemigos pedidos (?soldados, ?alomanticos), la pelea es en el lado este de la plaza, despejado: en el
     // patio de pruebas de movimiento (z ≈ 34) aparecían entre columnas y escaleras (los chequeos usan ?capture y siguen ahí)
-    if (flags.has('test') && !flags.has('capture') && (flags.has('soldados') || flags.has('alomanticos'))) start = [40, 62];
+    if (flags.has('test') && !flags.has('capture') && (flags.has('soldados') || flags.has('alomanticos') || flags.has('koloss'))) start = [40, 62];
   }
   const [sx, sz] = flags.get('en')?.split(',').map(Number) ?? start;
   player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes,
@@ -333,14 +335,17 @@ const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: exp
   }
 };
 /** Un soldado (L27) en `at` [x, z]; L53: también lo pone el panel de prueba. */
-function spawnSoldier(at) {
+/** L51: la dificultad de los enemigos que no se piden desde el panel: ?dificultad=facil|medio|dificil (medio si no). */
+const levelFlag = DIFFICULTY[flags.get('dificultad')] ? flags.get('dificultad') : 'medio';
+function spawnSoldier(at, level = levelFlag) {
   const s = createGuard({ scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
     hostile: flags.has('hostiles'),   // FL4: pelean sin que los provoques (para los encuentros, L52)
     player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.roll?.iframes,
       facing: () => player.look.y } });   // (FL3: hacia dónde mirás, para repartir el anillo de espera)
   soldiers.push(s); people.push(s);   // (se mueven con la gente, y el estaño los ve)
   coins?.bodies.push(s);
-  return s;
+  s.onRemove = forget;
+  return setDifficulty(s, level);
 }
 if (player && vitals && flags.has('soldados')) {
   const n = Number(flags.get('soldados') || 3), p0 = player.ctl.position;
@@ -353,7 +358,7 @@ const allomancers = [];
 const feel = { rioted: -1, soothed: -1 };
 let foe = null;
 /** Un alomántico enemigo (L30) de tipo `kind` en `at` [x, z]; L53: también lo pone el panel de prueba. */
-function spawnAllomancer(kind, at) {
+function spawnAllomancer(kind, at, level = levelFlag) {
   if (!foe) {   // (lo que el alomántico sabe de vos, y vos como blanco de sus monedas: una vez, con el primero)
     foe = {
       position: () => player.ctl.position, velocity: player.ctl.velocity, chest: (out) => coins.chest(out), down: () => vitals.dead, facing: () => player.look.y,
@@ -371,32 +376,74 @@ function spawnAllomancer(kind, at) {
   }
   const a = createAllomancer({ kind, scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, coins, weather, foe, onDefeat });
   allomancers.push(a); people.push(a); coins.bodies.push(a);
-  return a;
+  a.onRemove = forget;
+  return setDifficulty(a, level);
 }
 if (player && vitals && coins && flags.has('alomanticos')) {
   const asked = flags.get('alomanticos') || 'todos', p0 = player.ctl.position;
   const kinds = asked === 'todos' ? Object.keys(KINDS) : asked.split(',').filter((k) => KINDS[k]);
   kinds.forEach((kind, i) => spawnAllomancer(kind, [p0.x + (i - (kinds.length - 1) / 2) * 4, p0.z - 20 - (i % 2) * 3]));
 }
-/** L53: saca a todos los soldados y alománticos del mundo. */
-function clearEnemies() {
-  for (const n of [...soldiers, ...allomancers]) {
-    n.dispose();
-    people.splice(people.indexOf(n), 1);
-    const k = coins?.bodies.indexOf(n) ?? -1;
-    if (k >= 0) coins.bodies.splice(k, 1);
-  }
-  soldiers.length = 0; allomancers.length = 0;
+// L51: koloss (enemigo pesado): ?koloss=N los pone a ~16 m adelante; el panel º también los crea
+const kolosses = [];
+function spawnKoloss(at, size = undefined, level = levelFlag) {
+  const k = createKoloss({ size, scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
+    player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.roll?.iframes,
+      facing: () => player.look.y } });
+  kolosses.push(k); people.push(k);
+  coins?.bodies.push(k);
+  k.onRemove = forget;
+  return setDifficulty(k, level);
 }
-/** L53: para el panel de prueba: un enemigo a 10 m adelante de donde mirás (soldado o un tipo de alomántico). */
+if (player && vitals && flags.has('koloss')) {
+  const n = Number(flags.get('koloss') || 1), p0 = player.ctl.position;
+  const size = flags.get('tamano') ? Number(flags.get('tamano')) : undefined;   // (?tamano=1.5 a 3: el alto en m; sin eso, al azar)
+  for (let i = 0; i < n; i++) spawnKoloss([p0.x + (i - (n - 1) / 2) * 7, p0.z - 16 - (i % 2) * 4], size);
+}
+/** L51: saca a un enemigo de todas las listas (cuando desaparece el cuerpo, o al sacarlos a todos). */
+function forget(n) {
+  for (const list of [soldiers, kolosses, allomancers, people, coins?.bodies ?? []]) { const i = list.indexOf(n); if (i >= 0) list.splice(i, 1); }
+}
+/** L53: saca a todos los soldados, kolosses y alománticos del mundo. */
+function clearEnemies() {
+  for (const n of [...soldiers, ...kolosses, ...allomancers]) { n.dispose(); forget(n); }
+}
+/** L51: un lugar libre cerca tuyo para un enemigo nuevo, desde donde estés (en un callejón, dentro de una casa, en una
+ *  ladera): se prueba un anillo de 7 a 12 m, de adelante hacia atrás, y se queda con el primero que está a una altura
+ *  parecida a la tuya, sin nada en el medio y lejos de los que ya hay; si ninguno sirve, a 2,5 m de tu lado. */
+function spawnSpot() {
+  const p = player.ctl.position, yaw = player.look.y, eye = new THREE.Vector3(), dir = new THREE.Vector3();
+  const others = [...soldiers, ...kolosses, ...allomancers].filter((e) => !e.down);
+  for (const r of [10, 8, 12, 7]) {
+    for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+      const x = p.x - Math.sin(yaw + a) * r, z = p.z - Math.cos(yaw + a) * r, y = terrain.heightAt(x, z);
+      if (Math.abs(y - p.y) > 2.5) continue;
+      eye.set(p.x, p.y + 1.2, p.z); dir.set(x - p.x, y + 1.2 - eye.y, z - p.z);
+      const far = dir.length();
+      if (player.ctl.cast(eye, dir.normalize(), far, false)) continue;
+      if (others.some((e) => Math.hypot(e.position.x - x, e.position.z - z) < 3)) continue;
+      return [x, z];
+    }
+  }
+  return [p.x - Math.sin(yaw + 1.57) * 2.5, p.z - Math.cos(yaw + 1.57) * 2.5];
+}
+/** L53: para el panel de prueba: un enemigo cerca tuyo (soldado, koloss o un tipo de alomántico). */
 const enemies = player && vitals && coins && melee ? {
-  kinds: [['soldado', 'Soldado'], ...Object.entries(KINDS).map(([k, v]) => [k, v.name])],
-  spawn(kind) {
-    const p = player.ctl.position, yaw = player.look.y, at = [p.x - Math.sin(yaw) * 10, p.z - Math.cos(yaw) * 10];
-    return kind === 'soldado' ? spawnSoldier(at) : spawnAllomancer(kind, at);
+  kinds: [['soldado', 'Soldado', 'Rodea en grupo y da la alarma'], ['koloss', 'Koloss', 'Bestia: va recto a pegarte'],
+    ...Object.entries(KINDS).map(([k, v]) => [k, v.name, {
+      violento: 'Bruto de peltre', lanzamonedas: 'Tirador móvil de acero', atraedor: 'Desvía monedas y se lanza', ojo: 'Vigía: da la alarma',
+      humeador: 'Cubre a los suyos con humo', buscador: 'Te siente con bronce y avisa', nacido: 'El más completo',
+      aplacador: 'Te aplaca', encendedor: 'Te enardece' }[k] ?? ''])],
+  levels: Object.entries(DIFFICULTY).map(([k, v]) => [k, v.name]),
+  /** Uno nuevo cerca tuyo de ese tipo y dificultad ('facil', 'medio' o 'dificil'). */
+  spawn(kind, level = 'medio') {
+    const at = spawnSpot();
+    return kind === 'soldado' ? spawnSoldier(at, level) : kind === 'koloss' ? spawnKoloss(at, undefined, level) : spawnAllomancer(kind, at, level);
   },
+  /** Los que hay: tipo, dificultad y vida (para el panel). */
+  list: () => [...soldiers, ...kolosses, ...allomancers].map((e) => ({ name: e.item?.label ?? e.kind, level: e.level, health: Math.round(e.health), max: e.maxHealth, down: e.down })),
   clear: clearEnemies,
-  get count() { return soldiers.length + allomancers.length; },
+  get count() { return soldiers.length + kolosses.length + allomancers.length; },
 } : null;
 // L29: un estado a un soldado (para probar). ?estado=domado se lo pone al primero (el de la izquierda) por 10 minutos
 function putState(npc, estado, segundos = 30) {
@@ -545,7 +592,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

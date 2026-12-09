@@ -26,7 +26,7 @@ import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS } from './npc.js';
 import { crowdFor } from './crowd.js';
 
 export const GUARD = {
-  STRIKE_REST: 0.6, PROVOKED_TIME: 12, NOTICE: 14, LOSE: 24, HEAR: 12,
+  STRIKE_REST: 0.6, PROVOKED_TIME: 12, NOTICE: 14, LOSE: 24, HEAR: 12, ALARM: 24,
   ROAM: 12, MASS: 95, XP: 180, LOOT: [4, 8],
   // FL4 (hipótesis para el encuentro y el balance de L54): tiempos en s, alcance en m, ancho de la estocada, arco del barrido
   BLOCK_CHANCE: 0.35, BLOCK_TIME: 0.6, BLOCK_DAMAGE: 0.2, BLOCK_PUSH: 0.5, BACKSTEP_NEAR: 1.3, BACKSTEP_SPEED: 4, BACKSTEP_TIME: 0.35,
@@ -45,7 +45,7 @@ export const ATTACKS = {
 export function createGuard({ scene, heightAt, cast, at, registry, player, onDefeat = null, hostile = false }) {
   const G = GUARD;
   let mode = 'wait', wp = 0, until = 0.5 + Math.random() * 1.5, replanAt = 0, provokedUntil = -1, nextStrike = 0;
-  let attack = null, blockUntil = -1, last = [];
+  let attack = null, blockUntil = -1, last = [], alertUntil = -1;
   const crowd = crowdFor(player.position());
   const home = new THREE.Vector3(at[0], 0, at[1]);
   const waypoints = Array.from({ length: 3 }, () => home.clone().add(new THREE.Vector3((Math.random() * 2 - 1) * G.ROAM, 0, (Math.random() * 2 - 1) * G.ROAM)));
@@ -73,7 +73,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
 
   function start(npc, kind, extra = {}) {
     const A = ATTACKS[kind] ?? { windup: 0, active: extra.active ?? 0, recover: 0 };
-    attack = { kind, t: 0, phase: 'windup', windup: A.windup, active: A.active, recover: A.recover,
+    attack = { kind, t: 0, phase: 'windup', windup: A.windup * (ATTACKS[kind] ? npc.windupScale : 1), active: A.active, recover: A.recover,
       at: player.position().clone(), hit: false, dir: to.clone().setY(0).normalize(), ...extra };
     if (A.windup === 0) attack.phase = 'active';
     NPC_EVENTS.emit('attack:start', { npc, kind, windup: attack.windup, active: attack.active, recover: attack.recover });
@@ -85,7 +85,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   }
   const end = (npc, cancel = null) => {
     // la pausa hasta el próximo ataque cuenta desde que termina este (L36: el Sosiego la alarga)
-    if (ATTACKS[attack.kind]) nextStrike = npc.time + G.STRIKE_REST * PLAYER_AURA.attackDelay(npc.position);
+    if (ATTACKS[attack.kind]) nextStrike = npc.time + G.STRIKE_REST / npc.tempo * PLAYER_AURA.attackDelay(npc.position);
     if (cancel) NPC_EVENTS.emit('attack:cancel', { npc, kind: attack.kind, reason: cancel });
     else NPC_EVENTS.emit('attack:end', { npc, kind: attack.kind });
     attack = null;
@@ -114,11 +114,13 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       return;
     }
     const foe = !player.down() && !npc.soothed && (hostile || npc.time < provokedUntil || npc.rioted);
-    const notice = npc.rioted ? G.LOSE : G.NOTICE * PLAYER_AURA.concealment();
+    const notice = npc.rioted ? G.LOSE : G.NOTICE * npc.sight * PLAYER_AURA.concealment();
     if (mode !== 'chase' && !npc.knockedBack && !npc.soothed && ((d < notice && sees(npc, target, d)) || (d < G.LOSE && hears(npc)))) {
       mode = 'chase'; replanAt = 0;
-      for (const o of NPCS) if (o !== npc && !o.down && o.position.distanceTo(npc.position) < G.HEAR) o.alert?.();   // avisa a los de al lado
-    } else if (mode === 'chase' && (d > G.LOSE || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); crowd.leave(npc); }
+      // da la voz de alarma: avisa a los soldados de alrededor (los vecinos y, más lejos, los que oyen el grito)
+      NPC_EVENTS.emit('alarm', { npc, kind: 'soldado', radius: G.ALARM });
+      for (const o of NPCS) if (o !== npc && !o.down && o.position.distanceTo(npc.position) < G.ALARM && o.kind !== 'koloss') o.alert?.();
+    } else if (mode === 'chase' && ((d > G.LOSE && npc.time > alertUntil) || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); crowd.leave(npc); }
 
     if (mode === 'chase') {
       // FL3: si te pelea, está en el grupo (turnos, anillo, separación); si no, no
@@ -180,7 +182,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       if (!a.hit && !player.down() && !player.invulnerable?.() && inShape(npc, A)) {
         a.hit = true;
         const point = player.position().clone().setY(player.position().y + 1.1);
-        const result = player.hit(to.clone().normalize().multiplyScalar(5), A.damage, npc) ?? null;
+        const result = player.hit(to.clone().normalize().multiplyScalar(5), A.damage * npc.power, npc) ?? null;
         NPC_EVENTS.emit('attack:hit', { npc, kind: a.kind, hit: true, result, target: 'player', point });
       }
     }
@@ -244,9 +246,10 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   /** FL4: el ataque en curso (el contrato para el gesto y los efectos), o null. */
   Object.defineProperty(npc, 'attack', { get: () => attack && { kind: attack.kind, t: attack.t, phase: attack.phase,
     windup: attack.windup, active: attack.active, recover: attack.recover, at: attack.at } });
+  npc.kind = 'soldado';
   npc.isArmed = () => !npc.disarmed;   // la lanza (sin ella pega igual: así estaba en Godot)
   /** Lo avisa otro que te vio: viene a mirarte (no lo pone en combate). */
-  npc.alert = () => { if (mode !== 'chase' && !npc.soothed && !npc.down) { mode = 'chase'; replanAt = 0; } };
+  npc.alert = () => { if (!npc.soothed && !npc.down) { alertUntil = npc.time + 8; if (mode !== 'chase') { mode = 'chase'; replanAt = 0; } } };   // (un aviso lo trae aunque esté a más de LOSE, 8 s)
   /** F28: start an attack now at the player (for the pose sheets and checks). */
   npc.strike = (kind) => { to.subVectors(player.position(), npc.position).setY(0); mode = 'chase'; strike(npc, kind); };
   npc.mode = () => mode;
