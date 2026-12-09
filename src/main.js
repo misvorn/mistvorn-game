@@ -48,6 +48,7 @@ import { createCoins } from './allomancy/coins.js';
 import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createVfx } from './allomancy/vfx.js';
+import { sfx } from './audio/sfx.js';
 import { createSlots } from './progression/slots.js';
 import { guardBrowserKeys } from './ui/browser-keys.js';
 import { createProgression, SKILL_USE_XP } from './progression/progression.js';
@@ -546,6 +547,29 @@ addEventListener('resize', () => {
 
 const clock = createClock();
 
+// F12: los poderes que suenan (como vfx.update: un agarre nuevo y los eventos nuevos de las monedas)
+sfx.attach();
+const heard = { push: null, pull: null }, thrownAt = new WeakMap();   // F12: the grip last heard and when each coin left her hand
+function hearPowers() {
+  let i = coins.events.length;
+  while (i > 0 && !coins.events[i - 1].snd) i--;
+  for (; i < coins.events.length; i++) {
+    const e = coins.events[i];
+    e.snd = true;
+    if (e.type === 'throw') { sfx.play('coin_throw', e.coin.pos); thrownAt.set(e.coin.item, clock.time); }
+    else if (e.type === 'wall' || e.type === 'land') sfx.play('coin_stone', e.coin.pos);
+    else if (e.type === 'hitBody') sfx.play('coin_hit', e.coin.pos);
+  }
+  for (const name of ['push', 'pull']) {
+    const t = steel.grips[name].target;
+    // (the coin she throws is pushed by steel at once: its own sound is enough)
+    const justThrown = t && clock.time - (thrownAt.get(t) ?? -Infinity) < 0.3;
+    if (t && t !== heard[name] && !justThrown) sfx.play(name === 'push' ? 'steel_push' : 'iron_pull');
+    heard[name] = t;
+  }
+  sfx.update(camera);
+}
+
 /** Un cuadro: el mundo avanza `clock.dt` y se dibuja. */
 function frame(real) {
   const t0 = performance.now();
@@ -584,6 +608,7 @@ function frame(real) {
     net?.update();
     coins.update(clock.dt);
     vfx.update(clock.dt);
+    hearPowers();
     targetHud.update();
     lockOn?.mark();
     room?.update(clock.dt, { player, metals, coins, registry });

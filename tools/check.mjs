@@ -17,6 +17,7 @@ import { houseCheck } from './house-check.mjs';
 import { feelCheck } from './feel-check.mjs';
 import { agileCheck } from './agile-check.mjs';
 import { roomsCheck } from './rooms-check.mjs';
+import { sfxCheck } from './sfx-check.mjs';
 import { cityCheck } from './city-check.mjs';
 import { wallCheck } from './wall-check.mjs';
 import { kredikCheck } from './kredik-check.mjs';
@@ -51,7 +52,7 @@ const CHECKS = [
   ['steel', 'empujar y tirar', steelCheck], ['pieces', 'piezas despiertas', piecesCheck], ['senses', 'sentidos', sensesCheck],
   ['jump', 'salto que perdona', jumpCheck], ['houses', 'casas', houseCheck], ['city', 'ciudad', cityCheck],
   ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['buildings', 'edificios', buildingsCheck],
-  ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['rooms', 'salas de práctica', roomsCheck],
+  ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['rooms', 'salas de práctica', roomsCheck], ['sfx', 'sonidos', sfxCheck],
   ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck],
   ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],
   ['progreso', 'progresión', progressCheck], ['soldado', 'soldado de prueba', soldierCheck], ['grupo', 'combate en grupo', crowdCheck], ['koloss', 'koloss', kolossCheck], ['inteligencia', 'enemigos inteligentes', aiCheck], ['encuentro', 'encuentro de referencia', encounterCheck],

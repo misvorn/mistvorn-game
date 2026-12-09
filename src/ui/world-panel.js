@@ -8,6 +8,7 @@
 //   createWorldPanel({ weather, quality, hud, sala, progress, vitals, save, canvas })
 import { ROOMS } from '../world/rooms.js';
 import { feelSettings } from '../character/hit-feel.js';
+import { sfxSettings } from '../audio/sfx.js';
 import { LOCK_BUTTONS, lockSettings } from '../character/lock-on.js';
 
 const CSS = `
@@ -179,6 +180,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
 
   const options = page('Opciones');
   row(options, 'Temblor de cámara', [['Normal', 1], ['Bajo', 0.5], ['No', 0]], () => feelSettings.shake, (v) => { feelSettings.shake = v; });   // F30
+  row(options, 'Volumen de efectos', [['Normal', 1], ['Bajo', 0.4], ['No', 0]], () => sfxSettings.volume, (v) => { sfxSettings.volume = v; });   // F12
   row(options, 'Fijar y cambiar de enemigo', LOCK_BUTTONS, () => lockSettings.lock, (v) => { lockSettings.lock = v; if (lockSettings.release === v) lockSettings.release = null; });   // F31
   row(options, 'Soltar el enemigo fijado', [['Ninguno', null], ...LOCK_BUTTONS], () => lockSettings.release, (v) => { lockSettings.release = v === lockSettings.lock ? null : v; });
   if (hud) row(options, 'Texto de la mira', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
