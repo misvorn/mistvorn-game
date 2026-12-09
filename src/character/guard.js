@@ -28,6 +28,10 @@ export const GUARD = {
   BLOCK_CHANCE: 0.35, BLOCK_TIME: 0.6, BLOCK_DAMAGE: 0.2, BLOCK_PUSH: 0.5, BACKSTEP_NEAR: 1.3, BACKSTEP_SPEED: 4, BACKSTEP_TIME: 0.35,
 };
 /** FL4: el repertorio del soldado. `from`-`to`: la distancia (m) desde la que lo elige; `step`: el paso del `lunge` (m/s). */
+/** F28: the spear (m): shaft, head, how much of it is behind the back hand when wielded and when carried. */
+const SPEAR = { LENGTH: 2.0, HEAD: 0.22, BEHIND: 0.85, CARRY: 0.7 };
+const UP_Y = new THREE.Vector3(0, 1, 0);
+
 export const ATTACKS = {
   thrust: { windup: 0.55, active: 0.12, recover: 0.6, reach: 2.4, width: 0.7, damage: 12, from: 0, to: 2.6 },
   sweep: { windup: 0.6, active: 0.15, recover: 0.75, reach: 2.3, arc: Math.PI * 2 / 3, damage: 10, from: 0, to: 2.4 },
@@ -96,6 +100,13 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     const target = player.position();
     to.subVectors(target, npc.position).setY(0);
     const d = to.length();
+    // F27 (test mode until FL3 brings the circling): `npc.circleTest = speed` walks round you at 2,5 m facing you
+    if (npc.circleTest) {
+      npc.markCombat(); npc.facePoint = target;
+      const r = to.clone().normalize();
+      npc.planVelocity(v.set(-r.z, 0, r.x).multiplyScalar(npc.circleTest).addScaledVector(r, (d - 2.5) * 1.5));
+      return;
+    }
     const foe = !player.down() && !npc.soothed && (hostile || npc.time < provokedUntil || npc.rioted);
     const notice = npc.rioted ? G.LOSE : G.NOTICE * PLAYER_AURA.concealment();
     if (mode !== 'chase' && !npc.knockedBack && !npc.soothed && ((d < notice && sees(npc, target, d)) || (d < G.LOSE && hears(npc)))) {
@@ -104,7 +115,8 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     } else if (mode === 'chase' && (d > G.LOSE || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); }
 
     if (mode === 'chase') {
-      npc.facePoint = target;
+      // (F28: attacking he faces the way the blow goes, FL4's `dir` from its start, so the pose and the hit agree)
+      npc.facePoint = attack && attack.kind !== 'block' ? facing.copy(npc.position).addScaledVector(attack.dir, 3) : target;
       if (foe && !attack && npc.time >= nextStrike && npc.time >= blockUntil) {
         const side = 1 - Math.abs(npc.heading.dot(to.clone().normalize()));   // 0 de frente, 1 de costado
         const kind = choose(npc, d, side);
@@ -164,12 +176,34 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   const baseUpdate = npc.update;
   npc.update = (dt) => {
     if (attack) advance(dt);
-    // placeholder del gesto hasta F28: el empuje de siempre, con su golpe (u = 0,4) al empezar la fase activa
-    const a = attack && ATTACKS[attack.kind] ? attack : null;
-    npc.gesture = a ? { u: a.t < a.windup ? 0.4 * a.t / a.windup : Math.min(0.4 + 0.6 * (a.t - a.windup) / (a.active + a.recover), 1),
-      at: player.position().clone().setY(player.position().y + 1.2) } : null;
+    // (F28: the attack's body is its choreography, reactions.js ATTACK_POSES, picked in npc.js)
     baseUpdate(dt);
+    holdSpear();
   };
+  // F28: the spear in his hands: in both while a pose holds it (man.grip), else carried in the right hand, upright
+  const spear = new THREE.Group(), spearDir = new THREE.Vector3(), facing = new THREE.Vector3();
+  {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, SPEAR.LENGTH, 6), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 }));
+    shaft.position.y = SPEAR.LENGTH / 2;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.035, SPEAR.HEAD, 6), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.8, roughness: 0.35 }));
+    head.position.y = SPEAR.LENGTH + SPEAR.HEAD / 2;
+    spear.add(shaft, head);
+    spear.traverse((o) => { o.castShadow = true; });
+    scene?.add(spear);
+  }
+  function holdSpear() {
+    spear.visible = npc.isArmed() && !npc.down;
+    if (!spear.visible) return;
+    const j = npc.man.joints, grip = npc.man.grip;
+    if (grip) spearDir.copy(grip);
+    else spearDir.set(0, 1, 0).addScaledVector(npc.man.forward, 0.3).normalize();
+    // the butt this far behind the back (right) hand
+    spear.position.copy(j.handR).addScaledVector(spearDir, -(grip ? SPEAR.BEHIND : SPEAR.CARRY));
+    spear.quaternion.setFromUnitVectors(UP_Y, spearDir);
+    if (npc.item) npc.item.position.copy(spear.position).addScaledVector(spearDir, SPEAR.LENGTH / 2);
+  }
+  const baseDispose = npc.dispose;
+  npc.dispose = () => { scene?.remove(spear); baseDispose(); };
   // (L36: con el Sosiego cerca, se olvida en la mitad del tiempo)
   npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + G.PROVOKED_TIME * (PLAYER_AURA.attackDelay(npc.position) > 1 ? 0.5 : 1); };
   // FL4: a veces para tu combo con la lanza (de frente, armado, sin estar atacando): poco daño y lo empuja
@@ -194,6 +228,8 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   npc.isArmed = () => !npc.disarmed;   // la lanza (sin ella pega igual: así estaba en Godot)
   /** Lo avisa otro que te vio: viene a mirarte (no lo pone en combate). */
   npc.alert = () => { if (mode !== 'chase' && !npc.soothed && !npc.down) { mode = 'chase'; replanAt = 0; } };
+  /** F28: start an attack now at the player (for the pose sheets and checks). */
+  npc.strike = (kind) => { to.subVectors(player.position(), npc.position).setY(0); mode = 'chase'; strike(npc, kind); };
   npc.mode = () => mode;
   npc.provoked = () => npc.time < provokedUntil;
   return npc;
