@@ -49,6 +49,7 @@ import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createVfx } from './allomancy/vfx.js';
 import { sfx } from './audio/sfx.js';
+import { createAudition } from './audio/audition.js';
 import { createSlots } from './progression/slots.js';
 import { guardBrowserKeys } from './ui/browser-keys.js';
 import { createProgression, SKILL_USE_XP } from './progression/progression.js';
@@ -549,17 +550,39 @@ const clock = createClock();
 
 // F12: los poderes que suenan (como vfx.update: un agarre nuevo y los eventos nuevos de las monedas)
 sfx.attach();
-const heard = { push: null, pull: null }, thrownAt = new WeakMap();   // F12: the grip last heard and when each coin left her hand
+if (flags.has('sonidos')) createAudition();   // F12: un botón por sonido, para escucharlos sueltos
+const heard = { push: null, pull: null, rope: null }, thrownAt = new WeakMap();   // F12: the grip last heard and when each coin left her hand
 function hearPowers() {
   let i = coins.events.length;
   while (i > 0 && !coins.events[i - 1].snd) i--;
+  const volley = coins.events.slice(i).filter((e) => e.type === 'launch').length > 2;   // (la Ráfaga: cada una más liviana)
   for (; i < coins.events.length; i++) {
     const e = coins.events[i];
     e.snd = true;
-    if (e.type === 'throw') { sfx.play('coin_throw', e.coin.pos); thrownAt.set(e.coin.item, clock.time); }
-    else if (e.type === 'wall' || e.type === 'land') sfx.play('coin_stone', e.coin.pos);
-    else if (e.type === 'hitBody') sfx.play('coin_hit', e.coin.pos);
+    const pos = e.coin.pos, speed = e.speed ?? 0;
+    if (e.type === 'throw' || e.type === 'launch') {   // (las tuyas salen de tu mano: en 2D)
+      sfx.play('coin_fire', e.coin.owner ? pos : null, { power: e.coin.power ?? 1, light: volley });
+      thrownAt.set(e.coin.item, clock.time);
+    } else if (e.type === 'wall' || e.type === 'land') {
+      // shortcut: "metal" = un ancla fija o una pieza a menos de 1,2 m (no hay material en el choque); si hace falta, que el rayo lo diga
+      const metal = registry.near(pos, 1.2).some((m) => m.kind === 'fixed' || m.kind === 'body');
+      sfx.play(metal ? 'coin_metal' : 'coin_stone', pos, { speed, land: e.type === 'land', spear: e.coin.power > 1 });
+    } else if (e.type === 'hitBody') sfx.play('coin_hit', pos, { speed, strong: e.coin.power > 1 });
   }
+  // F12: el puño suena al pegar (el evento 'hit' sale en el impacto, no al tirar el golpe) y el aire al tirarlo
+  const fist = melee?.events ?? [];
+  for (i = fist.length; i > 0 && !fist[i - 1].snd; i--);
+  for (; i < fist.length; i++) {
+    const e = fist[i];
+    e.snd = true;
+    if (e.type === 'hit') sfx.play('punch', e.npc.position, { crit: e.crit, finisher: e.finisher, guarded: e.guarded });
+    else if (e.type === 'swing') sfx.play('swing');
+  }
+  // F12: el balanceo (steel-iron.js engancha con ctl.tether, no con el agarre de tirar: por eso no sonaba). Cada enganche
+  // es una liana nueva (otro punto): suena el enganche; al soltar, el "fwip"; mientras cuelga, el viento según la velocidad.
+  const rope = player?.ctl.swinging ?? null;
+  if (rope !== heard.rope) { sfx.play(rope ? 'latch' : 'release'); heard.rope = rope; }
+  sfx.wind(rope ? player.ctl.velocity.length() : 0);
   for (const name of ['push', 'pull']) {
     const t = steel.grips[name].target;
     // (the coin she throws is pushed by steel at once: its own sound is enough)
@@ -647,7 +670,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { lockOn, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { lockOn, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];
