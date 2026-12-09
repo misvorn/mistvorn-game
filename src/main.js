@@ -519,7 +519,7 @@ window.lab = {
 if (!lab) renderer.setAnimationLoop(() => frame());
 if (player) guardBrowserKeys(renderer.domElement);   // F8: las teclas son del juego
 if (player && !lab) {
-  createWorldPanel({ weather, metals, coins, player, terrain, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });
+  createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
 if (flags.has('debug')) window.game = { testPanel, enemies, soldiers, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };

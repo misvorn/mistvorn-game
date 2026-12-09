@@ -1,6 +1,7 @@
 // Panel de prueba del personaje (L47): la tecla º (Backquote) lo abre y lo cierra, solo con ?test, ?capture o ?debug.
 // Para probar sin que sea tedioso: ver y cambiar la vida, la resistencia, las monedas, la reserva de cada metal y el
 // nivel, y fijarlos (cada cuadro vuelven al valor puesto: no bajan). "Sin recargas" deja usar las habilidades seguido.
+// L57: los trucos que estaban en el menú de Escape (apagar metales, experiencia, todo al máximo, vida fija).
 // L53: enemigos (soldado y cada alomántico) a 10 m adelante, y sacarlos a todos.
 // No existe en el juego normal. Abierto, suelta el mouse y las teclas no usan habilidades.
 //   const panel = createTestPanel({ vitals, coins, metals, progress, slots, enemies });   cada cuadro: panel.update()
@@ -66,13 +67,20 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
   buttons([
     ['Metales llenos', () => { for (const m of METAL_IDS) metals.reserve[m] = metals.maxReserve(m); }],
     ['Metales vacíos', () => { for (const m of METAL_IDS) metals.reserve[m] = 0; metals.stopAll(); }],
+    ['Apagar metales', () => metals.stopAll()],
     ['1000 monedas', () => { coins.held = 1000; }],
   ]);
   root.appendChild(document.createElement('hr'));
   const level = document.createElement('div');
   level.className = 'tp-row';
   root.appendChild(level);
-  buttons([['+1 nivel', () => progress.levelUp(1)], ['+10 niveles', () => progress.levelUp(10)]]);
+  buttons([['+100 exp', () => progress.addXp(100)], ['+1 nivel', () => progress.levelUp(1)], ['+10 niveles', () => progress.levelUp(10)],
+    ['Todo al máximo', () => progress.fillAll()]]);
+  const fixed = document.createElement('label');
+  fixed.innerHTML = '<input type="checkbox"> Vida y resistencia fijas (no te cansás ni te morís)';
+  fixed.style.marginTop = '8px';
+  fixed.querySelector('input').addEventListener('change', (e) => { vitals.fixed = e.target.checked; });
+  root.appendChild(fixed);
   const cd = document.createElement('label');
   cd.innerHTML = '<input type="checkbox"> Sin recargas (las habilidades se usan seguido)';
   cd.style.marginTop = '8px';
@@ -95,6 +103,7 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
       input.parentElement.querySelector('input[type=checkbox]').checked = val.locked != null;
     }
     if (foes) foes.innerHTML = `<span>Enemigos</span><b>${enemies.count}</b><span></span><span>aparecen a 10 m adelante</span>`;
+    fixed.querySelector('input').checked = vitals.fixed;
     level.innerHTML = `<span>Nivel</span><b>${progress.level}</b><span></span><span>puntos libres: ${progress.pointsFree()}</span>`;
   }
   function toggle(open = !root.classList.contains('open')) {
