@@ -17,6 +17,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createHouse, createHouseMaterial, randomHouse } from './house.js';
 import { CAMON, CANTONS, DOCKS, GARRISON, KEEPS, RITE_HOUSE, SOOTHING } from './places.js';
 import { rng } from './city-plan.js';
+import { furnishHall } from './ballroom.js';
 
 /** Cada casa: color (vitrales y estandartes), escala de la nave y cuántas torres al frente (1 o 2), más una alta atrás. */
 export const HOUSES = {
@@ -34,7 +35,7 @@ export const HOUSES = {
 export const KIT = { naveW: 16, naveL: 36, naveH: 22, crossW: 32, crossL: 12, crossH: 14, tower: 6, towerUp: 18, wall: 2.6 };
 
 export function createLandmarks({ scene, heightAt }) {
-  const solid = [], glow = [], c = new THREE.Color(), r = rng(6363);
+  const solid = [], glow = [], halls = [], c = new THREE.Color(), r = rng(6363);
   let place = { x: 0, z: 0, yaw: 0, y: 0 };
   /** Una forma en coordenadas del lugar (x, z locales; y sobre su suelo). */
   const put = (list, g, color, x, y, z, ry = 0) => {
@@ -62,12 +63,24 @@ export function createLandmarks({ scene, heightAt }) {
 
   /** El kit catedralicio: el frente mira a +z local. `o`: { color, scale, towers, tall, dark, hall, garden, hw, hd }. */
   function cathedral(o) {
+    let info = null;
     const s = o.scale ?? 1, W = KIT.naveW * s / 2, L = KIT.naveL * s * (o.hall ? 1.3 : 1) / 2, H = KIT.naveH * s;
     const wallTone = o.dark ? '#3e3b38' : stone(), glass = o.dark ? '#5a5650' : o.color, front = L;
-    box(-W, -L, W, L, 0, H, wallTone);   // la nave
+    const wt = KIT.wall * 0.45;   // (el grosor de los muros del salón: 1,2 m)
+    if (o.interior) {   // L65: la nave es el salón de baile, hueca y con el portal abierto al frente
+      box(-W, -L, W, -L + wt, 0, H, wallTone); box(-W, -L, -W + wt, L, 0, H, wallTone); box(W - wt, -L, W, L, 0, H, wallTone);
+      box(-W, L - wt, -2.6, L, 0, H, wallTone); box(2.6, L - wt, W, L, 0, H, wallTone); box(-2.6, L - wt, 2.6, L, 7.5, H, wallTone);
+      box(-W + wt, -L + wt, W - wt, L - wt, -1.5, 0.05, '#4a4743');   // el piso
+      box(-W, -L, W, L, H - 0.8, H, wallTone);                          // el cielorraso
+      info = furnishHall({ box: (a0, b0, a1, b1, y0, y1, col, gl) => box(a0, b0, a1, b1, y0, y1, col, gl ? glow : solid), ramp: (uBot, yBot, uTop, yTop, vA, vB, col) => {   // (el largo va por z: la rampa sube hacia -z)
+        const dz = uBot - uTop, dy = yTop - yBot, len = Math.hypot(dz, dy), a = Math.atan2(dy, dz);
+        put(solid, new THREE.BoxGeometry(vB - vA, 0.2, len).translate(0, -0.1, 0).rotateX(a), col, (vA + vB) / 2, (yBot + yTop) / 2, (uBot + uTop) / 2);
+      }, u0: -L + wt, u1: L - wt, v0: -W + wt, v1: W - wt, f: 0.05, h: H - 0.9, color: o.color, swap: true });
+    } else box(-W, -L, W, L, 0, H, wallTone);   // la nave
     roof(W * 2 + 1.2, L * 2 + 1.2, H, o.dark ? '#26282c' : '#2f3238');
     const cw = KIT.crossW * s / 2, cl = KIT.crossL * s / 2, ch = KIT.crossH * s, cz = -L * 0.35;   // el crucero: el salón de baile
-    box(-cw, cz - cl, cw, cz + cl, 0, ch, wallTone);
+    if (o.interior) { box(-cw, cz - cl, -W, cz + cl, 0, ch, wallTone); box(W, cz - cl, cw, cz + cl, 0, ch, wallTone); }   // (con la nave hueca, solo las alas del crucero son macizas)
+    else box(-cw, cz - cl, cw, cz + cl, 0, ch, wallTone);
     roof(cl * 2 + 1, cw * 2, ch, o.dark ? '#26282c' : '#34363b', 0, cz, true);
     for (const sx of [-1, 1]) {
       // contrafuertes y vitrales a lo largo de la nave
@@ -81,18 +94,18 @@ export function createLandmarks({ scene, heightAt }) {
     }
     // el frente: el rosetón, el portal y las torres con aguja
     put(glow, new THREE.CylinderGeometry(W * 0.45, W * 0.45, 0.2, 16).rotateX(Math.PI / 2), glass, 0, H * 0.68, front + 0.12);
-    box(-2.5, front, 2.5, front + 0.3, 0, 7, '#3a2c20');
+    if (!o.interior) box(-2.5, front, 2.5, front + 0.3, 0, 7, '#3a2c20');
     const T = KIT.tower * s / 2, up = H + KIT.towerUp * s;
-    const towerXs = (o.towers ?? 2) === 2 ? [-W - T + 1, W + T - 1] : [0];
+    const towerXs = (o.towers ?? 2) === 2 || o.interior ? (o.towers === 1 ? [W + T - 1] : [-W - T + 1, W + T - 1]) : [0];
     for (const tx of towerXs) {
-      const tz = towerXs.length === 2 ? front - T : front + T - 1;
+      const tz = towerXs.length === 2 || o.interior ? front - T : front + T - 1;
       box(tx - T, tz - T, tx + T, tz + T, 0, up, wallTone);
       if (!o.dark) spire(tx, tz, T * 1.3, up, T * 7);
       else box(tx - T - 0.4, tz - T - 0.4, tx + T + 0.4, tz + T + 0.4, up, up + 1.2, '#34322f');   // (el Ministerio: azotea, sin aguja)
       if (!o.dark) box(tx - 0.6, tz + T + 0.05, tx + 0.6, tz + T + 0.12, up * 0.45, up * 0.8, o.color);   // el estandarte
     }
     if (o.tall) {   // la torre alta (Hasting)
-      const tz = -L + 4;
+      const tz = o.interior ? -L - 5 : -L + 4;   // (con el salón hueco, la torre alta va detrás de la nave)
       box(-4, tz - 4, 4, tz + 4, 0, o.tall, wallTone);
       spire(0, tz, 5.5, o.tall, 26);
     }
@@ -105,11 +118,13 @@ export function createLandmarks({ scene, heightAt }) {
       box(4, hd - 0.6, hw, hd, 0, h, stone(0.21));
       for (const sx of [-1, 1]) box(sx * 4 - 0.6, hd - 0.9, sx * 4 + 0.6, hd + 0.3, 0, h + 1.4, stone(0.19));
     }
+    return info;
   }
 
   for (const k of KEEPS.slice(1)) {   // (Venture es la mansión)
     at(k);
-    cathedral({ ...HOUSES[k.house], garden: true, hw: k.hw, hd: k.hd });
+    const hall = cathedral({ ...HOUSES[k.house], garden: true, hw: k.hw, hd: k.hd, interior: true });
+    halls.push({ house: k.house, x: k.x, z: k.z, yaw: k.yaw ?? 0, y: place.y, ...hall });
   }
   for (const k of CANTONS) {
     at(k);
@@ -146,5 +161,5 @@ export function createLandmarks({ scene, heightAt }) {
   scene.add(sol);
   const win = new THREE.Mesh(mergeGeometries(glow), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: 0xffffff, emissiveIntensity: 0.12 }));
   scene.add(win);
-  return { meshes: [sol, house], solid: sol, glass: win };
+  return { meshes: [sol, house], solid: sol, glass: win, halls };
 }

@@ -20,6 +20,7 @@ import { roomsCheck } from './rooms-check.mjs';
 import { cityCheck } from './city-check.mjs';
 import { wallCheck } from './wall-check.mjs';
 import { kredikCheck } from './kredik-check.mjs';
+import { hallsCheck } from './halls-check.mjs';
 import { buildingsCheck } from './buildings-check.mjs';
 import { netCheck } from './net-check.mjs';
 import { skinCheck } from './skin-check.mjs';
@@ -52,7 +53,7 @@ const CHECKS = [
   ['move', 'movimiento', moveCheck], ['metals', 'metales', metalCheck], ['coins', 'monedas', coinCheck],
   ['steel', 'empujar y tirar', steelCheck], ['pieces', 'piezas despiertas', piecesCheck], ['senses', 'sentidos', sensesCheck],
   ['jump', 'salto que perdona', jumpCheck], ['houses', 'casas', houseCheck], ['city', 'ciudad', cityCheck],
-  ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['buildings', 'edificios', buildingsCheck],
+  ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['halls', 'salones de baile', hallsCheck], ['buildings', 'edificios', buildingsCheck],
   ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['rooms', 'salas de práctica', roomsCheck],
   ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck],
   ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],

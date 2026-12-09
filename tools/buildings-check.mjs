@@ -46,9 +46,9 @@ export async function buildingsCheck() {
     const m = await walkRoute(lab, V(-222, -215), [[-222, -225], [-222, -238], [-222, -250], [-222, -262], [-222, -273], [-216, -283]].map(([x, z]) => V(x, z)));
     t('Venture: se sube por la rampa y se entra por la puerta principal', m[2].y > mb + 2 && m[2].z < -246 + 216, JSON.stringify(m[2]));
     t('Venture: se cruza el gran salón y el arco hasta el patio', m[5].z < -276 + 216 && Math.abs(m[5].y - m[2].y) < 0.5, JSON.stringify(m[5]));
-    // torreón Tekiel (L63), el frente al este: se entra al jardín por el portón y la nave no se atraviesa
+    // torreón Tekiel (L63), el frente al este: se entra al jardín por el portón y a la nave (el salón de baile, L65) por el portal
     const tk = KEEPS.find((q) => q.house === 'Tekiel'), k = await walkRoute(lab, [tk.x + 40, tk.z], [[tk.x, tk.z]]);
-    t('un torreón: se pasa el portón del jardín y la nave no se atraviesa', k[0].x > tk.x + 16 && k[0].x < tk.x + 24, JSON.stringify(k[0]));
+    t('un torreón: se pasa el portón del jardín y el portal hasta el salón de baile', Math.abs(k[0].x - tk.x) < 4, JSON.stringify(k[0]));
     // aldea del sur (village.js CENTER): por la puerta norte hasta la plaza (los puntos, relativos al centro)
     const A = (x, z) => [x + VILLAGE[0] + 20, z + VILLAGE[1] - 715];
     const v = await walkRoute(lab, A(-20, 560), [[-20, 590], [-20, 640], [-30, 690], [-40, 700]].map(([x, z]) => A(x, z)));
