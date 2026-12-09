@@ -1,10 +1,10 @@
 // El menú de Escape (L57): Escape lo abre y lo cierra, con pestañas: Mundo (hora, clima, niebla, bruma), Gráficos
-// (calidad), Controles (las teclas), Personaje (nivel, vida, reiniciar la progresión), Salas (las de práctica) y
+// (calidad), Controles (las teclas), Personaje (nivel, vida, la partida: guardar, cargar y borrar, L59), Salas (las de práctica) y
 // Opciones (texto de la mira). Abajo, siempre: Volver al juego y Reiniciar el mundo. Los trucos (llenar metales, monedas,
 // vida fija, subir de nivel) están en el panel de prueba (º, solo probando); el "Ir a" lo reemplaza el mapa (M, L58).
 // Escape con el mouse tomado lo suelta el navegador: el menú se abre al soltarse (salvo que lo suelte Tab, que es de la
 // lista de metales). "Volver al juego" vuelve a tomar el mouse.
-//   createWorldPanel({ weather, quality, hud, sala, progress, vitals, canvas })
+//   createWorldPanel({ weather, quality, hud, sala, progress, vitals, save, canvas })
 import { ROOMS } from '../world/rooms.js';
 
 const CSS = `
@@ -59,7 +59,7 @@ const KEYS = [
   ['Esc', 'este menú'],
 ];
 
-export function createWorldPanel({ weather, quality, hud, sala = null, progress = null, vitals = null, canvas }) {
+export function createWorldPanel({ weather, quality, hud, sala = null, progress = null, vitals = null, save = null, canvas }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -148,7 +148,16 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
     status.firstChild.textContent = 'Vida';
     refreshers.push(() => { status.lastChild.textContent = `${Math.round(vitals.health)} · resistencia ${Math.round(vitals.stamina)} de ${vitals.max}${vitals.exhausted ? ' (sin aliento)' : ''}`; });
   }
-  if (progress) {
+  if (save) {   // L59: la partida
+    const msg = line(character);
+    msg.firstChild.textContent = 'Partida';
+    msg.lastChild.textContent = save.has() ? 'guardada (se guarda sola cada 30 s y al salir)' : 'sin guardar';
+    row(character, '', [['Guardar', 'save'], ['Cargar', 'load'], ['Borrar partida', 'clear']], null, (act) => {
+      if (act === 'save') msg.lastChild.textContent = save.save() ? 'guardada' : 'no se pudo guardar';
+      else if (act === 'load') msg.lastChild.textContent = save.load() ? 'cargada' : 'no hay partida guardada';
+      else if (confirm('¿Borrar la partida? Se pierden el lugar, el inventario, el nivel y las habilidades: empezás de cero.')) { save.clear(); location.reload(); }
+    });
+  } else if (progress) {
     row(character, 'Progresión', [['Reiniciar', 0]], null, () => {
       if (confirm('¿Reiniciar la progresión? Se pierden el nivel y las habilidades aprendidas.')) progress.reset();
     });

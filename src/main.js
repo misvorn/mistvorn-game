@@ -49,6 +49,7 @@ import { createVfx } from './allomancy/vfx.js';
 import { createSlots } from './progression/slots.js';
 import { guardBrowserKeys } from './ui/browser-keys.js';
 import { createProgression, SKILL_USE_XP } from './progression/progression.js';
+import { createSave } from './progression/save.js';
 import { burnScale, reserveScale, SKILLS, isPaused, isAssignable } from './progression/skill-tree.js';
 import { createMetalPieces } from './world/metal-pieces.js';
 import { createBreach } from './world/breach.js';
@@ -421,6 +422,9 @@ const testPanel = player && vitals && (tests || flags.has('debug')) ? createTest
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
 const inventory = vials ? createInventoryWindow({ vials, coins, slots, skin: player?.skin, canvas: renderer.domElement }) : null;
 const hudCorner = vials ? createHudCorner({ vials, coins }) : null;   // L21: frascos, oro y arma, a la derecha
+// L59: la partida (dónde estás, vida, metales, monedas, frascos, mochila, capa), solo donde se guarda la progresión
+const save = vials && !sandbox ? createSave({ player, vitals, metals, coins, vials, inventory, progress }) : null;
+save?.load({ place: !flags.has('en') });   // (con ?en, arrancás ahí con lo demás de la partida)
 // L58: viajar con el mapa grande (M): al punto más alto de ahí (un techo o el piso), parada y quieta
 const down = new THREE.Vector3(0, -1, 0);
 function travel(x, z) {
@@ -530,10 +534,10 @@ window.lab = {
 if (!lab) renderer.setAnimationLoop(() => frame());
 if (player) guardBrowserKeys(renderer.domElement);   // F8: las teclas son del juego
 if (player && !lab) {
-  createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, canvas: renderer.domElement });   // L57: el menú de Escape
+  createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { testPanel, enemies, soldiers, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { testPanel, enemies, soldiers, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

@@ -291,8 +291,26 @@ export async function progressCheck() {
       p.levelUp(2);
       return out;
     });
+    // L59: la partida: se guarda (lugar, vida, metales, monedas, frascos, mochila) y al volver estás igual
+    const guardado = await run(page, () => {
+      const { player, vitals, metals, coins, vials, inventory, save, terrain } = window.game;
+      if (vitals.dead) vitals.update(3);
+      player.ctl.position.set(30, terrain.heightAt(30, 70) + 0.1, 70); player.look.y = 1.2;
+      vitals.health = 63; metals.reserve.steel = 21; coins.held = 77;
+      vials.equip('wooden_vials'); vials.charges = 1; inventory.bag.splice(0, inventory.bag.length, 'large_vials');
+      return { guarda: save.save(), muertoNo: (() => { vitals.dead = true; const r = save.save(); vitals.dead = false; return r; })() };
+    });
     page = await lab.open('?q=low&capture&debug&progreso');
     const after = await run(page, () => { const p = window.game.progress; return { nivel: p.level, tecla: p.keyOf('steel_light_push') }; });
+    const vuelta = await run(page, async () => {
+      const { player, vitals, metals, coins, vials, inventory, save, progress } = window.game, q = player.ctl.position;
+      const out = { lejos: Math.hypot(q.x - 30, q.z - 70), mira: +player.look.y.toFixed(2), vida: Math.round(vitals.health),
+        acero: Math.round(metals.reserve.steel), monedas: coins.held, frascos: `${vials.kind}:${vials.charges}`, mochila: inventory.bag.join() };
+      save.clear();
+      out.borrada = !save.has() && progress.level === 1 && !save.save();
+      return out;
+    });
+    r.partida = { ...guardado, ...vuelta };
     const t = (name, ok) => { if (!ok) fails.push(name); };
     t(`teclas de fábrica Q, E y clic derecho (${r.teclas})`, r.teclas === 'KeyQ,KeyE,Mouse2');
     t(`un personaje nuevo quema acero y hierro, no peltre (${r.quema})`, r.quema === 'true,true,false');
@@ -327,6 +345,9 @@ export async function progressCheck() {
     t('I abre el inventario con frascos y oro; Esc lo cierra', r.inventario && r.inventarioCierra);
     t('un efecto (aplacado) se ve como ícono sobre la barra y se va al terminar', r.estados && r.estadosSeVan);
     t(`el minimapa tiene la foto de la ciudad (${r.mapa})`, r.mapa === true);
+    t(`L59: la partida vuelve como se guardó y Borrar la saca (${JSON.stringify(r.partida)})`, r.partida.guarda && !r.partida.muertoNo
+      && r.partida.lejos < 1 && r.partida.mira === 1.2 && r.partida.vida === 63 && r.partida.acero === 21 && r.partida.monedas === 77
+      && r.partida.frascos === 'wooden_vials:1' && r.partida.mochila === 'large_vials' && r.partida.borrada);
     t(`L58: M abre el mapa grande, un clic viaja parada en el piso y Escape lo cierra (${JSON.stringify(r.mapaGrande)})`, r.mapaGrande.abre && r.mapaGrande.cierra
       && r.mapaGrande.lejos < 3 && r.mapaGrande.piso && Math.abs(r.mapaGrande.alto) < 0.5 && r.mapaGrande.escCierra && r.mapaGrande.sinMenu);
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
