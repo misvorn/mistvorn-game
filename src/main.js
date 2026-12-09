@@ -79,6 +79,7 @@ import { createNavigator, NAV } from './world/navmesh.js';
 import { crowdFor } from './character/crowd.js';
 import { NPC_EVENTS } from './character/npc.js';
 import { createMelee } from './character/melee.js';
+import { createLockOn } from './character/lock-on.js';
 import { createSteelSkills } from './allomancy/steel-skills.js';
 import { createIronSkills } from './allomancy/iron-skills.js';
 import { createPewterSkills } from './allomancy/pewter-skills.js';
@@ -307,6 +308,9 @@ if (melee) {
   addEventListener('keyup', (e) => { if (e.code === 'ControlLeft' || e.code === 'ControlRight') melee.block(false); });
   addEventListener('blur', () => melee.block(false));
 }
+// F31: fijar un enemigo (G o la rueda del mouse); la cámara y el cuerpo lo siguen, los golpes salen hacia él
+const lockOn = melee ? createLockOn({ player, camera, canvas: renderer.domElement, targets: () => people.filter((p) => p.takeHit), hold: () => !!steel.aimed?.gripping }) : null;
+if (lockOn) melee.lockTarget = () => lockOn.target;
 // L31: Ráfaga, Escudo y Lanza de acero y Campo magnético (por sus ranuras)
 const steelSkills = slots && melee ? createSteelSkills({ player, camera, coins, allomancy: metals, progress, slots, melee, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
@@ -576,6 +580,7 @@ function frame(real) {
       if (metals.flareBlocked !== soothed) metals.flareBlocked = soothed;
       metals.rioted = clock.time < feel.rioted;
     }
+    lockOn?.update(clock.dt);
     player.update(clock.dt);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
@@ -584,6 +589,7 @@ function frame(real) {
     coins.update(clock.dt);
     vfx.update(clock.dt);
     targetHud.update();
+    lockOn?.mark();
     room?.update(clock.dt, { player, metals, coins, registry });
     terrain.follow(camera.position);
   } else if (freecam) {
@@ -620,7 +626,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { lockOn, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

@@ -120,6 +120,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
     hitstop(s) { stopT = Math.max(stopT, s); },
     kick(amount, dur, dir) { kicker.kick(amount, dur, dir); },
     punch(deg, dur) { punchDeg = deg; punchDur = dur; punchT = 0; },
+    lockFace: null,   // F31: flat direction to the locked enemy (lock-on.js); the body faces it and walks sideways or backwards
     ctl, man, skin, fx, look, drive: null, fovOffset: 0, senseFov: 0, fovScale: 1, shake: null, blocking: false,   // (W18: el FOV y el temblor que pide la alomancia)
     get position() { return ctl.position; },
     /** L48: tirada por un golpe (hasta levantarse) o muerta: no actúa (monedas, habilidades, golpes). */
@@ -194,7 +195,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       const act = gesture && { kind: gesture.kind, clip: gesture.clip, at: gesture.at, u: span(gesture) ? gesture.t / span(gesture)
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
       man.update(adt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: gesture?.kind === 'drink' ? null : gesture?.kind === 'skill' ? { ...act, kind: 'throw', clip: 'throw' } : act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
-        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : null) });
+        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : player.lockFace) });   // (F31: standing, she faces who she locked on)
       // what Vin plays her own clips for (character/moves.js); only the ragdoll and a braced wall stay with the stickman.
       // Powers play on her arms over her own clips, also while steel or iron carry her (the stickman's whole-body pose
       // folded her mesh)
@@ -203,7 +204,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       skin.update({ dt: adt, body: shown, cast: ctl.cast, ground: ctl.groundAt, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
         // sliding off a wall she keeps her palms on it
         contact: ctl.slip != null && ctl.contact ? { ...ctl.contact, rise: 0.2 } : ctl.contact, ledgeEnd: ctl.ledgeEnd, lip: ctl.lip, heading: ctl.wall, low: tr?.style === 'hurdle', grip: ledge ? ledge.top.y + 0.03 : null, strong: ctl.boost.speed > 1.05, edge: tr?.kind === 'vault' ? tr : null, onFloor: ctl.onFloor || ctl.climb != null || !!tr, gesture, carried: pushing || !!ctl.shoved, drift: ctl.velocity, busy: !pushing && !!ctl.brace,
-        impact: ctl.impact, swim: ctl.swimming, swing: ctl.swinging, footWall,
+        impact: ctl.impact, swim: ctl.swimming, swing: ctl.swinging, footWall, lock: player.lockFace,
         ledge: !!ctl.ledge, shimmy: ctl.shimmy, slip: ctl.slip, flip: ctl.flip, roll: ctl.roll, sliding: ctl.sliding, skid: skid ? skid.t : null, turning: skid?.kind === 'turn',
         wallSlide: !!ctl.wallSlide, wall: ctl.wallSlide ?? ctl.kickWall, vault: tr?.kind === 'vault' ? tr.t : null, mantle: over > 0 ? over : null,
         wallUp: up != null && !(over > 0) ? Math.min(up / ctl.runUp, 1) : tr?.kind === 'climb' ? tr.t : null,

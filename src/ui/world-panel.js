@@ -8,6 +8,7 @@
 //   createWorldPanel({ weather, quality, hud, sala, progress, vitals, save, canvas })
 import { ROOMS } from '../world/rooms.js';
 import { feelSettings } from '../character/hit-feel.js';
+import { LOCK_BUTTONS, lockSettings } from '../character/lock-on.js';
 
 const CSS = `
 .wp{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,8,7,.55);z-index:20;
@@ -45,6 +46,7 @@ const KEYS = [
   ['Alt', 'agacharse; corriendo, deslizarse'],
   ['Clic izquierdo', 'pegar (combo)'],
   ['Ctrl', 'guardia; apretado justo al golpe, parry'],
+  ['Rueda del mouse', 'fijar al enemigo; otra vez, el siguiente (solo, lo suelta). Se elige en Opciones'],
   ['Q / E', 'empujar con acero / tirar con hierro del metal de la mira; E en el aire balancea'],
   ['Clic derecho', 'tirar una moneda (mantenido, el acero la acelera; contra el piso te impulsa)'],
   ['H', 'soltar una moneda a los pies'],
@@ -177,6 +179,8 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
 
   const options = page('Opciones');
   row(options, 'Temblor de cámara', [['Normal', 1], ['Bajo', 0.5], ['No', 0]], () => feelSettings.shake, (v) => { feelSettings.shake = v; });   // F30
+  row(options, 'Fijar y cambiar de enemigo', LOCK_BUTTONS, () => lockSettings.lock, (v) => { lockSettings.lock = v; if (lockSettings.release === v) lockSettings.release = null; });   // F31
+  row(options, 'Soltar el enemigo fijado', [['Ninguno', null], ...LOCK_BUTTONS], () => lockSettings.release, (v) => { lockSettings.release = v === lockSettings.lock ? null : v; });
   if (hud) row(options, 'Texto de la mira', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
 
   const main = document.createElement('div');

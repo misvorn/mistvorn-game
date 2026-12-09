@@ -58,6 +58,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
 
   /** F30: a blow turns to the nearest standing target within reach and HIT_FEEL.SNAP of where you aim. */
   function snap(forward) {
+    const locked = melee.lockTarget();   // F31: locked on, every blow goes to him
+    if (locked && !locked.down && to.subVectors(locked.position, ctl.position).setY(0).lengthSq() > 1e-4) return forward.copy(to).normalize();
     let best = null, bestD = M.REACH + 0.6;
     for (const npc of targets()) {
       if (npc.down) continue;
@@ -89,6 +91,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     events,
     /** L31: si algo desvía el golpe (el Escudo de monedas): (atacante) => true. */
     deflect: null,
+    /** F31: el enemigo fijado (lock-on.js) o null. */
+    lockTarget: () => null,
     /** L33: la fuerza del peltre para el golpe (Golpe reforzado; 0 sin él) y lo que multiplica la Furia. */
     pewter: () => 0,
     fury: () => 1,

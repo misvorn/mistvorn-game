@@ -99,6 +99,17 @@ export async function meleeCheck() {
       };
       res.temblor = { normal: await kicked(1), apagado: await kicked(0) };
       localStorage.removeItem('temblor');
+      // 8 (F31): locking selects the soldier in front; a blow aimed far off (past the arc) still goes to him; releasing clears it
+      const { lockOn } = window.game;
+      await put(1.1);
+      await step(2);
+      lockOn.next();
+      res.fijar = { objetivo: lockOn.target === S };
+      p.look.y = 1.5;   // looking 86 degrees away: unlocked, the blow misses
+      melee.attack(); await step(30);
+      res.fijar.golpe = hits().length;
+      lockOn.next();   // (alone, the same button again lets him go)
+      res.fijar.suelto = lockOn.target === null && p.lockFace === null;
       Math.random = random;
       return res;
     });
@@ -115,6 +126,8 @@ export async function meleeCheck() {
     t(`dos golpes juntos: entra uno (${r.respiro})`, r.respiro === 1);
     t(`F30: el golpe congela su pose un instante y después reacciona (${JSON.stringify(r.pausa)})`, r.pausa.quieto < 0.002 && r.pausa.después > 0.02);
     t(`F30: recibir un golpe sacude la cámara, y no con el temblor apagado (${JSON.stringify(r.temblor)})`, r.temblor.normal > r.temblor.apagado + 0.03);
+    t(`F31: fijar elige al soldado, el golpe va hacia él aunque mires a otro lado y soltar lo limpia (${JSON.stringify(r.fijar)})`,
+      r.fijar.objetivo && r.fijar.golpe === 1 && r.fijar.suelto);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
   writeFileSync(new URL('golpe.json', outDir('golpe')), JSON.stringify({ fails, r }, null, 1));

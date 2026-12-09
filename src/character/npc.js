@@ -70,8 +70,8 @@ const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado',
 
 export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 1.8, color = 0x9a8f80, think = null,
   registry = null, metal = null, mass = 75, maxHealth = 60, knockoutTime = 8, walkSpeed = 1.5, runSpeed = 5,
-  decisionLead = 0.5, accel = 10, xpReward = 60, lootCoins = [1, 3], onDefeat = null }) {
-  const man = createStickman({ height, color, groundAt: heightAt, cast });
+  decisionLead = 0.5, accel = 10, xpReward = 60, lootCoins = [1, 3], onDefeat = null, heavy = 0 }) {   // (LF2: `heavy`, el paso pesado del monigote)
+  const man = createStickman({ height, color, groundAt: heightAt, cast, heavy });
   scene.add(man.object);
   const position = new THREE.Vector3(at[0], heightAt(at[0], at[1]), at[1]), velocity = new THREE.Vector3();
   const desired = new THREE.Vector3(), pending = new THREE.Vector3(), face = new THREE.Vector3(0, 0, -1), local = { fwd: 0, side: 0 };
@@ -148,7 +148,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     const f = impulse.x * hx + impulse.z * hz, r = impulse.x * -hz + impulse.z * hx;   // along him and to his right
     const heavy = impulse.length() >= HEAVY_PUSH, side = Math.abs(r) > Math.abs(f);
     const name = side ? 'side' : f < 0 ? 'front' : 'back';
-    return { name: heavy ? `heavy${name[0].toUpperCase()}${name.slice(1)}` : name, t: 0, dur: heavy ? 1 : 0.55, mirror: side && r < 0 };
+    return { name: heavy ? `heavy${name[0].toUpperCase()}${name.slice(1)}` : name, t: 0, dur: heavy ? 1 : 0.55, mirror: side && r < 0, amp: npc.flinch };
   }
 
   const npc = {
@@ -208,7 +208,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       stunUntil = time > 0 ? npc.time + time : -1;
       npc.planVelocity(o.set(0, 0, 0)); desired.set(0, 0, 0);
       // (a parry: reeling, then dazed for as long as it lasts; a critical's stun(0) keeps the blow it came with)
-      if (!npc.down && time > 0) reaction = { name: 'parried', t: 0, dur: time, mirror: false };
+      if (!npc.down && time > 0) reaction = { name: 'parried', t: 0, dur: time, mirror: false, amp: npc.flinch };
     },
     /** Golpe cuerpo a cuerpo o de moneda: empujón, daño y, sin vida, noqueado (take_hit). attacker: 'player', otro npc o null. */
     takeHit(impulse, damage, attacker = null, kind = null) {   // (FL4: kind 'melee' para los puños, que el soldado puede bloquear)
@@ -343,6 +343,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     onRemove: null,
     /** L51: dificultad (setDifficulty): daño, ritmo de ataque, aviso antes de pegar y alcance de la vista, todos ×1 por defecto. */
     power: 1, tempo: 1, windupScale: 1, sight: 1, level: 'medio',
+    /** LF2: cuánto se le nota un golpe en el cuerpo, de 0 a 1 (el koloss, pesado, apenas se mueve). */
+    flinch: 1,
     /** F30: freeze his animation `s` seconds (a blow's hitstop); he keeps moving and thinking. */
     hitstop(s) { stopT = Math.max(stopT, s); },
     update(dt) {
@@ -386,7 +388,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       const sp = Math.hypot(velocity.x, velocity.z);
       if (npc.facePoint && sp < 0.4) face.set(npc.facePoint.x - position.x, 0, npc.facePoint.z - position.z);
       // (F27: fighting, armed, not running, he keeps facing his foe and steps sideways or back)
-      const squared = npc.inCombat && npc.isArmed?.() && !!npc.facePoint && sp < STRAFE_MAX && !npc.knockedBack;
+      const squared = npc.inCombat && npc.isArmed?.() && !npc.heavy && !!npc.facePoint && sp < STRAFE_MAX && !npc.knockedBack;
       if (squared && face.set(npc.facePoint.x - position.x, 0, npc.facePoint.z - position.z).lengthSq() > 1e-4) npc.heading.copy(face).normalize();
       else if (sp >= 0.4 && !npc.knockedBack) npc.heading.set(velocity.x / sp, 0, velocity.z / sp);
       else if (npc.facePoint && face.lengthSq() > 1e-4) npc.heading.copy(face).normalize();
