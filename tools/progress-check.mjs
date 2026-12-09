@@ -236,6 +236,20 @@ export async function progressCheck() {
       out.estadosSeVan = !icon();
       // L23: el minimapa saca su foto de la ciudad al cargar
       out.mapa = window.game.cityMap ? window.game.cityMap.ready : 'sin ciudad';
+      // L58: M abre el mapa grande; un clic sobre el Mercado te deja ahí, parada en el piso; Escape lo cierra sin abrir el menú
+      const cm = window.game.cityMap, me = window.game.player.ctl;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
+      out.mapaGrande = { abre: cm.open };
+      const [mx, my] = cm.toScreen(70, -135), canvasBig = [...document.querySelectorAll('canvas')].find((c) => c.style.cursor === 'crosshair');
+      canvasBig.dispatchEvent(new MouseEvent('click', { clientX: mx, clientY: my, bubbles: true }));
+      await window.lab.step(1 / 30, 20);
+      Object.assign(out.mapaGrande, { cierra: !cm.open, lejos: +Math.hypot(me.position.x - 70, me.position.z + 135).toFixed(2), piso: me.onFloor,
+        alto: +(me.position.y - window.game.terrain.heightAt(me.position.x, me.position.z)).toFixed(2) });
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+      Object.assign(out.mapaGrande, { escCierra: !cm.open, sinMenu: !document.querySelector('.wp.open') });
+      me.position.set(0, window.game.terrain.heightAt(0, 44), 44); me.velocity.set(0, 0, 0);
+      await window.lab.step(1 / 30, 10);
       // L17: K abre el árbol; + sube, "Poner en 1" la pone en la ranura del 1; cerrado, el 1 la usa
       const press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
       const win = window.game.skillWindow, q = (s) => win.root.querySelector(s);
@@ -313,6 +327,8 @@ export async function progressCheck() {
     t('I abre el inventario con frascos y oro; Esc lo cierra', r.inventario && r.inventarioCierra);
     t('un efecto (aplacado) se ve como ícono sobre la barra y se va al terminar', r.estados && r.estadosSeVan);
     t(`el minimapa tiene la foto de la ciudad (${r.mapa})`, r.mapa === true);
+    t(`L58: M abre el mapa grande, un clic viaja parada en el piso y Escape lo cierra (${JSON.stringify(r.mapaGrande)})`, r.mapaGrande.abre && r.mapaGrande.cierra
+      && r.mapaGrande.lejos < 3 && r.mapaGrande.piso && Math.abs(r.mapaGrande.alto) < 0.5 && r.mapaGrande.escCierra && r.mapaGrande.sinMenu);
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
     t(`vista de árbol: clic pone un punto y clic derecho lo saca (${r.arbolSube}, ${r.arbolBaja}); el botón Lista la cambia`,
       r.arbol && r.arbolSube === 1 && r.arbolBaja === 0 && r.lista);

@@ -8,12 +8,15 @@
 // viejo (oscura, que no encandila de noche), la flecha dorada con su cono de vista, la N en una medalla sobre el aro y
 // el barrio en una placa; la brújula, un panel de esquinas cortadas con marcas cada 15° y los rumbos intermedios.
 // L38: `marks()` (los alománticos que marca Cazar, del bronce) son puntos del color del bronce en el minimapa y la brújula.
-//   const map = createCityMap({ renderer, scene, city, player, marks });   cada cuadro: map.update()
+// L58: el mapa grande (M): Luthadel entera sobre la misma foto, con los lugares con nombre (`places`) y dónde estás; un
+// clic te lleva ahí al instante (`travel(x, z)`). M o Escape lo cierran. Abierto suelta el mouse (`onToggle(abierto)`).
+//   const map = createCityMap({ renderer, scene, city, player, marks, places, travel, onToggle });   cada cuadro: map.update()
 import * as THREE from 'three';
 import { district, inside } from '../world/city-plan.js';
 import { css, pen, ring, alpha, GOLD, GOLD_LIGHT } from './glyphs.js';
 
-const MAP_CENTER = [-8, -19], MAP_SIZE = 1000, MAP_PX = 2048;   // centro (XZ) y lado de la foto en metros; píxeles
+// (L58: la foto cubre todo el mapa grande, de Kredik Shaw a la aldea del sur y del foso al río: 2 px por metro)
+const MAP_CENTER = [-60, 110], MAP_SIZE = 1400, MAP_PX = 2800;   // centro (XZ) y lado de la foto en metros; píxeles
 const MINI_SIZE = 220, MINI_METERS = 180, MARGIN = 16, PAD = 14;   // PAD: lugar para el aro y la medalla de la N
 const PAPER = [0.86, 0.79, 0.64], INK = [0.09, 0.08, 0.065], OLD_PAPER = [0.66, 0.58, 0.44];
 const PANEL_TOP = [0.085, 0.09, 0.11, 0.9], PANEL_BOTTOM = [0.03, 0.033, 0.045, 0.9];
@@ -22,6 +25,8 @@ const CARDINALS = [['N', 0], ['NE', -Math.PI / 4], ['E', -Math.PI / 2], ['SE', -
   ['SO', Math.PI * 0.75], ['O', Math.PI / 2], ['NO', Math.PI / 4]];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const MARK = [0.85, 0.65, 0.3];   // Cazar (compass_bar.gd)
+/** L58: el mapa grande muestra la foto entera; con la rueda se acerca hasta BIG_MIN m de lado. */
+const BIG_MARGIN = 40, BIG_MIN = 80, ZOOM_STEP = 1.25;
 
 /** La foto cenital de la ciudad, ya en pergamino (un canvas de MAP_PX). */
 function capture(renderer, scene, city) {
@@ -68,7 +73,7 @@ function capture(renderer, scene, city) {
   return out;
 }
 
-export function createCityMap({ renderer, scene, city, player, marks = () => [] }) {
+export function createCityMap({ renderer, scene, city, player, marks = () => [], places = [], travel = null, onToggle = () => {} }) {
   const layer = (style) => { const c = document.createElement('canvas'); c.style.cssText = `position:fixed;pointer-events:none;z-index:5;${style}`; document.body.appendChild(c); return c; };
   const mini = city ? layer(`top:${MARGIN - PAD}px;right:${MARGIN - PAD}px`) : null;
   const label = city ? document.createElement('div') : null;
@@ -81,6 +86,11 @@ export function createCityMap({ renderer, scene, city, player, marks = () => [] 
     document.body.appendChild(label);
   }
   const compass = layer('top:10px;left:50%;transform:translateX(-50%)');
+  // L58: el mapa grande, a pantalla completa; recibe el mouse (para el clic que viaja)
+  const big = player && city ? layer('inset:0;z-index:22;display:none;pointer-events:auto;cursor:crosshair;background:rgba(6,5,4,.82)') : null;
+  let bigOpen = false, hover = null;
+  const view = { c: [...MAP_CENTER], s: MAP_SIZE };   // lo que se ve: centro y lado en metros (zoom)
+  let drag = null;   // arrastrando: dónde empezó y si ya se movió (así no viaja al soltar)
   let photo = null, frames = 0, last = '';
 
   const size = (c, w, h) => {
@@ -159,7 +169,112 @@ export function createCityMap({ renderer, scene, city, player, marks = () => [] 
     }
   }
 
+  /** L58: el cuadrado del mapa grande en la pantalla: [izquierda, arriba, lado] en px. */
+  function bigRect() {
+    const S = Math.max(Math.min(innerWidth, innerHeight) - BIG_MARGIN * 2, 100);
+    return [(innerWidth - S) / 2, (innerHeight - S) / 2, S];
+  }
+  /** De un punto del mundo a la pantalla, y al revés (según el zoom). */
+  function toScreen(x, z) {
+    const [l, t, S] = bigRect();
+    return [l + (x - view.c[0] + view.s / 2) / view.s * S, t + (z - view.c[1] + view.s / 2) / view.s * S];
+  }
+  function toWorld(sx, sy) {
+    const [l, t, S] = bigRect();
+    return [view.c[0] - view.s / 2 + (sx - l) / S * view.s, view.c[1] - view.s / 2 + (sy - t) / S * view.s];
+  }
+  /** Que lo que se ve no se salga de la foto. */
+  function clampView() {
+    view.s = Math.min(Math.max(view.s, BIG_MIN), MAP_SIZE);
+    for (const k of [0, 1]) {
+      const lo = MAP_CENTER[k] - MAP_SIZE / 2 + view.s / 2, hi = MAP_CENTER[k] + MAP_SIZE / 2 - view.s / 2;
+      view.c[k] = Math.min(Math.max(view.c[k], lo), hi);
+    }
+  }
+  const near = (sx, sy) => places.find(([, x, z]) => { const [px, py] = toScreen(x, z); return Math.hypot(px - sx, py - sy) < 9; });
+
+  function drawBig() {
+    const ctx = size(big, innerWidth, innerHeight), g = pen(ctx), [l, t, S] = bigRect();
+    ctx.fillStyle = css(INK); ctx.fillRect(l, t, S, S);
+    if (photo) {   // la foto (MAP_SIZE m alrededor de MAP_CENTER) en su lugar dentro del cuadro, con el zoom
+      const [a, b] = toScreen(MAP_CENTER[0] - MAP_SIZE / 2, MAP_CENTER[1] - MAP_SIZE / 2), k = S / view.s * MAP_SIZE;
+      ctx.save(); ctx.beginPath(); ctx.rect(l, t, S, S); ctx.clip(); ctx.drawImage(photo, a, b, k, k); ctx.restore();
+    }
+    ctx.lineWidth = 2; ctx.strokeStyle = css(GOLD); ctx.strokeRect(l, t, S, S);
+    ctx.font = '600 12px system-ui,sans-serif'; ctx.textAlign = 'left';
+    ctx.save(); ctx.beginPath(); ctx.rect(l, t, S, S); ctx.clip();   // (acercado, los lugares de afuera no se dibujan fuera del cuadro)
+    for (const [name, x, z] of places) {
+      const [px, py] = toScreen(x, z), on = hover && hover[0] === name;
+      g.circle([px, py], on ? 6 : 4.5, on ? GOLD_LIGHT : GOLD);
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,6,4,.85)'; ctx.strokeText(name, px + 8, py + 4);
+      ctx.fillStyle = css(on ? GOLD_LIGHT : PAPER); ctx.fillText(name, px + 8, py + 4);
+    }
+    ctx.restore();
+    // vos: la flecha dorada, hacia donde mirás
+    const p = player.ctl.position, [px, py] = toScreen(p.x, p.z), s = 10;
+    ctx.save(); ctx.translate(px, py); ctx.rotate(-player.look.y);
+    ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.62, s * 0.7); ctx.lineTo(0, s * 0.3); ctx.lineTo(-s * 0.62, s * 0.7); ctx.closePath();
+    ctx.fillStyle = css(GOLD_LIGHT); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(10,8,5,.9)'; ctx.stroke();
+    ctx.restore();
+    ctx.textAlign = 'center'; ctx.font = '600 13px system-ui,sans-serif'; ctx.fillStyle = css(GOLD_LIGHT);
+    ctx.fillText('Mapa de Luthadel · clic: ir ahí · rueda: acercar · arrastrar: mover · M o Esc: cerrar', innerWidth / 2, t - 14);
+    if (hover) ctx.fillText(hover[0], innerWidth / 2, t + S + 26);
+  }
+  function toggleBig(open = !bigOpen) {
+    if (!big || open === bigOpen) return;
+    bigOpen = open;
+    big.style.display = open ? 'block' : 'none';
+    hover = null;
+    drag = null;
+    if (open) { view.c = [...MAP_CENTER]; view.s = MAP_SIZE; document.exitPointerLock?.(); drawBig(); }
+    onToggle(open);
+  }
+  /** Viaja al punto del mundo (x, z) y cierra el mapa. */
+  function go(x, z) { travel?.(x, z); toggleBig(false); }
+  if (big) {
+    // (en la fase de captura: Escape cierra el mapa sin abrir también el menú)
+    addEventListener('keydown', (e) => {
+      if (e.repeat || e.ctrlKey) return;
+      if (e.code === 'KeyM' && !document.querySelector('.wp.open')) toggleBig();
+      else if (e.code === 'Escape' && bigOpen) { toggleBig(false); e.stopImmediatePropagation(); }
+    }, true);
+    big.addEventListener('wheel', (e) => {   // acercar o alejar alrededor del puntero (el punto bajo el puntero queda quieto)
+      e.preventDefault();
+      const [x, z] = toWorld(e.clientX, e.clientY);
+      view.s *= e.deltaY > 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
+      clampView();
+      const [x2, z2] = toWorld(e.clientX, e.clientY);
+      view.c[0] += x - x2; view.c[1] += z - z2;
+      clampView();
+      drawBig();
+    }, { passive: false });
+    big.addEventListener('mousedown', (e) => { if (e.button === 0) drag = { x: e.clientX, y: e.clientY, c: [...view.c], moved: false }; });
+    big.addEventListener('mousemove', (e) => {
+      if (drag && e.buttons & 1) {   // arrastrar mueve el mapa
+        const [, , S] = bigRect(), dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (Math.hypot(dx, dy) > 4) drag.moved = true;
+        if (drag.moved) { view.c = [drag.c[0] - dx / S * view.s, drag.c[1] - dy / S * view.s]; clampView(); drawBig(); return; }
+      }
+      const n = near(e.clientX, e.clientY);
+      if (n) hover = n;
+      else { const [x, z] = toWorld(e.clientX, e.clientY); hover = [district(x, z) && inside(x, z) ? district(x, z).name : 'Fuera de la muralla', x, z]; }
+      drawBig();
+    });
+    big.addEventListener('click', (e) => {
+      if (drag?.moved) { drag = null; return; }   // (fue un arrastre, no un clic)
+      drag = null;
+      const [l, t, S] = bigRect();
+      if (e.clientX < l || e.clientX > l + S || e.clientY < t || e.clientY > t + S) return toggleBig(false);   // afuera del cuadro: cierra
+      const n = near(e.clientX, e.clientY);   // sobre un lugar, al lugar justo
+      if (n) go(n[1], n[2]); else go(...toWorld(e.clientX, e.clientY));
+    });
+  }
+
   return {
+    /** L58: el mapa grande (M). */
+    get open() { return bigOpen; },
+    toggle: toggleBig,
+    toScreen,
     /** La foto ya está sacada (para los chequeos). */
     get ready() { return !!photo; },
     update() {
@@ -169,6 +284,7 @@ export function createCityMap({ renderer, scene, city, player, marks = () => [] 
       if (city && !photo && ++frames > 5) photo = capture(renderer, scene, city);
       if (mini) drawMini(p.x, p.z, yaw);
       drawCompass(yaw);
+      if (bigOpen) drawBig();
     },
   };
 }

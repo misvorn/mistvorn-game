@@ -4,7 +4,7 @@
 //   - el pórtico de la W5 (piedra y madera soldadas por la carga), con un carro de hierro y lingotes para tirarle encima;
 //   - un barrio de casas del kit (W21), que no se atraviesan;
 //   - los faroles de la W18.
-// ZONES dice dónde está cada una (el panel de Escape lleva al jugador ahí).
+// ZONES dice dónde está cada una (L58: son los lugares del mapa de la M).
 import * as THREE from 'three';
 import { createHouse, createHouseMaterial, randomHouse } from './house.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -12,15 +12,15 @@ import { createBodyDraw } from '../physics/draw.js';
 import { Builder } from '../physics/structure/builder.ts';
 import { Structure } from '../physics/structure/structure.ts';
 
-/** [nombre, x, z, mirando hacia (x, z)] */
+/** [nombre, x, z, mirando hacia (x, z), de prueba] (L58: el mapa de la M muestra las de prueba solo probando) */
 export const ZONES = [
   ['Inicio', 0, 44, 0, 0],
   ['Plaza central (fuente)', 8, -10, 0, -2],
-  ['Patio de movimiento', 0, 42, 0, 30],
-  ['Reja contra el muro viejo', 22, 40, 22, 30],
-  ['Pórtico y carro de hierro', 32, 41, 32, 52],
+  ['Patio de movimiento', 0, 42, 0, 30, true],
+  ['Reja contra el muro viejo', 22, 40, 22, 30, true],
+  ['Pórtico y carro de hierro', 32, 41, 32, 52, true],
   ['Barrio de casas', -22, 50, -32, 30],
-  ['Casa que se rompe (B: bala de cañón)', -40, 54, -40, 64],
+  ['Casa que se rompe (B: bala de cañón)', -40, 54, -40, 64, true],
   ['Faroles', 0, 60, 6, 64],
   ['Kredik Shaw (rampa)', -4, -214, -4, -280],
   ['Kredik Shaw (salón del trono)', -4, -322, -4, -345],

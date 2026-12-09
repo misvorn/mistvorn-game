@@ -53,6 +53,7 @@ const KEYS = [
   ['Tab', 'soltar el mouse para usar la lista de metales'],
   ['T', 'beber un frasco'],
   ['I', 'inventario'],
+  ['M', 'mapa grande (clic en un lugar: ir ahí)'],
   ['Y / U', 'cambiar el clima / la niebla'],
   ['O', 'pantalla completa'],
   ['Esc', 'este menú'],
@@ -190,7 +191,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
 
   let tabAt = -1e9;
   addEventListener('keydown', (e) => {
-    if (e.code === 'Tab' || e.code === 'KeyP' || e.code === 'KeyK' || e.code === 'KeyO') tabAt = performance.now();   // (P y K sueltan el mouse para su propio panel; O, la pantalla completa)
+    if (e.code === 'Tab' || e.code === 'KeyP' || e.code === 'KeyK' || e.code === 'KeyO' || e.code === 'KeyM') tabAt = performance.now();   // (P, K y M sueltan el mouse para su propio panel; O, la pantalla completa)
     if (e.code !== 'Escape' || e.repeat) return;
     if (root.classList.contains('open')) close(); else open();
   });

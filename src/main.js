@@ -24,7 +24,7 @@ import { createPlayer } from './character/player.js';
 import { createYard } from './world/yard.js';
 import { createWorldPanel } from './ui/world-panel.js';
 import { createTasksPanel } from './tasks-panel.js';
-import { createHouseRow, createPortico } from './world/test-zones.js';
+import { createHouseRow, createPortico, ZONES } from './world/test-zones.js';
 import { createBreakHouse } from './world/break-house.js';
 import { createCity } from './world/city.js';
 import { createPlaza } from './world/plaza.js';
@@ -419,7 +419,16 @@ const testPanel = player && vitals && (tests || flags.has('debug')) ? createTest
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
 const inventory = vials ? createInventoryWindow({ vials, coins, slots, skin: player?.skin, canvas: renderer.domElement }) : null;
 const hudCorner = vials ? createHudCorner({ vials, coins }) : null;   // L21: frascos, oro y arma, a la derecha
-const cityMap = player ? createCityMap({ renderer, scene, city, player, marks: () => bronzeSkills?.tracked() ?? [] }) : null;   // L23: minimapa y brújula
+// L58: viajar con el mapa grande (M): al punto más alto de ahí (un techo o el piso), parada y quieta
+const down = new THREE.Vector3(0, -1, 0);
+function travel(x, z) {
+  const hit = player.ctl.cast(new THREE.Vector3(x, 400, z), down, 500, false);
+  player.ctl.position.set(x, Math.max(hit?.point.y ?? -Infinity, terrain.heightAt(x, z)) + 0.05, z);
+  player.ctl.velocity.set(0, 0, 0);
+}
+const cityMap = player ? createCityMap({ renderer, scene, city, player, marks: () => bronzeSkills?.tracked() ?? [],   // L23: minimapa y brújula
+  places: ZONES.filter((zone) => tests || !zone[5]), travel: sala ? null : travel,
+  onToggle: (open) => { if (slots) { slots.blocked = open; if (open) slots.releaseAll(); } } }) : null;
 if (vials) {
   vials.onChange = inventory.refresh;
   vials.on((e) => {
