@@ -20,6 +20,8 @@ const SCENES = {
     .map((m) => [m, { mood: m, every: 12, count: 10, front: m !== 'rendido' }])),
   koFront: { push: [0, -6], damage: 999, every: 8, count: 15 },
   koBack: { push: [0, 6], damage: 999, every: 8, count: 15 },
+  ...Object.fromEntries(['thrust', 'sweep', 'lunge', 'backstep'].map((k) => [`atk-${k}`, { strike: k, every: 5, count: 20 }])),
+  'atk-punch': { strike: 'thrust', unarmed: true, every: 5, count: 20 },
   block: { block: true, push: [0, -4.5], damage: 8, every: 3, count: 10 },
 };
 
@@ -34,10 +36,10 @@ try {
       const { player: p, soldiers, terrain } = window.game, S = soldiers[0], step = (n) => window.lab.step(1 / 60, n);
       const [x, z] = at;
       // (to block he has to be facing the player in a fight: the player 2 m ahead of him, and his coin toss rigged)
-      const px = s.block ? x : x + 60, pz = s.block ? z + 2 : z;
+      const px = s.block || s.strike ? x : x + 60, pz = s.block ? z + 2 : s.strike ? z + (s.strike === 'lunge' ? 3.6 : 1.8) : z;
       p.ctl.position.set(px, terrain.heightAt(px, pz), pz); p.ctl.velocity.set(0, 0, 0); p.drive = { x: 0, y: 0 };
       S.revive(); S.position.set(x, terrain.heightAt(x, z), z); S.velocity.set(0, 0, 0); S.heading.set(0, 0, 1);
-      if (!s.block && !s.mood) S.loseTrack(1e6);
+      if (!s.block && !s.mood && !s.strike) S.loseTrack(1e6);
       const base = p.view.bind(p);
       p.view = (cam, dt) => {
         base(cam, dt);
@@ -46,7 +48,8 @@ try {
         cam.lookAt(b.x, b.y + 0.9, b.z);
       };
       await step(40);
-      if (s.mood) window.game.poner(s.mood, 60);
+      if (s.strike) { S.onHit = null; if (s.unarmed) S.disarm(60); S.strike(s.strike); }
+      else if (s.mood) window.game.poner(s.mood, 60);
       else if (s.parry) S.stun(1.5, S.position.clone().setZ(S.position.z + 1.5));
       else {
         if (s.block) Math.random = () => 0;

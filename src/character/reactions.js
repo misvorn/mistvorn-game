@@ -10,8 +10,12 @@
 // from his left) and mirrored for the other side. `loop(time, t)` adds a looping part after the keys (dazed).
 //   poseAt(REACTIONS.front, t, mirror, time) → the pose at that moment · weightAt(REACTIONS.front, t) → how much it shows
 
-const REST = { pelvis: [0, 0, 0], trunk: [0, 0, 0], head: [0, 0, 0], armL: [0.12, 0.14, 0.35], armR: [0.12, 0.14, 0.35], kneel: [0] };
-const GUARD = { pelvis: [-0.01, -0.07, 0], trunk: [0.18, 0, 0.1], head: [0.15, 0, 0], armL: [1.35, -0.25, 1.25], armR: [1.05, -0.05, 1.45] };
+const REST = { pelvis: [0, 0, 0], trunk: [0, 0, 0], head: [0, 0, 0], armL: [0.12, 0.14, 0.35], armR: [0.12, 0.14, 0.35], kneel: [0], spear: null };
+// spear (F28): where both hands hold it, [fwd, up, right] of the middle of the grips from the chest (fractions of h, in his
+// own frame, not the trunk's), [pitch (+ tip down), yaw (+ tip to his left)], and the gap between the hands (m); the arms
+// reach for it (two-bone IK), the right hand behind. Without it the arms follow their angles.
+const GUARD = { pelvis: [-0.01, -0.07, 0], trunk: [0.18, 0, 0.1], head: [0.15, 0, 0], armL: [1.35, -0.25, 1.25], armR: [1.05, -0.05, 1.45],
+  spear: [0.17, -0.03, 0, 0.05, 1.45, 0.6] };
 
 export const REACTIONS = {
   // a jab to the face or chest: snaps back from the waist, chin up, hands thrown up, then hunches over it covering up
@@ -120,9 +124,59 @@ export const MOODS = {
   disarmed: { dur: Infinity, fade: 0.3, keys: [{ t: 0, pelvis: [-0.02, -0.02, 0], trunk: [-0.08, 0, 0], head: [-0.05, 0, 0], armL: [0.85, 0.45, 0.6], armR: [0.85, 0.45, 0.6] }] },
 };
 
-const PARTS = ['pelvis', 'trunk', 'head', 'armL', 'armR', 'kneel'];
+// F28: the soldier's attacks with the spear, timed by phase (t: 0 to 1 the wind-up, 1 to 2 the active, 2 to 3 the
+// recovery: they follow FL4's timings whatever they are tuned to); the hit lands at t = 1 (C4)
+const STANCE = { pelvis: [0, -0.02, 0], trunk: [0.06, 0, 0.12], head: [0, 0, -0.12], armL: [0.9, 0.1, 0.9], armR: [0.4, 0.2, 1.2],
+  spear: [0.12, -0.14, -0.01, -0.12, 0, 0.55] };
+export const ATTACK_POSES = {
+  // thrust: weight onto the back foot, hips and shoulders turned back, spear drawn to the hip pointing at you, a small
+  // sink; then hips first, arms after, spear straight out at chest height; then left exposed, spear low, weight back in two
+  thrust: { keys: [
+    { t: 0, ...STANCE },
+    { t: 0.75, pelvis: [-0.035, -0.045, 0.01], trunk: [0.02, 0, -0.55], head: [0, 0, 0.5], spear: [-0.02, -0.2, 0.07, -0.06, 0.05, 0.5] },
+    { t: 1, pelvis: [0.05, -0.03, 0], trunk: [0.18, 0, 0.05], head: [-0.15, 0, -0.05], spear: [0.25, -0.08, 0.02, -0.02, 0, 0.3] },
+    { t: 1.6, pelvis: [0.08, -0.04, 0], trunk: [0.3, 0, 0.2], head: [-0.25, 0, -0.2], spear: [0.36, -0.04, 0, 0, 0, 0.14] },
+    { t: 2.3, pelvis: [0.07, -0.06, 0], trunk: [0.34, 0, 0.18], head: [-0.15, 0, -0.1], spear: [0.28, -0.22, 0, 0.4, 0, 0.18] },
+    { t: 2.65, pelvis: [0.03, -0.04, 0], trunk: [0.18, 0, 0.12], head: [-0.05, 0, -0.1], spear: [0.18, -0.19, 0, 0.2, 0, 0.4] },
+    { t: 3, ...STANCE } ] },
+  // sweep: spear taken to the back side, the torso wound hard; a flat arc at the waist pivoting on the front foot; then
+  // carried past, half turned away
+  sweep: { keys: [
+    { t: 0, ...STANCE },
+    { t: 0.8, pelvis: [-0.02, -0.05, 0.02], trunk: [0.1, -0.05, -0.85], head: [0, 0, 0.75], spear: [0.0, -0.12, 0.16, 0.1, -1.45, 0.55] },
+    { t: 1, pelvis: [0.02, -0.05, 0], trunk: [0.15, 0, -0.2], head: [0, 0, 0.2], spear: [0.22, -0.12, 0.08, 0.05, -0.4, 0.5] },
+    { t: 1.7, pelvis: [0.03, -0.05, -0.02], trunk: [0.2, 0.05, 0.8], head: [0, 0, -0.45], spear: [0.12, -0.12, -0.16, 0.08, 1.4, 0.5] },
+    { t: 2.3, pelvis: [0.02, -0.04, -0.03], trunk: [0.22, 0.05, 1.05], head: [0.05, 0, -0.55], spear: [0.02, -0.16, -0.18, 0.3, 1.85, 0.5] },
+    { t: 3, ...STANCE } ] },
+  // lunge: a longer, lower wind-up (crouched, spear back), a leap forward, landing on a bent knee, a long recovery
+  lunge: { keys: [
+    { t: 0, ...STANCE },
+    { t: 0.85, pelvis: [-0.05, -0.08, 0.01], trunk: [0.32, 0, -0.45], head: [-0.3, 0, 0.4], spear: [-0.04, -0.22, 0.08, -0.1, 0.05, 0.5] },
+    { t: 1, pelvis: [0.06, 0.02, 0], trunk: [0.3, 0, 0], head: [-0.3, 0, 0], spear: [0.3, -0.08, 0.02, -0.02, 0, 0.25] },
+    { t: 1.8, pelvis: [0.08, 0.01, 0], trunk: [0.35, 0, 0.15], head: [-0.3, 0, -0.15], spear: [0.36, -0.06, 0, 0, 0, 0.14] },
+    { t: 2.15, pelvis: [0.06, -0.09, 0], trunk: [0.42, 0, 0.15], head: [-0.25, 0, -0.1], spear: [0.3, -0.25, 0, 0.45, 0, 0.2] },
+    { t: 2.7, pelvis: [0.03, -0.06, 0], trunk: [0.28, 0, 0.12], head: [-0.1, 0, -0.1], spear: [0.2, -0.2, 0, 0.25, 0, 0.4] },
+    { t: 3, ...STANCE } ] },
+  // backstep: a step back, leaning away, spear held out at you
+  backstep: { keys: [
+    { t: 0, ...STANCE },
+    { t: 1, pelvis: [-0.05, -0.04, 0], trunk: [-0.08, 0, 0.1], head: [0.05, 0, -0.1], spear: [0.22, -0.08, 0, -0.08, 0, 0.5] },
+    { t: 2, ...STANCE },
+    { t: 3, ...STANCE } ] },
+  // disarmed (L32): the same timing with the fists: the right drawn back, then thrown straight
+  punch: { keys: [
+    { t: 0, trunk: [0.1, 0, 0], armL: [1.2, 0.1, 1.9], armR: [0.9, 0.2, 2.0] },
+    { t: 0.8, pelvis: [-0.02, -0.03, 0], trunk: [0.05, 0, -0.5], head: [0, 0, 0.45], armL: [1.3, 0.05, 1.9], armR: [0.4, 0.3, 2.3] },
+    { t: 1, pelvis: [0.04, -0.03, 0], trunk: [0.22, 0, 0.3], head: [-0.1, 0, -0.3], armL: [0.9, 0.1, 1.9], armR: [1.55, 0, 0.1] },
+    { t: 2.2, pelvis: [0.03, -0.03, 0], trunk: [0.2, 0, 0.25], head: [-0.05, 0, -0.25], armL: [0.9, 0.1, 1.9], armR: [1.35, 0.05, 0.4] },
+    { t: 3, trunk: [0.1, 0, 0], armL: [1.2, 0.1, 1.9], armR: [0.9, 0.2, 2.0] } ] },
+};
+/** F28: how much an attack covers what he was doing (eased in over the first fifth of the wind-up, out over the last). */
+export const attackWeight = (t) => ease(Math.min(t / 0.2, 1)) * (1 - ease(Math.min(Math.max((t - 2.8) / 0.2, 0), 1)));
+
+const PARTS = ['pelvis', 'trunk', 'head', 'armL', 'armR', 'kneel', 'spear'];
 // (every key filled in from the one before, once)
-for (const r of [...Object.values(REACTIONS), ...Object.values(MOODS)]) {
+for (const r of [...Object.values(REACTIONS), ...Object.values(MOODS), ...Object.values(ATTACK_POSES)]) {
   let prev = REST;
   r.keys = r.keys.map((k) => (prev = Object.fromEntries([['t', k.t], ...PARTS.map((p) => [p, k[p] ?? prev[p]])])));
 }
@@ -136,12 +190,12 @@ export function poseAt(r, t, mirror = false, time = 0) {
   while (i < keys.length - 2 && t >= keys[i + 1].t) i++;
   const a = keys[i], b = keys[i + 1] ?? a, u = b.t > a.t ? ease(Math.min(Math.max((t - a.t) / (b.t - a.t), 0), 1)) : 1;
   const out = {};
-  for (const p of PARTS) out[p] = a[p].map((v, j) => v + (b[p][j] - v) * u);
-  if (r.loop) { const l = r.loop(time, t); for (const p of PARTS) if (l[p]) out[p] = out[p].map((v, j) => v + l[p][j]); }
+  for (const p of PARTS) out[p] = a[p] && b[p] ? a[p].map((v, j) => v + (b[p][j] - v) * u) : (a[p] ?? b[p]);
+  if (r.loop) { const l = r.loop(time, t); for (const p of PARTS) if (l[p] && out[p]) out[p] = out[p].map((v, j) => v + l[p][j]); }
   if (!mirror) return out;
   // the other side: right becomes left (sideways shift, roll and yaw change sign) and the arms swap
   return { pelvis: [out.pelvis[0], out.pelvis[1], -out.pelvis[2]], trunk: [out.trunk[0], -out.trunk[1], -out.trunk[2]],
-    head: [out.head[0], -out.head[1], -out.head[2]], armL: out.armR, armR: out.armL, kneel: out.kneel };
+    head: [out.head[0], -out.head[1], -out.head[2]], armL: out.armR, armR: out.armL, kneel: out.kneel, spear: out.spear && [out.spear[0], out.spear[1], -out.spear[2], out.spear[3], -out.spear[4], out.spear[5]] };
 }
 
 /** How much the reaction covers whatever else he is doing: in fast, out over its last 0,2 s (never out if endless). */

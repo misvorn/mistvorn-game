@@ -22,7 +22,7 @@
 //   del piso bajo el cuerpo; crouch: si va agachado; roll: cuánto lleva de la voltereta, 0 a 1, o null; dash: 1 a 0;
 //   pose: 'slide', 'swim', 'hang' o null; face: hacia dónde mira si no anda, p. ej. colgado de cara a la pared)
 import { createRagdoll } from './ragdoll.js';
-import { REACTIONS, MOODS, poseAt, weightAt } from './reactions.js';
+import { REACTIONS, MOODS, ATTACK_POSES, poseAt, weightAt } from './reactions.js';
 import * as THREE from 'three';
 import { JOINTS, CLIPS, POSE_SIZE, addSample } from './clips.js';
 
@@ -624,16 +624,18 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
   const pelvisT = new THREE.Vector3(), dPelvis = new THREE.Vector3(), rv = new THREE.Vector3(), rv2 = new THREE.Vector3(), rAxis = new THREE.Vector3();
   const reactAt = Object.fromEntries(['pelvis', 'chest', 'neck', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR']
     .map((n) => [n, new THREE.Vector3()]));
-  const oldAnkle = new THREE.Vector3();
+  const oldAnkle = new THREE.Vector3(), spearDir = new THREE.Vector3(), spearMid = new THREE.Vector3();
+  let grip = null;
   /** Rotation for [pitch, roll, yaw] in his frame: roll, then pitch, then yaw (pitch > 0 forward, roll > 0 to his right). */
   function frame(q, [pitch, roll, yaw]) {
     q.setFromAxisAngle(UP, -yaw).multiply(qa.setFromAxisAngle(right, -pitch)).multiply(qb.setFromAxisAngle(fwd, roll));
     return q;
   }
   function react(r) {
-    const R = r && (REACTIONS[r.name] ?? MOODS[r.name]);
+    grip = null;
+    const R = r && (REACTIONS[r.name] ?? MOODS[r.name] ?? ATTACK_POSES[r.name]);
     if (!R) return;
-    const w = weightAt(r.t, r.dur ?? R.dur, R.fade);
+    const w = r.w ?? weightAt(r.t, r.dur ?? R.dur, R.fade);
     if (w < 1e-3) return;
     const p = poseAt(R, r.t, r.mirror, time);
     pelvisT.copy(J.pelvis).addScaledVector(fwd, p.pelvis[0] * h).addScaledVector(UP, p.pelvis[1] * h).addScaledVector(right, p.pelvis[2] * h);
@@ -654,8 +656,21 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       reactAt[`elbow${s}`].copy(sh).addScaledVector(rv, UPPER);
       reactAt[`hand${s}`].copy(reactAt[`elbow${s}`]).addScaledVector(rv.applyAxisAngle(rAxis, bend), FORE);
     }
+    if (p.spear) {
+      // F28: both hands on the spear: the grips from the chest in his own frame, the arms reaching for them
+      const [f, u, rr, pitch, yaw, gap] = p.spear;
+      spearDir.copy(fwd).applyAxisAngle(right, -pitch).applyAxisAngle(UP, yaw);
+      spearMid.copy(reactAt.chest).addScaledVector(fwd, f * h).addScaledVector(UP, u * h).addScaledVector(right, rr * h);
+      for (const s of ['L', 'R']) {
+        const hand = reactAt[`hand${s}`], sd = s === 'L' ? 1 : -1;
+        hand.copy(spearMid).addScaledVector(spearDir, sd * gap / 2);
+        rv.set(0, -1, 0).addScaledVector(right, -sd * 0.7);   // elbows down and out
+        twoBone(reactAt[`shoulder${s}`], hand, UPPER, FORE, rv, reactAt[`elbow${s}`], hand);
+      }
+    }
     dPelvis.subVectors(pelvisT, J.pelvis).multiplyScalar(w);
     for (const n in reactAt) J[n].lerp(reactAt[n], w);
+    if (p.spear && w > 0.5) grip = spearDir;
     const kneel = p.kneel[0] * w;
     for (const s of ['L', 'R']) {
       J[`hip${s}`].add(dPelvis);
@@ -886,6 +901,8 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     feet,   // (para medir)
     /** Where the body faces now (F29: a reaction is picked against the body you see, not the AI's heading). */
     forward: fwd,
+    /** F28: the spear's direction while a pose holds it in both hands (hands: joints.handR behind, handL ahead), or null. */
+    get grip() { return grip; },
     get phase() { return phase; },
     ankle: ANKLE,
     toe: 0.018 * h,   // la punta (su articulación) sobre el piso

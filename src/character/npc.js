@@ -9,6 +9,7 @@
 //   cada cuadro: npc.update(dt) · npc.takeHit(impulso, daño, atacante) · npc.applyImpulse(dv) · npc.stun(s, desde)
 import * as THREE from 'three';
 import { createStickman } from './stickman.js';
+import { ATTACK_POSES, attackWeight } from './reactions.js';
 
 const GRAVITY = 9.8, RADIUS = 0.32, KNOCKBACK = 0.7;
 /** Cuánto dura la barra de vida a la vista después del último golpe (Player.COMBAT_TIMEOUT). */
@@ -82,6 +83,17 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       if (into < 0) { velocity.x -= n.x * into; velocity.z -= n.z * into; }   // se desliza a lo largo de la pared
     }
     position.addScaledVector(flat, len);
+  }
+
+  /** F28: the body of an attack (FL4's npc.attack) as a choreography in phase time (0-1 wind-up, 1-2 active, 2-3
+   *  recovery), with the fists when he has lost his spear; null for none. */
+  function attackPose(a) {
+    if (!a) return null;
+    const name = npc.isArmed?.() === false && a.kind !== 'backstep' ? 'punch' : a.kind;
+    if (!ATTACK_POSES[name]) return null;
+    const span = (t, d) => (d > 0 ? Math.min(t / d, 1) : 1);
+    const t = span(a.t, a.windup) + span(a.t - a.windup, a.active) * (a.t >= a.windup) + span(a.t - a.windup - a.active, a.recover) * (a.t >= a.windup + a.active);
+    return { name, t, w: attackWeight(t), phased: true, mirror: false };
   }
 
   /** F29: which reaction a blow calls for: on the guard while blocking, else by where it shoves him and how hard. */
@@ -303,12 +315,12 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       if (m !== mood?.name) mood = m ? { name: m, t: 0, dur: Infinity, mirror: false } : null;
       else if (mood) mood.t += adt;
       const a = npc.attack, body = impact ? null : reaction
-        ?? (a?.kind === 'block' ? { name: 'guard', t: a.t, dur: a.windup + a.active + a.recover } : mood);
+        ?? (a?.kind === 'block' ? { name: 'guard', t: a.t, dur: a.windup + a.active + a.recover } : attackPose(a) ?? mood);
       // shoved along the floor (a blow lifts him a little) his legs don't run with it, nor does he turn to where it
       // shoves him: still feet left behind take stumbling steps after him. Thrown high (steel), the body flies as before
       const legs = npc.knockedBack && !npc.down && position.y - floor < 0.6 ? still : velocity;
       man.update(adt, { position, velocity: legs, onFloor, face: npc.facePoint ? face : null, impact, reaction: body,
-        gesture: (gesture ?? emotionGesture()) && !impact && !reaction ? { kind: 'push', clip: 'push2', ...(gesture ?? emotionGesture()) } : null });
+        gesture: (gesture ?? emotionGesture()) && !impact && !reaction && !body?.phased ? { kind: 'push', clip: 'push2', ...(gesture ?? emotionGesture()) } : null });
       bar.update();
       label.update();
     },
