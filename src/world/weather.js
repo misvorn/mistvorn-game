@@ -27,7 +27,8 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
   scene.fog = new THREE.FogExp2(0, 0);
   const ash = createFall({ count: 5000, box: [48, 20, 48], speed: [0.6, -0.7, 0.2], size: 0.14, maxPx: 6, color: srgb(0.22, 0.21, 0.2), alpha: 0.9, flutter: 1 });
   const rain = createFall({ count: 5000, box: [56, 28, 56], speed: [0.8, -25, 0.4], size: 0.7, maxPx: 48, color: srgb(0.72, 0.77, 0.88), alpha: 0.32, streak: 1 });
-  scene.add(ash.points, rain.points);
+  const drizzle = createFall({ count: 1800, box: [48, 20, 48], speed: [0.5, -0.6, 0.2], size: 0.11, maxPx: 4, color: srgb(0.2, 0.19, 0.18), alpha: 0.55, flutter: 1 });   // L67: en el mundo de la ceniza siempre cae un poco
+  scene.add(ash.points, rain.points, drizzle.points);
   const sunDir = new THREE.Vector3();
   const base = {};   // la niebla, la bruma y la exposición sin estaño
 
@@ -65,7 +66,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     const [pitch, yaw] = day ? [-22, -40] : [-26, 30];
     sunDir.set(0, 0, 1).applyEuler(new THREE.Euler(THREE.MathUtils.degToRad(pitch), THREE.MathUtils.degToRad(yaw), 0, 'YXZ'));
     u.uSunDir.value.copy(sunDir);
-    sun.color.copy(day ? srgb(0.95, 0.74, 0.64) : srgb(0.62, 0.7, 0.92));
+    sun.color.copy(day ? srgb(0.98, 0.76, 0.5) : srgb(0.62, 0.7, 0.92));   // (L67: dorada sucia; el cielo del horizonte ya es carmesí)
     sun.intensity = sunEnergy * 1.5;
     renderer.toneMappingExposure = day ? 1.1 : 1;
     ambient.color.copy(day ? srgb(0.5, 0.46, 0.45) : srgb(0.62, 0.48, 0.42)).lerp(s[1], 0.4);
@@ -83,6 +84,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     paint.ash.value = ashy ? 1 : 0;
     Object.assign(base, { fog: scene.fog.density, mist: paint.mist.value, exposure: renderer.toneMappingExposure });
     ash.points.visible = ashy;
+    drizzle.points.visible = !ashy && !rainy;
     rain.points.visible = rainy;
   }
 
@@ -115,6 +117,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
       sun.position.copy(sun.target.position).addScaledVector(sunDir, -100);
       sun.target.updateMatrixWorld();
       ash.update(time, c, screen);
+      drizzle.update(time, c, screen);
       rain.update(time, c, screen);
     },
   };
