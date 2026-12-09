@@ -22,7 +22,8 @@ sus edificios por dentro, los alrededores, el terreno, el cielo, las plantas y l
 
 ## Decisiones tomadas (Lucho, 2026-12-08)
 
-1. Escala de la ciudad: 0,75 m por píxel del plano de Isaac Stewart (990 × 665 m de muralla a muralla).
+1. Escala de la ciudad: 0,75 m por píxel del plano de Isaac Stewart (990 × 665 m de muralla a muralla). **Cambiada a
+   1,25 m por píxel (~1670 × 1200 m) el 2026-12-09, en L61**: con las calles calcadas no entraban las casas.
 2. Origen (0, 0) en la Plaza de la Fuente; el inicio y la zona de prueba quedan cerca de donde están (la zona de prueba
    se corre para dejar lugar a la tienda de Clubs).
 3. Puertas de la historia: Este = Puerta del Cinc, Sur = Puerta del Cobre, Oeste = Puerta del Hierro.

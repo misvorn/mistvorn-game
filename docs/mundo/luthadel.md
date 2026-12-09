@@ -12,7 +12,8 @@ se corrige ahí y se vuelve a generar).
 
 ## Escala y ejes
 
-- 0,75 m por píxel del plano (1482 × 1200 px): la muralla queda de unos **990 m de oeste a este y 665 m de norte a sur**
+- **Cambió a 1,25 m por píxel en L61 (ver "Cómo quedó")**; las coordenadas de las secciones de abajo, hasta "Otros
+  datos", son las de la escala vieja (multiplicar por 5/3). Antes: 0,75 m por píxel del plano (1482 × 1200 px): la muralla quedaba de unos **990 m de oeste a este y 665 m de norte a sur**
   (hoy: 724 × 910 m). Misma superficie aproximada, pero más ancha que alta, como en los libros.
 - Origen (0, 0) en la **Plaza de la Fuente**, que reemplaza a la Plaza Central de hoy: el inicio (0, 44) queda cerca de
   donde está; la zona de prueba se corre para dejar lugar a la tienda de Clubs (-45, 26). El norte sigue siendo -z.
@@ -142,11 +143,44 @@ en el esquema), en barrios nobles o de comerciantes y lejos de las otras.
   Shaw ([interiores.md](interiores.md)).
 - Hay además un barrio **Grainfield** que el plano no muestra **(a verificar dónde)**.
 
+## Cómo quedó (L61-L63)
+
+Hecho en el juego (los datos viven en `src/world/places.js`, `ground.js`, `city-plan.js` y `luthadel-trace.json`).
+
+**Calco.** La muralla y las calles salen del plano de Nazh (el color) calcado píxel por píxel con
+`tools/luthadel-trace.mjs` (`node tools/luthadel-trace.mjs <luthadel.jpg> [carpeta de depuración]` →
+`src/world/luthadel-trace.json`): la muralla con sus quiebres (225 vértices) y unas 6000 calles con su ancho medido. La
+imagen no se sube al repo (licencia: ver los riesgos de la planificación); solo los datos derivados. El río, el canal, los
+puentes, las puertas y los lugares se midieron a mano sobre el mismo plano y el atlas interactivo
+(ashy-bay-0be7f8a0f.2.azurestaticapps.net, misma imagen).
+
+**Escala (Lucho, 2026-12-09): 1,25 m por píxel**, no 0,75: con las calles exactas del plano, a 0,75 las manzanas medían
+7-19 m y no entraban las casas. La muralla queda de ~1670 m de oeste a este y ~1200 m de norte a sur; salen ~3850 casas.
+Lo de afuera se corrió en proporción: el foso a (-920, 420), la aldea del sur a (-20, 900); el suelo llega a ±1536 m. El
+lago va donde lo marca el atlas: al este, frente a la Puerta del Cinc, centro en (1260, 160) (Lucho, 2026-12-09).
+
+Se corrieron porque el plano marca un punto y acá cada lugar ocupa su terreno (posiciones en metros, x, z):
+
+| Lugar | Plano o atlas | En el juego | Por qué |
+|---|---|---|---|
+| Kredik Shaw (colina) | círculo de ~90 m en 468, 163 | 216 × 164 m en 468, 163 | Lo que ya estaba construido (`docs/kredik_shaw.md`) |
+| Cantones de la Ortodoxia, la Inquisición y los Recursos | 496, 134 · 420, 215 · 483, 255 | 580, 52 · 380, 272 · 488, 282 | Pegados a la colina, que acá es más grande: en la misma dirección, afuera |
+| Torreón Tekiel | 311, -188 (atlas) | 345, -188 | Fuera del río |
+| Torreón Hasting | 4, 176 | -62, 176 | Ahí está la pista de balanceo de las pruebas (x = 0, z 108-168); su llano no la toca |
+| Torreón Erikeller | 229, 374 | 229, 392 | Fuera del río |
+| Plaza de la Fuente | 26 m de radio | 40 × 40 m | Es la explanada del inicio y las pruebas |
+
+Sin lugar en el plano y propuestos: Erikell, Haught, Urbain y Buvidas, la Casa del Rito, los puestos de aplacamiento.
+Grainfield sigue sin lugar. Los muelles no tienen barcas; torreones y cantones son macizos por fuera (los
+interiores son L64 y L65).
+
+**Mapa grande (M).** Encima de la foto van los nombres del plano con el ícono de su clase, como la leyenda del atlas:
+puerta, torreón, palacio, barrio, refugio, cantón, punto de interés, plaza y tienda. Los nombres chicos salen al acercar.
+
 ## Lo que se toca (L61-L63)
 
 - **Código**: `ground.js` (muralla, río, llanos), `city-plan.js` (puertas, avenidas, calles, barrios, mansiones),
   `wall.js`, `water.js`, `kredik.js`, `manor.js`, `village.js`, `house.js`, `test-zones.js` (`ZONES` del mapa de la M).
   Las casas se regeneran solas.
 - **Chequeos con coordenadas fijas**: `city`, `wall`, `kredik`, `buildings`, `route`, `progreso` y `ground`. `ground`
-  compara con valores sacados de Godot (`tools/fixtures/ground.json`): con el plano nuevo deja de servir y hay que
-  rehacer su referencia.
+  comparaba con valores de Godot (`tools/fixtures/ground.json`); se regeneró del suelo nuevo.

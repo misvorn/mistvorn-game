@@ -1,4 +1,4 @@
-// La muralla, las puertas y los puentes de Luthadel (W24), de scripts/main.gd (_build_wall, _water_gate y
+// La muralla, las 8 puertas y los puentes de Luthadel (W24, con el plano de los libros en L61), de scripts/main.gd (_build_wall, _water_gate y
 // _build_port_and_bridges). Tramos de 12 m de distinta altura (con almenas, alguno roto), torres en cada vértice y cada
 // ~55 m, portones con dos torres y un dintel, y los pasos del río con arco, torres y rejas de hierro. Los puentes van donde
 // una avenida, calle o camino de puerta cruza el río. Todo con cajas y color por vértice, en una malla que el jugador no
@@ -8,8 +8,8 @@
 // la dársena ni las barcas (la dársena es del barrio, no de la muralla).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GATE_SPECS, gates, inside, mainStreets } from './city-plan.js';
-import { RIVER, RIVER_WIDTH, WALL } from './ground.js';
+import { gates, mainStreets } from './city-plan.js';
+import { CANAL, CANAL_WIDTH, RIVER, WALL, riverWidthAt } from './ground.js';
 import { rng } from './city-plan.js';
 
 export const PIECE = 12, GATE_HALF = 14, THICK = 3;
@@ -25,28 +25,31 @@ const hit = (a, b, c, d) => {   // cruce de los segmentos ab y cd, o null
 /** Las piezas: { pieces: [{ x, z, yaw, h, kind }], towers: [{ x, z, round, tall, broken }], gates: [{ x, z, yaw }], waterGates, bridges }. */
 export function wallPlan() {
   const r = rng(1212), pieces = [], towers = [], gateList = [], waterGates = [];
+  // (una puerta cerca de un vértice abre también el tramo de al lado: nada de muro ni torre en su hueco)
+  const nearGate = (x, z, m) => gates().some((g) => Math.hypot(x - g.x, z - g.z) < GATE_HALF + m);
   const n = WALL.length;
   for (let i = 0; i < n; i++) {
     const a = WALL[i], b = WALL[(i + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len, yaw = Math.atan2(-dz, dx);
     const gaps = [];
-    GATE_SPECS.forEach(([, seg, t], gi) => { if (seg === i) gaps.push([t * len, GATE_HALF, 'gate', gi]); });
+    // (L61: la puerta va en el punto de la muralla más cercano al del plano, gates() de city-plan.js)
+    gates().forEach((g, gi) => { if (g.seg === i) gaps.push([Math.hypot(g.x - a[0], g.z - a[1]), GATE_HALF, 'gate', gi]); });
     for (let k = 0; k + 1 < RIVER.length; k++) {
       const p = hit(a, b, RIVER[k], RIVER[k + 1]);
-      if (p) gaps.push([Math.hypot(p[0] - a[0], p[1] - a[1]), RIVER_WIDTH / 2 + 3, 'river', -1]);
+      if (p) gaps.push([Math.hypot(p[0] - a[0], p[1] - a[1]), riverWidthAt(...p) / 2 + 3, 'river', -1]);
     }
     const count = Math.ceil(len / PIECE);
     for (let k = 0; k < count; k++) {
       const x = (k + 0.5) * len / count;
-      if (gaps.some((g) => Math.abs(x - g[0]) < g[1] + PIECE * 0.4)) continue;
+      if (gaps.some((g) => Math.abs(x - g[0]) < g[1] + PIECE * 0.4) || nearGate(a[0] + dx * x, a[1] + dz * x, PIECE * 0.4)) continue;
       const h = HEIGHTS[Math.floor(r() * HEIGHTS.length)];
       pieces.push({ x: a[0] + dx * x, z: a[1] + dz * x, yaw, len: len / count + 0.1, h, broken: h === 9 });
     }
-    towers.push({ x: a[0], z: a[1], round: i % 3 !== 1, tall: 20, broken: false });
+    if (!nearGate(a[0], a[1], 4)) towers.push({ x: a[0], z: a[1], round: i % 3 !== 1, tall: 20, broken: false });
     const nt = Math.floor(len / 55);
     for (let k = 1; k <= nt; k++) {
       const x = len * k / (nt + 1);
-      if (gaps.some((g) => Math.abs(x - g[0]) < g[1] + 12)) continue;
+      if (gaps.some((g) => Math.abs(x - g[0]) < g[1] + 12) || nearGate(a[0] + dx * x, a[1] + dz * x, 12)) continue;
       towers.push({ x: a[0] + dx * x, z: a[1] + dz * x, round: r() < 0.5, tall: 19, broken: r() < 0.15 });
     }
     for (const g of gaps) {
@@ -66,11 +69,13 @@ export function wallPlan() {
   for (const g of gates()) lines.push([[g.x, g.z], [g.x + g.nx * 120, g.z + g.nz * 120]]);
   const bridges = [];
   for (const [a, b] of lines) {
-    for (let k = 0; k + 1 < RIVER.length; k++) {
-      const p = hit(a, b, RIVER[k], RIVER[k + 1]);
-      if (!p || bridges.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < 12)) continue;
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      bridges.push({ x: p[0], z: p[1], dx: (b[0] - a[0]) / len, dz: (b[1] - a[1]) / len });
+    for (const [water, wide] of [[RIVER, riverWidthAt], [CANAL, () => CANAL_WIDTH]]) {   // (L61: también sobre el Canal del Lord)
+      for (let k = 0; k + 1 < water.length; k++) {
+        const p = hit(a, b, water[k], water[k + 1]);
+        if (!p || bridges.some((q) => Math.hypot(q.x - p[0], q.z - p[1]) < 12)) continue;
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        bridges.push({ x: p[0], z: p[1], dx: (b[0] - a[0]) / len, dz: (b[1] - a[1]) / len, width: wide(...p) });
+      }
     }
   }
   return { pieces, towers, gates: gateList, waterGates, bridges };
@@ -131,11 +136,11 @@ export function createWall({ scene, heightAt }) {
   }
   // puentes: losa de piedra a la altura de las orillas, con barandas y pilares
   for (const b of plan.bridges) {
-    const len = RIVER_WIDTH + 12, yaw = Math.atan2(-b.dz, b.dx), e = len / 2 + 3;
+    const len = b.width + 12, yaw = Math.atan2(-b.dz, b.dx), e = len / 2 + 3;
     const top = (heightAt(b.x + b.dx * e, b.z + b.dz * e) + heightAt(b.x - b.dx * e, b.z - b.dz * e)) / 2;
     box(len, top - 1, top, 8, '#9a9486', b.x, b.z, yaw);
     for (const s of [-1, 1]) box(len, top, top + 1, 0.4, '#8a8478', b.x, b.z, yaw, s * 3.8);
-    for (const o of [-8, 0, 8]) add(new THREE.BoxGeometry(1.5, 8, 6), '#8a8478', b.x + b.dx * o, top - 5, b.z + b.dz * o, yaw);
+    for (const o of b.width > 20 ? [-8, 0, 8] : [0]) add(new THREE.BoxGeometry(1.5, 8, 6), '#8a8478', b.x + b.dx * o, top - 5, b.z + b.dz * o, yaw);
   }
   const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
   mesh.receiveShadow = true;

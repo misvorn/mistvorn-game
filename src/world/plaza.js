@@ -1,19 +1,26 @@
-// La Plaza Central (W23), de scripts/main.gd (_build_plaza y _build_plaza_details): la fuente de tres platos con la estatua de
-// bronce al medio, farolas, bancos, puestos de lona en corro, braseros, obeliscos, pozo, carretas, barriles, cajones y
-// estandartes. Todo con formas simples y color por vértice (una malla sólida que el jugador no atraviesa, otra que brilla
+// La Plaza de la Fuente (W23 de scripts/main.gd, _build_plaza y _build_plaza_details, rehecha con el libro en L62,
+// docs/mundo/interiores.md): enorme, con un patio elevado 1,5 m al medio (rampas en los cuatro lados) y cuatro fuentes de
+// tazón encima, las gradas de los nobles al norte, farolas, bancos, puestos de lona en corro, braseros, obeliscos, pozo,
+// carretas, barriles, cajones y estandartes. Todo con formas simples y color por vértice (una malla sólida que el jugador no atraviesa, otra que brilla
 // y el agua). Lo que cae en la explanada de pruebas (TEST_AREA) se saltea.
 //   const meshes = createPlaza({ scene, heightAt });   (la primera es la sólida: va con las mallas del controlador)
-// shortcut: formas simples en vez de los modelos de assets/luthadel; sin el cadalso, las monedas, los viales ni las cajas de metal.
+// shortcut: formas simples en vez de los modelos de assets/luthadel; sin el cadalso, las monedas, los viales ni las cajas
+// de metal, y sin el patio chico donde muere Kelsier (cerca de la plaza, sin lugar en el plano).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TEST_AREA } from './city-plan.js';
 
-const FOUNTAIN = [0, -2];
+/** El patio elevado: medio lado, alto (cinco pies) y largo de sus rampas. */
+export const PATIO = { half: 12, high: 1.5, ramp: 6 };
+/** Las gradas de los nobles: al norte, de x0 a x1, desde z0 hacia el norte en `rows` filas. */
+const STANDS = { x0: -24, x1: 24, z0: -30, rows: 4, row: 1.6, rise: 0.55 };
 
 export function createPlaza({ scene, heightAt }) {
   const solid = [], glow = [];
   const c = new THREE.Color();
-  const skip = (x, z, r = 0) => x > TEST_AREA.x0 - r && x < TEST_AREA.x1 + r && z > TEST_AREA.z0 - r && z < TEST_AREA.z1 + r;
+  const skip = (x, z, r = 0) => (x > TEST_AREA.x0 - r && x < TEST_AREA.x1 + r && z > TEST_AREA.z0 - r && z < TEST_AREA.z1 + r)
+    || (x > STANDS.x0 - 2 - r && x < STANDS.x1 + 2 + r && z < STANDS.z0 + 2 + r && z > STANDS.z0 - STANDS.rows * STANDS.row - 2 - r)   // las gradas
+    || (Math.abs(x) < PATIO.half + PATIO.ramp + r && Math.abs(z) < PATIO.half + PATIO.ramp + r);   // el patio y sus rampas
   /** Una forma: geometría, color, posición (base sobre el piso), y giro. */
   const put = (list, g, color, x, y, z, ry = 0, rx = 0) => {
     g = g.index ? g.toNonIndexed() : g;
@@ -27,29 +34,32 @@ export function createPlaza({ scene, heightAt }) {
   };
   const box = (list, w, h, d, color, x, z, ry = 0, up = 0, rx = 0) => put(list, new THREE.BoxGeometry(w, h, d), color, x, heightAt(x, z) + up + h / 2, z, ry, rx);
   const cyl = (list, r0, r1, h, color, x, z, up = 0, seg = 16) => put(list, new THREE.CylinderGeometry(r1, r0, h, seg), color, x, heightAt(x, z) + up + h / 2, z);
-  const ball = (list, r, color, x, z, up) => put(list, new THREE.SphereGeometry(r, 12, 8), color, x, heightAt(x, z) + up, z);
 
-  // La fuente: tres grada (9, 8,2 y 7,4 m de diámetro), el borde en ocho tramos, el pedestal y la estatua de bronce
-  const [fx, fz] = FOUNTAIN;
-  cyl(solid, 4.5, 4.5, 0.2, '#8a8478', fx, fz, 0);
-  cyl(solid, 4.1, 4.1, 0.2, '#938d80', fx, fz, 0.2);
-  cyl(solid, 3.7, 3.7, 0.2, '#9c9689', fx, fz, 0.4);
-  for (let k = 0; k < 8; k++) {
-    const a = Math.PI / 4 * k;
-    box(solid, 4.6, 1.1, 0.8, '#a29c8e', fx + Math.sin(a) * 5.17, fz + Math.cos(a) * 5.17, a, 0.6);
+  // el patio elevado (1,5 m) con una rampa en cada lado, y las cuatro fuentes de tazón encima
+  const { half, high, ramp } = PATIO, y0 = heightAt(0, 0), top = y0 + high;
+  put(solid, new THREE.BoxGeometry(half * 2, high + 1, half * 2), '#8f897c', 0, top - (high + 1) / 2, 0);
+  for (let k = 0; k < 4; k++) {   // (la rampa, una losa inclinada que llega al piso a `ramp` m del borde)
+    const a = Math.PI / 2 * k, s = Math.sin(a), co = Math.cos(a), len = Math.hypot(ramp, high);
+    const g = new THREE.BoxGeometry(6, 0.4, len).translate(0, -0.2, 0).rotateX(Math.atan2(high, ramp));
+    put(solid, g, '#958f82', s * (half + ramp / 2), y0 + high / 2, co * (half + ramp / 2), a);
   }
-  cyl(solid, 1.1, 0.7, 3.2, '#a8a294', fx, fz, 0.6);
-  cyl(solid, 1.3, 1.3, 0.3, '#a8a294', fx, fz, 3.8);
-  cyl(solid, 0.45, 0.35, 1.1, '#6e5a2c', fx, fz, 4.1);   // la estatua del Lord Legislador: cuerpo, capa, cabeza
-  cyl(solid, 0.6, 0.45, 0.9, '#5d4b25', fx, fz, 4.1);
-  ball(solid, 0.22, '#7a6330', fx, fz, 5.4);
-  const water = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 5.0, 0.05, 32), new THREE.MeshStandardMaterial({ color: 0x3f6b78, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.8 }));
-  water.position.set(fx, heightAt(fx, fz) + 0.95, fz);
-  scene.add(water);
+  for (const [x, z] of [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]]) {
+    put(solid, new THREE.CylinderGeometry(0.5, 0.7, 0.9, 12), '#a29c8e', x, top + 0.45, z);   // el pie
+    put(solid, new THREE.CylinderGeometry(2.3, 1.5, 0.7, 20), '#a8a294', x, top + 1.25, z);   // el tazón
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, 0.04, 24),
+      new THREE.MeshStandardMaterial({ color: 0x3f6b78, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.8 }));
+    water.position.set(x, top + 1.5, z);
+    scene.add(water);
+  }
+  // las gradas de los nobles: filas de piedra que suben hacia el norte, mirando al patio
+  for (let i = 0; i < STANDS.rows; i++) {
+    const z = STANDS.z0 - STANDS.row * (i + 0.5), h = STANDS.rise * (i + 1);
+    put(solid, new THREE.BoxGeometry(STANDS.x1 - STANDS.x0, h + 1, STANDS.row), '#8a8478', (STANDS.x0 + STANDS.x1) / 2, y0 + h - (h + 1) / 2, z);
+  }
 
-  // 12 farolas en un círculo de 17 m, mirando al centro
+  // 12 farolas en un círculo de 22 m (entre las rampas)
   for (let i = 0; i < 12; i++) {
-    const a = Math.PI * 2 * i / 12, x = Math.cos(a) * 17, z = Math.sin(a) * 17;
+    const a = Math.PI * 2 * (i + 0.5) / 12, x = Math.cos(a) * 22, z = Math.sin(a) * 22;
     if (skip(x, z, 0.5)) continue;
     cyl(solid, 0.12, 0.09, 3.6, '#2a2724', x, z, 0, 8);
     box(solid, 0.5, 0.08, 0.5, '#2a2724', x, z, 0, 3.6);
@@ -67,9 +77,9 @@ export function createPlaza({ scene, heightAt }) {
     box(solid, 3.1, 0.08, 2.6, tone, x, z, ry, 2.4, 0.18);
     box(solid, 2.4, 0.9, 0.8, '#6b4e30', x, z, ry, 0);   // el mostrador
   }
-  // 8 bancos de piedra a 11,5 m de la fuente, mirando hacia ella
+  // 8 bancos de piedra a 25 m del centro, mirando hacia el patio
   for (let i = 0; i < 8; i++) {
-    const a = Math.PI * 2 * (i + 0.5) / 8, x = fx + Math.sin(a) * 11.5, z = fz + Math.cos(a) * 11.5;
+    const a = Math.PI * 2 * (i + 0.5) / 8, x = Math.sin(a) * 25, z = Math.cos(a) * 25;
     if (skip(x, z, 1)) continue;
     box(solid, 1.9, 0.18, 0.55, '#9a9486', x, z, a, 0.4);
     box(solid, 0.2, 0.4, 0.5, '#8a8478', x, z, a, 0, 0);

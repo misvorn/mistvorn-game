@@ -1,10 +1,11 @@
 // El menú de Escape (L57): Escape lo abre y lo cierra, con pestañas: Mundo (hora, clima, niebla, bruma), Gráficos
 // (calidad), Controles (las teclas), Personaje (nivel, vida, la partida: guardar, cargar y borrar, L59), Salas (las de práctica) y
 // Opciones (texto de la mira). Abajo, siempre: Volver al juego y Reiniciar el mundo. Los trucos (llenar metales, monedas,
-// vida fija, subir de nivel) están en el panel de prueba (º, solo probando); el "Ir a" lo reemplaza el mapa (M, L58).
+// vida fija, subir de nivel) están en el panel de prueba (º, o la pestaña Pruebas de este menú, siempre: Lucho,
+// 2026-12-09); el "Ir a" lo reemplaza el mapa (M, L58).
 // Escape con el mouse tomado lo suelta el navegador: el menú se abre al soltarse (salvo que lo suelte Tab, que es de la
 // lista de metales). "Volver al juego" vuelve a tomar el mouse.
-//   createWorldPanel({ weather, quality, hud, sala, progress, vitals, save, canvas })
+//   createWorldPanel({ weather, quality, hud, sala, progress, vitals, save, testPanel, canvas })
 import { ROOMS } from '../world/rooms.js';
 
 const CSS = `
@@ -59,7 +60,7 @@ const KEYS = [
   ['Esc', 'este menú'],
 ];
 
-export function createWorldPanel({ weather, quality, hud, sala = null, progress = null, vitals = null, save = null, canvas }) {
+export function createWorldPanel({ weather, quality, hud, sala = null, progress = null, vitals = null, save = null, testPanel = null, canvas }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -172,6 +173,11 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   };
   const rooms = page('Salas');
   row(rooms, 'Salas de práctica', [['Luthadel', ''], ...ROOMS.map(([id, name]) => [name, id])], () => sala ?? '', go);
+
+  if (testPanel) {   // el panel de prueba (º): vida, metales, monedas, nivel, enemigos
+    const tests = page('Pruebas');
+    row(tests, 'Panel de prueba (º)', [['Abrir', 0]], null, () => { close(); testPanel.toggle(true); });
+  }
 
   const options = page('Opciones');
   if (hud) row(options, 'Texto de la mira', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });

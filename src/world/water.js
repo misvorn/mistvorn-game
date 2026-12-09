@@ -1,28 +1,44 @@
-// El río Kredres, como CityGround._water y shaders/water.gdshader: una cinta a lo largo del cauce, a la altura del
-// agua (que baja con el río), turbia de ceniza pero visible. Oscura donde es honda y clara cerca de la orilla, espuma
-// donde toca la orilla, ondas que corren río abajo y un brillo del cielo en ángulo rasante (también de noche).
+// El río Canal, el Canal del Lord y el lago Luthadel (L61), como CityGround._water y shaders/water.gdshader: una cinta
+// a lo largo del cauce (y el lago, una elipse), a la altura del agua (que baja con el río), turbia de ceniza pero visible.
+// Oscura donde es honda y clara cerca de la orilla, espuma donde toca la orilla, ondas que corren río abajo y un brillo
+// del cielo en ángulo rasante (también de noche).
 // En Godot la hondura salía de la textura de profundidad de la escena; acá el fondo se conoce (ground.js), así que va
 // en cada vértice y no hace falta otra pasada. Usa el material pintado para la luz, la niebla y la bruma.
 import * as THREE from 'three';
-import { groundHeight, RIVER, RIVER_WIDTH, WATER_LEVEL } from './ground.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { groundHeight, CANAL, CANAL_WIDTH, LAKE, RIVER, WATER_LEVEL } from './ground.js';
 import { createPaint } from '../paint.js';
 
 /** Cada cuántos metros va una fila de vértices a lo largo, y cuántos vértices a lo ancho. */
 const STEP = 6, ACROSS = 9;
 
-export function createWater(scene) {
-  // la línea del río cada STEP metros, con lo recorrido
+/** La geometría del agua: posición, normal, aFlow (metros a lo largo, 0..1 a lo ancho) y aDepth (hondura en el vértice). */
+function waterGeometry(pos, flow, depth, index) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2));
+  g.setAttribute('aDepth', new THREE.Float32BufferAttribute(depth, 1));
+  g.setIndex(index);
+  return g.toNonIndexed();
+}
+
+/** Una cinta a lo largo de `points` (el río o el Canal del Lord), de `width` m o del ancho de cada punto ([x, z, ancho]). */
+function ribbon(points, width) {
   const line = [];
   let along = 0;
-  for (let i = 0; i + 1 < RIVER.length; i++) {
-    const [ax, az] = RIVER[i], [bx, bz] = RIVER[i + 1], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / STEP));
-    for (let k = 0; k < n; k++) line.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, along + (len * k) / n]);
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [ax, az] = points[i], [bx, bz] = points[i + 1], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / STEP));
+    const aw = points[i][2] ?? width, bw = points[i + 1][2] ?? width;
+    for (let k = 0; k < n; k++) line.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, along + (len * k) / n, aw + ((bw - aw) * k) / n]);
     along += len;
   }
-  line.push([...RIVER[RIVER.length - 1], along]);
+  const last = points[points.length - 1];
+  line.push([last[0], last[1], along, last[2] ?? width]);
 
-  const half = RIVER_WIDTH / 2 + 1.5, pos = [], flow = [], depth = [], index = [];
-  line.forEach(([x, z, s], i) => {
+  const pos = [], flow = [], depth = [], index = [];
+  line.forEach(([x, z, s, w], i) => {
+    const half = w / 2 + 1.5;
     const [px, pz] = line[Math.max(i - 1, 0)], [nx, nz] = line[Math.min(i + 1, line.length - 1)];
     const len = Math.hypot(nx - px, nz - pz), sx = -(nz - pz) / len, sz = (nx - px) / len;
     for (let j = 0; j < ACROSS; j++) {
@@ -39,12 +55,30 @@ export function createWater(scene) {
       }
     }
   });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
-  g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2));
-  g.setAttribute('aDepth', new THREE.Float32BufferAttribute(depth, 1));
-  g.setIndex(index);
+  return waterGeometry(pos, flow, depth, index);
+}
+
+/** El lago Luthadel (L61): anillos de la elipse, pareja a su nivel (aFlow: el agua apenas se mueve hacia el este). */
+function lake() {
+  const RINGS = 14, AROUND = 64, y = groundHeight(LAKE.x, LAKE.z, false) + WATER_LEVEL, pos = [], flow = [], depth = [], index = [];
+  for (let i = 0; i <= RINGS; i++) {
+    const q = 1.08 * i / RINGS;
+    for (let k = 0; k < AROUND; k++) {
+      const a = (Math.PI * 2 * k) / AROUND, x = LAKE.x + Math.cos(a) * LAKE.rx * q, z = LAKE.z + Math.sin(a) * LAKE.rz * q;
+      pos.push(x, y, z);
+      flow.push(x * 0.3, (z - LAKE.z) * 0.02);
+      depth.push(y - groundHeight(x, z));
+      if (i) {
+        const p = (i - 1) * AROUND + k, n = (i - 1) * AROUND + (k + 1) % AROUND;
+        index.push(p, n, p + AROUND, n, n + AROUND, p + AROUND);
+      }
+    }
+  }
+  return waterGeometry(pos, flow, depth, index);
+}
+
+export function createWater(scene) {
+  const g = mergeGeometries([ribbon(RIVER), ribbon(CANAL, CANAL_WIDTH), lake()]);
 
   const material = createPaint({ extra: (shader) => {
     shader.vertexShader = shader.vertexShader

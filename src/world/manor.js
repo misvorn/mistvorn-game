@@ -6,8 +6,10 @@
 // shortcut: solo la planta baja se recorre (arriba el bloque es macizo, con tejado plano de parapeto); sin sótano, pisos altos,
 // escaleras de las torres, balcones, muebles ni guardias; las puertas laterales trabadas no están.
 import { createLocal } from './local-kit.js';
+import { KEEPS } from './places.js';
 
-export const POS = [-222, -277], F = 2.4, HX = 34, ZN = -50, ZS = 30, COURT = { x0: -15, z0: -24, x1: 15, z1: 2 };
+// (L63: en su lugar del plano, places.js; el terreno de 112 × 128 m queda 3 m al norte de la mansión)
+export const POS = [KEEPS[0].x, KEEPS[0].z + 3], F = 2.4, HX = 34, ZN = -50, ZS = 30, COURT = { x0: -15, z0: -24, x1: 15, z1: 2 };
 const TOWERS = [[-38, -54], [38, -54], [-38, 34], [38, 34]];
 
 export function createManor({ scene, heightAt }) {

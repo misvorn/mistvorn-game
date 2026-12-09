@@ -1,4 +1,4 @@
-// El suelo de Luthadel (±1024 m): las alturas van en una textura (un texel cada 2 m, como el Terrain3D de Godot) y una
+// El suelo de Luthadel (±1536 m; L61: la ciudad calcada mide ~1,7 × 1,2 km): las alturas van en una textura (un texel cada 2 m, como el Terrain3D de Godot) y una
 // sola malla de anillos alrededor de la cámara las lee en el vértice. Cada anillo tiene el doble de separación que el
 // de adentro. La malla se corre de a SNAP metros, así cada vértice cae siempre sobre el mismo texel y nada "nada".
 // Cavar (dig) es escribir en esa textura: la malla no cambia. El color es el pintado (paint.js): empedrado dentro de
@@ -9,13 +9,14 @@ import { groundHeight, insideWall } from './ground.js';
 import { pave } from './city-plan.js';
 import { createPaint, MAT } from '../paint.js';
 
-const HALF = 1024, SPACING = 2, N = (HALF * 2) / SPACING;
-/** Medio lado del anillo de adentro (m) y cuántos anillos: el último llega a 64·2^4 = 1024 m (la niebla tapa a 600). */
-const INNER = 64, LEVELS = 5;
+const HALF = 1536, SPACING = 2, N = (HALF * 2) / SPACING;
+/** Medio lado del anillo de adentro (m) y cuántos anillos: el último llega a 64·2^6 = 4096 m (la niebla tapa a 600; L61:
+ *  la foto del mapa grande, de 2,6 km, sale con suelo en todos lados esté donde esté el jugador, que es el centro). */
+const INNER = 64, LEVELS = 7;
 const SNAP = SPACING * 2 ** (LEVELS - 1);
 
 export function createTerrain(scene) {
-  // shortcut: un millón de alturas en el hilo principal (~0,4 s al cargar); pasarlo a un worker si la carga molesta.
+  // shortcut: 2,4 millones de alturas en el hilo principal (al cargar); pasarlo a un worker si la carga molesta.
   const heights = new Float32Array(N * N), city = new Uint8Array(N * N);
   for (let iz = 0; iz < N; iz++) {
     for (let ix = 0; ix < N; ix++) {

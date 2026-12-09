@@ -1,9 +1,10 @@
-// Panel de prueba del personaje (L47): la tecla º (Backquote) lo abre y lo cierra, solo con ?test, ?capture o ?debug.
+// Panel de prueba del personaje (L47): la tecla º (Backquote) lo abre y lo cierra; también Escape → Pruebas. Desde el
+// 2026-12-09 (Lucho) está siempre, no solo con ?test, ?capture o ?debug.
 // Para probar sin que sea tedioso: ver y cambiar la vida, la resistencia, las monedas, la reserva de cada metal y el
 // nivel, y fijarlos (cada cuadro vuelven al valor puesto: no bajan). "Sin recargas" deja usar las habilidades seguido.
 // L57: los trucos que estaban en el menú de Escape (apagar metales, experiencia, todo al máximo, vida fija).
 // L53: enemigos (soldado y cada alomántico) a 10 m adelante, y sacarlos a todos.
-// No existe en el juego normal. Abierto, suelta el mouse y las teclas no usan habilidades.
+// Abierto, suelta el mouse y las teclas no usan habilidades.
 //   const panel = createTestPanel({ vitals, coins, metals, progress, slots, enemies });   cada cuadro: panel.update()
 import { METALS, METAL_IDS } from '../allomancy/metals.js';
 

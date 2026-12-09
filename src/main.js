@@ -30,6 +30,8 @@ import { createCity } from './world/city.js';
 import { createPlaza } from './world/plaza.js';
 import { createWall } from './world/wall.js';
 import { createKredik } from './world/kredik.js';
+import { createLandmarks } from './world/landmarks.js';
+import { HILL } from './world/places.js';
 import { createMarket } from './world/market.js';
 import { createPit } from './world/pit.js';
 import { createWorkshop } from './world/workshop.js';
@@ -143,7 +145,7 @@ if (playing && !physics) say(`Sin destrucción: ${missing}`);
 
 // ?sala=<id>: una sala de práctica (world/rooms.js) sobre piso plano, en lugar de Luthadel
 const sala = playing && ROOMS.some(([id]) => id === flags.get('sala')) ? flags.get('sala') : null;
-// El suelo de Luthadel (W6) y el jugador al sur de la Plaza Central mirando a Kredik Shaw, entre las zonas de prueba
+// El suelo de Luthadel (W6) y el jugador al sur de la Plaza de la Fuente mirando a Kredik Shaw, entre las zonas de prueba
 const terrain = demo ? null : sala ? { heightAt: flat, follow() {} } : createTerrain(scene);
 const city = terrain && !sala ? createCity({ scene, reserved: [TEST_AREA] }) : null;   // W22: las casas de Luthadel, por barrio y calle
 const freecam = free && createFreeCam(camera, renderer.domElement, terrain.heightAt);
@@ -168,10 +170,11 @@ if (playing) {
     meshes.push(...createMetalProps(scene, terrain.heightAt, registry, BARRIO_FAROLES));   // L9: anclas para volar entre los techos del barrio
     houses = createHouseRow(scene, terrain.heightAt);   // W21: el barrio de casas
     meshes.push(houses);
-    meshes.push(...createPlaza({ scene, heightAt: terrain.heightAt }));   // W23: la Plaza Central con su fuente
+    meshes.push(...createPlaza({ scene, heightAt: terrain.heightAt }));   // W23: la Plaza de la Fuente (L62: el patio, las cuatro fuentes y las gradas)
     meshes.push(...createWall({ scene, heightAt: terrain.heightAt }).meshes);   // W24: muralla, puertas y puentes
-    meshes.push(...createKredik({ scene, heightAt: terrain.heightAt }).meshes);   // W25: Kredik Shaw, por fuera y por dentro
-    meshes.push(...createMarket({ scene, heightAt: terrain.heightAt }), ...createPit({ scene, heightAt: terrain.heightAt }));   // W26: el mercado y el foso de ceniza
+    meshes.push(...createKredik({ scene, heightAt: terrain.heightAt, registry }).meshes);   // W25: Kredik Shaw, por fuera y por dentro (L62: sin murallas, con el bosque de agujas)
+    meshes.push(...createLandmarks({ scene, heightAt: terrain.heightAt }).meshes);   // L63: torreones, cantones, guarnición, muelles…
+    meshes.push(...createMarket({ scene, heightAt: terrain.heightAt }), ...createPit({ scene, heightAt: terrain.heightAt }));   // W26: el mercado (L63: el skaa, al sur) y el foso de ceniza
     meshes.push(...createWorkshop({ scene, terrain }).meshes);   // W27a: el taller de Clubs con sótano
     meshes.push(...createManor({ scene, heightAt: terrain.heightAt }).meshes, ...createVillage({ scene, heightAt: terrain.heightAt }).meshes);   // W27b: la mansión Venture y la aldea del sur
     start = [0, 44];
@@ -182,6 +185,8 @@ if (playing) {
   const [sx, sz] = flags.get('en')?.split(',').map(Number) ?? start;
   player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes,
     water: sala ? () => null : null, dry: terrain.inHole,
+    // (L62: Kredik Shaw está al este; en los chequeos, mirando al norte como siempre)
+    yaw: sala || lab ? 0 : Math.atan2(-(HILL[0] - sx), -(HILL[1] - sz)),
     start: new THREE.Vector3(sx, terrain.heightAt(sx, sz) + (Number(flags.get('alto')) || 0), sz) });
   const thrown = Number(flags.get('lanzado')) || 0;   // (pruebas: salir lanzado hacia el norte a esa velocidad)
   if (thrown) player.ctl.launch(new THREE.Vector3(0, 5, -thrown));
@@ -417,7 +422,8 @@ const portrait = vitals && player ? createPortrait({ player }) : null;   // G8: 
 const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 // L47: el panel de prueba del personaje (º), solo probando
-const testPanel = player && vitals && (tests || flags.has('debug')) ? createTestPanel({ vitals, coins, metals, progress, slots, enemies }) : null;
+const testPanel = player && vitals ? createTestPanel(   // (º o Escape → Pruebas, también en el juego normal: Lucho, 2026-12-09)
+  { vitals, coins, metals, progress, slots, enemies }) : null;
 // L20: frascos (T bebe uno) y el inventario (I), por ahora solo con frascos y oro
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
 const inventory = vials ? createInventoryWindow({ vials, coins, slots, skin: player?.skin, canvas: renderer.domElement }) : null;
@@ -534,7 +540,7 @@ window.lab = {
 if (!lab) renderer.setAnimationLoop(() => frame());
 if (player) guardBrowserKeys(renderer.domElement);   // F8: las teclas son del juego
 if (player && !lab) {
-  createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
+  createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, testPanel, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
 if (flags.has('debug')) window.game = { testPanel, enemies, soldiers, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };

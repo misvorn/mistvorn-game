@@ -10,13 +10,15 @@
 // L38: `marks()` (los alománticos que marca Cazar, del bronce) son puntos del color del bronce en el minimapa y la brújula.
 // L58: el mapa grande (M): Luthadel entera sobre la misma foto, con los lugares con nombre (`places`) y dónde estás; un
 // clic te lleva ahí al instante (`travel(x, z)`). M o Escape lo cierran. Abierto suelta el mouse (`onToggle(abierto)`).
+// L61: encima, los nombres del plano de Nazh (barrios, calles, torreones, cantones, puertas, plazas) con su ícono.
 //   const map = createCityMap({ renderer, scene, city, player, marks, places, travel, onToggle });   cada cuadro: map.update()
 import * as THREE from 'three';
-import { district, inside } from '../world/city-plan.js';
+import { district, gates, inside } from '../world/city-plan.js';
+import { CAMON, CANTONS, DOCKS, GARRISON, HILL, KEEPS, MARKET, RITE_HOUSE, SQUARES, WORKSHOP } from '../world/places.js';
 import { css, pen, ring, alpha, GOLD, GOLD_LIGHT } from './glyphs.js';
 
 // (L58: la foto cubre todo el mapa grande, de Kredik Shaw a la aldea del sur y del foso al río: 2 px por metro)
-const MAP_CENTER = [-60, 110], MAP_SIZE = 1400, MAP_PX = 2800;   // centro (XZ) y lado de la foto en metros; píxeles
+const MAP_CENTER = [250, 160], MAP_SIZE = 2600, MAP_PX = 3600;   // centro (XZ) y lado de la foto en metros; píxeles (L61: la ciudad calcada, el lago, el foso y la aldea)
 const MINI_SIZE = 220, MINI_METERS = 180, MARGIN = 16, PAD = 14;   // PAD: lugar para el aro y la medalla de la N
 const PAPER = [0.86, 0.79, 0.64], INK = [0.09, 0.08, 0.065], OLD_PAPER = [0.66, 0.58, 0.44];
 const PANEL_TOP = [0.085, 0.09, 0.11, 0.9], PANEL_BOTTOM = [0.03, 0.033, 0.045, 0.9];
@@ -26,7 +28,41 @@ const CARDINALS = [['N', 0], ['NE', -Math.PI / 4], ['E', -Math.PI / 2], ['SE', -
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const MARK = [0.85, 0.65, 0.3];   // Cazar (compass_bar.gd)
 /** L58: el mapa grande muestra la foto entera; con la rueda se acerca hasta BIG_MIN m de lado. */
+/** El cursor del mapa grande: una flecha dorada con borde oscuro (la punta en 2, 2). */
+const POINTER = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><path d="M2 2 L2 20 L7 15 L11 23 L14.5 21.5 L10.5 13.5 L17.5 13.5 Z" fill="#f2dba8" stroke="#140f08" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.5 6.5 L4.5 15 L7.5 12" fill="none" stroke="#b89e72" stroke-width="1"/></svg>')}") 2 2, pointer`;
 const BIG_MARGIN = 40, BIG_MIN = 80, ZOOM_STEP = 1.25;
+
+/** L61: los nombres del plano de Nazh, con el ícono de su clase (como la leyenda del atlas): [nombre, x, z, clase]. Los
+ *  barrios y las calles van en letra grande, sin ícono. */
+const PLAN_LABELS = () => [
+  ...[['Ashwarrens', -598, -218], ['Aspen Row', -530, -193], ['The Twists', -348, -82], ['Distrito de los Hoteles', -423, 57],
+    ['Puerta Vieja', -192, 250], ['Distrito Comercial', -62, 482], ['The Cracks', 327, 532], ['Sootwarrens', 640, -205],
+    ['Blockstreet', 852, 37], ['Distrito Industrial', 752, 282], ['Southbridge', 627, 432], ['Brassgate', 795, 587]].map((l) => [...l, 'barrio']),
+  ...[['Kenton Street', -63, -212], ['Canal Street', -387, 137], ['Río Channerel', 95, -380]].map((l) => [...l, 'calle']),
+  ['Kredik Shaw', HILL[0], HILL[1], 'palacio'],
+  ...KEEPS.map((k) => [k.name, k.x, k.z, 'torreon']),
+  ...CANTONS.map((k) => [k.name, k.x, k.z, 'canton']),
+  ...gates().map((g) => [g.name, g.x, g.z, 'puerta']),
+  ['Plaza de la Fuente', 0, 0, 'plaza'], ...SQUARES.map((q) => [q.name, q.x, q.z, 'plaza']),
+  ['Mercado skaa', MARKET[0], MARKET[1], 'tienda'], ['Tienda de Clubs', WORKSHOP[0], WORKSHOP[1], 'refugio'],
+  ['Escondite de Camon', CAMON.x, CAMON.z, 'refugio'],
+  ...[GARRISON, DOCKS, RITE_HOUSE].map((l) => [l.name, l.x, l.z, 'interes']),
+];
+
+/** El ícono de cada clase, en (x, y), de lado ~10 px. */
+function icon(ctx, kind, x, y) {
+  ctx.save(); ctx.translate(x, y); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(8,6,4,.9)'; ctx.fillStyle = css(GOLD_LIGHT);
+  ctx.beginPath();
+  if (kind === 'puerta') { ctx.rect(-5, -4, 10, 8); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 4, 2.5, Math.PI, 0); ctx.fillStyle = 'rgba(8,6,4,.9)'; ctx.fill(); }
+  else if (kind === 'torreon') { ctx.moveTo(-4, 6); ctx.lineTo(-4, -6); ctx.lineTo(-2, -6); ctx.lineTo(-2, -4); ctx.lineTo(0, -4); ctx.lineTo(0, -6); ctx.lineTo(2, -6); ctx.lineTo(2, -4); ctx.lineTo(4, -4); ctx.lineTo(4, 6); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  else if (kind === 'palacio') { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3 : 8; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  else if (kind === 'canton') { ctx.moveTo(0, -6); ctx.lineTo(5, 0); ctx.lineTo(0, 6); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  else if (kind === 'refugio') { ctx.moveTo(-5, 5); ctx.lineTo(-5, -1); ctx.lineTo(0, -6); ctx.lineTo(5, -1); ctx.lineTo(5, 5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  else if (kind === 'plaza') { ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = css(GOLD_LIGHT); ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.stroke(); }
+  else if (kind === 'tienda') { ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(8,6,4,.9)'; ctx.fill(); }
+  else { ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }   // punto de interés
+  ctx.restore();
+}
 
 /** La foto cenital de la ciudad, ya en pergamino (un canvas de MAP_PX). */
 function capture(renderer, scene, city) {
@@ -87,8 +123,10 @@ export function createCityMap({ renderer, scene, city, player, marks = () => [],
   }
   const compass = layer('top:10px;left:50%;transform:translateX(-50%)');
   // L58: el mapa grande, a pantalla completa; recibe el mouse (para el clic que viaja)
-  const big = player && city ? layer('inset:0;z-index:22;display:none;pointer-events:auto;cursor:crosshair;background:rgba(6,5,4,.82)') : null;
+  const big = player && city ? layer('inset:0;z-index:22;display:none;pointer-events:auto;background:rgba(6,5,4,.82)') : null;
+  if (big) { big.style.cursor = POINTER; big.dataset.map = 'grande'; }
   let bigOpen = false, hover = null;
+  const labels = PLAN_LABELS();
   const view = { c: [...MAP_CENTER], s: MAP_SIZE };   // lo que se ve: centro y lado en metros (zoom)
   let drag = null;   // arrastrando: dónde empezó y si ya se movió (así no viaja al soltar)
   let photo = null, frames = 0, last = '';
@@ -203,11 +241,29 @@ export function createCityMap({ renderer, scene, city, player, marks = () => [],
     ctx.lineWidth = 2; ctx.strokeStyle = css(GOLD); ctx.strokeRect(l, t, S, S);
     ctx.font = '600 12px system-ui,sans-serif'; ctx.textAlign = 'left';
     ctx.save(); ctx.beginPath(); ctx.rect(l, t, S, S); ctx.clip();   // (acercado, los lugares de afuera no se dibujan fuera del cuadro)
+    const zoom = MAP_SIZE / view.s;   // los nombres chicos salen al acercar, así no se pisan
+    for (const [name, x, z, kind] of labels) {
+      const [px, py] = toScreen(x, z);
+      if (kind === 'barrio' || kind === 'calle') {
+        ctx.textAlign = 'center'; ctx.font = kind === 'barrio' ? `italic 600 ${Math.round(10 + zoom * 2)}px Georgia,serif` : 'italic 12px Georgia,serif';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,6,4,.8)'; ctx.strokeText(name, px, py);
+        ctx.fillStyle = kind === 'barrio' ? 'rgba(214,150,120,.95)' : 'rgba(150,180,210,.95)'; ctx.fillText(name, px, py);
+        continue;
+      }
+      icon(ctx, kind, px, py);
+      if (zoom < 1.6 && kind !== 'palacio' && kind !== 'puerta' && kind !== 'torreon') continue;
+      ctx.textAlign = 'left'; ctx.font = '600 11px system-ui,sans-serif';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,6,4,.85)'; ctx.strokeText(name, px + 9, py + 4);
+      ctx.fillStyle = css(PAPER); ctx.fillText(name, px + 9, py + 4);
+    }
+    // los lugares para viajar (zonas de prueba incluidas): un punto; el nombre, al pasar el mouse
+    ctx.font = '600 12px system-ui,sans-serif'; ctx.textAlign = 'left';
     for (const [name, x, z] of places) {
       const [px, py] = toScreen(x, z), on = hover && hover[0] === name;
-      g.circle([px, py], on ? 6 : 4.5, on ? GOLD_LIGHT : GOLD);
+      g.circle([px, py], on ? 5 : 3, on ? GOLD_LIGHT : GOLD);
+      if (!on) continue;
       ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,6,4,.85)'; ctx.strokeText(name, px + 8, py + 4);
-      ctx.fillStyle = css(on ? GOLD_LIGHT : PAPER); ctx.fillText(name, px + 8, py + 4);
+      ctx.fillStyle = css(GOLD_LIGHT); ctx.fillText(name, px + 8, py + 4);
     }
     ctx.restore();
     // vos: la flecha dorada, hacia donde mirás

@@ -37,7 +37,7 @@ Tathingdwen, ~600 px al norte. A escala real no entra en un juego web.
 
 | Lugar | Dirección | En el juego (desde la Plaza de la Fuente) | Cómo |
 |---|---|---|---|
-| Lago Luthadel | noreste, pegado a la muralla | orilla a ~150 m de la muralla, entre las puertas del Estaño y del Peltre | agua, se nada (como el río) |
+| Lago Luthadel | este, pegado a la muralla (atlas; cambiado en L61, Lucho 2026-12-09) | elipse de 460 × 660 m con el centro en (1260, 160), orilla a ~90 m de la muralla, frente a la Puerta del Cinc | agua, se nada (como el río) |
 | Calzada imperial | sale de la Puerta del Hierro hacia el oeste-suroeste | ~1,5 km de calzada | camino con postas |
 | Camino alomántico | paralelo a la calzada | barras de bronce cada ~25 m, en línea recta | anclajes para acero |
 | Fellise | oeste-suroeste | centro a ~2 km | pueblo chico: ~40 casas blancas, álamos, Mansión Renoux |

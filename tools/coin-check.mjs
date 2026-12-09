@@ -77,7 +77,7 @@ export async function coinCheck() {
       res.recoger = { cerca: cerca && +cerca.toFixed(2), noLaRecogeAlTirar: sigue, alejado: lejos, vuelve: coins.held === 1000, registro: registry.list('coin').length };
 
       // D: tiro lejano (>25 m): vuela y pega donde apunta la mira (rayo de la cámara contra el BVH y el terreno)
-      await put(0, 90, -0.04); await clear();
+      await put(0, 90, -0.025); await clear();   // (L61: el suelo sube hacia la plaza)
       const d = dir();
       const mira = coins.castWorld(camera.position, d, 150);
       const D = coins.throw();

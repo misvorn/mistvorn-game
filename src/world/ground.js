@@ -1,52 +1,76 @@
-// La altura del suelo de Luthadel, portada de scripts/world/city_plan.gd (ground + river_bed): la ciudad sube despacio
-// hacia el norte y al alejarse del río, los terrenos de los edificios grandes, las plazas y la colina quedan llanos, y
-// el río tiene su cauce. Mismas coordenadas que Godot (x, z; el norte es -z; el origen en la Plaza Central).
-// tools/ground-check.mjs la compara con valores sacados de Godot (tools/fixtures/ground.json).
+// La altura del suelo de Luthadel, portada de scripts/world/city_plan.gd (ground + river_bed) y rehecha con el plano de los
+// libros (L61, docs/mundo/luthadel.md; el río, la muralla y el canal, calcados del plano de Nazh): la ciudad sube despacio hacia el norte y al alejarse del agua, los terrenos de los
+// edificios grandes, las plazas y la colina de Kredik Shaw quedan llanos, y el río Canal, el Canal del Lord y el lago
+// Luthadel tienen su cauce. x, z; el norte es -z; el origen en la Plaza de la Fuente.
+// tools/ground-check.mjs la compara con valores de referencia (tools/fixtures/ground.json), regenerados con el plano nuevo.
+import { PLAZA, HILL, HILL_HALF, LOTS, MARKET, MARKET_RADIUS, SQUARES } from './places.js';
+import TRACE from './luthadel-trace.json' with { type: 'json' };
 
+/** El río Channerel: [x, z, ancho]. Las orillas se midieron cada ~25 px en el plano de Nazh (luthadel-trace.json dice la
+ *  escala y el origen); fuera del plano sigue derecho al norte y al sur. */
 export const RIVER = [
-  [178, -538], [225, -417], [292, -335], [339, -246], [364, -146], [353, -82], [292, -39], [225, 11], [182, 71],
-  [171, 128], [203, 178], [260, 225], [314, 275], [371, 324], [428, 431], [485, 602],
+  [40, -1500, 78], [50, -800, 78],
+  [58, -531, 78], [58, -488, 75], [60, -456, 84], [60, -425, 88], [56, -394, 71], [74, -363, 81], [95, -331, 88], [114, -300, 113],
+  [141, -269, 131], [170, -238, 144], [201, -206, 144], [254, -175, 94], [270, -113, 75], [264, -81, 75], [211, -31, 69], [204, 13, 94],
+  [179, 75, 94], [171, 106, 98], [169, 169, 104], [176, 219, 113], [208, 269, 125], [301, 325, 63], [395, 346, 63], [476, 394, 63],
+  [524, 425, 56], [534, 450, 63], [545, 481, 63], [554, 544, 69], [551, 606, 75], [539, 669, 75], [511, 731, 81], [483, 794, 75],
+  [470, 838, 75], [450, 1000, 75], [420, 1500, 75],
 ];
+/** El ancho de referencia: distToRiver da la distancia al eje como si el río midiera esto en todos lados. */
 export const RIVER_WIDTH = 30, RIVER_DEPTH = 3;
+/** El Canal del Lord: sale del río hacia Kredik Shaw (angosto y menos hondo), medido en el plano. */
+export const CANAL = [[239, 50], [314, 71], [355, 84]];
+export const CANAL_WIDTH = 8, CANAL_DEPTH = 2.5;
+/** El lago Luthadel, al noreste, fuera de la muralla: una elipse (radios rx, rz) de `depth` m en el centro. */
+export const LAKE = { x: 1260, z: 160, rx: 230, rz: 330, depth: 5 };   // (atlas: al este de la Puerta del Cinc; Lucho, 2026-12-09)
 /** El agua queda tanto por debajo del suelo de la orilla (CityPlan.WATER_LEVEL). */
 export const WATER_LEVEL = -1;
-// La muralla (CityPlan.WALL), en orden.
-export const WALL = [
-  [-4, -473], [107, -454], [193, -406], [257, -335], [301, -250], [344, -111], [351, 32], [351, 160], [353, 267],
-  [328, 346], [221, 397], [103, 435], [-164, 421], [-264, 349], [-329, 253], [-360, 146], [-369, 46], [-367, -168],
-  [-337, -264], [-275, -357], [-185, -421], [-93, -460],
-];
+/** La muralla: el borde de la ciudad calcado del plano (tools/luthadel-trace.mjs), en orden. */
+export const WALL = TRACE.wall;
 const NORTH_RISE = 14, BANK_RISE = 3;
 
 const smoothstep = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 
-export function distToRiver(x, z) {
-  let best = Infinity;
-  for (let i = 0; i + 1 < RIVER.length; i++) {
-    const [ax, az] = RIVER[i], abx = RIVER[i + 1][0] - ax, abz = RIVER[i + 1][1] - az;
+/** La distancia de (x, z) a la línea y, si sus puntos traen ancho ([x, z, ancho]), el ancho en el punto más cercano. */
+function nearLine(line, x, z) {
+  let best = Infinity, width = 0;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az, aw] = line[i], [bx, bz, bw] = line[i + 1], abx = bx - ax, abz = bz - az;
     const t = Math.min(Math.max(((x - ax) * abx + (z - az) * abz) / (abx * abx + abz * abz), 0), 1);
-    const dx = x - ax - abx * t, dz = z - az - abz * t;
-    best = Math.min(best, dx * dx + dz * dz);
+    const dx = x - ax - abx * t, dz = z - az - abz * t, d = dx * dx + dz * dz;
+    if (d < best) { best = d; width = aw === undefined ? 0 : aw + (bw - aw) * t; }
   }
-  return Math.sqrt(best);
+  return [Math.sqrt(best), width];
 }
+const distToLine = (line, x, z) => nearLine(line, x, z)[0];
+/** El ancho del río a la altura de (x, z). */
+export const riverWidthAt = (x, z) => nearLine(RIVER, x, z)[1];
+/** La distancia al eje del río, corregida por su ancho ahí: dentro del agua si es menos de RIVER_WIDTH / 2. */
+export const distToRiver = (x, z) => { const [d, w] = nearLine(RIVER, x, z); return d - (w - RIVER_WIDTH) / 2; };
+export const distToCanal = (x, z) => distToLine(CANAL, x, z);
+/** Qué tan adentro del lago: 0 en el centro, 1 en la orilla. */
+export const lakeQ = (x, z) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
+/** ¿Hay agua en (x, z)? (río, canal o lago, sin la orilla). Para no poner casas, calles ni lugares ahí. */
+export const distToWater = (x, z) => Math.min(distToRiver(x, z) - RIVER_WIDTH / 2, distToCanal(x, z) - CANAL_WIDTH / 2,
+  (lakeQ(x, z) - 1) * Math.min(LAKE.rx, LAKE.rz));
 
 const rawGround = (z, river) => NORTH_RISE * (1 - smoothstep(-460, 420, z)) + BANK_RISE * smoothstep(20, 140, river);
+/** El suelo seco alrededor del lago (su nivel): el de la orilla más baja, la del sur. */
+const LAKE_LEVEL = rawGround(LAKE.z + LAKE.rz, 999) - 0.5;
 
-// Los llanos: [x, z, medio ancho, medio fondo, ángulo, margen de transición, altura] (CityPlan._make_flats).
+// Los llanos: [x, z, medio ancho, medio fondo, ángulo, margen de transición, altura].
 const FLATS = [
-  [-4, -328, 152 + 12, 104 + 12, 0, 40],      // la colina de Kredik Shaw
-  [-580, 330, 145, 145, 0, 40],               // el campamento del foso de ceniza
-  [0, 0, 46, 46, 0, 20],                      // la Plaza Central
-  [70, -165, 25, 25, 0, 20],                  // el mercado
-  [-110, -93, 30, 30, 0, 20],                 // la asamblea
-  [166, -208, 14, 14, 0, 20],                 // el ministerio
-  [-60, 189.5, 14, 18, 0, 20],                // el taller de Clubs
-  ...[[-150, -158, 46, 40, 0], [-60, -175, 45, 35, 0.3],                                         // mansiones
-    [-267, -150, 120, 90, 0], [205, -295, 80, 80, 0.1], [90, 335, 110, 85, 0],                   // cuarteles
-    [-222, -280, 112, 128, 0]]                                                                   // Venture
-    .map(([x, z, w, d, a]) => [x, z, w / 2 + 5, d / 2 + 5, a, 20]),
-].map((f) => [...f, rawGround(f[1], distToRiver(f[0], f[1]))]);
+  [...HILL, HILL_HALF[0], HILL_HALF[1], 0, 40],   // la colina de Kredik Shaw
+  [-920, 420, 145, 145, 0, 40],                    // el campamento del foso de ceniza (PIT)
+  [PLAZA.x, PLAZA.z, PLAZA.hw + 6, PLAZA.hd + 6, 0, 20],   // la Plaza de la Fuente
+  [...MARKET, MARKET_RADIUS + 6, MARKET_RADIUS + 6, 0, 20],   // el mercado skaa
+  ...SQUARES.map((q) => [q.x, q.z, q.r + 4, q.r + 4, 0, 16]),
+  ...LOTS.map((l) => [l.x, l.z, l.hw + 5, l.hd + 5, 0, 20]),   // torreones, cantones, la tienda de Clubs, la guarnición…
+  // las piezas de metal y el pórtico de pruebas (test-zones.js, metal-pieces.js) al nivel de la plaza, como antes de L61:
+  // cada uno tiene su piso físico a la altura del suelo en su punto, y el carro del pórtico se apoya en el de las piezas
+  [22, 36, 10, 8, 0, 10, rawGround(PLAZA.z, distToRiver(PLAZA.x, PLAZA.z))],
+  [32, 52, 5, 5, 0, 6, rawGround(PLAZA.z, distToRiver(PLAZA.x, PLAZA.z)) - 0.26],   // (el pórtico, 26 cm más abajo, como antes)
+].map((f) => (f.length > 6 ? f : [...f, rawGround(f[1], distToRiver(f[0], f[1]))]));
 
 /** La altura del suelo en (x, z), con el cauce del río (sin él: `river` = false, CityPlan.ground). */
 export function groundHeight(x, z, river = true, pit = true) {
@@ -59,9 +83,14 @@ export function groundHeight(x, z, river = true, pit = true) {
     const out = Math.hypot(Math.max(Math.abs(lx) - hw, 0), Math.max(Math.abs(lz) - hd, 0));
     if (out < margin) h += (height - h) * (1 - smoothstep(0, margin, out));
   }
+  const q = lakeQ(x, z);
+  if (q < 1.4) h += (LAKE_LEVEL - h) * smoothstep(1.4, 1, q);   // (el agua del lago, pareja: su orilla seca es llana)
   if (!river) return h;
   if (d <= half) h -= RIVER_DEPTH;
   else if (d < half + 3) h -= RIVER_DEPTH * (1 - (d - half) / 3);
+  const c = distToCanal(x, z), ch = CANAL_WIDTH / 2;
+  if (c < ch + 2) h -= CANAL_DEPTH * (c <= ch ? 1 : 1 - (c - ch) / 2);
+  if (q < 1) h -= (LAKE.depth + 1) * smoothstep(1, 0.75, q);
   return pit ? h - pitDepth(x, z) : h;
 }
 
@@ -69,7 +98,7 @@ export function groundHeight(x, z, river = true, pit = true) {
 // terrazas y una rampa por pared que baja en espiral, espolones que cortan algunas terrazas, picos de roca del fondo y
 // lomas afuera. Es el último parámetro de groundHeight (`pit`): las fixtures de Godot son sin foso.
 // shortcut: el ruido es un ruido de valor propio, no el FastNoiseLite de Godot: la forma sale igual, no punto por punto.
-export const PIT = { x: -580, z: 330, rim: 100, drop: 10, wall: 8, bench: 9, walls: 4, rampLen: 52, rampGap: 0.35, wobble: 6, camp: 165 };
+export const PIT = { x: -920, z: 420, rim: 100, drop: 10, wall: 8, bench: 9, walls: 4, rampLen: 52, rampGap: 0.35, wobble: 6, camp: 165 };
 const PIT_SPURS = [[0, 2.6, 7.0], [0, 4.7, 6.0], [1, 0.4, 7.0], [1, 5.6, 6.0], [2, 5.2, 8.0]];
 const PIT_PEAKS = [[-12, 10, 13, 52], [15, -12, 9, 30], [-38, -45, 8, 24]];
 const PIT_HILLS = [[1.4, 215, 45, 16], [2.1, 235, 55, 22], [2.9, 210, 40, 12], [3.6, 240, 60, 26], [4.3, 220, 42, 14], [5.0, 230, 50, 18]];
@@ -135,10 +164,16 @@ export function pitDepth(x, z) {
 }
 
 /** Si (x, z) queda dentro de la muralla (CityPlan.inside sin margen). */
+// Los lados de la muralla por franja de 8 m en z: así cada consulta mira 2-4 lados y no los ~225 del calco (el suelo la
+// pide millones de veces al cargar).
+const BAND = 8, WZ0 = Math.min(...WALL.map((p) => p[1])), BANDS = [];
+for (let i = 0, j = WALL.length - 1; i < WALL.length; j = i++) {
+  const lo = Math.floor((Math.min(WALL[i][1], WALL[j][1]) - WZ0) / BAND), hi = Math.floor((Math.max(WALL[i][1], WALL[j][1]) - WZ0) / BAND);
+  for (let b = lo; b <= hi; b++) (BANDS[b] ??= []).push([WALL[i], WALL[j]]);
+}
 export function insideWall(x, z) {
   let inside = false;
-  for (let i = 0, j = WALL.length - 1; i < WALL.length; j = i++) {
-    const [xi, zi] = WALL[i], [xj, zj] = WALL[j];
+  for (const [[xi, zi], [xj, zj]] of BANDS[Math.floor((z - WZ0) / BAND)] ?? []) {
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;

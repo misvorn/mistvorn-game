@@ -240,10 +240,10 @@ export async function progressCheck() {
       const cm = window.game.cityMap, me = window.game.player.ctl;
       dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
       out.mapaGrande = { abre: cm.open };
-      const [mx, my] = cm.toScreen(70, -135), canvasBig = [...document.querySelectorAll('canvas')].find((c) => c.style.cursor === 'crosshair');
+      const [mx, my] = cm.toScreen(58, 655), canvasBig = document.querySelector('canvas[data-map="grande"]');
       canvasBig.dispatchEvent(new MouseEvent('click', { clientX: mx, clientY: my, bubbles: true }));
       await window.lab.step(1 / 30, 20);
-      Object.assign(out.mapaGrande, { cierra: !cm.open, lejos: +Math.hypot(me.position.x - 70, me.position.z + 135).toFixed(2), piso: me.onFloor,
+      Object.assign(out.mapaGrande, { cierra: !cm.open, lejos: +Math.hypot(me.position.x - 58, me.position.z - 655).toFixed(2), piso: me.onFloor,
         alto: +(me.position.y - window.game.terrain.heightAt(me.position.x, me.position.z)).toFixed(2) });
       dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
       dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
