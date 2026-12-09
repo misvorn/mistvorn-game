@@ -17,6 +17,8 @@ const SETS = {
     ['brass_yield', 'Rendición', 'herido'], ['brass_crowd', 'Sosegar multitud'], ['brass_peace', 'Paz absoluta']] },
   cobre: { metal: 'copper', passives: ['copper_ambush', 'copper_closed_mind'], skills: [['copper_vanish', 'Desvanecerse'],
     ['copper_decoy', 'Señuelo'], ['copper_shared', 'Nube compartida'], ['copper_ghost', 'Fantasma']] },
+  bronce: { metal: 'bronze', passives: ['bronze_foresee', 'bronze_rhythm', 'bronze_resonance'], skills: [['bronze_pulse', 'Pulso'],
+    ['bronze_hunt', 'Cazar'], ['bronze_counter', 'Contrapulso']] },
 }; 
 const [X, Z] = (process.env.AT ?? '0,60').split(',').map(Number);   // la plaza central, abierta hacia -z
 const dir = outDir('videos');

@@ -110,9 +110,16 @@ export const VFX = {
   copper_decoy: { 'cast:hit': decoy },
   copper_shared: { 'cast:hit': (fx, c) => around(fx, METALS.copper.color, fx.copper.COPPER.SHARED_RADIUS, 0.03, 0.8, c.s) },
   copper_ghost: { 'cast:hit': (fx) => shell(fx, fx.player, METALS.copper.color, 0.9, () => fx.copper.ghost, { count: 4, density: 0.3, height: 1.2 }) },
+  // G19: las de bronce de L38 (bronze-skills.js), como en Godot (bronze_powers.gd: _pulse, _hunt, _counter, _warn)
+  bronze_pulse: { 'cast:hit': pulse },
+  bronze_hunt: { 'cast:hit': (fx, c) => around(fx, METALS.bronze.color, fx.bronze.BRONZE.HUNT_RADIUS, 0.04, 0.8, c.s) },
+  bronze_counter: { 'cast:hit': (fx, c) => around(fx, METALS.bronze.color, fx.bronze.BRONZE.COUNTER_RADIUS, 0.05, 0.7, c.s) },
+  // Anticipar: el aire se cierra sobre el que va a usar un poder (el pulso amarillo lo pone senses.warn)
+  bronze_foresee: { impact: (fx, c) => c.target?.position && waveIn(fx, lift(c.target.position, 1.2), 1.6, 0.03, 0.4) },
 };
 /** Eventos de las listas de cinc, latón, cobre y bronce que no son `{ type: skill_id }` (null: ese no lleva efecto). */
-const OTHER_EVENTS = { zinc_greed: null, greedCount: ['zinc_greed', 'cast:hit'], copper_decoy: null, decoyCount: ['copper_decoy', 'cast:hit'] };
+const OTHER_EVENTS = { zinc_greed: null, greedCount: ['zinc_greed', 'cast:hit'], copper_decoy: null, decoyCount: ['copper_decoy', 'cast:hit'],
+  foresee: ['bronze_foresee', 'impact'] };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
   charge: ['pewter_charge', 'cast:start'], slam: ['pewter_slam', 'cast:hit'], fury: ['pewter_fury', 'cast:hit'],
@@ -651,4 +658,10 @@ function decoy(fx, { at, time = 6 }) {
       cloud(fx, lift(n.position, 1.4), 1.2, METALS.copper.color, 0.4, 0.8, 4, 0.8);
     }
   });
+}
+
+/** Pulso: una onda que se abre 8 m desde el pecho y un anillo de bruma de bronce por el piso. */
+function pulse(fx, { s }) {
+  wave(fx, fx.chestAt().clone(), 8, 0.04 * Math.min(s, 1.5), 0.9);
+  ground(fx, fx.player.position, 8, METALS.bronze.color, 0.3, 0.9);
 }
