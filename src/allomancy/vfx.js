@@ -105,9 +105,14 @@ export const VFX = {
   brass_yield: { 'cast:hit': (fx, c) => aimed(fx, c.target, METALS.brass.color) },
   brass_crowd: { 'cast:hit': crowd },
   brass_peace: { 'cast:hit': (fx, c) => around(fx, METALS.brass.color, fx.brass.BRASS.PEACE_RADIUS, 0.04, 0.9, c.s) },
+  // G18: las de cobre de L37 (copper-skills.js), como en Godot (copper_powers.gd: _vanish, _decoy, _shared, _ghost)
+  copper_vanish: { 'cast:hit': (fx) => cloud(fx, fx.chestAt().clone(), 1.6, METALS.copper.color, 0.4, 1.2, 6, 0.6) },
+  copper_decoy: { 'cast:hit': decoy },
+  copper_shared: { 'cast:hit': (fx, c) => around(fx, METALS.copper.color, fx.copper.COPPER.SHARED_RADIUS, 0.03, 0.8, c.s) },
+  copper_ghost: { 'cast:hit': (fx) => shell(fx, fx.player, METALS.copper.color, 0.9, () => fx.copper.ghost, { count: 4, density: 0.3, height: 1.2 }) },
 };
 /** Eventos de las listas de cinc, latón, cobre y bronce que no son `{ type: skill_id }` (null: ese no lleva efecto). */
-const OTHER_EVENTS = { zinc_greed: null, greedCount: ['zinc_greed', 'cast:hit'] };
+const OTHER_EVENTS = { zinc_greed: null, greedCount: ['zinc_greed', 'cast:hit'], copper_decoy: null, decoyCount: ['copper_decoy', 'cast:hit'] };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
   charge: ['pewter_charge', 'cast:start'], slam: ['pewter_slam', 'cast:hit'], fury: ['pewter_fury', 'cast:hit'],
@@ -631,4 +636,19 @@ function crowd(fx) {
     const side = dir.clone().applyAxisAngle(UP, i * 0.3);
     puff(fx, lift(p.position, 0.6).addScaledVector(side, 3 + Math.abs(i) * 0.5), 1.3, METALS.brass.color, 0.3, 1.4, new THREE.Vector3(0, -0.15, 0));
   }
+}
+
+/** Señuelo: una nube quieta de cobre donde estabas mientras dura; al que llega lo encandila (_decoy_tick), un soplo. */
+function decoy(fx, { at, time = 6 }) {
+  if (!at) return;
+  cloud(fx, lift(at, 1), 2.2, METALS.copper.color, 0.35, time, 8, 0.15);
+  const reach = fx.copper.COPPER.DECOY_REACH, seen = new Set();
+  fx.run(() => {
+    if (!fx.copper.decoy) return false;
+    for (const n of fx.targets()) {
+      if (n.down || seen.has(n) || n.position.distanceTo(at) > reach) continue;
+      seen.add(n);
+      cloud(fx, lift(n.position, 1.4), 1.2, METALS.copper.color, 0.4, 0.8, 4, 0.8);
+    }
+  });
 }

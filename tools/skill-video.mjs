@@ -15,6 +15,8 @@ const SETS = {
     ['zinc_tame', 'Domar'], ['zinc_storm', 'Tormenta de emociones']] },
   laton: { metal: 'brass', passives: ['brass_quiet'], skills: [['brass_calm', 'Calma'], ['brass_dishearten', 'Desaliento'],
     ['brass_yield', 'Rendición', 'herido'], ['brass_crowd', 'Sosegar multitud'], ['brass_peace', 'Paz absoluta']] },
+  cobre: { metal: 'copper', passives: ['copper_ambush', 'copper_closed_mind'], skills: [['copper_vanish', 'Desvanecerse'],
+    ['copper_decoy', 'Señuelo'], ['copper_shared', 'Nube compartida'], ['copper_ghost', 'Fantasma']] },
 }; 
 const [X, Z] = (process.env.AT ?? '0,60').split(',').map(Number);   // la plaza central, abierta hacia -z
 const dir = outDir('videos');
