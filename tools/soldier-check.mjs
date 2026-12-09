@@ -97,6 +97,71 @@ export async function soldierCheck() {
       let patrulla = false;
       for (let i = 0; i < 8 * 60; i++) { await step(); if (S.mode() === 'patrol') patrulla = true; }
       res.ronda = { patrulla, anduvo: +flat(S.position, r0).toFixed(2) };
+      // FL4: el contrato del ataque (fases y eventos), el fallo, el barrido de cerca, el bloqueo, la línea de vista y el oído
+      const log = [], ev = window.game.npcEvents;
+      for (const k of ['attack:start', 'attack:hit', 'attack:end', 'attack:cancel']) ev.on(k, (e) => { if (e.npc === S) log.push(e); });
+      const prov = () => S.onHit('player');
+      // 6: provocado y a 4 m: un ataque con sus tres fases en orden, attack:start → attack:hit → attack:end
+      await put(0, 90, 4); log.length = 0; prov();
+      const fases = [];
+      for (let i = 0; i < 4 * 60 && !log.some((e) => e.type === 'attack:end'); i++) {
+        await step(); prov();
+        const ph = S.attack && `${S.attack.kind}:${S.attack.phase}`;
+        if (ph && fases[fases.length - 1] !== ph) fases.push(ph);
+      }
+      res.contrato = { fases, eventos: log.map((e) => e.type), tiempos: log[0] && [log[0].windup, log[0].active, log[0].recover] };
+      // 7: empieza a atacar y te alejás 8 m de costado: falla (attack:hit sin pegar) y no hace daño
+      await put(0, 90, 2.2); log.length = 0; hurt = 0; prov();
+      for (let i = 0; i < 3 * 60 && !S.attack; i++) { await step(); prov(); }
+      const k0 = S.attack?.kind;
+      p.ctl.position.x += 8; p.ctl.velocity.set(0, 0, 0);
+      for (let i = 0; i < 2 * 60 && !log.some((e) => e.type === 'attack:hit'); i++) await step();
+      const fallo = log.find((e) => e.type === 'attack:hit');
+      res.fallo = { ataque: k0, pego: fallo?.hit, daño: hurt };
+      // 8: pegado a él (1,2 m): el barrido, que te alcanza
+      await put(0, 90, 30); await step(120);   // (que se le pase la pausa del ataque anterior: si no, retrocede)
+      await put(0, 90, 1.2); log.length = 0; hurt = 0; prov();
+      for (let i = 0; i < 4 * 60 && !log.some((e) => e.type === 'attack:hit'); i++) { await step(); prov(); p.ctl.position.set(0, terrain.heightAt(0, 90), 90); }
+      const barre = log.find((e) => e.type === 'attack:hit');
+      res.barrido = { ataque: barre?.kind, pego: barre?.hit, resultado: barre?.result, daño: hurt };
+      // 9: le pegás de frente con los puños y "decide" bloquear (azar forzado): block, poco daño
+      await put(0, 90, 1.6); log.length = 0; prov();
+      await step(60);
+      const rnd = Math.random; Math.random = () => 0;
+      const vida0 = S.health;
+      S.takeHit(new V(0, 0, -2), 10, 'player', 'melee');
+      Math.random = rnd;
+      res.bloqueo = { evento: log.filter((e) => e.type === 'attack:start').map((e) => e.kind).pop(), daño: +(vida0 - S.health).toFixed(1) };
+      await step(60);
+      // 10: detrás de una pared a menos de 14 m no te ve; si alguien pelea cerca, te oye y viene
+      const dirs = Array.from({ length: 24 }, (_, i) => new V(Math.sin(i / 24 * Math.PI * 2), 0, Math.cos(i / 24 * Math.PI * 2)));
+      let wall = null;
+      for (const [x, z] of [[-22, 50], [0, 60]]) {   // (el barrio de casas de prueba)
+        p.ctl.position.set(x, terrain.heightAt(x, z), z);
+        const eye = p.ctl.position.clone().setY(p.ctl.position.y + 1.4);
+        for (const d of dirs) {
+          const h = p.ctl.cast(eye, d, 10, false);
+          if (h && h.distance > 3 && h.distance < 9) { wall = { x, z, d, near: h.distance, far: h.distance + 3.5 }; break; }
+        }
+        if (wall) break;
+      }
+      if (wall) {
+        const { x, z, d, near, far } = wall;
+        S.revive(); S.stun(0, null);
+        await put(0, 90, 40); await step(30);   // (lejos: deja de perseguirte y espera)
+        const sx = x + d.x * far, sz = z + d.z * far;
+        p.ctl.position.set(x, terrain.heightAt(x, z), z); p.ctl.velocity.set(0, 0, 0); still();
+        S.position.set(sx, terrain.heightAt(sx, sz), sz); S.velocity.set(0, 0, 0);
+        // (lo deja quieto en espera: así no se asoma por la ronda)
+        await step(90);
+        const visto = S.mode() === 'chase';
+        const otro = window.game.enemies.spawn('soldado');
+        const ox = x + d.x * Math.min(3, near - 1), oz = z + d.z * Math.min(3, near - 1);   // del lado tuyo de la pared
+        otro.position.set(ox, terrain.heightAt(ox, oz), oz);
+        for (let i = 0; i < 60; i++) { otro.markCombat(); await step(); }
+        res.vista = { pared: +far.toFixed(1), loVio: visto, loOyo: S.mode() === 'chase' };
+        window.game.enemies.clear?.();
+      } else res.vista = { pared: null };
       vitals.hurt = hurt0; progress.addXp = xp0;
       return res;
     });
@@ -113,6 +178,13 @@ export async function soldierCheck() {
       r.noqueado.abajo && r.noqueado.xp === 180 && r.noqueado.monedas >= 4 && r.noqueado.monedas <= 8);
     t('a los 8 s se levanta con toda la vida', r.noqueado.sigueAbajo && r.noqueado.levantado);
     t(`solo, recorre su ronda (${JSON.stringify(r.ronda)})`, r.ronda.patrulla && r.ronda.anduvo > 1);
+    t(`FL4: un ataque con sus tres fases en orden y sus eventos (${JSON.stringify(r.contrato)})`,
+      r.contrato.fases.length === 3 && /:windup$/.test(r.contrato.fases[0]) && /:active$/.test(r.contrato.fases[1]) && /:recover$/.test(r.contrato.fases[2])
+      && r.contrato.eventos.join() === 'attack:start,attack:hit,attack:end' && r.contrato.tiempos?.[0] >= 0.45);
+    t(`FL4: si te sacás del golpe, falla y no hace daño (${JSON.stringify(r.fallo)})`, !!r.fallo.ataque && r.fallo.pego === false && r.fallo.daño === 0);
+    t(`FL4: pegado a él, el barrido te alcanza (${JSON.stringify(r.barrido)})`, r.barrido.ataque === 'sweep' && r.barrido.pego && r.barrido.daño > 0);
+    t(`FL4: para tu golpe con la lanza: poco daño (${JSON.stringify(r.bloqueo)})`, r.bloqueo.evento === 'block' && r.bloqueo.daño > 0 && r.bloqueo.daño < 3);
+    t(`FL4: detrás de una pared no te ve, pero oye una pelea cerca (${JSON.stringify(r.vista)})`, r.vista.pared != null && !r.vista.loVio && r.vista.loOyo);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
   writeFileSync(new URL('soldado.json', outDir('soldado')), JSON.stringify({ fails, r }, null, 1));

@@ -10,7 +10,7 @@ import { createKit } from './prop-kit.js';
 import { createLocal } from './local-kit.js';
 import { createHouse, createHouseMaterial, randomHouse } from './house.js';
 
-export const CENTER = [-20, 715], WALL_R = 120, PLAZA = [-40, 715], PLAZA_R = 20, MANOR = [52, 668], MANOR_SIZE = [54, 46];
+export const CENTER = [-20, 900], WALL_R = 120, PLAZA = [-40, 900], PLAZA_R = 20, MANOR = [52, 853], MANOR_SIZE = [54, 46];   // (L61: 185 m más al sur, fuera de la muralla nueva)
 const STREETS_X = [-88, -62, 38, 82], STREETS_Z = [-80, -40, 0, 42, 84];
 const GATES = [-Math.PI / 2, Math.PI / 2, Math.PI];   // norte, sur y oeste (z crece hacia el sur)
 export const wallR = (a) => WALL_R * (1 + 0.06 * Math.sin(2 * a + 0.5) + 0.04 * Math.sin(3 * a + 1.7));

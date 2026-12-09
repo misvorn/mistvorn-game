@@ -376,7 +376,7 @@ export async function skinCheck() {
     await room.close();
 
     // swimming she goes somewhere and her strokes show (it once crept at a walk holding one pose)
-    const river = await lab.open('?q=low&capture&debug&skin=vin&en=225,11');
+    const river = await lab.open('?q=low&capture&debug&skin=vin&en=300,320');   // (L61: el río calcado; la orilla norte, a ~40 m, sin puentes encima)
     await river.waitForFunction(() => window.game.player.skin.ready);
     const swim = await river.evaluate(async () => {
       const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);

@@ -1,8 +1,11 @@
-// Panel de prueba del personaje (L47): la tecla º (Backquote) lo abre y lo cierra, solo con ?test, ?capture o ?debug.
+// Panel de prueba del personaje (L47): la tecla º (Backquote) lo abre y lo cierra; también Escape → Pruebas. Desde el
+// 2026-12-09 (Lucho) está siempre, no solo con ?test, ?capture o ?debug.
 // Para probar sin que sea tedioso: ver y cambiar la vida, la resistencia, las monedas, la reserva de cada metal y el
 // nivel, y fijarlos (cada cuadro vuelven al valor puesto: no bajan). "Sin recargas" deja usar las habilidades seguido.
-// No existe en el juego normal. Abierto, suelta el mouse y las teclas no usan habilidades.
-//   const panel = createTestPanel({ vitals, coins, metals, progress, slots });   cada cuadro: panel.update()
+// L57: los trucos que estaban en el menú de Escape (apagar metales, experiencia, todo al máximo, vida fija).
+// L53: enemigos (soldado y cada alomántico) a 10 m adelante, y sacarlos a todos.
+// Abierto, suelta el mouse y las teclas no usan habilidades.
+//   const panel = createTestPanel({ vitals, coins, metals, progress, slots, enemies });   cada cuadro: panel.update()
 import { METALS, METAL_IDS } from '../allomancy/metals.js';
 
 const CSS = `
@@ -20,7 +23,7 @@ const CSS = `
 .tp hr{border:0;border-top:1px solid #4a3d33;margin:8px 0}
 `;
 
-export function createTestPanel({ vitals, coins, metals, progress, slots }) {
+export function createTestPanel({ vitals, coins, metals, progress, slots, enemies = null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -65,18 +68,34 @@ export function createTestPanel({ vitals, coins, metals, progress, slots }) {
   buttons([
     ['Metales llenos', () => { for (const m of METAL_IDS) metals.reserve[m] = metals.maxReserve(m); }],
     ['Metales vacíos', () => { for (const m of METAL_IDS) metals.reserve[m] = 0; metals.stopAll(); }],
+    ['Apagar metales', () => metals.stopAll()],
     ['1000 monedas', () => { coins.held = 1000; }],
   ]);
   root.appendChild(document.createElement('hr'));
   const level = document.createElement('div');
   level.className = 'tp-row';
   root.appendChild(level);
-  buttons([['+1 nivel', () => progress.levelUp(1)], ['+10 niveles', () => progress.levelUp(10)]]);
+  buttons([['+100 exp', () => progress.addXp(100)], ['+1 nivel', () => progress.levelUp(1)], ['+10 niveles', () => progress.levelUp(10)],
+    ['Todo al máximo', () => progress.fillAll()]]);
+  const fixed = document.createElement('label');
+  fixed.innerHTML = '<input type="checkbox"> Vida y resistencia fijas (no te cansás ni te morís)';
+  fixed.style.marginTop = '8px';
+  fixed.querySelector('input').addEventListener('change', (e) => { vitals.fixed = e.target.checked; });
+  root.appendChild(fixed);
   const cd = document.createElement('label');
   cd.innerHTML = '<input type="checkbox"> Sin recargas (las habilidades se usan seguido)';
   cd.style.marginTop = '8px';
   cd.querySelector('input').addEventListener('change', (e) => { slots.noCooldown = e.target.checked; });
   root.appendChild(cd);
+  let foes = null;
+  if (enemies) {
+    root.appendChild(document.createElement('hr'));
+    foes = document.createElement('div');
+    foes.className = 'tp-row';
+    root.appendChild(foes);
+    buttons(enemies.kinds.map(([kind, name]) => [name, () => enemies.spawn(kind)]));
+    buttons([['Sacar enemigos', () => enemies.clear()]]);
+  }
 
   function refresh() {
     for (const { val, shown, input } of rows) {
@@ -84,6 +103,8 @@ export function createTestPanel({ vitals, coins, metals, progress, slots }) {
       if (document.activeElement !== input) input.value = val.locked ?? Math.round(val.get());
       input.parentElement.querySelector('input[type=checkbox]').checked = val.locked != null;
     }
+    if (foes) foes.innerHTML = `<span>Enemigos</span><b>${enemies.count}</b><span></span><span>aparecen a 10 m adelante</span>`;
+    fixed.querySelector('input').checked = vitals.fixed;
     level.innerHTML = `<span>Nivel</span><b>${progress.level}</b><span></span><span>puntos libres: ${progress.pointsFree()}</span>`;
   }
   function toggle(open = !root.classList.contains('open')) {

@@ -59,12 +59,13 @@ export async function routeCheck() {
       out.climbed = [...used];
       out.roof = { ...at(), height: +(p.ctl.position.y - ground).toFixed(2), top: +top.toFixed(2) };
       metals.toggleBurn('steel');
-      out.down = await go([[-36, 48], [-52, 56], [-52, 76]]);
-      out.streets = await go([[-56, 98], [-60, 114], [-62, 164], [-60, 172]]);
+      // (L63: la tienda de Clubs está al oeste del barrio, en (-84, 42), con la puerta al norte en z = 33)
+      out.down = await go([[-36, 48], [-54, 56], [-58, 14]]);
+      out.streets = await go([[-70, 14], [-84, 18], [-84, 24.5]]);
       const street = p.ctl.position.y;
-      out.inside = await go([[-60, 179], [-62, 184], [-62.8, 189.5], [-62.8, 193], [-62.8, 195.6], [-60, 197]]);
+      out.inside = await go([[-84, 31.5], [-86, 36.5], [-86.8, 42], [-86.8, 45.5], [-86.8, 48.1], [-84, 49.5]]);
       out.basement = +(p.ctl.position.y - street).toFixed(2);
-      out.exit = await go([[-62.8, 193], [-62.8, 189.5], [-62, 184], [-60, 179], [-60, 172]]);
+      out.exit = await go([[-86.8, 45.5], [-86.8, 42], [-86, 36.5], [-84, 31.5], [-84, 24.5]]);
       return out;
     });
     console.log(JSON.stringify(r));

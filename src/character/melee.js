@@ -8,12 +8,13 @@
 //   const melee = createMelee({ player, vitals, targets: () => soldados, scene });
 //   melee.attack() · melee.block(true|false) · melee.takeHit(impulso, daño, atacante, aDistancia) · cada cuadro: melee.update(dt)
 import * as THREE from 'three';
+import { HIT_FEEL } from './hit-feel.js';
 
 // Godot: WEAPONS[0] (Puños) y lo de alrededor
 export const MELEE = {
   DAMAGE: 8, KNOCKBACK: 4, REACH: 1.6, ARC: 1.2,
   /** [duración (s), × daño, × empuje] de cada golpe del combo; el último es el remate. */
-  COMBO: [[0.45, 1.0, 1.0], [0.5, 1.1, 1.2], [0.55, 1.2, 1.2], [0.7, 1.7, 2.5]],
+  COMBO: [[0.45, 1.0, 1.0], [0.5, 1.1, 1.2], [0.55, 1.2, 1.2], [0.7, 1.7, 1.1]],
   COMBO_KNOCK: 0.25, COMBO_WINDOW: 0.45, FINISHER_STEP: 4,
   /** Cuándo llega el golpe, en fracción del gesto (en Godot salía del cuadro de impacto de la animación). */
   IMPACT_AT: 0.4,
@@ -40,13 +41,31 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       to.normalize();
       const behind = npc.heading && npc.heading.dot(to) > 0.4;   // te da la espalda: mira hacia donde lo empujás
       const crit = Math.random() < M.CRIT_CHANCE + melee.critBonus() || npc.stunned || behind;
-      npc.takeHit(to.clone().multiplyScalar(knockback * (crit ? M.CRIT_KNOCK : 1)), damage * (crit ? M.CRIT_MULT : 1), 'player');
+      const guarded = npc.attack?.kind === 'block';   // (FL4: on his guard he takes it on the spear)
+      npc.takeHit(to.clone().multiplyScalar(knockback * (crit ? M.CRIT_KNOCK : 1)), damage * (crit ? M.CRIT_MULT : 1), 'player', 'melee');
       if (crit) {
         npc.stun(0, ctl.position);   // el crítico lo saca del aturdimiento y lo tira para atrás
         popup(npc.position.clone().setY(npc.position.y + npc.height + 0.5), '¡Crítico!', '#ffd95a');
       }
       events.push({ type: 'hit', npc, damage: damage * (crit ? M.CRIT_MULT : 1), crit, finisher });
+      // F30: the weight of it: both bodies hold an instant, the camera kicks the way the blow goes, a finisher punches the FOV
+      const kind = guarded ? 'guarded' : crit ? 'crit' : finisher ? 'finisher' : 'light';
+      player.hitstop?.(HIT_FEEL.STOP[kind]); npc.hitstop?.(HIT_FEEL.STOP[kind]);
+      player.kick?.(...HIT_FEEL.KICK[kind === 'light' ? 'dealt' : kind], to);
+      if (finisher && !guarded) player.punch?.(...HIT_FEEL.PUNCH);
     }
+  }
+
+  /** F30: a blow turns to the nearest standing target within reach and HIT_FEEL.SNAP of where you aim. */
+  function snap(forward) {
+    let best = null, bestD = M.REACH + 0.6;
+    for (const npc of targets()) {
+      if (npc.down) continue;
+      to.subVectors(npc.position, ctl.position).setY(0);
+      const d = to.length();
+      if (d < bestD && d > 0.05 && forward.angleTo(to) <= HIT_FEEL.SNAP) { bestD = d; best = npc; }
+    }
+    return best ? forward.subVectors(best.position, ctl.position).setY(0).normalize() : forward;
   }
 
   function cancel() { pending = null; commit = 0; cd = 0; buffered = false; }
@@ -95,7 +114,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       cd = Math.max(impact + 0.1, duration * 0.6);   // encadenar se puede pasado el impacto, sin esperar la recuperación
       commit = impact;
       comboWindow = duration + M.COMBO_WINDOW;
-      const forward = aim(new THREE.Vector3());
+      const forward = snap(aim(new THREE.Vector3()));
       if (finisher && ctl.onFloor) { ctl.velocity.x = forward.x * M.FINISHER_STEP; ctl.velocity.z = forward.z * M.FINISHER_STEP; }
       player.gesture('strike', ctl.position.clone().addScaledVector(forward, 2).setY(ctl.position.y + 1.2), null, duration, combo);
       pending = { t: impact, forward, finisher, damage: M.DAMAGE * dmgMult * (1 + 0.75 * pw) * melee.fury() * (melee.rioted() ? 1.15 : 1),
@@ -110,9 +129,10 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       if (!down) guardBroken = false;
       if (melee.blocking) cancel();
     },
-    /** Un golpe cuerpo a cuerpo que te llega (take_hit): parry, guardia o entero. */
+    /** Un golpe cuerpo a cuerpo que te llega (take_hit): parry, guardia o entero. FL4: devuelve qué pasó ('parry',
+     *  'blocked', 'deflected', 'hurt') o null si no entró (muerto o en el respiro tras un daño). */
     takeHit(impulse, damage, attacker = null, ranged = false) {
-      if (vitals.dead || sinceDamage < M.IFRAMES) return;
+      if (vitals.dead || sinceDamage < M.IFRAMES) return null;
       if (attacker?.disheartened) damage *= 0.6;   // L29: un desalentado pega menos
       if (melee.rioted()) damage *= 1.25;   // L30: enardecido por un Encendedor
       const facing = attacker && !ranged && (to.subVectors(attacker.position, ctl.position).setY(0).length() < 0.1 || aim(fwd).angleTo(to) <= M.BLOCK_ARC);
@@ -122,7 +142,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
           attacker.stun?.(M.PARRY_STUN, ctl.position);
           popup(ctl.position.clone().setY(ctl.position.y + 2.4), '¡Parry!', '#ffd966');
           events.push({ type: 'parry', attacker });
-          return;
+          player.hitstop?.(HIT_FEEL.STOP.parry); attacker.hitstop?.(HIT_FEEL.STOP.parry); player.kick?.(...HIT_FEEL.KICK.guarded);
+          return 'parry';
         }
         if (melee.blocking) {
           if (vitals.spend('block', damage * M.BLOCK_STAMINA) || melee.steady()) {
@@ -130,7 +151,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
             vitals.hurt(damage * M.BLOCK_DAMAGE);
             sinceDamage = 0;
             events.push({ type: 'blocked', attacker, damage: damage * M.BLOCK_DAMAGE });
-            return;
+            player.hitstop?.(HIT_FEEL.STOP.guarded); attacker?.hitstop?.(HIT_FEEL.STOP.guarded); player.kick?.(...HIT_FEEL.KICK.guarded, impulse);
+            return 'blocked';
           }
           guardBroken = true;   // sin resistencia: la guardia cede y el golpe entra entero
           popup(ctl.position.clone().setY(ctl.position.y + 2.4), 'Guardia rota', '#e8e8e8');
@@ -139,7 +161,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       if (!ranged && melee.deflect?.(attacker)) {   // L31: el Escudo de monedas lo desvía, sin daño ni empuje
         popup(ctl.position.clone().setY(ctl.position.y + 2.4), '¡Bloqueado!', '#c8d6e5');
         events.push({ type: 'deflected', attacker });
-        return;
+        return 'deflected';
       }
       if (melee.steady()) impulse = impulse.clone().multiplyScalar(0.3);
       ctl.velocity.add(impulse).addScaledVector(up, impulse.length() * 0.2);
@@ -147,6 +169,8 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       vitals.hurt(damage);
       sinceDamage = 0;
       events.push({ type: 'hurt', attacker, damage });
+      player.kick?.(...HIT_FEEL.KICK.hurt, impulse); attacker?.hitstop?.(HIT_FEEL.STOP.light);
+      return 'hurt';
     },
     update(dt) {
       time += dt; sinceDamage += dt;

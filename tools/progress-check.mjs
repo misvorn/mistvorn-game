@@ -147,6 +147,14 @@ export async function progressCheck() {
       val('Monedas').locked = null; val('Vida').locked = null; window.game.coins.held = 1000;
       dispatchEvent(new KeyboardEvent('keydown', { code: 'Backquote' }));
       out.panel.cierra = !tp.open;
+      // L53: enemigos desde el panel: un soldado y un Violento a 10 m adelante; Sacar enemigos los quita a todos
+      const en = window.game.enemies, pp = window.game.player.ctl.position, people0 = window.game.people.length;
+      const a1 = en.spawn('soldado'), a2 = en.spawn('violento');
+      await window.lab.step(1 / 30, 2);
+      out.enemigos = { cuantos: en.count, lejos: [a1, a2].map((n) => +Math.hypot(n.position.x - pp.x, n.position.z - pp.z).toFixed(1)), gente: window.game.people.length - people0 };
+      en.clear();
+      await window.lab.step(1 / 30, 2);
+      Object.assign(out.enemigos, { tras: en.count, genteTras: window.game.people.length - people0, enRegistro: window.game.registry.list().includes(a1.item) });
       slots.noCooldown = true;
       await window.lab.step(1 / 30, 250);
       out.panel.seguido = [slots.press('Digit1'), (await window.lab.step(1 / 30, 3), slots.press('Digit1'))];
@@ -228,6 +236,20 @@ export async function progressCheck() {
       out.estadosSeVan = !icon();
       // L23: el minimapa saca su foto de la ciudad al cargar
       out.mapa = window.game.cityMap ? window.game.cityMap.ready : 'sin ciudad';
+      // L58: M abre el mapa grande; un clic sobre el Mercado te deja ahí, parada en el piso; Escape lo cierra sin abrir el menú
+      const cm = window.game.cityMap, me = window.game.player.ctl;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
+      out.mapaGrande = { abre: cm.open };
+      const [mx, my] = cm.toScreen(58, 655), canvasBig = document.querySelector('canvas[data-map="grande"]');
+      canvasBig.dispatchEvent(new MouseEvent('click', { clientX: mx, clientY: my, bubbles: true }));
+      await window.lab.step(1 / 30, 20);
+      Object.assign(out.mapaGrande, { cierra: !cm.open, lejos: +Math.hypot(me.position.x - 58, me.position.z - 655).toFixed(2), piso: me.onFloor,
+        alto: +(me.position.y - window.game.terrain.heightAt(me.position.x, me.position.z)).toFixed(2) });
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+      Object.assign(out.mapaGrande, { escCierra: !cm.open, sinMenu: !document.querySelector('.wp.open') });
+      me.position.set(0, window.game.terrain.heightAt(0, 44), 44); me.velocity.set(0, 0, 0);
+      await window.lab.step(1 / 30, 10);
       // L17: K abre el árbol; + sube, "Poner en 1" la pone en la ranura del 1; cerrado, el 1 la usa
       const press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
       const win = window.game.skillWindow, q = (s) => win.root.querySelector(s);
@@ -269,8 +291,26 @@ export async function progressCheck() {
       p.levelUp(2);
       return out;
     });
+    // L59: la partida: se guarda (lugar, vida, metales, monedas, frascos, mochila) y al volver estás igual
+    const guardado = await run(page, () => {
+      const { player, vitals, metals, coins, vials, inventory, save, terrain } = window.game;
+      if (vitals.dead) vitals.update(3);
+      player.ctl.position.set(30, terrain.heightAt(30, 70) + 0.1, 70); player.look.y = 1.2;
+      vitals.health = 63; metals.reserve.steel = 21; coins.held = 77;
+      vials.equip('wooden_vials'); vials.charges = 1; inventory.bag.splice(0, inventory.bag.length, 'large_vials');
+      return { guarda: save.save(), muertoNo: (() => { vitals.dead = true; const r = save.save(); vitals.dead = false; return r; })() };
+    });
     page = await lab.open('?q=low&capture&debug&progreso');
     const after = await run(page, () => { const p = window.game.progress; return { nivel: p.level, tecla: p.keyOf('steel_light_push') }; });
+    const vuelta = await run(page, async () => {
+      const { player, vitals, metals, coins, vials, inventory, save, progress } = window.game, q = player.ctl.position;
+      const out = { lejos: Math.hypot(q.x - 30, q.z - 70), mira: +player.look.y.toFixed(2), vida: Math.round(vitals.health),
+        acero: Math.round(metals.reserve.steel), monedas: coins.held, frascos: `${vials.kind}:${vials.charges}`, mochila: inventory.bag.join() };
+      save.clear();
+      out.borrada = !save.has() && progress.level === 1 && !save.save();
+      return out;
+    });
+    r.partida = { ...guardado, ...vuelta };
     const t = (name, ok) => { if (!ok) fails.push(name); };
     t(`teclas de fábrica Q, E y clic derecho (${r.teclas})`, r.teclas === 'KeyQ,KeyE,Mouse2');
     t(`un personaje nuevo quema acero y hierro, no peltre (${r.quema})`, r.quema === 'true,true,false');
@@ -288,6 +328,8 @@ export async function progressCheck() {
     t(`L46: la Embestida gasta 5 de reserva de peltre (${r.gasto})`, r.gasto >= 5 && r.gasto < 5.5);
     t(`L47: el panel de prueba abre, fija valores y deja usar sin recarga (${JSON.stringify(r.panel)})`,
       r.panel.abre && r.panel.monedas === 7 && r.panel.vida === 30 && r.panel.cierra && r.panel.seguido.join() === 'true,true');
+    t(`L53: el panel pone enemigos a 10 m y los saca (${JSON.stringify(r.enemigos)})`, r.enemigos.cuantos === 2 && r.enemigos.gente === 2
+      && r.enemigos.lejos.every((d) => d > 8 && d < 12) && r.enemigos.tras === 0 && r.enemigos.genteTras === 0 && !r.enemigos.enRegistro);
     t(`L40: F3 mientras la habilidad tiene el peltre encendido lo deja encendido (${r.aMano})`, r.aMano === true);
     t(`el clic derecho tira la moneda (${r.moneda})`, r.moneda === 1);
     t(`eventos cast:start y cast:end (${r.casts})`,
@@ -303,6 +345,11 @@ export async function progressCheck() {
     t('I abre el inventario con frascos y oro; Esc lo cierra', r.inventario && r.inventarioCierra);
     t('un efecto (aplacado) se ve como ícono sobre la barra y se va al terminar', r.estados && r.estadosSeVan);
     t(`el minimapa tiene la foto de la ciudad (${r.mapa})`, r.mapa === true);
+    t(`L59: la partida vuelve como se guardó y Borrar la saca (${JSON.stringify(r.partida)})`, r.partida.guarda && !r.partida.muertoNo
+      && r.partida.lejos < 1 && r.partida.mira === 1.2 && r.partida.vida === 63 && r.partida.acero === 21 && r.partida.monedas === 77
+      && r.partida.frascos === 'wooden_vials:1' && r.partida.mochila === 'large_vials' && r.partida.borrada);
+    t(`L58: M abre el mapa grande, un clic viaja parada en el piso y Escape lo cierra (${JSON.stringify(r.mapaGrande)})`, r.mapaGrande.abre && r.mapaGrande.cierra
+      && r.mapaGrande.lejos < 3 && r.mapaGrande.piso && Math.abs(r.mapaGrande.alto) < 0.5 && r.mapaGrande.escCierra && r.mapaGrande.sinMenu);
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
     t(`vista de árbol: clic pone un punto y clic derecho lo saca (${r.arbolSube}, ${r.arbolBaja}); el botón Lista la cambia`,
       r.arbol && r.arbolSube === 1 && r.arbolBaja === 0 && r.lista);
