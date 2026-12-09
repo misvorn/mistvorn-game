@@ -1,0 +1,151 @@
+// F29: what a fighter's body does when something happens to it, each reaction its own hand-made full-body pose over
+// time (not a reused clip): where the blow came from, how hard, a parried blow that leaves him dazed, a blow taken on
+// the guard. The stickman builds the joints from these angles (`react` in stickman.js), so bones keep their lengths.
+//
+// A key is { t (s), pelvis: [forward, up, right] (fractions of the height), trunk: [pitch, roll, yaw],
+// head: [pitch, roll, yaw] (on top of the trunk), armL / armR: [swing, out, bend], kneel: [0 to 1] }, angles in radians:
+//   pitch > 0 leans forward, roll > 0 leans to his right, yaw > 0 turns the shoulders to his right;
+//   swing 0 hangs, π/2 points ahead, π straight up, < 0 behind; out > 0 away from the body; bend > 0 the elbow forward.
+// What a key leaves out keeps the key before. Side reactions are written for a blow shoving him to his right (it came
+// from his left) and mirrored for the other side. `loop(time, t)` adds a looping part after the keys (dazed).
+//   poseAt(REACTIONS.front, t, mirror, time) → the pose at that moment · weightAt(REACTIONS.front, t) → how much it shows
+
+const REST = { pelvis: [0, 0, 0], trunk: [0, 0, 0], head: [0, 0, 0], armL: [0.12, 0.14, 0.35], armR: [0.12, 0.14, 0.35], kneel: [0] };
+const GUARD = { pelvis: [-0.01, -0.07, 0], trunk: [0.18, 0, 0.1], head: [0.15, 0, 0], armL: [1.35, -0.25, 1.25], armR: [1.05, -0.05, 1.45] };
+
+export const REACTIONS = {
+  // a jab to the face or chest: snaps back from the waist, chin up, hands thrown up, then hunches over it covering up
+  front: { dur: 0.55, keys: [
+    { t: 0 },
+    { t: 0.06, pelvis: [-0.03, -0.015, 0], trunk: [-0.38, 0, 0], head: [-0.4, 0, 0], armL: [1.0, 0.35, 0.7], armR: [0.85, 0.45, 0.5] },
+    { t: 0.2, pelvis: [-0.02, -0.03, 0], trunk: [0.22, 0, 0], head: [0.3, 0, 0], armL: [0.95, 0.05, 1.9], armR: [0.9, 0.1, 1.9] },
+    { t: 0.55, ...REST },
+  ] },
+  // struck from behind: pitched forward, head snapped back, arms flung behind, then reaching ahead to catch himself
+  back: { dur: 0.55, keys: [
+    { t: 0 },
+    { t: 0.06, pelvis: [0.04, -0.02, 0], trunk: [0.5, 0, 0], head: [-0.45, 0, 0], armL: [-0.9, 0.45, 0.15], armR: [-0.9, 0.45, 0.15] },
+    { t: 0.22, pelvis: [0.03, -0.04, 0], trunk: [0.35, 0, 0], head: [-0.05, 0, 0], armL: [0.7, 0.55, 0.3], armR: [0.6, 0.6, 0.3] },
+    { t: 0.55, ...REST },
+  ] },
+  // from his left: bends away to the right, shoulders wrenched round, the struck arm clutched in, the other out to balance
+  side: { dur: 0.55, keys: [
+    { t: 0 },
+    { t: 0.06, pelvis: [0, -0.02, 0.035], trunk: [0.1, 0.42, -0.4], head: [0, 0.4, -0.2], armL: [0.5, -0.1, 1.9], armR: [0.3, 1.1, 0.25] },
+    { t: 0.24, pelvis: [0, -0.03, 0.02], trunk: [0.15, 0.2, -0.15], head: [0.1, 0.1, 0], armL: [0.6, 0, 1.7], armR: [0.25, 0.7, 0.3] },
+    { t: 0.55, ...REST },
+  ] },
+  // a finisher or a critical from the front: thrown back, arms windmilling wide, sinks, folds forward to recover
+  heavyFront: { dur: 1.0, keys: [
+    { t: 0 },
+    { t: 0.07, pelvis: [-0.05, -0.02, 0], trunk: [-0.62, 0, 0], head: [-0.45, 0, 0], armL: [1.9, 0.7, 0.25], armR: [2.1, 0.6, 0.25] },
+    { t: 0.3, pelvis: [-0.04, -0.04, 0], trunk: [-0.45, 0.12, 0.15], head: [-0.1, 0.1, 0], armL: [1.2, 1.25, 0.5], armR: [0.6, 1.3, 0.5] },
+    { t: 0.55, pelvis: [0, -0.08, 0], trunk: [0.42, 0, 0], head: [0.35, 0, 0], armL: [0.55, 0.35, 0.9], armR: [0.45, 0.4, 0.9] },
+    { t: 0.8, pelvis: [0, -0.05, 0], trunk: [0.25, 0, 0], head: [0.15, 0, 0], armL: [0.4, 0.25, 0.7], armR: [0.4, 0.25, 0.7] },
+    { t: 1.0, ...REST },
+  ] },
+  // a critical from behind: thrown forward almost off his feet, arms back, then hands out ahead, bent double
+  heavyBack: { dur: 1.0, keys: [
+    { t: 0 },
+    { t: 0.07, pelvis: [0.06, -0.03, 0], trunk: [0.78, 0, 0], head: [-0.55, 0, 0], armL: [-1.2, 0.6, 0.2], armR: [-1.1, 0.7, 0.2] },
+    { t: 0.32, pelvis: [0.05, -0.07, 0], trunk: [0.7, 0, 0], head: [0.1, 0, 0], armL: [1.1, 0.45, 0.35], armR: [1.0, 0.5, 0.35] },
+    { t: 0.6, pelvis: [0.02, -0.08, 0], trunk: [0.45, 0, 0], head: [0.25, 0, 0], armL: [0.6, 0.3, 0.6], armR: [0.6, 0.3, 0.6] },
+    { t: 1.0, ...REST },
+  ] },
+  // a heavy blow from his left: spun half round to the right, staggering, both arms flung out
+  heavySide: { dur: 1.0, keys: [
+    { t: 0 },
+    { t: 0.07, pelvis: [0, -0.03, 0.05], trunk: [0.15, 0.6, -0.75], head: [0.1, 0.55, -0.3], armL: [0.8, 0.9, 0.6], armR: [0.4, 1.5, 0.2] },
+    { t: 0.35, pelvis: [0, -0.06, 0.04], trunk: [0.35, 0.35, -0.45], head: [0.2, 0.25, -0.1], armL: [0.5, 0.5, 1.2], armR: [0.5, 1.0, 0.4] },
+    { t: 0.7, pelvis: [0, -0.05, 0.01], trunk: [0.3, 0.1, -0.1], head: [0.2, 0, 0], armL: [0.4, 0.3, 0.8], armR: [0.4, 0.4, 0.6] },
+    { t: 1.0, ...REST },
+  ] },
+  // his blow parried: the weapon arm knocked up and back, reeling, then dazed until he comes to (dur: the stun)
+  parried: { dur: 1.5, keys: [
+    { t: 0 },
+    { t: 0.08, pelvis: [-0.05, -0.02, -0.02], trunk: [-0.5, -0.18, 0.35], head: [-0.5, -0.1, 0.2], armL: [1.6, 1.05, 0.35], armR: [2.6, 0.45, 0.15] },
+    { t: 0.35, pelvis: [-0.03, -0.05, 0], trunk: [-0.25, -0.1, 0.2], head: [-0.15, 0, 0.1], armL: [1.0, 1.1, 0.4], armR: [1.7, 0.85, 0.3] },
+    { t: 0.65, pelvis: [0, -0.075, 0], trunk: [0.32, 0, 0], head: [0.55, 0, 0], armL: [0.18, 0.28, 0.12], armR: [0.2, 0.3, 0.12] },
+  ],
+  // dazed: knees gone, the trunk circling, head lolling, arms dangling loose
+  loop: (time, t) => {
+    const k = Math.min(Math.max((t - 0.55) / 0.3, 0), 1), a = time * 1.9;
+    return { pelvis: [0.02 * Math.sin(a) * k, -0.02 * Math.abs(Math.sin(a * 0.5)) * k, 0.05 * Math.cos(a) * k],
+      trunk: [0.14 * Math.sin(a) * k, 0.3 * Math.cos(a) * k, 0.14 * Math.sin(a * 0.7) * k],
+      head: [0.2 * Math.sin(time * 1.5) * k, 0.55 * Math.sin(time * 1.2) * k, 0.2 * Math.cos(time * 1.1) * k],
+      armL: [0.18 * Math.sin(a + 1) * k, 0.08 * Math.cos(a) * k, 0], armR: [0.18 * Math.sin(a + 2.5) * k, 0.08 * Math.sin(a) * k, 0] };
+  } },
+  // guard up while he blocks: crouched, spear held across with both hands at the chest
+  guard: { dur: Infinity, keys: [{ t: 0 }, { t: 0.1, ...GUARD }] },
+  // a blow taken on the guard: the guard holds, he is driven back, braced, and settles into it again
+  blocked: { dur: 0.45, keys: [
+    { t: 0, ...GUARD },
+    { t: 0.06, pelvis: [-0.04, -0.09, 0], trunk: [-0.12, 0, 0.18], head: [-0.05, 0, 0], armL: [1.55, -0.2, 1.05], armR: [1.25, 0, 1.25] },
+    { t: 0.25, ...GUARD, trunk: [0.22, 0, 0.1] },
+    { t: 0.45, ...GUARD },
+  ] },
+};
+
+// F29 (7): how he carries himself in each state of L29 (the label over his head says which; these show it). Held for
+// as long as the state lasts, faded in slower (`fade`), mostly loops: what he does, not a pose struck once.
+const sway = (time, f, a) => a * Math.sin(time * f);
+export const MOODS = {
+  // calmed (brass): weapon arm lowered, shoulders dropped, a slow deep breath
+  soothed: { dur: Infinity, fade: 0.5, keys: [{ t: 0, pelvis: [0, -0.01, 0], trunk: [0.04, 0, 0], head: [0.12, 0.08, 0], armL: [0.05, 0.08, 0.15], armR: [0.03, 0.06, 0.1] }],
+    loop: (time) => ({ trunk: [sway(time, 1.2, 0.03), 0, 0], head: [sway(time, 1.2, 0.04), 0, 0] }) },
+  // inflamed (zinc): bent forward, chin up at you, fists up and shaking
+  rioted: { dur: Infinity, fade: 0.3, keys: [{ t: 0, pelvis: [0.02, -0.04, 0], trunk: [0.32, 0, 0], head: [-0.3, 0, 0], armL: [0.75, 0.3, 1.6], armR: [0.6, 0.35, 1.7] }],
+    loop: (time) => ({ trunk: [sway(time, 9, 0.025), sway(time, 7, 0.02), 0], armL: [sway(time, 13, 0.06), 0, 0], armR: [sway(time, 11, 0.06), 0, 0] }) },
+  // the Storm (zinc): the same rage, bigger: arms wide, swaying side to side
+  raging: { dur: Infinity, fade: 0.3, keys: [{ t: 0, pelvis: [0.02, -0.05, 0], trunk: [0.4, 0, 0], head: [-0.35, 0, 0], armL: [0.9, 0.85, 1.2], armR: [0.85, 0.9, 1.2] }],
+    loop: (time) => ({ trunk: [0, sway(time, 3, 0.15), sway(time, 3, 0.12)], head: [0, sway(time, 3, -0.1), 0] }) },
+  // disheartened (brass): hunched, head hanging, arms dead at his sides
+  disheartened: { dur: Infinity, fade: 0.6, keys: [{ t: 0, pelvis: [-0.01, -0.025, 0], trunk: [0.38, 0, 0], head: [0.62, 0, 0], armL: [0.02, -0.02, 0.08], armR: [0.02, -0.02, 0.08] }],
+    loop: (time) => ({ head: [sway(time, 0.8, 0.05), sway(time, 0.5, 0.06), 0] }) },
+  // panicked (zinc): running hunched, arms over his head, looking back over each shoulder in turn
+  panicked: { dur: Infinity, fade: 0.25, keys: [{ t: 0, trunk: [0.28, 0, 0], head: [0, 0, 0], armL: [1.9, 0.6, 1.8], armR: [1.8, 0.6, 1.9] }],
+    loop: (time) => ({ trunk: [0, 0, sway(time, 2.4, 0.3)], head: [-0.15, 0, 1.25 * Math.sign(Math.sin(time * 2.4)) * Math.min(Math.abs(Math.sin(time * 2.4)) * 3, 1)] }) },
+  // lost you (copper): looking about him, slowly, one way then the other, weapon half raised
+  lost: { dur: Infinity, fade: 0.5, keys: [{ t: 0, pelvis: [0, -0.02, 0], trunk: [0.1, 0, 0], head: [-0.05, 0, 0], armL: [0.4, 0.25, 0.9], armR: [0.55, 0.2, 1.0] }],
+    loop: (time) => ({ trunk: [0, 0, sway(time, 1.6, 0.35)], head: [sway(time, 2.2, 0.12), 0, sway(time, 1.6, 0.8)] }) },
+  // tamed (zinc and brass): following you at ease, bowed head, hands loose together in front
+  tamed: { dur: Infinity, fade: 0.5, keys: [{ t: 0, trunk: [0.08, 0, 0], head: [0.3, 0.1, 0], armL: [0.35, -0.25, 1.1], armR: [0.35, -0.25, 1.1] }] },
+  // greedy (zinc): leaning after the coin, both hands reaching for it
+  greedy: { dur: Infinity, fade: 0.3, keys: [{ t: 0, pelvis: [0.03, -0.03, 0], trunk: [0.35, 0, 0], head: [-0.2, 0, 0], armL: [1.25, 0.2, 0.25], armR: [1.3, 0.15, 0.25] }],
+    loop: (time) => ({ armL: [sway(time, 6, 0.1), 0, sway(time, 6, 0.2)], armR: [sway(time, 6, -0.1), 0, sway(time, 6, -0.2)] }) },
+  // surrendered (brass): on his knees, hands up, head bowed
+  surrendered: { dur: Infinity, fade: 0.5, keys: [{ t: 0 }, { t: 0.6, pelvis: [-0.02, -0.22, 0], trunk: [0.05, 0, 0], head: [0.35, 0, 0], armL: [2.75, 0.4, 0.5], armR: [2.75, 0.4, 0.5], kneel: [1] }],
+    loop: (time) => ({ armL: [sway(time, 5, 0.03), 0, 0], armR: [sway(time, 5.5, 0.03), 0, 0] }) },
+  // disarmed (iron): spear gone, empty hands open and out in front, backing off
+  disarmed: { dur: Infinity, fade: 0.3, keys: [{ t: 0, pelvis: [-0.02, -0.02, 0], trunk: [-0.08, 0, 0], head: [-0.05, 0, 0], armL: [0.85, 0.45, 0.6], armR: [0.85, 0.45, 0.6] }] },
+};
+
+const PARTS = ['pelvis', 'trunk', 'head', 'armL', 'armR', 'kneel'];
+// (every key filled in from the one before, once)
+for (const r of [...Object.values(REACTIONS), ...Object.values(MOODS)]) {
+  let prev = REST;
+  r.keys = r.keys.map((k) => (prev = Object.fromEntries([['t', k.t], ...PARTS.map((p) => [p, k[p] ?? prev[p]])])));
+}
+
+const ease = (x) => x * x * (3 - 2 * x);
+
+/** The pose of reaction `r` at `t` s (eased between keys, plus its loop), mirrored for a blow from the other side. */
+export function poseAt(r, t, mirror = false, time = 0) {
+  const keys = r.keys;
+  let i = 0;
+  while (i < keys.length - 2 && t >= keys[i + 1].t) i++;
+  const a = keys[i], b = keys[i + 1] ?? a, u = b.t > a.t ? ease(Math.min(Math.max((t - a.t) / (b.t - a.t), 0), 1)) : 1;
+  const out = {};
+  for (const p of PARTS) out[p] = a[p].map((v, j) => v + (b[p][j] - v) * u);
+  if (r.loop) { const l = r.loop(time, t); for (const p of PARTS) if (l[p]) out[p] = out[p].map((v, j) => v + l[p][j]); }
+  if (!mirror) return out;
+  // the other side: right becomes left (sideways shift, roll and yaw change sign) and the arms swap
+  return { pelvis: [out.pelvis[0], out.pelvis[1], -out.pelvis[2]], trunk: [out.trunk[0], -out.trunk[1], -out.trunk[2]],
+    head: [out.head[0], -out.head[1], -out.head[2]], armL: out.armR, armR: out.armL, kneel: out.kneel };
+}
+
+/** How much the reaction covers whatever else he is doing: in fast, out over its last 0,2 s (never out if endless). */
+export function weightAt(t, dur, fade = 0.05) {
+  const inW = ease(Math.min(t / fade, 1));
+  return dur === Infinity ? inW : inW * (1 - ease(Math.min(Math.max((t - (dur - 0.2)) / 0.2, 0), 1)));
+}

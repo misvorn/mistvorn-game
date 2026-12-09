@@ -13,7 +13,11 @@ import { createStickman } from './stickman.js';
 const GRAVITY = 9.8, RADIUS = 0.32, KNOCKBACK = 0.7;
 /** Cuánto dura la barra de vida a la vista después del último golpe (Player.COMBAT_TIMEOUT). */
 export const COMBAT_TIMEOUT = 6;
-const HIT_TIME = 0.45, RISE_TIME = 1.6;
+const RISE_TIME = 1.6;
+/** F29 (7): the states that show in his body (reactions.js MOODS), the first that holds wins. */
+const MOOD_ORDER = ['surrendered', 'tamed', 'panicked', 'disarmed', 'lost', 'raging', 'rioted', 'greedy', 'disheartened', 'soothed'];
+/** F29: from this push (m/s) a blow is heavy: a finisher (4 × 2.5) or a critical, not a plain jab (4 to 4.8). */
+const HEAVY_PUSH = 7;
 const UP = new THREE.Vector3(0, 1, 0);
 /** L29: lo emocional (npc.gd): a qué distancia pega el domado o enfurecido, cuánto, y cada cuánto. */
 export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY: 0.9, RIOTED_SPEED: 1.3, RIOTED_HURT: 1.25,
@@ -44,9 +48,11 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   scene.add(man.object);
   const position = new THREE.Vector3(at[0], heightAt(at[0], at[1]), at[1]), velocity = new THREE.Vector3();
   const desired = new THREE.Vector3(), pending = new THREE.Vector3(), face = new THREE.Vector3(0, 0, -1);
-  const flat = new THREE.Vector3(), o = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
-  let switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, hitT = Infinity, riseT = Infinity, combatAt = -Infinity;
+  const flat = new THREE.Vector3(), o = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), still = new THREE.Vector3();
+  let switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, riseT = Infinity, combatAt = -Infinity;
   let looted = false, gesture = null, onFloor = true, disarmedUntil = -1;
+  // F29: what his body is reacting to (reactions.js): { name, t, dur, mirror }
+  let reaction = null, mood = null;
   // L29: hasta cuándo dura cada estado (s de su tiempo); el domado sigue a `tamedBy` ({ position }) y pelea por él
   let riotedUntil = -1, soothedUntil = -1, disheartenUntil = -1, panicUntil = -1, tameUntil = -1, lostUntil = -1, cloudUntil = -1;
   let tamedBy = null, nextEmotionStrike = 0, emotionAttack = null, emotionReplan = 0;
@@ -78,6 +84,16 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     position.addScaledVector(flat, len);
   }
 
+  /** F29: which reaction a blow calls for: on the guard while blocking, else by where it shoves him and how hard. */
+  function reactTo(impulse) {
+    if (npc.attack?.kind === 'block') return { name: 'blocked', t: 0, dur: 0.45, mirror: false };
+    const hx = man.forward.x, hz = man.forward.z;
+    const f = impulse.x * hx + impulse.z * hz, r = impulse.x * -hz + impulse.z * hx;   // along him and to his right
+    const heavy = impulse.length() >= HEAVY_PUSH, side = Math.abs(r) > Math.abs(f);
+    const name = side ? 'side' : f < 0 ? 'front' : 'back';
+    return { name: heavy ? `heavy${name[0].toUpperCase()}${name.slice(1)}` : name, t: 0, dur: heavy ? 1 : 0.55, mirror: side && r < 0 };
+  }
+
   const npc = {
     position, velocity, man, height, radius: RADIUS, maxHealth, health: maxHealth, mass, walkSpeed, runSpeed, xpReward,
     /** Noqueado: tumbado hasta que se levanta. */
@@ -107,7 +123,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     stun(time, from) {
       stunUntil = time > 0 ? npc.time + time : -1;
       npc.planVelocity(o.set(0, 0, 0)); desired.set(0, 0, 0);
-      if (!npc.down) hitT = 0;
+      // (a parry: reeling, then dazed for as long as it lasts; a critical's stun(0) keeps the blow it came with)
+      if (!npc.down && time > 0) reaction = { name: 'parried', t: 0, dur: time, mirror: false };
     },
     /** Golpe cuerpo a cuerpo o de moneda: empujón, daño y, sin vida, noqueado (take_hit). attacker: 'player', otro npc o null. */
     takeHit(impulse, damage, attacker = null, kind = null) {   // (FL4: kind 'melee' para los puños, que el soldado puede bloquear)
@@ -118,7 +135,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       if (npc.rioted) damage *= EMOTION.RIOTED_HURT;
       if (attacker?.disheartened) damage *= EMOTION.DISHEARTEN_HIT;
       npc.onHit?.(attacker);
-      if (damage > 0 && attacker) hitT = 0;
+      if (damage > 0 && attacker) reaction = reactTo(impulse);
       if (attacker === 'player') damage *= npc.playerHurt;   // (L34: la Marca del cazador, ×1,25)
       npc.health -= damage;
       if (npc.health <= 0) {
@@ -131,6 +148,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     /** Lo pone de pie con toda la vida (para probar). */
     revive() {
       npc.down = false; npc.health = maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; disarmedUntil = -1;
+      reaction = null;
       riotedUntil = soothedUntil = disheartenUntil = panicUntil = tameUntil = lostUntil = cloudUntil = -1; tamedBy = null;
       greedUntil = rageUntil = xpUntil = -1; rageFoe = xpTo = null;
       npc.surrendered = false; emotionAttack = null;
@@ -270,13 +288,23 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       if (sp >= 0.4 && !npc.knockedBack) npc.heading.set(velocity.x / sp, 0, velocity.z / sp);
       else if (npc.facePoint && face.lengthSq() > 1e-4) npc.heading.copy(face).normalize();
       // el cuerpo: tumbado (un golpe "hurt" que no se levanta hasta que se recupera), el tambaleo de un golpe, o el gesto
-      hitT += dt; riseT += dt;
+      riseT += dt;
       let impact = null;
       if (npc.down) impact = { kind: 'hurt', t: 0.4 };
       else if (riseT < RISE_TIME) impact = { kind: 'hurt', t: 0.47 + 0.53 * riseT / RISE_TIME };
-      else if (hitT < HIT_TIME) impact = { kind: 'hit', t: hitT / HIT_TIME };
-      man.update(dt, { position, velocity, onFloor, face: npc.facePoint ? face : null, impact,
-        gesture: (gesture ?? emotionGesture()) && !impact ? { kind: 'push', clip: 'push2', ...(gesture ?? emotionGesture()) } : null });
+      // F29: the reaction he is in (or his guard up while he blocks: FL4's `block`), unless down or getting up
+      if (reaction) { reaction.t += dt; if (reaction.t >= reaction.dur || impact) reaction = null; }
+      // (7) else how his emotional state (L29) shows in how he carries himself, eased in from when it began
+      const m = MOOD_ORDER.find((k) => npc[k]) ?? null;
+      if (m !== mood?.name) mood = m ? { name: m, t: 0, dur: Infinity, mirror: false } : null;
+      else if (mood) mood.t += dt;
+      const a = npc.attack, body = impact ? null : reaction
+        ?? (a?.kind === 'block' ? { name: 'guard', t: a.t, dur: a.windup + a.active + a.recover } : mood);
+      // shoved along the floor (a blow lifts him a little) his legs don't run with it, nor does he turn to where it
+      // shoves him: still feet left behind take stumbling steps after him. Thrown high (steel), the body flies as before
+      const legs = npc.knockedBack && !npc.down && position.y - floor < 0.6 ? still : velocity;
+      man.update(dt, { position, velocity: legs, onFloor, face: npc.facePoint ? face : null, impact, reaction: body,
+        gesture: (gesture ?? emotionGesture()) && !impact && !reaction ? { kind: 'push', clip: 'push2', ...(gesture ?? emotionGesture()) } : null });
       bar.update();
       label.update();
     },

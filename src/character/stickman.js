@@ -22,6 +22,7 @@
 //   del piso bajo el cuerpo; crouch: si va agachado; roll: cuánto lleva de la voltereta, 0 a 1, o null; dash: 1 a 0;
 //   pose: 'slide', 'swim', 'hang' o null; face: hacia dónde mira si no anda, p. ej. colgado de cara a la pared)
 import { createRagdoll } from './ragdoll.js';
+import { REACTIONS, MOODS, poseAt, weightAt } from './reactions.js';
 import * as THREE from 'three';
 import { JOINTS, CLIPS, POSE_SIZE, addSample } from './clips.js';
 
@@ -124,7 +125,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     f.pos.y = THREE.MathUtils.lerp(f.from.y, f.goal.y, k) + Math.sin(Math.PI * s) * lift;
   }
 
-  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null, impact = null, gesture = null, swing: tether = null, cues = [], brace = null, strong = false }) {
+  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null, impact = null, gesture = null, swing: tether = null, cues = [], brace = null, strong = false, reaction = null }) {
     time += dt;
     body.copy(position);
     const vx = velocity.x, vz = velocity.z, flat = Math.hypot(vx, vz);
@@ -337,7 +338,8 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     power(dt, tether || (gesture?.kind === 'pull' && hangW > 0.05) ? null : gesture);
     braced(dt, brace);
     layers(dt, cues);
-    blows(dt, impact);
+    blows(dt, impact, velocity);
+    react(reaction);
     keep(velocity);
     footIK(dt, onFloor && !pose && rolling == null && dashing < 0.5 && impact?.kind !== 'hurt');
     draw();
@@ -574,19 +576,22 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     for (const n of JOINTS) lastPose[n].copy(J[n]);
     lastVel.set(velocity.x, velocity.y ?? 0, velocity.z);
   }
-  function startDoll() {
+  function startDoll(v) {
+    if (v) lastVel.set(v.x, v.y ?? 0, v.z);   // (the blow's own velocity: last frame's is from before it landed)
     const flat = Math.hypot(lastVel.x, lastVel.z), fell = -lastVel.y > flat * 0.7;
     if (fell) { push1.copy(lastVel).multiplyScalar(0.6).addScaledVector(fwd, 2.5); push1.y = -5; spin1.copy(right).multiplyScalar(-3.5); }
-    else { push1.copy(lastVel).multiplyScalar(-0.2); push1.y = 2.5; spin1.copy(right).multiplyScalar(3); }   // rebota y cae de espaldas
+    else if (lastVel.x * fwd.x + lastVel.z * fwd.z > 0.5) {   // F29: shoved from behind, he pitches forward onto his face
+      push1.copy(lastVel).multiplyScalar(0.3); push1.y = 1.5; spin1.copy(right).multiplyScalar(-3.5);
+    } else { push1.copy(lastVel).multiplyScalar(-0.2); push1.y = 2.5; spin1.copy(right).multiplyScalar(3); }   // rebota y cae de espaldas
     doll.start(lastPose, push1, spin1);
     rise = null;
   }
-  function blows(dt, impact) {
+  function blows(dt, impact, velocity) {
     const isHurt = impact?.kind === 'hurt';
-    if (isHurt && (!hurting || impact.t < blowT)) startDoll();
+    if (isHurt && (!hurting || impact.t < blowT)) startDoll(velocity);
     hurting = isHurt;
     if (impact) { blowKind = impact.kind; blowT = impact.t; }
-    blowGoal = approach(blowGoal, impact ? 1 : 0, impact ? 18 : 9, dt);
+    blowGoal = approach(blowGoal, impact ? impact.w ?? 1 : 0, impact ? 18 : 9, dt);
     blowW = approach(blowW, blowGoal, impact ? 18 : 9, dt);
     if (blowKind === 'hurt' && blowT < 0.56 && isHurt) doll.step(dt, body);
     if (blowW < 0.002) return;
@@ -610,6 +615,61 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       at1.copy(body).addScaledVector(fwd, f * h).addScaledVector(UP, mix[k + 1] * h).addScaledVector(right, r * h);
       if (up < 1) at1.lerp(doll.at[name], 1 - up);
       J[name].lerp(at1, blowW);
+    }
+  }
+
+  // --- F29: a reaction (reactions.js), a hand-made full-body pose built from its angles: over everything but the legs,
+  // which are solved again from the moved hips so they keep their lengths (footIK then plants them) ---
+  const qT = new THREE.Quaternion(), qH = new THREE.Quaternion(), qHd = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  const pelvisT = new THREE.Vector3(), dPelvis = new THREE.Vector3(), rv = new THREE.Vector3(), rv2 = new THREE.Vector3(), rAxis = new THREE.Vector3();
+  const reactAt = Object.fromEntries(['pelvis', 'chest', 'neck', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR']
+    .map((n) => [n, new THREE.Vector3()]));
+  const oldAnkle = new THREE.Vector3();
+  /** Rotation for [pitch, roll, yaw] in his frame: roll, then pitch, then yaw (pitch > 0 forward, roll > 0 to his right). */
+  function frame(q, [pitch, roll, yaw]) {
+    q.setFromAxisAngle(UP, -yaw).multiply(qa.setFromAxisAngle(right, -pitch)).multiply(qb.setFromAxisAngle(fwd, roll));
+    return q;
+  }
+  function react(r) {
+    const R = r && (REACTIONS[r.name] ?? MOODS[r.name]);
+    if (!R) return;
+    const w = weightAt(r.t, r.dur ?? R.dur, R.fade);
+    if (w < 1e-3) return;
+    const p = poseAt(R, r.t, r.mirror, time);
+    pelvisT.copy(J.pelvis).addScaledVector(fwd, p.pelvis[0] * h).addScaledVector(UP, p.pelvis[1] * h).addScaledVector(right, p.pelvis[2] * h);
+    frame(qT, p.trunk);
+    reactAt.pelvis.copy(pelvisT);
+    reactAt.chest.copy(pelvisT).addScaledVector(rv.copy(UP).applyQuaternion(qT), SPINE);
+    reactAt.neck.copy(reactAt.chest).addScaledVector(rv, NECK);
+    qH.copy(qT).multiply(frame(qHd, p.head));
+    reactAt.head.copy(reactAt.neck).addScaledVector(rv.copy(UP).applyQuaternion(qH), HEAD * 1.1);
+    for (const s of ['L', 'R']) {
+      const sd = s === 'L' ? 1 : -1, [swing, out, bend] = p[`arm${s}`];
+      const sh = reactAt[`shoulder${s}`].copy(reactAt.chest).addScaledVector(rv.copy(right).applyQuaternion(qT), -sd * SHOULDER_W)
+        .addScaledVector(rv2.copy(UP).applyQuaternion(qT), -0.025 * h);
+      // the upper arm: hanging, swung forward about his right, then out to its own side, then with the trunk
+      qa.setFromAxisAngle(fwd, out * sd);
+      rAxis.copy(right).applyQuaternion(qa).applyQuaternion(qT);
+      rv.set(0, -1, 0).applyAxisAngle(right, swing).applyQuaternion(qa).applyQuaternion(qT);
+      reactAt[`elbow${s}`].copy(sh).addScaledVector(rv, UPPER);
+      reactAt[`hand${s}`].copy(reactAt[`elbow${s}`]).addScaledVector(rv.applyAxisAngle(rAxis, bend), FORE);
+    }
+    dPelvis.subVectors(pelvisT, J.pelvis).multiplyScalar(w);
+    for (const n in reactAt) J[n].lerp(reactAt[n], w);
+    const kneel = p.kneel[0] * w;
+    for (const s of ['L', 'R']) {
+      J[`hip${s}`].add(dPelvis);
+      oldAnkle.copy(J[`ankle${s}`]);
+      twoBone(J[`hip${s}`], oldAnkle, THIGH, SHIN, rv.copy(fwd).addScaledVector(right, (s === 'L' ? -1 : 1) * 0.15), J[`knee${s}`], J[`ankle${s}`]);
+      if (kneel > 0) {
+        // on his knees: knee on the floor under the hip, shin lying back along it
+        const floorY = Math.min(oldAnkle.y, J[`ankle${s}`].y) - ANKLE, knee = J[`knee${s}`], ankle = J[`ankle${s}`];
+        rv.copy(J[`hip${s}`]).addScaledVector(fwd, 0.04 * h); rv.y = floorY + 0.03 * h;
+        knee.lerp(rv, kneel);
+        rv.copy(knee).addScaledVector(fwd, -SHIN); rv.y = floorY + ANKLE;
+        ankle.lerp(rv, kneel);
+      }
+      J[`toe${s}`].add(rv.subVectors(J[`ankle${s}`], oldAnkle));
     }
   }
 
@@ -824,6 +884,8 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     object,
     joints: J,
     feet,   // (para medir)
+    /** Where the body faces now (F29: a reaction is picked against the body you see, not the AI's heading). */
+    forward: fwd,
     get phase() { return phase; },
     ankle: ANKLE,
     toe: 0.018 * h,   // la punta (su articulación) sobre el piso
