@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HILL, rng } from './city-plan.js';
 import { distToWater } from './ground.js';
+import { createKredikInterior, WELL, DOME, CELLS, STUDY } from './kredik-interior.js';
 
 export const PLINTH = 8, HALF = [75, 47.6], TOP_SOUTH = 58, RAMP_LEN = 34, RAMP_HALF = 8;
 export const KEEP = { x: 23, z0: -23.5, z1: 11.5, wall: 2.5, ceiling: 13.5, height: 26, door: 4 };
@@ -70,6 +71,10 @@ export function spireForest() {
     if (Math.abs(x) > HALF[0] + 4 - rad || z < -HALF[1] - 7 + rad || z > TOP_SOUTH - 4 - rad) return false;   // sobre la meseta
     if (Math.abs(x) < KEEP.x + 6 + rad && z > -42 - rad && z < KEEP.z1 + 6 + rad) return false;   // el torreón y la gran aguja
     if (Math.abs(x) < RAMP_HALF + 6 + rad && z > 0) return false;   // el camino de la Gran Entrada
+    // L64: lo de adentro: el estudio y la galería del Pozo, la sala de la cúpula con su pasillo, las celdas y la entrada por el vitral
+    const inBox = (x0, z0, x1, z1) => x > x0 - rad - 1.5 && x < x1 + rad + 1.5 && z > z0 - rad - 1.5 && z < z1 + rad + 1.5;
+    if (inBox(STUDY.x0 - 3, STUDY.z0 - 3, WELL.room.x1 + 1, STUDY.z1) || inBox(-40, -5, -22, 1) || Math.hypot(x - DOME.c[0], z - DOME.c[1]) < DOME.R + 3 + rad) return false;
+    if (inBox(22, -1, CELLS.x1 + 2, CELLS.z1 + 1) || inBox(22, -17, 34, 0)) return false;
     if ([[-52, -36], [52, -36], [-52, 36], [52, 36], [-11, 47.6], [11, 47.6]].some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 11 + rad)) return false;
     return [...spires, ...rods].every((o) => Math.hypot(x - o.x, z - o.z) > o.r + rad + 2.5);
   };
@@ -110,7 +115,16 @@ export function createKredik({ scene, heightAt, registry = null }) {
   };
 
   // la meseta
-  add(new THREE.BoxGeometry(2 * (HALF[0] + 7), PLINTH + 2, HALF[1] + 9 + TOP_SOUTH), tone(0.22), 0, P - PLINTH / 2 - 1 + 0.0, (TOP_SOUTH - HALF[1] - 9) / 2);
+  // (L64: con el pasillo del Pozo y su cámara tallados adentro: una losa de base y, arriba, la roca en cuatro tramos alrededor del hueco)
+  {
+    const W2 = HALF[0] + 7, zN = -HALF[1] - 9, zS = TOP_SOUTH, R1 = WELL.ramp, R2 = WELL.room, col = tone(0.22);
+    const block = (xa, xb, za, zb) => add(new THREE.BoxGeometry(xb - xa, PLINTH, zb - za), col, (xa + xb) / 2, P - PLINTH / 2, (za + zb) / 2);
+    add(new THREE.BoxGeometry(2 * W2, 2, zS - zN), col, 0, P - PLINTH - 1, (zN + zS) / 2);   // la losa de base (la cámara pisa su cara de arriba)
+    block(-W2, R1.x0, zN, zS);
+    block(R1.x0, R2.x0, zN, R1.z0); block(R1.x0, R2.x0, R1.z1, zS);
+    block(R2.x0, R2.x1, zN, R2.z0); block(R2.x0, R2.x1, R2.z1, zS);
+    block(R2.x1, W2, zN, zS);
+  }
   // sin murallas (L62, como en el libro): las torres de la Gran Entrada y las cuatro grandes quedan sueltas
   for (const s of [-1, 1]) tower(s * 11, HALF[1], 6, 18, 12);   // la Gran Entrada, dos torres redondas con techo cónico
   for (const [x, z] of [[-52, -36], [52, -36], [-52, 36], [52, 36]]) tower(x, z, 8, 60, 16);
@@ -127,9 +141,11 @@ export function createKredik({ scene, heightAt, registry = null }) {
 
   // el torreón (por dentro, el Salón del Trono): paredes de 2,5 m, la puerta al sur, techo a 13,5 m y azotea con almenas
   const K = KEEP, w = K.wall;
-  span(-K.x, -1, K.z0, K.x, K.height, K.z0 + w);
-  span(-K.x, -1, K.z0, -K.x + w, K.height, K.z1);
-  span(K.x - w, -1, K.z0, K.x, K.height, K.z1);
+  span(-K.x, -1, K.z0, -12, K.height, K.z0 + w); span(-9, -1, K.z0, K.x, K.height, K.z0 + w); span(-12, 5.5, K.z0, -9, K.height, K.z0 + w);   // pared norte, con la puerta al estudio
+  span(-K.x, -1, K.z0, -K.x + w, K.height, -4); span(-K.x, -1, 0, -K.x + w, K.height, K.z1); span(-K.x, 5.5, -4, -K.x + w, K.height, 0);   // pared oeste, con la puerta a la sala de la cúpula
+  // pared este: el vitral enorme (z -14 a -2, de 3,5 a 11,5 m) y la puerta a las celdas (z 4,5 a 8,5)
+  span(K.x - w, -1, K.z0, K.x, K.height, -14); span(K.x - w, -1, -14, K.x, 3.5, -2); span(K.x - w, 11.5, -14, K.x, K.height, -2);
+  span(K.x - w, -1, -2, K.x, K.height, 4.5); span(K.x - w, 5.5, 4.5, K.x, K.height, 8.5); span(K.x - w, -1, 8.5, K.x, K.height, K.z1);
   span(-K.x, -1, K.z1 - w, -K.door, K.height, K.z1);
   span(K.door, -1, K.z1 - w, K.x, K.height, K.z1);
   span(-K.door, 7, K.z1 - w, K.door, K.height, K.z1);   // el dintel de la puerta (se pasa por debajo: 7 m)
@@ -141,8 +157,9 @@ export function createKredik({ scene, heightAt, registry = null }) {
   add(new THREE.ConeGeometry(3.8, 62, 10), '#2f3238', 14, P + 40 + 31, K.z1 + 1);
   add(new THREE.CylinderGeometry(3.8, 4.4, 40, 10), tone(0.28), -14, P + 20, K.z1 + 1);
   add(new THREE.CylinderGeometry(3.8, 4.4, 40, 10), tone(0.28), 14, P + 20, K.z1 + 1);
-  add(new THREE.CylinderGeometry(4.5, 5.5, 44, 10), tone(0.26), 0, P + 22, -18);   // la gran aguja del Lord Legislador
-  add(new THREE.ConeGeometry(4.6, 80, 10), '#2f3238', 0, P + 44 + 40, -18);
+  // la gran aguja del Lord Legislador, sobre el techo de su estudio (L64: antes estaba adentro del salón, tapando el trono)
+  add(new THREE.CylinderGeometry(4.5, 5.5, 36, 10), tone(0.26), 0, P + STUDY.h + 0.6 + 18, -30);
+  add(new THREE.ConeGeometry(4.6, 80, 10), '#2f3238', 0, P + 44.6 + 40, -30);
 
   // el interior: pilares, la tarima del trono, la escalera y la galería
   for (const x of [-10, 10]) for (const z of [6, -2, -10, -18]) {
@@ -159,6 +176,8 @@ export function createKredik({ scene, heightAt, registry = null }) {
   const g = gallery();
   span(g.x0, g.y - 0.4, g.z0, g.x1, g.y, g.z1, tone(0.36));
 
+  // L64: el interior (estudio, pozo, celdas, cúpula, vitral): suma a `parts` y trae sus propias mallas
+  const inside = createKredikInterior({ scene, add, span, tone, P, ox, oz, y0, registry, K });
   const solid = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
   solid.receiveShadow = solid.castShadow = true;
   scene.add(solid);
@@ -192,5 +211,5 @@ export function createKredik({ scene, heightAt, registry = null }) {
   const rock = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: false }));
   rock.receiveShadow = true;
   scene.add(rock);
-  return { solid, rock, meshes: [solid, rock], origin: [ox, oz], y0, P, spires: forest.spires, rods: forest.rods };
+  return { solid, rock, meshes: [solid, rock, ...inside.meshes], origin: [ox, oz], y0, P, spires: forest.spires, rods: forest.rods, inside, attach: (ctl) => inside.attach(ctl), update: (dt, pos) => inside.update(dt, pos) };
 }

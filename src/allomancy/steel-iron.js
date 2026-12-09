@@ -208,7 +208,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     };
     const a = pushPull(chest, STEEL.USER_MASS, target, s, grip.sign, dt, effectiveReach(target.mass, senseRange(strength)));
     acc.x += a.x; acc.y += a.y; acc.z += a.z;
-    if (anchored && grip.sign < 0) cushion(item);
+    if (anchored && grip.sign < 0) { cushion(item); item.onPull?.(s, dt); }   // L64: la pared del Pozo se abre con un tirón de hierro muy fuerte
   }
 
   // --- the drawing: one thread of mist per grip, and a faint one to what you are aiming at; nothing to the rest ---

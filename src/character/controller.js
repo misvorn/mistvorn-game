@@ -87,6 +87,8 @@ function buildBVH(meshes) {
 
 export function createController({ heightAt, waterAt = () => null, meshes = [], start = new THREE.Vector3() }) {
   const bvh = buildBVH(meshes);
+  /** L64: mallas que se pueden sacar en juego (el vitral que se rompe): { mesh, bvh, onImpact } (addDynamic / removeDynamic). */
+  const dyn = [];
   const position = start.clone(), velocity = new THREE.Vector3();
   const seg = new THREE.Line3(), box = new THREE.Box3(), triPt = new THREE.Vector3(), capPt = new THREE.Vector3();
   const push = new THREE.Vector3(), before = new THREE.Vector3(), dir = new THREE.Vector3(), n = new THREE.Vector3();
@@ -188,6 +190,11 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       hit = bvh.raycastFirst(ray, THREE.DoubleSide, 0, far);
       if (hit) { hit.normal = hit.face.normal.clone(); if (hit.normal.dot(direction) > 0) hit.normal.negate(); }
     }
+    for (const h of dyn) {   // L64
+      ray.set(origin, direction);
+      const d = h.bvh.raycastFirst(ray, THREE.DoubleSide, 0, hit ? hit.distance : far);
+      if (d) { hit = d; hit.normal = d.face.normal.clone(); if (hit.normal.dot(direction) > 0) hit.normal.negate(); hit.dynamic = h; }
+    }
     const solid = withSolids && boxes.length ? castBoxes(origin, direction, hit ? hit.distance : far) : null;
     return solid ?? hit;
   }
@@ -196,19 +203,21 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   function resolveMeshes() {
     push.set(0, 0, 0);
     lowContact = Infinity;
-    if (!bvh && !boxes.length) return push;
+    if (!bvh && !boxes.length && !dyn.length) return push;
     seg.start.copy(position).y += RADIUS;
     seg.end.copy(position).y += tall - RADIUS;
     before.copy(seg.start);
-    bvh?.shapecast({
-      intersectsBounds: (b) => {
+    let rammed = null;
+    const scan = (b, h) => b.shapecast({
+      intersectsBounds: (bb) => {
         box.makeEmpty().expandByPoint(seg.start).expandByPoint(seg.end);
         box.min.addScalar(-RADIUS); box.max.addScalar(RADIUS);
-        return b.intersectsBox(box);
+        return bb.intersectsBox(box);
       },
       intersectsTriangle: (tri) => {
         const d = tri.closestPointToSegment(seg, triPt, capPt);
         if (d >= RADIUS) return;
+        if (h) rammed = h;
         if (triPt.y < lowContact) { lowContact = triPt.y; lowAt.copy(triPt); }
         // (si el eje de la cápsula corta el triángulo no hay hacia dónde: sale por la normal, del lado de donde venía)
         if (d < 1e-6) tri.getNormal(dir); else dir.subVectors(capPt, triPt).normalize();
@@ -216,6 +225,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         seg.end.addScaledVector(dir, RADIUS - d);
       },
     });
+    if (bvh) scan(bvh, null);
+    for (const h of dyn.slice()) scan(h.bvh, h);
+    if (rammed?.onImpact) rammed.onImpact({ kind: 'ram', speed: velocity.length(), point: position.clone() });   // L64: lo chocaste a velocidad
     resolveBoxes();
     push.subVectors(seg.start, before);
     position.add(push);
@@ -647,6 +659,15 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     /** FL5: la ventana de invulnerabilidad de la voltereta (no la del deslizamiento): { t (s desde que empezó), perfect } o null.
      *  Los ataques de los NPC fallan mientras no sea null (`invulnerable` en guard.js y koloss.js). */
     get staggered() { return staggerT > 0; },
+    /** L64: suma una malla que se puede sacar después (con `onImpact({ kind, speed, point })` cuando la chocás a velocidad). */
+    addDynamic(mesh, onImpact = null) {
+      mesh.updateMatrixWorld(true);
+      const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld).toNonIndexed();
+      const h = { mesh, bvh: new MeshBVH(g), onImpact };
+      dyn.push(h);
+      return h;
+    },
+    removeDynamic(h) { const i = dyn.indexOf(h); if (i >= 0) dyn.splice(i, 1); },
     get iframes() {
       if (!(rollT > 0) || sliding) return null;
       const t = ROLL_TIME - rollT;
