@@ -14,6 +14,7 @@ import { createReadable } from './readable.js';
 import { createSkin } from './skin.js';
 import { flags } from '../flags.js';
 import { groundHeight, WATER_LEVEL, pitDepth } from '../world/ground.js';
+import { createKick } from './hit-feel.js';
 
 const LOOK = 0.0025;   // mouse_sensitivity
 const PITCH = [THREE.MathUtils.degToRad(-89), THREE.MathUtils.degToRad(60)];
@@ -111,7 +112,14 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
     return free;
   }
 
+  // F30: the hitstop (her animation frozen an instant), the camera kick and the FOV punch of a blow
+  const kicker = createKick();
+  let stopT = 0, punchT = Infinity, punchDeg = 0, punchDur = 1;
   const player = {
+    /** F30: freeze her animation `s` seconds (the blow's hitstop); kick the camera; punch the FOV. */
+    hitstop(s) { stopT = Math.max(stopT, s); },
+    kick(amount, dur, dir) { kicker.kick(amount, dur, dir); },
+    punch(deg, dur) { punchDeg = deg; punchDur = dur; punchT = 0; },
     ctl, man, skin, fx, look, drive: null, fovOffset: 0, senseFov: 0, fovScale: 1, shake: null, blocking: false,   // (W18: el FOV y el temblor que pide la alomancia)
     get position() { return ctl.position; },
     /** L48: tirada por un golpe (hasta levantarse) o muerta: no actúa (monedas, habilidades, golpes). */
@@ -155,6 +163,8 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       if (player.blocking) input = { ...input, walk: true, sprint: false };   // L28: en guardia se camina
       time += dt;
       ctl.update(dt, input, look.y);
+      const adt = stopT > 0 ? 0 : dt;   // (F30: the body holds still through a hitstop; she keeps moving)
+      stopT -= dt;
       const tr = ctl.traverse;
       // trepando: primero corre pared arriba (o se iza) y al pasar el borde es el clip de saltar un obstáculo
       const up = tr?.kind === 'climb' ? tr.t : ctl.climb, over = up == null ? null : (up - ctl.runUp) / (1 - ctl.runUp);
@@ -183,14 +193,14 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       }
       const act = gesture && { kind: gesture.kind, clip: gesture.clip, at: gesture.at, u: span(gesture) ? gesture.t / span(gesture)
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
-      man.update(dt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: gesture?.kind === 'drink' ? null : gesture?.kind === 'skill' ? { ...act, kind: 'throw', clip: 'throw' } : act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
+      man.update(adt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: gesture?.kind === 'drink' ? null : gesture?.kind === 'skill' ? { ...act, kind: 'throw', clip: 'throw' } : act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
         crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : null) });
       // what Vin plays her own clips for (character/moves.js); only the ragdoll and a braced wall stay with the stickman.
       // Powers play on her arms over her own clips, also while steel or iron carry her (the stickman's whole-body pose
       // folded her mesh)
       const pushing = !!gesture && gesture.kind !== 'burn' && gesture.kind !== 'drink', ledge = ctl.ledge;
       const footWall = !!ledge && !!ctl.cast(probe.set(shown.x, shown.y + 0.4, shown.z), back.copy(ledge.normal).negate(), 0.9);
-      skin.update({ dt, body: shown, cast: ctl.cast, ground: ctl.groundAt, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
+      skin.update({ dt: adt, body: shown, cast: ctl.cast, ground: ctl.groundAt, speed: Math.hypot(ctl.velocity.x, ctl.velocity.z), vy: ctl.velocity.y, crouch: ctl.crouched,
         // sliding off a wall she keeps her palms on it
         contact: ctl.slip != null && ctl.contact ? { ...ctl.contact, rise: 0.2 } : ctl.contact, ledgeEnd: ctl.ledgeEnd, lip: ctl.lip, heading: ctl.wall, low: tr?.style === 'hurdle', grip: ledge ? ledge.top.y + 0.03 : null, strong: ctl.boost.speed > 1.05, edge: tr?.kind === 'vault' ? tr : null, onFloor: ctl.onFloor || ctl.climb != null || !!tr, gesture, carried: pushing || !!ctl.shoved, drift: ctl.velocity, busy: !pushing && !!ctl.brace,
         impact: ctl.impact, swim: ctl.swimming, swing: ctl.swinging, footWall,
@@ -235,7 +245,10 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         cam.rotateX(-TILT * (rise / LIFT));
       }
       if (player.shake) cam.position.add(player.shake);
-      const fov = (FOV + player.fovOffset + player.senseFov + speedFov) * player.fovScale;   // (L34: el Foco, ×0,6)
+      cam.position.add(kicker.offset(dt));
+      punchT += dt;
+      const punch = punchT < punchDur ? punchDeg * Math.sin(Math.PI * punchT / punchDur) : 0;
+      const fov = (FOV + player.fovOffset + player.senseFov + speedFov + punch) * player.fovScale;   // (L34: el Foco, ×0,6)
       if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
     },
   };

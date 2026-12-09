@@ -52,7 +52,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   let switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, riseT = Infinity, combatAt = -Infinity;
   let looted = false, gesture = null, onFloor = true, disarmedUntil = -1;
   // F29: what his body is reacting to (reactions.js): { name, t, dur, mirror }
-  let reaction = null, mood = null;
+  let reaction = null, mood = null, stopT = 0;   // (F30: stopT, his hitstop)
   // L29: hasta cuándo dura cada estado (s de su tiempo); el domado sigue a `tamedBy` ({ position }) y pelea por él
   let riotedUntil = -1, soothedUntil = -1, disheartenUntil = -1, panicUntil = -1, tameUntil = -1, lostUntil = -1, cloudUntil = -1;
   let tamedBy = null, nextEmotionStrike = 0, emotionAttack = null, emotionReplan = 0;
@@ -253,6 +253,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     onHit: null,
     /** L34: lo que multiplica el daño que le hace el jugador (marcado, 1,25). */
     playerHurt: 1,
+    /** F30: freeze his animation `s` seconds (a blow's hitstop); he keeps moving and thinking. */
+    hitstop(s) { stopT = Math.max(stopT, s); },
     update(dt) {
       if (dt <= 0) return;
       npc.time += dt;
@@ -293,17 +295,19 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       if (npc.down) impact = { kind: 'hurt', t: 0.4 };
       else if (riseT < RISE_TIME) impact = { kind: 'hurt', t: 0.47 + 0.53 * riseT / RISE_TIME };
       // F29: the reaction he is in (or his guard up while he blocks: FL4's `block`), unless down or getting up
-      if (reaction) { reaction.t += dt; if (reaction.t >= reaction.dur || impact) reaction = null; }
+      const adt = stopT > 0 ? 0 : dt;   // (F30: through a hitstop his body holds its pose)
+      stopT -= dt;
+      if (reaction) { reaction.t += adt; if (reaction.t >= reaction.dur || impact) reaction = null; }
       // (7) else how his emotional state (L29) shows in how he carries himself, eased in from when it began
       const m = MOOD_ORDER.find((k) => npc[k]) ?? null;
       if (m !== mood?.name) mood = m ? { name: m, t: 0, dur: Infinity, mirror: false } : null;
-      else if (mood) mood.t += dt;
+      else if (mood) mood.t += adt;
       const a = npc.attack, body = impact ? null : reaction
         ?? (a?.kind === 'block' ? { name: 'guard', t: a.t, dur: a.windup + a.active + a.recover } : mood);
       // shoved along the floor (a blow lifts him a little) his legs don't run with it, nor does he turn to where it
       // shoves him: still feet left behind take stumbling steps after him. Thrown high (steel), the body flies as before
       const legs = npc.knockedBack && !npc.down && position.y - floor < 0.6 ? still : velocity;
-      man.update(dt, { position, velocity: legs, onFloor, face: npc.facePoint ? face : null, impact, reaction: body,
+      man.update(adt, { position, velocity: legs, onFloor, face: npc.facePoint ? face : null, impact, reaction: body,
         gesture: (gesture ?? emotionGesture()) && !impact && !reaction ? { kind: 'push', clip: 'push2', ...(gesture ?? emotionGesture()) } : null });
       bar.update();
       label.update();

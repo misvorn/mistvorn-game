@@ -6,6 +6,7 @@
 // lista de metales). "Volver al juego" vuelve a tomar el mouse.
 //   createWorldPanel({ weather, quality, hud, sala, progress, vitals, save, canvas })
 import { ROOMS } from '../world/rooms.js';
+import { feelSettings } from '../character/hit-feel.js';
 
 const CSS = `
 .wp{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,8,7,.55);z-index:20;
@@ -174,6 +175,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   row(rooms, 'Salas de práctica', [['Luthadel', ''], ...ROOMS.map(([id, name]) => [name, id])], () => sala ?? '', go);
 
   const options = page('Opciones');
+  row(options, 'Temblor de cámara', [['Normal', 1], ['Bajo', 0.5], ['No', 0]], () => feelSettings.shake, (v) => { feelSettings.shake = v; });   // F30
   if (hud) row(options, 'Texto de la mira', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
 
   const main = document.createElement('div');
