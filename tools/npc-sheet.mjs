@@ -22,6 +22,8 @@ const SCENES = {
   koBack: { push: [0, 6], damage: 999, every: 8, count: 15 },
   ...Object.fromEntries(['thrust', 'sweep', 'lunge', 'backstep'].map((k) => [`atk-${k}`, { strike: k, every: 5, count: 20 }])),
   'atk-punch': { strike: 'thrust', unarmed: true, every: 5, count: 20 },
+  circle: { circle: 1.4, every: 6, count: 20, front: true },
+  backpedal: { circle: 0.01, back: true, every: 6, count: 15 },
   block: { block: true, push: [0, -4.5], damage: 8, every: 3, count: 10 },
 };
 
@@ -36,10 +38,10 @@ try {
       const { player: p, soldiers, terrain } = window.game, S = soldiers[0], step = (n) => window.lab.step(1 / 60, n);
       const [x, z] = at;
       // (to block he has to be facing the player in a fight: the player 2 m ahead of him, and his coin toss rigged)
-      const px = s.block || s.strike ? x : x + 60, pz = s.block ? z + 2 : s.strike ? z + (s.strike === 'lunge' ? 3.6 : 1.8) : z;
+      const px = s.block || s.strike || s.circle ? x : x + 60, pz = s.block || s.circle ? z + 2.5 : s.strike ? z + (s.strike === 'lunge' ? 3.6 : 1.8) : z;
       p.ctl.position.set(px, terrain.heightAt(px, pz), pz); p.ctl.velocity.set(0, 0, 0); p.drive = { x: 0, y: 0 };
       S.revive(); S.position.set(x, terrain.heightAt(x, z), z); S.velocity.set(0, 0, 0); S.heading.set(0, 0, 1);
-      if (!s.block && !s.mood && !s.strike) S.loseTrack(1e6);
+      if (!s.block && !s.mood && !s.strike && !s.circle) S.loseTrack(1e6);
       const base = p.view.bind(p);
       p.view = (cam, dt) => {
         base(cam, dt);
@@ -48,7 +50,8 @@ try {
         cam.lookAt(b.x, b.y + 0.9, b.z);
       };
       await step(40);
-      if (s.strike) { S.onHit = null; if (s.unarmed) S.disarm(60); S.strike(s.strike); }
+      if (s.circle) { S.circleTest = s.circle; if (s.back) p.ctl.position.set(x, p.ctl.position.y, z + 1.2); }
+      else if (s.strike) { S.onHit = null; if (s.unarmed) S.disarm(60); S.strike(s.strike); }
       else if (s.mood) window.game.poner(s.mood, 60);
       else if (s.parry) S.stun(1.5, S.position.clone().setZ(S.position.z + 1.5));
       else {

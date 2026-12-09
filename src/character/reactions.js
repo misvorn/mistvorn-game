@@ -129,6 +129,8 @@ export const MOODS = {
 const STANCE = { pelvis: [0, -0.02, 0], trunk: [0.06, 0, 0.12], head: [0, 0, -0.12], armL: [0.9, 0.1, 0.9], armR: [0.4, 0.2, 1.2],
   spear: [0.12, -0.14, -0.01, -0.12, 0, 0.55] };
 export const ATTACK_POSES = {
+  // F27: on guard while he moves fighting: knees bent, spear held out pointing at you
+  stance: { keys: [{ t: 0, ...STANCE }, { t: 3, ...STANCE }] },
   // thrust: weight onto the back foot, hips and shoulders turned back, spear drawn to the hip pointing at you, a small
   // sink; then hips first, arms after, spear straight out at chest height; then left exposed, spear low, weight back in two
   thrust: { keys: [

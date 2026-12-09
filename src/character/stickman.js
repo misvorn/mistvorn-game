@@ -56,7 +56,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
 
   // estado
   const body = new THREE.Vector3(), fwd = new THREE.Vector3(0, 0, 1), right = new THREE.Vector3(-1, 0, 0);
-  let drop = 0, dropV = 0, airLead = 0, time = 0, heading = 0, speed = 0, phase = 0, wasOnFloor = true, lastVy = 0, prevSpeed = 0;
+  let drop = 0, dropV = 0, airLead = 0, time = 0, heading = 0, speed = 0, phase = Math.random(), wasOnFloor = true, lastVy = 0, prevSpeed = 0;
   let lean = 0, crouch = 0, crouchV = 0, air = 0, run = 0, gait = 0, low = 0, dashing = 0, rolling = null;
   // el ovillo de la voltereta, respecto de su centro: [adelante, arriba] en fracciones del alto (más el costado de cada lado)
   const TUCK = { pelvis: [-0.05, -0.09], chest: [0.08, 0.1], neck: [0.12, 0.13], head: [0.17, 0.1], knee: [0.15, 0.02],
@@ -99,7 +99,9 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
   let started = false;
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();
   const side = (i) => feet[i].side;   // +1 izquierda, -1 derecha
-  const ahead = (i) => tmp.subVectors(feet[i].pos, body).dot(fwd);   // cuánto está el pie delante del cuerpo
+  // cuánto está el pie delante del cuerpo, en la dirección en que anda (F27: de lado o hacia atrás, no es adonde mira)
+  const mv = new THREE.Vector3();
+  const ahead = (i) => tmp.subVectors(feet[i].pos, body).dot(mv);
 
   /** Dónde se para el pie `i` estando quieto. */
   const home = (i, out) => out.copy(body).addScaledVector(right, -side(i) * STANCE_W).addScaledVector(fwd, side(i) * 0.015 * h);
@@ -125,7 +127,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     f.pos.y = THREE.MathUtils.lerp(f.from.y, f.goal.y, k) + Math.sin(Math.PI * s) * lift;
   }
 
-  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null, impact = null, gesture = null, swing: tether = null, cues = [], brace = null, strong = false, reaction = null }) {
+  function update(dt, { position, velocity, onFloor, crouch: crouched = false, roll = null, dash = 0, pose = null, poseT = 0, style = 'vault', face = null, impact = null, gesture = null, swing: tether = null, cues = [], brace = null, strong = false, reaction = null, aim = null }) {
     time += dt;
     body.copy(position);
     const vx = velocity.x, vz = velocity.z, flat = Math.hypot(vx, vz);
@@ -135,7 +137,8 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     }
     // rumbo y velocidad, suaves
     if (flat > 0.3) {
-      const want = Math.atan2(vx, vz);
+      // (F27: `aim`, peleando: el cuerpo mira al rival y camina de lado o hacia atrás)
+      const want = aim ? Math.atan2(aim.x, aim.z) : Math.atan2(vx, vz);
       // (nadando o deslizándose el cuerpo va acostado: girarlo rápido barre los pies a mucha velocidad)
       const turnRate = pose === 'swim' || pose === 'slide' ? 3 : 10;
       heading += Math.atan2(Math.sin(want - heading), Math.cos(want - heading)) * (1 - Math.exp(-turnRate * dt));
@@ -149,6 +152,8 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     bank = approach(bank, onFloor && !pose ? THREE.MathUtils.clamp(turning * speed * 0.016, -0.35, 0.35) : 0, 7, dt);
     fwd.set(Math.sin(heading), 0, Math.cos(heading));
     right.crossVectors(fwd, UP);
+    if (aim && flat > 0.1) mv.set(vx / flat, 0, vz / flat); else mv.copy(fwd);
+    const lat = Math.abs(mv.dot(right));   // 1 caminando de costado
     speed = approach(speed, flat, 12, dt);
     const accel = (speed - prevSpeed) / Math.max(dt, 1e-4);
     prevSpeed = speed;
@@ -184,7 +189,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
 
     // el ciclo de los pasos
     // el ciclo va con la velocidad de verdad (la suavizada se atrasa y, al acelerar de golpe, los pies quedaban atrás)
-    const step = Math.min(h * (0.22 + 0.13 * flat) * (1 - 0.3 * low), 1.2 * h), stride = 2 * step;
+    const step = Math.min(h * (0.22 + 0.13 * flat) * (1 - 0.3 * low) * (1 - 0.4 * lat), 1.2 * h), stride = 2 * step;   // (de costado, pasos cortos)
     const duty = THREE.MathUtils.lerp(0.62, 0.3, run);
     const lift = THREE.MathUtils.lerp(0.07, 0.2, run) * h;
     if (onFloor && speed > 0.25) {
@@ -209,8 +214,11 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
         // resorte: si la velocidad cambia de golpe, el lugar no salta (y el pie tampoco)
         f.s = Math.min(f.s + dt / f.dur, 1);
         // (corriendo apoya más cerca: bien adelante, la cadera tenía que bajar mucho para llegar)
-        tmp.copy(body).addScaledVector(velocity, (1 - f.s) * f.dur).addScaledVector(fwd, (duty * stride) / 2 * (1 - 0.35 * run))
+        tmp.copy(body).addScaledVector(velocity, (1 - f.s) * f.dur).addScaledVector(mv, (duty * stride) / 2 * (1 - 0.35 * run))
           .addScaledVector(right, -side(i) * STANCE_W * (1 - 0.4 * run));
+        // F27: de costado cada pie se queda de su lado (los pies no se cruzan): a lo sumo se juntan
+        const own = -side(i), across = tmp2.subVectors(tmp, body).dot(right) * own;
+        if (lat > 0.2 && across < 0.4 * STANCE_W) tmp.addScaledVector(right, own * (0.4 * STANCE_W - across));
         tmp.y = groundAt(tmp.x, tmp.z);
         if (f.fresh) { f.goal.copy(tmp); f.fresh = false; } else f.goal.lerp(tmp, 1 - Math.exp(-12 * dt));
         swingTo(f, f.s, lift);

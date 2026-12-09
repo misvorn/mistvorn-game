@@ -100,6 +100,13 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     const target = player.position();
     to.subVectors(target, npc.position).setY(0);
     const d = to.length();
+    // F27 (test mode until FL3 brings the circling): `npc.circleTest = speed` walks round you at 2,5 m facing you
+    if (npc.circleTest) {
+      npc.markCombat(); npc.facePoint = target;
+      const r = to.clone().normalize();
+      npc.planVelocity(v.set(-r.z, 0, r.x).multiplyScalar(npc.circleTest).addScaledVector(r, (d - 2.5) * 1.5));
+      return;
+    }
     const foe = !player.down() && !npc.soothed && (hostile || npc.time < provokedUntil || npc.rioted);
     const notice = npc.rioted ? G.LOSE : G.NOTICE * PLAYER_AURA.concealment();
     if (mode !== 'chase' && !npc.knockedBack && !npc.soothed && ((d < notice && sees(npc, target, d)) || (d < G.LOSE && hears(npc)))) {

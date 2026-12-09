@@ -15,6 +15,8 @@ const GRAVITY = 9.8, RADIUS = 0.32, KNOCKBACK = 0.7;
 /** Cuánto dura la barra de vida a la vista después del último golpe (Player.COMBAT_TIMEOUT). */
 export const COMBAT_TIMEOUT = 6;
 const RISE_TIME = 1.6;
+/** F27: faster than this (m/s) he runs to close in, spear carried upright; slower, on guard facing his foe. */
+const STRAFE_MAX = 2.8;
 /** F29 (7): the states that show in his body (reactions.js MOODS), the first that holds wins. */
 const MOOD_ORDER = ['surrendered', 'tamed', 'panicked', 'disarmed', 'lost', 'raging', 'rioted', 'greedy', 'disheartened', 'soothed'];
 /** F29: from this push (m/s) a blow is heavy: a finisher (4 × 2.5) or a critical, not a plain jab (4 to 4.8). */
@@ -53,7 +55,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   let switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, riseT = Infinity, combatAt = -Infinity;
   let looted = false, gesture = null, onFloor = true, disarmedUntil = -1;
   // F29: what his body is reacting to (reactions.js): { name, t, dur, mirror }
-  let reaction = null, mood = null, stopT = 0;   // (F30: stopT, his hitstop)
+  let reaction = null, mood = null, stopT = 0, guardW = 0;   // (F27: guardW, how much he is on guard)   // (F30: stopT, his hitstop)
   // L29: hasta cuándo dura cada estado (s de su tiempo); el domado sigue a `tamedBy` ({ position }) y pelea por él
   let riotedUntil = -1, soothedUntil = -1, disheartenUntil = -1, panicUntil = -1, tameUntil = -1, lostUntil = -1, cloudUntil = -1;
   let tamedBy = null, nextEmotionStrike = 0, emotionAttack = null, emotionReplan = 0;
@@ -299,7 +301,10 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       // hacia dónde mira: hacia donde anda o, quieto, al punto que le interesa
       const sp = Math.hypot(velocity.x, velocity.z);
       if (npc.facePoint && sp < 0.4) face.set(npc.facePoint.x - position.x, 0, npc.facePoint.z - position.z);
-      if (sp >= 0.4 && !npc.knockedBack) npc.heading.set(velocity.x / sp, 0, velocity.z / sp);
+      // (F27: fighting, armed, not running, he keeps facing his foe and steps sideways or back)
+      const squared = npc.inCombat && npc.isArmed?.() && !!npc.facePoint && sp < STRAFE_MAX && !npc.knockedBack;
+      if (squared && face.set(npc.facePoint.x - position.x, 0, npc.facePoint.z - position.z).lengthSq() > 1e-4) npc.heading.copy(face).normalize();
+      else if (sp >= 0.4 && !npc.knockedBack) npc.heading.set(velocity.x / sp, 0, velocity.z / sp);
       else if (npc.facePoint && face.lengthSq() > 1e-4) npc.heading.copy(face).normalize();
       // el cuerpo: tumbado (un golpe "hurt" que no se levanta hasta que se recupera), el tambaleo de un golpe, o el gesto
       riseT += dt;
@@ -310,16 +315,18 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       const adt = stopT > 0 ? 0 : dt;   // (F30: through a hitstop his body holds its pose)
       stopT -= dt;
       if (reaction) { reaction.t += adt; if (reaction.t >= reaction.dur || impact) reaction = null; }
+      guardW += ((squared && !npc.down ? 1 : 0) - guardW) * (1 - Math.exp(-6 * dt));
       // (7) else how his emotional state (L29) shows in how he carries himself, eased in from when it began
       const m = MOOD_ORDER.find((k) => npc[k]) ?? null;
       if (m !== mood?.name) mood = m ? { name: m, t: 0, dur: Infinity, mirror: false } : null;
       else if (mood) mood.t += adt;
       const a = npc.attack, body = impact ? null : reaction
-        ?? (a?.kind === 'block' ? { name: 'guard', t: a.t, dur: a.windup + a.active + a.recover } : attackPose(a) ?? mood);
+        ?? (a?.kind === 'block' ? { name: 'guard', t: a.t, dur: a.windup + a.active + a.recover } : attackPose(a) ?? mood
+          ?? (guardW > 0.01 ? { name: 'stance', t: 0, w: guardW, phased: true } : null));
       // shoved along the floor (a blow lifts him a little) his legs don't run with it, nor does he turn to where it
       // shoves him: still feet left behind take stumbling steps after him. Thrown high (steel), the body flies as before
       const legs = npc.knockedBack && !npc.down && position.y - floor < 0.6 ? still : velocity;
-      man.update(adt, { position, velocity: legs, onFloor, face: npc.facePoint ? face : null, impact, reaction: body,
+      man.update(adt, { aim: squared && sp >= 0.4 ? npc.heading : null, position, velocity: legs, onFloor, face: npc.facePoint ? face : null, impact, reaction: body,
         gesture: (gesture ?? emotionGesture()) && !impact && !reaction && !body?.phased ? { kind: 'push', clip: 'push2', ...(gesture ?? emotionGesture()) } : null });
       bar.update();
       label.update();
