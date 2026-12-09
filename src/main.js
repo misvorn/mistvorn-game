@@ -39,7 +39,7 @@ import { createManor } from './world/manor.js';
 import { createVillage } from './world/village.js';
 import { TEST_AREA } from './world/city-plan.js';
 import { createAllomancy } from './allomancy/allomancy.js';
-import { METALS } from './allomancy/metals.js';
+import { METALS, METAL_IDS } from './allomancy/metals.js';
 import { createNet } from './net.js';
 import { createMetalKeys } from './allomancy/metal-keys.js';
 import { createMetalList } from './ui/metal-list.js';
@@ -72,6 +72,8 @@ import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
 import { createGuard } from './character/guard.js';
 import { createKoloss, randomSize } from './character/koloss.js';
+import { createArena, ARENA } from './world/arena.js';
+import { createEncounter } from './encounter.js';
 import { DIFFICULTY, setDifficulty } from './character/npc.js';
 import { crowdFor } from './character/crowd.js';
 import { NPC_EVENTS } from './character/npc.js';
@@ -158,7 +160,8 @@ const registry = playing ? createMetalRegistry() : null;
 let houses = null, room = null;
 // Los elementos de prueba (patio, pista de balanceo, pórtico, piezas de metal y monigotes) solo salen con ?capture (los
 // chequeos) o en una prueba del panel P (?test=): en el juego no están
-const tests = flags.has('capture') || flags.has('test');
+const encounterOn = playing && flags.has('encuentro');   // L52: el encuentro de referencia (también activa lo de ?test: sin progresión guardada, todos los metales)
+const tests = flags.has('capture') || flags.has('test') || encounterOn;
 const sandbox = (tests || !!sala) && !flags.has('progreso');   // (L11: sin progresión guardada ni metales bloqueados; ?progreso la fuerza)
 let progress = null;
 if (playing) {
@@ -170,6 +173,7 @@ if (playing) {
   } else {
     meshes = tests ? [...createYard(scene, terrain.heightAt, [0, 34]), ...createSwingCourse(scene, terrain.heightAt, registry)] : [];
     meshes.push(...createMetalProps(scene, terrain.heightAt, registry));   // W18: faroles de hierro (anclas fijas)
+    if (encounterOn) meshes.push(...createArena({ scene, heightAt: terrain.heightAt, registry }));   // L52: la arena del encuentro
     meshes.push(...createMetalProps(scene, terrain.heightAt, registry, BARRIO_FAROLES));   // L9: anclas para volar entre los techos del barrio
     houses = createHouseRow(scene, terrain.heightAt);   // W21: el barrio de casas
     meshes.push(houses);
@@ -184,6 +188,7 @@ if (playing) {
     // con ?test y enemigos pedidos (?soldados, ?alomanticos), la pelea es en el lado este de la plaza, despejado: en el
     // patio de pruebas de movimiento (z ≈ 34) aparecían entre columnas y escaleras (los chequeos usan ?capture y siguen ahí)
     if (flags.has('test') && !flags.has('capture') && (flags.has('soldados') || flags.has('alomanticos') || flags.has('koloss'))) start = [40, 62];
+    if (encounterOn) start = ARENA.start;   // L52
   }
   const [sx, sz] = flags.get('en')?.split(',').map(Number) ?? start;
   player = createPlayer({ scene, camera, canvas: renderer.domElement, heightAt: terrain.heightAt, meshes,
@@ -337,9 +342,9 @@ const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: exp
 /** Un soldado (L27) en `at` [x, z]; L53: también lo pone el panel de prueba. */
 /** L51: la dificultad de los enemigos que no se piden desde el panel: ?dificultad=facil|medio|dificil (medio si no). */
 const levelFlag = DIFFICULTY[flags.get('dificultad')] ? flags.get('dificultad') : 'medio';
-function spawnSoldier(at, level = levelFlag) {
+function spawnSoldier(at, level = levelFlag, hostile = flags.has('hostiles')) {
   const s = createGuard({ scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
-    hostile: flags.has('hostiles'),   // FL4: pelean sin que los provoques (para los encuentros, L52)
+    hostile,   // FL4: pelean sin que los provoques (para los encuentros, L52)
     player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.roll?.iframes,
       facing: () => player.look.y } });   // (FL3: hacia dónde mirás, para repartir el anillo de espera)
   soldiers.push(s); people.push(s);   // (se mueven con la gente, y el estaño los ve)
@@ -445,6 +450,22 @@ const enemies = player && vitals && coins && melee ? {
   clear: clearEnemies,
   get count() { return soldiers.length + kolosses.length + allomancers.length; },
 } : null;
+// L52: el encuentro de referencia (?encuentro): oleadas en la arena; Y lo reinicia
+const encounter = encounterOn && player && vitals && coins && melee ? createEncounter({
+  level: levelFlag,
+  spawn: (kind, at, level) => (kind === 'soldado' ? spawnSoldier(at, level, true) : kind === 'koloss' ? spawnKoloss(at, undefined, level) : spawnAllomancer(kind, at, level)),
+  clear: clearEnemies, vitals,
+  player: {
+    position: () => player.ctl.position,
+    reset() {   // te deja lleno (vida, resistencia, metales y monedas) en la entrada
+      vitals.dead = false; vitals.health = vitals.maxHealth; vitals.stamina = vitals.max; vitals.exhausted = false;
+      const [x, z] = ARENA.start;
+      player.ctl.position.set(x, terrain.heightAt(x, z), z); player.ctl.velocity.set(0, 0, 0); player.drive = null; player.revive?.();
+      metals.stopAll(); for (const id of METAL_IDS) metals.reserve[id] = metals.maxReserve(id);
+      coins.held = Math.max(coins.held, 100);
+    },
+  },
+}) : null;
 // L29: un estado a un soldado (para probar). ?estado=domado se lo pone al primero (el de la izquierda) por 10 minutos
 function putState(npc, estado, segundos = 30) {
   const put = { enardecido: () => npc.riot(segundos), aplacado: () => npc.soothe(segundos), desalentado: () => npc.dishearten(segundos),
@@ -455,7 +476,8 @@ function putState(npc, estado, segundos = 30) {
 }
 if (flags.get('estado') && soldiers[0]) putState(soldiers[0], flags.get('estado'), 600);
 if (vitals) {
-  vitals.fixed = sandbox;   // (en las salas y los chequeos, fijas: nadie se cansa ni se muere probando; Esc las cambia)
+  vitals.fixed = sandbox && !encounterOn;   // (en el encuentro (L52) sí te podés morir)
+  // (en las salas y los chequeos, fijas: nadie se cansa ni se muere probando; Esc las cambia)
   const ctl = player.ctl, home = ctl.position.clone();
   ctl.spend = vitals.spend;
   ctl.landed = vitals.impact;
@@ -534,6 +556,7 @@ function frame(real) {
     player.ctl.tired = vitals.speed;
     steel.update(clock.dt);   // (antes que el jugador: su aceleración entra en este cuadro)
     for (const p of people) p.update(clock.dt);
+    encounter?.update(clock.dt);   // L52
     senses.update(clock.dt, clock.paused ? 0 : clock.real);
     melee?.update(clock.dt);
     steelSkills?.update(clock.dt);
@@ -592,7 +615,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

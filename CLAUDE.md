@@ -48,6 +48,8 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
   lanzamonedas, atraedor, ojo, humeador, buscador, nacido, aplacador, encendedor.
 - `?koloss=N` (con `&tamano=1.5..3`, el alto en m; al azar si no): koloss (enemigo pesado, L51; los de 3 m son más viejos, fuertes y lentos) a ~16 m adelante; persiguen y pegan sin provocarlos. El panel º (pestaña Enemigos)
   crea cualquier enemigo siempre cerca tuyo.
+- `?encuentro`: el encuentro de referencia de H2 (L52): arena al este de la plaza (altura, cobertura, anclas) y cuatro oleadas
+  (soldados, lanzamonedas, koloss). Empieza al entrar a la arena; Y lo reinicia; te podés morir. Con `?dificultad=`.
 - `?dificultad=facil|medio|dificil`: la de los enemigos que piden `?soldados`, `?alomanticos` y `?koloss` (medio si no); el panel º la elige
   para los que crea (L51).
 - Con `?test` y `?soldados`, `?alomanticos` o `?koloss` (sin `?en`), arrancás en el lado este de la plaza (40, 62), despejado.

@@ -370,6 +370,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     alert() { if (!npc.surrendered) { target = true; seenAt = npc.time; } },
   };
   npc.mode = () => (target ? 'fight' : 'wander');
+  npc.alert = () => api.alert();   // (L52: el encuentro los llama desde lejos)
   /** Cuánto falta para su próximo poder, si pelea (_cooldown; L38: Anticipar avisa medio segundo antes). */
   npc.powerIn = () => (target ? cooldown : Infinity);
   ALLOMANCERS.add(api);
