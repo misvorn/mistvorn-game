@@ -12,6 +12,8 @@ import { createStickman } from './stickman.js';
 import { ATTACK_POSES, attackWeight } from './reactions.js';
 
 const GRAVITY = 9.8, RADIUS = 0.32, KNOCKBACK = 0.7;
+/** L51: cuánto queda el cuerpo tirado (s) antes de desaparecer: un NPC sin vida muere, no se levanta. */
+const CORPSE_TIME = 20;
 /** Cuánto dura la barra de vida a la vista después del último golpe (Player.COMBAT_TIMEOUT). */
 export const COMBAT_TIMEOUT = 6;
 const RISE_TIME = 1.6;
@@ -34,11 +36,29 @@ export const NPCS = new Set();
 /** FL4: los eventos de los ataques de los NPC (como cast:start/hit/end de las habilidades), para el gesto (F28) y los
  *  efectos (FG2): NPC_EVENTS.on('attack:start', ({ npc, kind, windup, active, recover }) => …); también 'attack:hit'
  *  ({ hit, result, point }: pegó o no, y qué pasó: 'hurt', 'blocked', 'parry', 'deflected' o null si no te alcanzó),
- *  'attack:end' y 'attack:cancel' ({ reason }: 'stunned', 'down', 'knocked'). */
+ *  'attack:end' y 'attack:cancel' ({ reason }: 'stunned', 'down', 'knocked'). L51: también 'alarm' ({ npc, kind, radius }): el que
+ *  da la voz de alarma al verte (el soldado, el Ojo de estaño, el Buscador): el sonido del grito es de Fabri (LF3). */
 export const NPC_EVENTS = (() => {
-  const listeners = { 'attack:start': [], 'attack:hit': [], 'attack:end': [], 'attack:cancel': [] };
+  const listeners = { 'attack:start': [], 'attack:hit': [], 'attack:end': [], 'attack:cancel': [], alarm: [] };
   return { on(type, f) { listeners[type].push(f); }, emit(type, data) { for (const f of listeners[type]) f({ type, ...data }); } };
 })();
+/** L51: qué tan bueno es un enemigo jugando (el panel º). `health`, `power` (daño que hace), `tempo` (qué tan seguido ataca),
+ *  `windup` (cuánto avisa antes de pegar: más corto, más difícil de leer), `speed` y `sight` (cuánto lejos te nota). */
+export const DIFFICULTY = {
+  facil: { name: 'Fácil', health: 0.6, power: 0.6, tempo: 0.7, windup: 1.3, speed: 0.85, sight: 0.8 },
+  medio: { name: 'Medio', health: 1, power: 1, tempo: 1, windup: 1, speed: 1, sight: 1 },
+  dificil: { name: 'Difícil', health: 1.8, power: 1.4, tempo: 1.5, windup: 0.85, speed: 1.12, sight: 1.3 },
+};
+/** Le pone esa dificultad al NPC (una vez, al crearlo). Cada tipo lee `npc.power`, `npc.tempo`, `npc.windupScale` y `npc.sight`. */
+export function setDifficulty(npc, level = 'medio') {
+  const D = DIFFICULTY[level] ?? DIFFICULTY.medio;
+  npc.level = DIFFICULTY[level] ? level : 'medio';
+  npc.maxHealth = Math.round(npc.maxHealth * D.health / (npc.healthScale ?? 1)); npc.healthScale = D.health; npc.health = npc.maxHealth;
+  npc.power = D.power; npc.tempo = D.tempo; npc.windupScale = D.windup; npc.sight = D.sight;
+  npc.runSpeed *= D.speed / (npc.speedScale ?? 1); npc.walkSpeed *= D.speed / (npc.speedScale ?? 1); npc.speedScale = D.speed;
+  if (npc.item) npc.item.label = `${npc.item.label.split(' · ')[0]} · ${D.name.toLowerCase()}`;
+  return npc;
+}
 /** El cartel provisional de cada estado (hasta los efectos de Gabi), del más al menos importante. */
 const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado', '#7fd17f'], ['panicked', 'Huyendo', '#f0c040'],
   ['lost', 'Te perdió', '#9aa8c0'], ['rioted', 'Enardecido', '#e85a3a'], ['soothed', 'Aplacado', '#5aa0e8'],
@@ -50,9 +70,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   const man = createStickman({ height, color, groundAt: heightAt, cast });
   scene.add(man.object);
   const position = new THREE.Vector3(at[0], heightAt(at[0], at[1]), at[1]), velocity = new THREE.Vector3();
-  const desired = new THREE.Vector3(), pending = new THREE.Vector3(), face = new THREE.Vector3(0, 0, -1);
+  const desired = new THREE.Vector3(), pending = new THREE.Vector3(), face = new THREE.Vector3(0, 0, -1), local = { fwd: 0, side: 0 };
   const flat = new THREE.Vector3(), o = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), still = new THREE.Vector3();
-  let switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, riseT = Infinity, combatAt = -Infinity;
+  let corpseT = 0, switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, riseT = Infinity, combatAt = -Infinity;
   let looted = false, gesture = null, onFloor = true, disarmedUntil = -1;
   // F29: what his body is reacting to (reactions.js): { name, t, dur, mirror }
   let reaction = null, mood = null, stopT = 0, guardW = 0;   // (F27: guardW, how much he is on guard)   // (F30: stopT, his hitstop)
@@ -91,7 +111,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
    *  recovery), with the fists when he has lost his spear; null for none. */
   function attackPose(a) {
     if (!a) return null;
-    const name = npc.isArmed?.() === false && a.kind !== 'backstep' ? 'punch' : a.kind;
+    const name = npc.isArmed?.() === false && a.kind !== 'backstep' && !a.pose ? 'punch' : (ATTACK_POSES[a.kind] ? a.kind : a.pose);   // (L51: `pose`, la de un ataque parecido mientras el koloss no tiene la suya)
     if (!ATTACK_POSES[name]) return null;
     const span = (t, d) => (d > 0 ? Math.min(t / d, 1) : 1);
     const t = span(a.t, a.windup) + span(a.t - a.windup, a.active) * (a.t >= a.windup) + span(a.t - a.windup - a.active, a.recover) * (a.t >= a.windup + a.active);
@@ -120,6 +140,13 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     burning: [],
     /** Hacia dónde mira, en el plano (para los golpes por la espalda, L28). */
     heading: new THREE.Vector3(0, 0, -1),
+    /** FL3: la velocidad que quiere llevar, respecto de hacia dónde mira (m/s): fwd > 0 avanza, < 0 retrocede; side > 0 a su
+     *  derecha, < 0 a su izquierda. Para que el gesto (F27) sepa si avanza, retrocede o camina de lado. */
+    get desiredLocal() {
+      const h = npc.heading;
+      local.fwd = desired.x * h.x + desired.z * h.z; local.side = -desired.x * h.z + desired.z * h.x;
+      return local;
+    },
     /** Su lugar en el registro de metales, solo con metal en la mano (isArmed, L49): lo usan las habilidades de hierro (Arrastre, Tirón masivo); el empuje y el tirón de Q y E no lo agarran. */
     item: null,
     /** Mientras golpea: { u (0 a 1), at (Vector3) } para el gesto del cuerpo. */
@@ -142,18 +169,20 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     },
     /** Golpe cuerpo a cuerpo o de moneda: empujón, daño y, sin vida, noqueado (take_hit). attacker: 'player', otro npc o null. */
     takeHit(impulse, damage, attacker = null, kind = null) {   // (FL4: kind 'melee' para los puños, que el soldado puede bloquear)
-      npc.applyImpulse(o.copy(impulse).addScaledVector(UP, impulse.length() * 0.25));
+      // L51: una moneda suelta no lo noquea ni lo frena (solo un empujoncito, sin tambaleo); los golpes y la Lanza de acero, sí
+      if (kind === 'coin') velocity.addScaledVector(impulse, 0.3);
+      else npc.applyImpulse(o.copy(impulse).addScaledVector(UP, impulse.length() * 0.25));
       if (npc.down) return;
       if (attacker === 'player') damage *= PLAYER_AURA.strikeBonus(npc);   // (L37: antes de marcar el combate)
       if (attacker) { npc.markCombat(); soothedUntil = -1; }   // un golpe rompe la calma
       if (npc.rioted) damage *= EMOTION.RIOTED_HURT;
       if (attacker?.disheartened) damage *= EMOTION.DISHEARTEN_HIT;
       npc.onHit?.(attacker);
-      if (damage > 0 && attacker) reaction = reactTo(impulse);
+      if (damage > 0 && attacker && kind !== 'coin') reaction = reactTo(impulse);
       if (attacker === 'player') damage *= npc.playerHurt;   // (L34: la Marca del cazador, ×1,25)
       npc.health -= damage;
       if (npc.health <= 0) {
-        npc.health = 0; npc.down = true; downUntil = npc.time + knockoutTime; riseT = Infinity;
+        npc.health = 0; npc.down = true; corpseT = 0; riseT = Infinity;
         npc.planVelocity(o.set(0, 0, 0)); desired.set(0, 0, 0);
         if (attacker === 'player' && !looted) { looted = true; onDefeat?.(npc, lootCoins); }
         else if (attacker?.xpReceiver?.() && !looted) { looted = true; onDefeat?.(npc, [0, 0], attacker.xpShare); }   // L35: sin botín
@@ -161,7 +190,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     },
     /** Lo pone de pie con toda la vida (para probar). */
     revive() {
-      npc.down = false; npc.health = maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; disarmedUntil = -1;
+      npc.down = false; corpseT = 0; npc.health = npc.maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; disarmedUntil = -1;
       reaction = null;
       riotedUntil = soothedUntil = disheartenUntil = panicUntil = tameUntil = lostUntil = cloudUntil = -1; tamedBy = null;
       greedUntil = rageUntil = xpUntil = -1; rageFoe = xpTo = null;
@@ -191,7 +220,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       if (metal === 'zinc') { riotedUntil = Math.max(riotedUntil, npc.time + 2); soothedUntil = -1; }
       else {
         soothedUntil = npc.time + 2; riotedUntil = -1;
-        if (strength > 1 && npc.health < maxHealth * EMOTION.SURRENDER_HEALTH) npc.surrender();
+        if (strength > 1 && npc.health < npc.maxHealth * EMOTION.SURRENDER_HEALTH) npc.surrender();
       }
       return true;
     },
@@ -242,7 +271,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     surrender() { npc.surrendered = true; npc.untame(); npc.markCombat(); },
     /** L36 (yield_to): con poca vida se rinde, suelta el arma y su botín y te da `share` de su experiencia sin caer. */
     yieldTo(share) {
-      if (!npc.feelsEmotions || npc.health > maxHealth * EMOTION.SURRENDER_HEALTH) return false;
+      if (!npc.feelsEmotions || npc.health > npc.maxHealth * EMOTION.SURRENDER_HEALTH) return false;
       npc.surrender(); npc.disarm(1e6);
       if (!looted) { looted = true; onDefeat?.(npc, lootCoins, share); }
       return true;
@@ -267,12 +296,19 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     onHit: null,
     /** L34: lo que multiplica el daño que le hace el jugador (marcado, 1,25). */
     playerHurt: 1,
+    /** L51: lo llama al desaparecer el cuerpo (main.js lo saca de las listas). */
+    onRemove: null,
+    /** L51: dificultad (setDifficulty): daño, ritmo de ataque, aviso antes de pegar y alcance de la vista, todos ×1 por defecto. */
+    power: 1, tempo: 1, windupScale: 1, sight: 1, level: 'medio',
     /** F30: freeze his animation `s` seconds (a blow's hitstop); he keeps moving and thinking. */
     hitstop(s) { stopT = Math.max(stopT, s); },
     update(dt) {
       if (dt <= 0) return;
       npc.time += dt;
-      if (npc.down && npc.time >= downUntil) { npc.down = false; npc.health = maxHealth; riseT = 0; }
+      if (npc.down) {   // L51: muerto: queda tirado y a los CORPSE_TIME s desaparece (no se levanta)
+        corpseT += dt;
+        if (corpseT >= CORPSE_TIME) { npc.dispose(); npc.onRemove?.(npc); return; }
+      }
       if (npc.down || npc.stunned) { desired.set(0, 0, 0); switchAt = Infinity; emotionAttack = null; }
       else if (!emotionThink()) think?.(npc, dt);
       updateEmotionAttack(dt);
@@ -451,7 +487,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
         back.position.set(position.x, position.y + height + 0.35, position.z);
         fill.position.copy(back.position);
         // las dos en el mismo punto: la de la vida, anclada de modo que su borde izquierdo quede en el del fondo
-        const k = Math.max(npc.health / maxHealth, 1e-3);
+        const k = Math.max(npc.health / npc.maxHealth, 1e-3);
         fill.scale.x = W * k;
         fill.center.set(0.5 / k, 0.5);
       },

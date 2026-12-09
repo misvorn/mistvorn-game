@@ -28,6 +28,10 @@ import { breachCheck } from './breach-check.mjs';
 import { roofCheck } from './roof-check.mjs';
 import { progressCheck } from './progress-check.mjs';
 import { soldierCheck } from './soldier-check.mjs';
+import { crowdCheck } from './crowd-check.mjs';
+import { kolossCheck } from './koloss-check.mjs';
+import { aiCheck } from './ai-check.mjs';
+import { encounterCheck } from './encounter-check.mjs';
 import { meleeCheck } from './melee-check.mjs';
 import { steelSkillsCheck } from './steel-skills-check.mjs';
 import { ironSkillsCheck } from './iron-skills-check.mjs';
@@ -50,7 +54,7 @@ const CHECKS = [
   ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['rooms', 'salas de práctica', roomsCheck],
   ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck],
   ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],
-  ['progreso', 'progresión', progressCheck], ['soldado', 'soldado de prueba', soldierCheck],
+  ['progreso', 'progresión', progressCheck], ['soldado', 'soldado de prueba', soldierCheck], ['grupo', 'combate en grupo', crowdCheck], ['koloss', 'koloss', kolossCheck], ['inteligencia', 'enemigos inteligentes', aiCheck], ['encuentro', 'encuentro de referencia', encounterCheck],
   ['golpe', 'cuerpo a cuerpo', meleeCheck], ['acero', 'habilidades de acero', steelSkillsCheck],
   ['hierro', 'habilidades de hierro', ironSkillsCheck], ['peltre', 'habilidades de peltre', pewterSkillsCheck],
   ['estaño', 'habilidades de estaño', tinSkillsCheck], ['estados', 'estados de los NPC', npcStatesCheck],

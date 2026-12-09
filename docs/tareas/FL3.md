@@ -3,7 +3,7 @@ id: FL3
 dueño: Lucho
 tipo: lógica
 prioridad: alta
-estado: no hecho
+estado: hecho
 relacionadas: [FL4, FL2, F27, L52, L51]
 ---
 ## Qué hay que hacer
@@ -36,3 +36,5 @@ ataques simultáneos y distancia mínima entre NPC durante 30 s de pelea simulad
   tokens de ataque de los juegos de acción en tercera persona y la separación de DetourCrowd (recastnavigation). Se
   puede hacer sin navmesh (en campo abierto alcanza); con FL2 el anillo usa puntos de la navmesh.
 - 2026-12-08 — Lucho — FL4 ya está en develop: contrato `npc.attack` y `NPC_EVENTS` (`npc.js`); `guard.js` tiene `ATTACKS`, `alert()` y el hook `player.invulnerable()` que lee `player.ctl.roll.iframes`.
+- 2026-12-09 — Lucho — Implementada en rama `FL3-combate-grupo`: `src/character/crowd.js` (coordinador por blanco: turnos 2 cuerpo a cuerpo y 1 a distancia, anillo de espera a 3,5-5 m, flanqueo con 3 o más, separación de 1 m, duda 0,3-0,5 s si cae uno a menos de 8 m, el enardecido ignora los turnos, el aplacado los devuelve) usado por `guard.js` y `allomancer.js` (violento, lanzamonedas, atraedor, nacido; los de apoyo no). `npc.desiredLocal` = `{ fwd, side }` para el gesto (F27). Costo de un enemigo: `npc.tokenCost` (el koloss de L51 pone 2). Chequeo nuevo `grupo` (`tools/crowd-check.mjs`): 30 s con 5 soldados, nunca más de 2 pegando, distancia mínima ≥ 0,7 m. Ajustes a `soldado`: el grupo frena al soldado a 0,9 m de vos, así que el paso atrás que sigue al `lunge` ya no cuenta como parte de su ataque y la persecución se mide a < 3,2 m. Entra acá también, por pedido de Lucho, el panel º movible (arrastrando el título; recuerda el lugar) sin pestaña "Pruebas" en Esc, y º ya no abre el menú de Esc.
+- 2026-12-09 — Lucho — Aprobada por Lucho.

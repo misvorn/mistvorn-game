@@ -79,7 +79,7 @@ export function createLockOn({ player, camera, canvas, targets, hold = () => fal
     },
     update(dt) {
       if (!target) return;
-      if (target.down || target.position.distanceTo(ctl.position) > DROP) return api.release();
+      if (target.down || !targets().includes(target) || target.position.distanceTo(ctl.position) > DROP) return api.release();   // (o lo sacaron del mundo)
       lost = visible(target, DROP) ? 0 : lost + dt;
       if (lost > LOST) return api.release();
       face.subVectors(target.position, ctl.position).setY(0);

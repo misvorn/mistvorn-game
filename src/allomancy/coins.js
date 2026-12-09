@@ -151,7 +151,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         if (coin.passed?.has(b) || coin.owner === b || (b.isPlayer && !coin.owner)) continue;   // (las tuyas no te pegan)
         const strong = coin.power > 1;   // la lanza (coin.gd hit_power)
         const damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 0.25, 3, COIN.MAX_DAMAGE);   // (L43: antes ×1,1 hasta 25)
-        b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : speed * 0.06), damage, coin.owner ?? 'player');
+        b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : speed * 0.06), damage, coin.owner ?? 'player', strong ? null : 'coin');
         events.push({ type: 'hitBody', coin, body: b, damage });
         coin.onHit?.(b, damage);
         if (coin.pierce > 0) {   // sigue de largo, sin volver a chocar con quien atravesó y con su velocidad
