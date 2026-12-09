@@ -8,10 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { openLab, outDir } from './lab.mjs';
 
 const which = process.argv[2] ?? 'peltre';
-/** Las de cinc, latón, cobre y bronce: cada una con su tecla (1 a 6), en orden, contra los soldados de `ahead`. */
+/** Las de cinc, latón, cobre y bronce: cada una con su tecla (1 a 6), en orden, contra los soldados de `ahead`
+ *  ([id, nombre, 'herido' si el apuntado tiene que estar con poca vida]). */
 const SETS = {
   cinc: { metal: 'zinc', passives: ['zinc_contagion'], skills: [['zinc_fury', 'Ira'], ['zinc_panic', 'Pánico'], ['zinc_greed', 'Avaricia'],
     ['zinc_tame', 'Domar'], ['zinc_storm', 'Tormenta de emociones']] },
+  laton: { metal: 'brass', passives: ['brass_quiet'], skills: [['brass_calm', 'Calma'], ['brass_dishearten', 'Desaliento'],
+    ['brass_yield', 'Rendición', 'herido'], ['brass_crowd', 'Sosegar multitud'], ['brass_peace', 'Paz absoluta']] },
 }; 
 const [X, Z] = (process.env.AT ?? '0,60').split(',').map(Number);   // la plaza central, abierta hacia -z
 const dir = outDir('videos');
@@ -103,6 +106,7 @@ try {
     }, [metal, skills.map((k) => k[0]), passives]);
     for (let i = 0; i < skills.length; i++) {
       await say(skills[i][1]); await run((a) => window.film.put(a), ahead);
+      if (skills[i][2] === 'herido') await run(() => { const s = window.game.soldiers[0]; s.health = s.maxHealth * 0.2; });   // (la Rendición pide < 30 %)
       await run(async (k) => { await window.film.tap(k); await window.film.step(14); }, i); await shot(skills[i][0].split('_').slice(1).join('_'));
       console.log(skills[i][0], await run((m) => window.game[`${m}Skills`].events.slice(-2).map((e) => e.type), metal));
       await run((h) => window.film.step(h), hold);

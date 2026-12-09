@@ -99,6 +99,12 @@ export const VFX = {
   zinc_tame: { 'cast:hit': (fx, c) => aimed(fx, c.target, METALS.zinc.color) },
   zinc_greed: { 'cast:hit': greed },
   zinc_storm: { 'cast:hit': (fx, c) => around(fx, METALS.zinc.color, fx.zinc.ZINC.STORM_RADIUS, 0.04, 0.9, c.s) },
+  // G17: las de latón de L36 (brass-skills.js), como en Godot (brass_powers.gd: _on_target, _yield, _crowd, _peace)
+  brass_calm: { 'cast:hit': (fx, c) => aimed(fx, c.target, METALS.brass.color) },
+  brass_dishearten: { 'cast:hit': (fx, c) => aimed(fx, c.target, METALS.brass.color) },
+  brass_yield: { 'cast:hit': (fx, c) => aimed(fx, c.target, METALS.brass.color) },
+  brass_crowd: { 'cast:hit': crowd },
+  brass_peace: { 'cast:hit': (fx, c) => around(fx, METALS.brass.color, fx.brass.BRASS.PEACE_RADIUS, 0.04, 0.9, c.s) },
 };
 /** Eventos de las listas de cinc, latón, cobre y bronce que no son `{ type: skill_id }` (null: ese no lleva efecto). */
 const OTHER_EVENTS = { zinc_greed: null, greedCount: ['zinc_greed', 'cast:hit'] };
@@ -614,4 +620,15 @@ function greed(fx, { point }) {
   if (!point) return;
   waveIn(fx, lift(point, 0.5), fx.zinc.ZINC.GREED_RADIUS * 0.4, 0.03, 0.6);
   cloud(fx, lift(point, 0.4), 0.8, METALS.zinc.color, 0.35, 1.1, 4, 0.3);
+}
+
+/** Sosegar multitud: el aire se cierra 3 m adelante, sobre los que tenés enfrente, con bruma verde que se asienta. */
+function crowd(fx) {
+  const p = fx.player, dir = new THREE.Vector3(-Math.sin(p.look.y), 0, -Math.cos(p.look.y));
+  const at = fx.chestAt().clone().addScaledVector(dir, 3);
+  waveIn(fx, at, 4, 0.03, 0.6);
+  for (let i = -2; i <= 2; i++) {
+    const side = dir.clone().applyAxisAngle(UP, i * 0.3);
+    puff(fx, lift(p.position, 0.6).addScaledVector(side, 3 + Math.abs(i) * 0.5), 1.3, METALS.brass.color, 0.3, 1.4, new THREE.Vector3(0, -0.15, 0));
+  }
 }
