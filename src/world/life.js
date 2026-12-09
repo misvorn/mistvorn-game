@@ -12,9 +12,9 @@ import { insideWall, distToWater, hathsinDepth, HATHSIN } from './ground.js';
 import { HILL, HILL_HALF, LOTS } from './places.js';
 import { rng } from './city-plan.js';
 import { flags } from '../flags.js';
-import horseUrl from '../../assets/animals/AnimalHorse.glb?url';
-import sheepUrl from '../../assets/animals/AnimalSheep.glb?url';
-import pugUrl from '../../assets/animals/AnimalPug.glb?url';
+import horseUrl from './animals/AnimalHorse.glb?url';
+import sheepUrl from './animals/AnimalSheep.glb?url';
+import pugUrl from './animals/AnimalPug.glb?url';
 
 export const MOUNTS = [
   { name: 'Tyrian', bearing: Math.PI, dist: 880, h: 150, r: 150 },       // al oeste (-x)
