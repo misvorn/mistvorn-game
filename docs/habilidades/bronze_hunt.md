@@ -29,13 +29,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L38, `src/allomancy/bronze-skills.js`). Un toque: 20 s (+15 % por nivel); a los alománticos a 15 m se les apaga el cobre (`allomancy.drain`) y los de 60 m salen como puntos del color del bronce en la brújula y el minimapa (`city-map.js` marks). Recarga 40 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L38 | hecha |
 | Gesto (F) | F20 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

@@ -20,6 +20,9 @@ export function createAllomancy({ canBurn = null, metalLevel = null, burnScale =
 
   const a = {
     reserve, state,
+    /** L40: los metales que encendió una habilidad (slots.js) y no vos: los apaga ella al terminar; si los encendés con
+     *  su tecla mientras tanto, pasan a ser tuyos y quedan encendidos (metal-keys.js). */
+    lit: new Set(),
     /** Escucha los cambios (la lista de la pantalla, el sonido cuando haya). Devuelve cómo dejar de escuchar. */
     on(f) { listeners.push(f); return () => listeners.splice(listeners.indexOf(f), 1); },
 
@@ -46,7 +49,7 @@ export function createAllomancy({ canBurn = null, metalLevel = null, burnScale =
     },
     toggleBurn(m) { a.setState(m, state[m] !== OFF ? OFF : BURN); },
     toggleFlare(m) { a.setState(m, state[m] === FLARE ? BURN : FLARE); },
-    stopAll() { for (const m of METAL_IDS) set(m, OFF, 'input'); },
+    stopAll() { for (const m of METAL_IDS) set(m, OFF, 'input'); a.lit.clear(); },
     refill(m, amount) { reserve[m] = Math.min(reserve[m] + amount, a.maxReserve(m)); },
     refillAll() { for (const m of METAL_IDS) reserve[m] = a.maxReserve(m); },
 

@@ -34,12 +34,21 @@
     "brecha": "node tools/breach-check.mjs",
     "progreso": "node tools/progress-check.mjs",
     "soldado": "node tools/soldier-check.mjs",
+    "grupo": "node tools/crowd-check.mjs",
+    "koloss": "node tools/koloss-check.mjs",
+    "inteligencia": "node tools/ai-check.mjs",
+    "encuentro": "node tools/encounter-check.mjs",
     "golpe": "node tools/melee-check.mjs",
     "acero": "node tools/steel-skills-check.mjs",
     "hierro": "node tools/iron-skills-check.mjs",
     "peltre": "node tools/pewter-skills-check.mjs",
     "estaño": "node tools/tin-skills-check.mjs",
-    "estados": "node tools/npc-states-check.mjs"
+    "estados": "node tools/npc-states-check.mjs",
+    "alomantico": "node tools/allomancer-check.mjs",
+    "cinc": "node tools/zinc-skills-check.mjs",
+    "laton": "node tools/brass-skills-check.mjs",
+    "cobre": "node tools/copper-skills-check.mjs",
+    "bronce": "node tools/bronze-skills-check.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

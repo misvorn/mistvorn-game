@@ -78,6 +78,27 @@ export async function meleeCheck() {
       await put(1.5);
       melee.takeHit(new V(0, 0, 5), 12, S); await step(6); melee.takeHit(new V(0, 0, 5), 12, S);
       res.respiro = melee.events.filter((e) => e.type === 'hurt').length;
+
+      // 7 (F30): a blow freezes his pose an instant (the hitstop), then he reacts
+      await put(1.1);
+      const rel = () => { const j = S.man.joints; return [j.head.x - j.pelvis.x, j.head.y - j.pelvis.y, j.head.z - j.pelvis.z, j.handL.y - j.pelvis.y]; };
+      melee.attack();
+      let k = 0;
+      while (!hits().length && k++ < 60) await step();
+      const a0 = rel(); await step(1); const a1 = rel(); await step(12); const a2 = rel();
+      const moved = (x, y) => Math.max(...x.map((v, i) => Math.abs(v - y[i])));
+      res.pausa = { quieto: +moved(a0, a1).toFixed(4), después: +moved(a0, a2).toFixed(3) };
+      // the camera kicks when you are hit, and not with Temblor de cámara off
+      const kicked = async (v) => {
+        localStorage.setItem('temblor', String(v));
+        await put(1.5);
+        await step(1);
+        const c0 = camera.position.clone();
+        melee.takeHit(new V(0, 0, 5), 12, S); await step(1);
+        return +camera.position.distanceTo(c0).toFixed(3);
+      };
+      res.temblor = { normal: await kicked(1), apagado: await kicked(0) };
+      localStorage.removeItem('temblor');
       Math.random = random;
       return res;
     });
@@ -92,6 +113,8 @@ export async function meleeCheck() {
       JSON.stringify(r.guardia.eventos) === '[["blocked",2.4],["hurt",12]]');
     t(`parry: sin daño y lo aturde (${JSON.stringify(r.parry)})`, JSON.stringify(r.parry.eventos) === '["parry"]' && r.parry.aturdido);
     t(`dos golpes juntos: entra uno (${r.respiro})`, r.respiro === 1);
+    t(`F30: el golpe congela su pose un instante y después reacciona (${JSON.stringify(r.pausa)})`, r.pausa.quieto < 0.002 && r.pausa.después > 0.02);
+    t(`F30: recibir un golpe sacude la cámara, y no con el temblor apagado (${JSON.stringify(r.temblor)})`, r.temblor.normal > r.temblor.apagado + 0.03);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
   writeFileSync(new URL('golpe.json', outDir('golpe')), JSON.stringify({ fails, r }, null, 1));

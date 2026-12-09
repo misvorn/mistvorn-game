@@ -127,14 +127,48 @@ export async function progressCheck() {
       p.assignToSlot('pewter_charge', 0);
       out.sinPuntos = slots.press('Digit1') || used > 0;
       p.skills.pewter_charge = 1;   // (atajo de la prueba: sin pasar por sus requisitos)
+      const pw0 = metals.reserve.pewter;
       out.usa = slots.press('Digit1');
+      out.gasto = +(pw0 - metals.reserve.pewter).toFixed(1);   // (L46: la Embestida gasta 5 de reserva)
       out.peltre = [metals.isBurning('pewter')];
       out.recargando = slots.press('Digit1');
       out.recarga = +slots.cooldown('pewter_charge').toFixed(2);
+      out.segundos = +slots.secondsLeft('pewter_charge').toFixed(1);   // (L45: el número de la barra)
+      // L47: el panel de prueba (º): fijar las monedas en 7 y la vida en 30; sin recargas, la Embestida sale dos veces seguidas
+      const tp = window.game.testPanel, casts0 = casts.length;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Backquote' }));
+      out.panel = { abre: tp.open };
+      const val = (n) => tp.values.find((v) => v.name === n);
+      val('Monedas').locked = 7; val('Vida').locked = 30;
+      await window.lab.step(1 / 30, 2);
+      window.game.coins.held = 500; window.game.vitals.health = 100;
+      await window.lab.step(1 / 30, 2);
+      Object.assign(out.panel, { monedas: window.game.coins.held, vida: Math.round(window.game.vitals.health) });
+      val('Monedas').locked = null; val('Vida').locked = null; window.game.coins.held = 1000;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Backquote' }));
+      out.panel.cierra = !tp.open;
+      // L53: enemigos desde el panel: un soldado y un Violento a 10 m adelante; Sacar enemigos los quita a todos
+      const en = window.game.enemies, pp = window.game.player.ctl.position, people0 = window.game.people.length;
+      const a1 = en.spawn('soldado'), a2 = en.spawn('violento');
+      await window.lab.step(1 / 30, 2);
+      out.enemigos = { cuantos: en.count, lejos: [a1, a2].map((n) => +Math.hypot(n.position.x - pp.x, n.position.z - pp.z).toFixed(1)), gente: window.game.people.length - people0 };
+      en.clear();
+      await window.lab.step(1 / 30, 2);
+      Object.assign(out.enemigos, { tras: en.count, genteTras: window.game.people.length - people0, enRegistro: window.game.registry.list().includes(a1.item) });
+      slots.noCooldown = true;
+      await window.lab.step(1 / 30, 250);
+      out.panel.seguido = [slots.press('Digit1'), (await window.lab.step(1 / 30, 3), slots.press('Digit1'))];
+      slots.noCooldown = false;
+      await window.lab.step(1 / 30, 250);
+      casts.length = casts0;   // (los usos de esta prueba no cuentan para la de los eventos)
       await window.lab.step(1 / 30, 245);
       out.peltre.push(metals.isBurning('pewter'));
       out.peltre = out.peltre.join();
       out.recargada = slots.press('Digit1');
+      // L40: encendido por la habilidad, F3 lo hace tuyo: queda encendido después del toque
+      window.game.player.metalKeys.down('F3', 0); window.game.player.metalKeys.up('F3');
+      await window.lab.step(1 / 30, 60);
+      out.aMano = metals.isBurning('pewter'); metals.stopAll();
       const coins0 = coins.held;
       renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }));
       dispatchEvent(new MouseEvent('mouseup', { button: 2 }));
@@ -152,6 +186,15 @@ export async function progressCheck() {
       out.muerto = vitals.dead && !!player.drive;
       await window.lab.step(1 / 30, 80);
       out.vuelve = !vitals.dead && vitals.health === 100 && player.drive === null;
+      // L48: caído (de 24 m) ni la moneda ni el golpe salen; al levantarse, sí
+      const coinNow = async () => { const c = coins.held; renderer.domElement.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true })); dispatchEvent(new MouseEvent('mouseup', { button: 2 })); await window.lab.step(1 / 30, 20); return c - coins.held; };
+      player.ctl.position.y += 24; player.ctl.velocity.set(0, 0, 0);
+      for (let i = 0; i < 200 && player.ctl.impact?.kind !== 'hurt'; i++) await window.lab.step(1 / 30, 1);
+      vitals.health = 100;
+      out.caido = { tirado: player.down, moneda: await coinNow(), golpe: window.game.melee.attack() };
+      for (let i = 0; i < 200 && player.down; i++) await window.lab.step(1 / 30, 1);
+      await window.lab.step(1 / 30, 30);
+      Object.assign(out.caido, { levantado: !player.down, monedaDespues: await coinNow() });
       // L16: la barra dibuja la resistencia en azul y, sin aliento, en naranja (un punto al principio de la barra)
       const bar = window.game.abilityBar.canvas, k = bar.width / 622;
       const px = () => [...bar.getContext('2d').getImageData(Math.round(190 * k), Math.round((32 + 151) * k), 1, 1).data].slice(0, 3);
@@ -168,6 +211,16 @@ export async function progressCheck() {
       dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT' }));
       await window.lab.step(1 / 30, 20);
       out.frasco = [c0 - vials.charges, Math.round(al.reserve.iron)].join(',');
+      // FL1: T y rodar enseguida (antes de los 0,5 s) corta el trago: ni gasta el frasco ni recupera metal
+      al.reserve.iron = 0;
+      const c1 = vials.charges, pl = window.game.player, drive0 = pl.drive;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT' }));
+      await window.lab.step(1 / 30, 4);
+      pl.drive = { x: 0, y: 1, jump: false, walk: false, crouch: false, roll: true };
+      await window.lab.step(1 / 30, 2);
+      pl.drive = drive0;
+      await window.lab.step(1 / 30, 20);
+      out.cortado = [c1 - vials.charges, Math.round(al.reserve.iron)].join(',');
       dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI' }));
       out.inventario = inventory.open && inventory.root.querySelector('.inv-gold').textContent.includes('Oro') && inventory.root.querySelector('.inv-tile') !== null;
       dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
@@ -183,6 +236,20 @@ export async function progressCheck() {
       out.estadosSeVan = !icon();
       // L23: el minimapa saca su foto de la ciudad al cargar
       out.mapa = window.game.cityMap ? window.game.cityMap.ready : 'sin ciudad';
+      // L58: M abre el mapa grande; un clic sobre el Mercado te deja ahí, parada en el piso; Escape lo cierra sin abrir el menú
+      const cm = window.game.cityMap, me = window.game.player.ctl;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
+      out.mapaGrande = { abre: cm.open };
+      const [mx, my] = cm.toScreen(58, 655), canvasBig = document.querySelector('canvas[data-map="grande"]');
+      canvasBig.dispatchEvent(new MouseEvent('click', { clientX: mx, clientY: my, bubbles: true }));
+      await window.lab.step(1 / 30, 20);
+      Object.assign(out.mapaGrande, { cierra: !cm.open, lejos: +Math.hypot(me.position.x - 58, me.position.z - 655).toFixed(2), piso: me.onFloor,
+        alto: +(me.position.y - window.game.terrain.heightAt(me.position.x, me.position.z)).toFixed(2) });
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' }));
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+      Object.assign(out.mapaGrande, { escCierra: !cm.open, sinMenu: !document.querySelector('.wp.open') });
+      me.position.set(0, window.game.terrain.heightAt(0, 44), 44); me.velocity.set(0, 0, 0);
+      await window.lab.step(1 / 30, 10);
       // L17: K abre el árbol; + sube, "Poner en 1" la pone en la ranura del 1; cerrado, el 1 la usa
       const press = (code) => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
       const win = window.game.skillWindow, q = (s) => win.root.querySelector(s);
@@ -210,7 +277,7 @@ export async function progressCheck() {
       out.paginas = win.root.querySelectorAll('.sk-dot').length;
       q('.sk-dot[data-page="1"]').click();
       out.mentales = !!q('.sk-row[data-id="bronze_pulse"]') && !q('.sk-row[data-id="steel_light_push"]');
-      out.sinLogica &&= q('.sk-row[data-id="zinc_panic"] .sk-nolog') !== null;   // (L34: las de la primera página ya tienen lógica)
+      out.sinLogica &&= !!q('.sk-row[data-id="bronze_pulse"]') && !win.root.querySelector('.sk-nolog');   // (L38: con el bronce, ya ninguna dice "sin lógica")
       out.sinAtium = !win.root.querySelector('.sk-row[data-id^="atium_"]');
       q('.sk-dot[data-page="0"]').click();
       q('.sk-row[data-id="steel_light_push"]').click();
@@ -224,8 +291,26 @@ export async function progressCheck() {
       p.levelUp(2);
       return out;
     });
+    // L59: la partida: se guarda (lugar, vida, metales, monedas, frascos, mochila) y al volver estás igual
+    const guardado = await run(page, () => {
+      const { player, vitals, metals, coins, vials, inventory, save, terrain } = window.game;
+      if (vitals.dead) vitals.update(3);
+      player.ctl.position.set(30, terrain.heightAt(30, 70) + 0.1, 70); player.look.y = 1.2;
+      vitals.health = 63; metals.reserve.steel = 21; coins.held = 77;
+      vials.equip('wooden_vials'); vials.charges = 1; inventory.bag.splice(0, inventory.bag.length, 'large_vials');
+      return { guarda: save.save(), muertoNo: (() => { vitals.dead = true; const r = save.save(); vitals.dead = false; return r; })() };
+    });
     page = await lab.open('?q=low&capture&debug&progreso');
     const after = await run(page, () => { const p = window.game.progress; return { nivel: p.level, tecla: p.keyOf('steel_light_push') }; });
+    const vuelta = await run(page, async () => {
+      const { player, vitals, metals, coins, vials, inventory, save, progress } = window.game, q = player.ctl.position;
+      const out = { lejos: Math.hypot(q.x - 30, q.z - 70), mira: +player.look.y.toFixed(2), vida: Math.round(vitals.health),
+        acero: Math.round(metals.reserve.steel), monedas: coins.held, frascos: `${vials.kind}:${vials.charges}`, mochila: inventory.bag.join() };
+      save.clear();
+      out.borrada = !save.has() && progress.level === 1 && !save.save();
+      return out;
+    });
+    r.partida = { ...guardado, ...vuelta };
     const t = (name, ok) => { if (!ok) fails.push(name); };
     t(`teclas de fábrica Q, E y clic derecho (${r.teclas})`, r.teclas === 'KeyQ,KeyE,Mouse2');
     t(`un personaje nuevo quema acero y hierro, no peltre (${r.quema})`, r.quema === 'true,true,false');
@@ -234,26 +319,41 @@ export async function progressCheck() {
     t('cambiar la tecla del Empuje a 2: el 2 empuja', r.empujaCon2 === true);
     t('una ranura vacía no hace nada', r.vacia === false);
     t('una habilidad sin puntos no hace nada', r.sinPuntos === false);
-    t(`con puntos se usa y después recarga 8 s (${r.usa}, ${r.recargando}, ${r.recarga}, ${r.recargada})`,
+    t(`con puntos se usa y después recarga 7 s (${r.usa}, ${r.recargando}, ${r.recarga}, ${r.recargada})`,
       r.usa && !r.recargando && r.recarga === 1 && r.recargada);
     t(`sostenida: enciende el acero y al soltar lo apaga; encendido a mano queda (${r.auto})`, r.auto === 'true,false,true,false');
     t('sin reserva de hierro el Tirón no se usa', r.sinReserva === false);
     t(`de un toque: enciende el peltre y se apaga solo (${r.peltre})`, r.peltre === 'true,false');
+    t(`L45: la barra sabe cuántos segundos faltan (${r.segundos})`, r.segundos > 6.5 && r.segundos <= 7);
+    t(`L46: la Embestida gasta 5 de reserva de peltre (${r.gasto})`, r.gasto >= 5 && r.gasto < 5.5);
+    t(`L47: el panel de prueba abre, fija valores y deja usar sin recarga (${JSON.stringify(r.panel)})`,
+      r.panel.abre && r.panel.monedas === 7 && r.panel.vida === 30 && r.panel.cierra && r.panel.seguido.join() === 'true,true');
+    t(`L53: el panel pone enemigos a 10 m y los saca (${JSON.stringify(r.enemigos)})`, r.enemigos.cuantos === 2 && r.enemigos.gente === 2
+      && r.enemigos.lejos.every((d) => d > 8 && d < 12) && r.enemigos.tras === 0 && r.enemigos.genteTras === 0 && !r.enemigos.enRegistro);
+    t(`L40: F3 mientras la habilidad tiene el peltre encendido lo deja encendido (${r.aMano})`, r.aMano === true);
     t(`el clic derecho tira la moneda (${r.moneda})`, r.moneda === 1);
     t(`eventos cast:start y cast:end (${r.casts})`,
       r.casts === 'start:pewter_charge,end:pewter_charge,start:pewter_charge,end:pewter_charge,start:steel_combat_coin,end:steel_combat_coin');
     t('fuera de las salas y los chequeos, vida y resistencia no están fijas', r.fijas0 === false);
     t(`un salto gasta 7 de resistencia (${r.salto})`, r.salto === 7);
     t('muerto queda sin control y a los 2,5 s vuelve', r.muerto && r.vuelve);
+    t(`L48: caído no tira monedas ni pega; levantado, sí (${JSON.stringify(r.caido)})`,
+      r.caido.tirado && r.caido.moneda === 0 && r.caido.golpe === false && r.caido.levantado && r.caido.monedaDespues === 1);
     t(`la barra: resistencia azul y sin aliento naranja (${r.azul} → ${r.naranja})`, r.azul[2] > r.azul[0] + 60 && r.naranja[0] > r.naranja[2] + 60);
     t(`T bebe un frasco: una carga menos y 40 de hierro (${r.frasco})`, r.frasco === '1,40');
+    t(`T y rodar enseguida corta el trago: sin gastar el frasco ni recuperar (${r.cortado})`, r.cortado === '0,0');
     t('I abre el inventario con frascos y oro; Esc lo cierra', r.inventario && r.inventarioCierra);
     t('un efecto (aplacado) se ve como ícono sobre la barra y se va al terminar', r.estados && r.estadosSeVan);
     t(`el minimapa tiene la foto de la ciudad (${r.mapa})`, r.mapa === true);
+    t(`L59: la partida vuelve como se guardó y Borrar la saca (${JSON.stringify(r.partida)})`, r.partida.guarda && !r.partida.muertoNo
+      && r.partida.lejos < 1 && r.partida.mira === 1.2 && r.partida.vida === 63 && r.partida.acero === 21 && r.partida.monedas === 77
+      && r.partida.frascos === 'wooden_vials:1' && r.partida.mochila === 'large_vials' && r.partida.borrada);
+    t(`L58: M abre el mapa grande, un clic viaja parada en el piso y Escape lo cierra (${JSON.stringify(r.mapaGrande)})`, r.mapaGrande.abre && r.mapaGrande.cierra
+      && r.mapaGrande.lejos < 3 && r.mapaGrande.piso && Math.abs(r.mapaGrande.alto) < 0.5 && r.mapaGrande.escCierra && r.mapaGrande.sinMenu);
     t('K abre el árbol y, abierto, Q no empuja', r.abre && r.bloqueada);
     t(`vista de árbol: clic pone un punto y clic derecho lo saca (${r.arbolSube}, ${r.arbolBaja}); el botón Lista la cambia`,
       r.arbol && r.arbolSube === 1 && r.arbolBaja === 0 && r.lista);
-    t(`+ sube el Empuje (${r.sube}); el Pánico dice "sin lógica todavía" y el Gancho no`, r.sube === 1 && r.sinLogica);
+    t(`+ sube el Empuje (${r.sube}); ninguna dice "sin lógica" (ni el Gancho ni el Pulso)`, r.sube === 1 && r.sinLogica);
     t(`lista de a 4 metales (${r.porPagina}) en 2 páginas (${r.paginas}): físicos y mentales, sin atium (L26)`, r.porPagina === 4 && r.paginas === 2 && r.mentales && r.sinAtium);
     t(`"Poner en 1" lo pone en la ranura del 1 (${r.ranura}); Esc cierra y el 1 empuja`, r.ranura === 'steel_light_push' && r.cierra && r.usa);
     t(`recargar conserva nivel y tecla (${after.nivel}, ${after.tecla})`, after.nivel === 7 && after.tecla === 'Digit1');   // (L17 subió cuatro y puso el Empuje en el 1)

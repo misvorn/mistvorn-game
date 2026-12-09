@@ -63,6 +63,14 @@ export async function jumpCheck() {
       drive({ jump: true }); await step(); drive({}); const before2 = vy(); await step(15);
       drive({ jump: true }); await step(); drive({});
       res.dobleToque = { vy: +vy().toFixed(2), saltoAereo: vy() > Math.max(before2, 0) + 2 };
+      // L44: corriendo, saltar y mantener atrás en el aire frena pero no da vuelta el salto
+      await put(0, 75); p.look.set(0, 0, 0);
+      drive({ y: 1 }); await step(60);
+      drive({ y: 1, jump: true }); await step(); drive({ y: -1 });
+      const h0 = p.ctl.velocity.clone().setY(0), d0 = h0.clone().normalize();
+      for (let i = 0; i < 90 && (i < 3 || !p.ctl.onFloor); i++) await step();
+      res.atras = { antes: +h0.length().toFixed(2), alCaer: +p.ctl.velocity.clone().setY(0).dot(d0).toFixed(2) };
+      drive({}); await step(20);
       return res;
     });
     const t = (name, ok) => { if (!ok) fails.push(name); };
@@ -73,6 +81,7 @@ export async function jumpCheck() {
     for (const ms of [60, 90]) t(`buffer: salto pulsado ${ms} ms antes sale al aterrizar (uno solo)`, report.buffer[ms].saltos === 1);
     t('buffer: 200 ms antes ya no vale', report.buffer[200].saltos === 0);
     t('doble toque a 250 ms en el aire no da salto aéreo', !report.dobleToque.saltoAereo);
+    t(`L44: el salto corriendo no se da vuelta en el aire (${JSON.stringify(report.atras)})`, report.atras.antes > 3 && report.atras.alCaer > report.atras.antes * 0.5);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
   writeFileSync(fileURLToPath(new URL('jump.json', outDir('jump'))), JSON.stringify({ fails, report }, null, 1));

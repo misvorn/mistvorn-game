@@ -32,6 +32,8 @@ export function createMetalRegistry() {
       return registry.add({ kind: 'fixed', metal, position, anchored: true, mass: FIXED_MASS, label });
     },
     remove(item) { return items.delete(item); },
+    /** L49: pone o saca uno ya creado (el NPC: es blanco solo con metal en la mano). */
+    show(item, on) { if (on) items.add(item); else items.delete(item); },
     clear() { items.clear(); },
     get size() { return items.size; },
     list(kind) { return [...items].filter((i) => !kind || i.kind === kind); },

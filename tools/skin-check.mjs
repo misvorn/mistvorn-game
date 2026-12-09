@@ -113,7 +113,7 @@ export async function skinCheck() {
           hands: +Math.max(...[['LeftHand', 'handL'], ['RightHand', 'handR']].map(([b, j]) => p.skin.bone(b).y - p.man.joints[j].y).map(Math.abs)).toFixed(3) };
       }
       await place(18, -5.4, 4.5);
-      p.ctl.position.set(18, 4.5, -5.4); p.ctl.velocity.set(0, -1, 0);
+      p.ctl.position.set(18, 4.5, -5.4); p.ctl.velocity.set(0, -1, -1.1);   // already heading into it (L44: little air control)
       out.slid = await go(null, { y: 1 }, 90, () => !!p.ctl.wallSlide);
       out.slideMove = p.skin.move; const z = p.ctl.position.z;
       await go(null, { jump: true }, 12);
@@ -181,6 +181,14 @@ export async function skinCheck() {
         twisted = Math.max(twisted, flat('LeftArm', 'RightArm').angleTo(flat('LeftUpLeg', 'RightUpLeg')));
       }
       out.twisted = Math.round(twisted * 180 / Math.PI);
+      // running one way and aiming the other, her hips come round to what she aims at (she walks backwards)
+      for (let i = 0; i < 40; i++) {
+        const ahead = p.ctl.position.clone(); ahead.z -= 8; ahead.y += 1.4;
+        p.drive = { x: 0, y: -1 }; p.gesture('push', ahead); await window.lab.step(1 / 60, 1);
+      }
+      const hips = flat('LeftUpLeg', 'RightUpLeg');   // left to right: facing -z it points to +x
+      out.retreat = Math.round(Math.abs(Math.atan2(hips.z, hips.x)) * 180 / Math.PI);
+      p.drive = { x: 0, y: 0 }; await window.lab.step(1 / 60, 60);
       // the three coin flicks: the elbow stays bent all along (a straight one looked like a stick)
       let straightest = 180;
       for (let n = 0; n < 3; n++) {
@@ -210,6 +218,7 @@ export async function skinCheck() {
     console.log(JSON.stringify(powers));
     t('empujando y tirando sigue con sus piernas', powers.push.move === 'ground' && powers.pull.move === 'ground');
     t('con el metal atrás el torso no se retuerce', powers.twisted < 80);
+    t(`corriendo hacia atrás de donde apunta, la cadera mira al blanco (${powers.retreat}°)`, powers.retreat < 30);
     t('al tirar la moneda el codo no queda tieso', powers.elbowBend > 12);
     t('la mano toma la moneda con dos dedos y después se abre', powers.pinch[1] - powers.pinch[0] > 30 && powers.flung < powers.pinch[1] - 30);
     t('la mano apunta al metal', powers.push.aim < 15 && powers.pull.aim < 15);
@@ -367,7 +376,7 @@ export async function skinCheck() {
     await room.close();
 
     // swimming she goes somewhere and her strokes show (it once crept at a walk holding one pose)
-    const river = await lab.open('?q=low&capture&debug&skin=vin&en=225,11');
+    const river = await lab.open('?q=low&capture&debug&skin=vin&en=300,320');   // (L61: el río calcado; la orilla norte, a ~40 m, sin puentes encima)
     await river.waitForFunction(() => window.game.player.skin.ready);
     const swim = await river.evaluate(async () => {
       const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
@@ -571,8 +580,91 @@ export async function skinCheck() {
     t(`ningún poder quiebra la muñeca (máximo ${joints.wrist[0]}° en ${joints.wrist[1]})`, joints.wrist[0] < 80);
     t(`Foco: las dos manos a las sienes (a ${acted.temples} m de la cabeza)`, acted.temples < 0.24);
     t(`Embestida: carga con el cuerpo hacia donde va (${acted.move}, cabeza ${acted.lead} m delante)`, acted.move.startsWith('pewter_charge') && acted.lead > 0.2);
+    // F21-F24: arms out only with a drop at her toes, the body gives way from where the blow comes,
+    // limbs that live in a long fall, and wary after a fight
+    const polish = await hurt.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n), at = (n) => p.skin.bone(n).clone();
+      const home = async () => { p.drive = { x: 0, y: 0 }; p.ctl.position.set(-10, 0.05, 160); p.ctl.velocity.set(0, 0, 0); p.look.set(0, 0, 0); await step(500); };
+      const spread = () => +at('LeftHand').distanceTo(at('RightHand')).toFixed(2);
+      await home();
+      const open = spread();
+      const blows = {};
+      for (const [name, turn] of [['delante', Math.PI], ['atrás', 0], ['izquierda', -Math.PI / 2], ['derecha', Math.PI / 2]]) {
+        await home();
+        const lean = () => at('Head').sub(at('Hips')).setY(0);
+        const toe = at('LeftToeBase').sub(at('LeftFoot')).setY(0).normalize();
+        const push = toe.applyAxisAngle(at('Hips').set(0, 1, 0), turn), was = lean().dot(push);
+        p.ctl.velocity.copy(push).multiplyScalar(5); p.hurt(25);
+        await step(8);
+        blows[name] = +(lean().dot(push) - was).toFixed(2);
+      }
+      await home();
+      p.ctl.position.y += 60; await step(60);
+      const rel = () => at('RightHand').sub(at('Hips'));
+      let was = rel(), travel = 0;
+      for (let i = 0; i < 30; i++) { await step(1); const now = rel(); travel += now.distanceTo(was); was = now; }
+      await home();
+      window.game.melee.attack();
+      for (let i = 0; i < 150; i++) await step(1);
+      return { open, blows, travel: +travel.toFixed(2), after: p.skin.move };
+    });
+    for (const [name, give] of Object.entries(polish.blows)) t(`golpe desde ${name}: el torso cede hacia el otro lado (${give} m)`, give > 0.03);
+    t(`en una caída larga los brazos no quedan congelados (${polish.travel} m en medio segundo)`, polish.travel > 0.25);
+    t(`después de pelear queda en guardia (${polish.after})`, polish.after.startsWith('alert'));
+    // no whiplash: the furthest a hand travels in one frame, rolling from a stand and swapping powers
+    const lash = await hurt.evaluate(async () => {
+      const p = window.game.player, dt = 1 / 144, step = (n) => window.lab.step(dt, n);
+      const home = async () => { p.drive = { x: 0, y: 0 }; p.ctl.position.set(-10, 0.05, 160); p.ctl.velocity.set(0, 0, 0); p.look.set(0, 0, 0); await step(500); };
+      const hands = () => ['LeftHand', 'RightHand'].map((n) => p.skin.bone(n).clone().sub(p.skin.bone('Hips')));
+      const watch = async (frames, each) => {
+        let was = hands(), worst = 0;
+        for (let i = 0; i < frames; i++) { each(i); await step(1); const now = hands(); worst = Math.max(worst, ...now.map((v, k) => v.distanceTo(was[k]))); was = now; }
+        return +worst.toFixed(2);
+      };
+      const aim = (turn) => p.ctl.position.clone().add({ x: Math.sin(turn) * 8, y: 1.4, z: -Math.cos(turn) * 8 });
+      await home();
+      const roll = await watch(150, (i) => { p.drive = { x: 0, y: 0, roll: i === 0 }; });
+      await home();
+      const swap = await watch(300, (i) => { if (i < 100) p.gesture('push', aim(1.2)); else if (i === 100) p.gesture('throw', aim(-1.2)); else if (i > 170 && i < 220) p.gesture('push', aim(0)); });
+      await home();
+      const around = await watch(430, (i) => p.gesture('push', aim(i / 144 * 2.1)));
+      // crouched, a power plays on her arms: she does not stand up for it
+      await home();
+      p.drive = { x: 0, y: 0, crouch: true }; await step(1); p.drive = { x: 0, y: 0 }; await step(200);
+      p.skill('steel_spear', aim(0), 0.55); await step(90);
+      const crouched = p.skin.move;
+      p.drive = { x: 0, y: 0, crouch: true }; await step(1); p.drive = { x: 0, y: 0 };
+      return { roll, swap, around, crouched };
+    });
+    t(`rodando desde parada no hay latigazo (${lash.roll} m por cuadro)`, lash.roll < 0.25);
+    t(`empujar, tirar una moneda y soltar sin saltos de brazo (${lash.swap} m por cuadro)`, lash.swap < 0.25);
+    t(`el metal pasando por detrás no le revolea el brazo (${lash.around} m por cuadro)`, lash.around < 0.25);
+    t(`agachada, un poder no la para (${lash.crouched})`, !lash.crouched.startsWith('steel_spear'));
     await hurt.close();
     t(`pasando una caja apoya una mano arriba (a ${palm} m)`, palm > -0.05 && palm < 0.2);
+    // the edge of a platform and the ledge: balance at the drop, shimmy to the side she goes, powers with one hand
+    const ledge = await page.evaluate(async () => {
+      const p = window.game.player, step = (n) => window.lab.step(1 / 60, n), at = (n) => p.skin.bone(n).clone();
+      const place = async (x, y, z) => { p.skin.toggle(true); p.drive = { x: 0, y: 0 }; p.ctl.position.set(x, y, z); p.ctl.velocity.set(0, 0, 0); p.look.set(0, 0, 0); await step(200); };
+      const spread = () => +at('LeftHand').distanceTo(at('RightHand')).toFixed(2);
+      await place(7, 1.85, -0.55);
+      p.drive = { x: 0, y: 1, walk: true }; await step(24); p.drive = { x: 0, y: 0 }; await step(90);
+      const edge = spread();
+      await place(18, 0.05, 2);
+      for (const [d, n] of [[{ x: 0, y: 1, sprint: true }, 62], [{ x: 0, y: 1 }, 10], [{ x: 0, y: 0 }, 60]]) { p.drive = d; await step(n); }
+      const hung = p.ctl.hanging;
+      const right = at('RightHand').sub(at('LeftHand')).setY(0).normalize(), x0 = p.ctl.position.clone();
+      p.drive = { x: 1, y: 0 }; await step(30);
+      const went = +p.ctl.position.clone().sub(x0).dot(right).toFixed(2), clip = p.skin.move;
+      p.drive = { x: 0, y: 0 }; await step(60);
+      p.gesture('push', p.ctl.position.clone().add({ x: 0, y: 1.4, z: -8 }));
+      for (let i = 0; i < 20; i++) { await step(1); p.gesture('push', p.ctl.position.clone().add({ x: 0, y: 1.4, z: -8 })); }
+      const gap = +(Math.abs(at('LeftHand').y - at('RightHand').y) + Math.abs(at('LeftHand').z - at('RightHand').z)).toFixed(2);
+      return { edge, hung, went, clip, gap, still: p.ctl.hanging };
+    });
+    t(`al filo de una plataforma abre los brazos (${ledge.edge} m entre manos, en la calle ${polish.open})`, ledge.edge > polish.open + 0.15);
+    t(`colgada va a su derecha con el recorrido derecho (${ledge.went} m, ${ledge.clip})`, ledge.hung && ledge.went > 0.2 && ledge.clip.startsWith('shimmyR'));
+    t(`colgada empuja con una mano y no se suelta (manos separadas ${ledge.gap} m)`, ledge.still && ledge.gap > 0.12);
     t('apagado vuelve el monigote',await page.evaluate(() => { const p = window.game.player; p.skin.toggle(false); return p.man.object.visible && !p.skin.object.visible; }));
     t('sin errores en la página', lab.errors.length === 0);
     await page.close();

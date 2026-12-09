@@ -30,13 +30,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L35, `src/allomancy/zinc-skills.js`). Un toque: una moneda tuya cae adonde apuntás (25 m) y los NPC a 12 m van a buscarla 6 s sin hacerte caso (`npc.greed`, cartel "Avaricia"). Cuesta una moneda. Recarga 18 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L35 | hecha |
 | Gesto (F) | F17 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

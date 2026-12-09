@@ -96,11 +96,11 @@ export async function npcStatesCheck() {
       return res;
     });
     const e = r.enardecido, a = r.aplacado, d = r.desalentado, h = r.huye, m = r.domado;
-    t(`enardecido: te ve a 20 m, te pega sin provocarlo y recibe ×1,25 (${JSON.stringify(e)})`,
-      e.usa && e.estado === 'rioted' && e.persigue === 'chase' && e.golpes.length > 0 && e.golpes[0] === 12 && e.recibe === 12.5);
+    t(`enardecido: te ve a 20 m, te pega sin provocarlo (FL4: 10, 12 o 14 según el ataque) y recibe ×1,25 (${JSON.stringify(e)})`,
+      e.usa && e.estado === 'rioted' && e.persigue === 'chase' && e.golpes.length > 0 && [10, 12, 14].includes(e.golpes[0]) && e.recibe === 12.5);
     t(`aplacado: provocado no pega, y un golpe lo despierta (${JSON.stringify(a)})`, a.usa && a.estado === 'soothed' && a.golpes === 0 && a.despierta);
-    t(`desalentado: pega 7,2 y corre al 60 % (${JSON.stringify(d)}, sin: ${h.velocidad})`,
-      d.estado === 'disheartened' && d.golpes.length > 0 && d.golpes.every((x) => x === 7.2) && Math.abs(d.velocidad / h.velocidad - 0.6) < 0.05);
+    t(`desalentado: pega el 60 % (FL4: 6, 7,2 u 8,4 según el ataque) y corre al 60 % (${JSON.stringify(d)}, sin: ${h.velocidad})`,
+      d.estado === 'disheartened' && d.golpes.length > 0 && d.golpes.every((x) => [6, 7.2, 8.4].some((y) => Math.abs(x - y) < 0.01)) && Math.abs(d.velocidad / h.velocidad - 0.6) < 0.05);
     t(`huye: corre lejos y se le pasa (${JSON.stringify(h)})`, h.estado === 'panicked' && h.velocidad > 4 && h.lejos > 6 && h.seLePasa);
     t(`domado: le pega al que pelea y te sigue sin pegarte (${JSON.stringify(m)})`,
       m.usa && m.estado === 'tamed' && m.pegaAlOtro >= 12 && m.teSigue < 4.5 && m.golpesATi === 0);

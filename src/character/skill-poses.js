@@ -16,14 +16,14 @@ const OPEN = 'push', FIST = 'fist', CLAW = 'claw', TWO = 'pinch', ONE = 'point',
 
 export const SKILL_POSES = {
   // --- steel ------------------------------------------------------------------------------------------------------
-  // Ráfaga: a fistful out of the pouch, wound across her body, then sown in one wide backhand arc.
-  steel_coin_burst: { dur: 1.1, hit: 0.5, keys: [
-    { at: 0.18, R: ['hips', -0.14, -0.02, 0.12], Rh: CUP, head: [-0.2, 0.35], lean: 0.12, hips: [0, -0.03, 0] },
-    { at: 0.38, R: [0.3, 1.16, 0.2], Re: [-0.1, 0.9, 0.6], Rh: FIST, L: [0.34, 1.1, -0.15], Lh: CUP, turn: 0.75, lean: 0.18, head: [-0.5, 0.05],
-      hips: [0.04, -0.12, -0.04], Rf: [-0.18, 0.12, -0.18], Lf: [0.14, 0.12, 0.22] },
-    { at: 0.5, R: [-0.12, 1.3, 0.56], Re: [-0.6, 1.0, 0.2], Rd: [-0.2, 0, 1], Rp: [0, 0, 1], Rh: FLUNG, turn: -0.1, lean: 0.2, hips: [-0.02, -0.12, 0.08], L: [0.4, 1.0, -0.2] },
-    { at: 0.66, R: [-0.62, 1.34, 0.02], Re: [-0.5, 0.9, -0.5], Rd: [-1, 0.1, -0.1], Rp: [0, -1, 0], turn: -0.75, lean: 0.08, head: [0.35, 0], hips: [-0.06, -0.08, 0.06] },
-    { at: 0.85, R: [-0.5, 1.15, -0.2], turn: -0.55, hips: [-0.03, -0.04, 0.02] },
+  // Ráfaga: one swing. The hand dips past the pouch as she coils (no stop there: it lands at 0.3 s, LF1), then sows
+  // the fistful in one wide backhand arc.
+  steel_coin_burst: { dur: 0.95, hit: 0.32, keys: [
+    { at: 0.18, R: [0.22, 1.04, 0.22], Re: [-0.15, 0.9, 0.55], Rh: FIST, L: [0.34, 1.1, -0.1], Lh: CUP, turn: 0.65, lean: 0.16, head: [-0.4, 0.05],
+      hips: [0.04, -0.1, -0.03], Rf: [-0.18, 0.12, -0.14], Lf: [0.14, 0.12, 0.2] },
+    { at: 0.32, R: [-0.12, 1.3, 0.56], Re: [-0.6, 1.0, 0.2], Rd: [-0.2, 0, 1], Rp: [0, 0, 1], Rh: FLUNG, turn: -0.1, lean: 0.2, hips: [-0.02, -0.12, 0.08], L: [0.4, 1.0, -0.2] },
+    { at: 0.5, R: [-0.62, 1.34, 0.02], Re: [-0.5, 0.9, -0.5], Rd: [-1, 0.1, -0.1], Rp: [0, -1, 0], turn: -0.75, lean: 0.08, head: [0.35, 0], hips: [-0.06, -0.08, 0.06] },
+    { at: 0.74, R: [-0.5, 1.15, -0.2], turn: -0.55, hips: [-0.03, -0.04, 0.02] },
   ] },
   // Escudo: she tosses the coins up from both hands and herds them into orbit, one arm circling high, one low.
   steel_coin_shield: { dur: 1.4, hit: 0.45, keys: [

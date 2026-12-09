@@ -25,13 +25,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L37, `src/allomancy/copper-skills.js`). Pasiva (con puntos, sin quemar cobre): el aplacado y el enardecido de Aplacadores y Encendedores te duran la mitad (1 s en vez de 2). No hay Lord Legislador en la web.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L37 | hecha |
 | Gesto (F) | F19 | no aplica: pasiva, solo el gesto de encender el metal (a confirmar por Fabri) |
 | VFX (G) | | pendiente |
 

@@ -14,10 +14,18 @@
 // Ráfaga y la Lanza de acero): `pierce` atraviesa a tantos, `power` > 1 pega como la lanza (45 de daño, empujón de 30),
 // `life` s y desaparece, `onHit(cuerpo, daño)` avisa cada golpe. `owner`: de quién es (null: tuya; un enemigo para las
 // que tire él, que el Campo magnético devuelve). coins.chest(out) y coins.aim(desde) dan el pecho y la mira.
+// L43: la del clic derecho sale de la mano a HAND_SPEED y el acero la acelera (SHOT_ACCEL) hasta SPEED mientras se
+// mantiene (`boost`); al soltar (coins.release) deja de empujarse y cae. Una cada COOLDOWN s; pega de 3 a MAX_DAMAGE
+// según la velocidad (a toda velocidad, 12). El acero la sigue empujando hasta SHOT_RANGE m (`shot`; una moneda
+// cualquiera, ~17 m): más lejos se corta y se suelta el poder (steel-iron.js onLost). Una moneda suelta que empujás no pasa de PUSHED_SPEED (steel-iron.js), como
+// GUIDED_COIN_SPEED de Godot.
+// L30: la de un enemigo (`owner`) no sale de tu monedero; en coins.bodies puede estar tu cuerpo (`isPlayer`): solo le
+// pegan las de otros.
 import * as THREE from 'three';
 
 export const COIN = {
-  SPEED: 60, MAX_FLIGHT: 80, ANCHOR_RANGE: 25, ANCHOR_COOLDOWN: 1.0, COOLDOWN: 0.15, AIM_RANGE: 150,
+  SPEED: 60, MAX_FLIGHT: 80, ANCHOR_RANGE: 25, ANCHOR_COOLDOWN: 1.0, COOLDOWN: 0.45, AIM_RANGE: 150,
+  HAND_SPEED: 13, SHOT_ACCEL: 150, PUSHED_SPEED: 20, MAX_DAMAGE: 12, SHOT_RANGE: 30,   // (L43)
   START: 1000, MAX_HELD: 9999, MAX_WORLD: 256, PICKUP: 0.8, SHOOTER_CLEAR: 1.5, SHOOTER_GRACE: 4, GRAVITY: 9.8,
   HARMFUL_SPEED: 12, DRAG: 2.5, BOUNCE: 0.3, WALL_BOUNCE: 0.05, SLIDE: 0.8, REST_SPEED: 1.5, RADIUS: 0.06, THICK: 0.014, CHEST: 1.2, MAX_AIR_TIME: 8,
 };
@@ -96,7 +104,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     remove(old);
   }
   function rest(coin, hit) {
-    coin.state = 'rest';
+    coin.state = 'rest'; coin.spent = false;   // (L50: apoyada vuelve a ser un ancla)
     coin.vel.set(0, 0, 0);
     coin.normal.copy(hit.normal);
     coin.wall = null;
@@ -105,6 +113,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
   }
   /** Choque: en el piso resbala y se apoya; de una pared rebota apenas y cae (recordando la pared, para empujar contra ella). */
   function impact(coin, hit, flying) {
+    coin.boost = false;
     const floor = hit.normal.y > 0.5;
     if (floor && flying) { rest(coin, hit); return; }
     const into = coin.vel.dot(hit.normal);
@@ -139,10 +148,10 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         if (b.down) continue;
         const p = b.position, up = hitAt.y - p.y;
         if (up < 0 || up > b.height || Math.hypot(hitAt.x - p.x, hitAt.z - p.z) > b.radius) continue;
-        if (coin.passed?.has(b) || coin.owner === b) continue;
+        if (coin.passed?.has(b) || coin.owner === b || (b.isPlayer && !coin.owner)) continue;   // (las tuyas no te pegan)
         const strong = coin.power > 1;   // la lanza (coin.gd hit_power)
-        const damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 1.1, 3, 25);
-        b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : speed * 0.06), damage, coin.owner ?? 'player');
+        const damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 0.25, 3, COIN.MAX_DAMAGE);   // (L43: antes ×1,1 hasta 25)
+        b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : speed * 0.06), damage, coin.owner ?? 'player', strong ? null : 'coin');
         events.push({ type: 'hitBody', coin, body: b, damage });
         coin.onHit?.(b, damage);
         if (coin.pierce > 0) {   // sigue de largo, sin volver a chocar con quien atravesó y con su velocidad
@@ -153,6 +162,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         coin.pos.copy(hitAt).addScaledVector(dir, -0.1);
         coin.vel.copy(dir).multiplyScalar(-1.5);   // pierde todo el envión y cae al lado
         api.free(coin);
+        coin.boost = false; coin.spent = true;   // (L50: gastada: el acero la suelta)
         return true;
       }
     }
@@ -181,8 +191,9 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     coins, events, castWorld, terrainHit, COIN, chest, aim,
     /** L31: dispara una del monedero derecho, sin caer (ver arriba). Null sin monedas. */
     launch(pos, vel, { pierce = 0, power = 1, life = 0, onHit = null, owner = null } = {}) {
-      if (api.held <= 0) return null;
+      if (!owner && api.held <= 0) return null;
       const coin = spawn(pos, vel, 'flying');
+      if (owner) { world.held++; coin.left = true; }   // (L30: la de un enemigo sale de su bolsa, no de la tuya)
       Object.assign(coin, { straight: true, pierce, power, life, onHit, owner });
       events.push({ type: 'launch', coin });
       return coin;
@@ -193,9 +204,14 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     throw(dirOverride = null) {
       if (api.held <= 0 || time < nextAt) return null;
       nextAt = time + COIN.COOLDOWN;
-      const start = chest(new THREE.Vector3());
-      const dir = dirOverride ? dirOverride.clone().normalize() : aim(start);
+      let start = chest(new THREE.Vector3());
+      let dir = dirOverride ? dirOverride.clone().normalize() : aim(start);
       player.gesture?.('throw', start.clone().addScaledVector(dir, 5));
+      if (!dirOverride) {   // L43: sale sobre la línea de la mira (a la altura del pecho) y va por ella: siempre bajo el puntero
+        camera.getWorldDirection(look);
+        start = camera.position.clone().addScaledVector(look, Math.max(v1.copy(start).sub(camera.position).dot(look), 0));
+        dir = look.clone();
+      }
       if (time >= anchorAt) {
         const fixed = castWorld(start, dir, COIN.ANCHOR_RANGE);
         if (fixed && !bodyBefore(start, dir, fixed.distance)) {   // algo fijo al alcance y nadie en el medio: llega al instante
@@ -206,7 +222,8 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
           return coin;
         }
       }
-      const coin = spawn(start.addScaledVector(dir, 0.35), dir.clone().multiplyScalar(COIN.SPEED), 'flying');
+      const coin = spawn(start.addScaledVector(dir, 0.35), dir.clone().multiplyScalar(COIN.HAND_SPEED), 'flying');
+      coin.boost = coin.shot = true;   // (L43: el acero la acelera mientras mantenés el clic)
       events.push({ type: 'throw', coin, instant: false });
       return coin;
     },
@@ -217,7 +234,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
       const hit = castWorld(start, dir, COIN.MAX_FLIGHT);
       return hit ? { point: hit.point, instant: time >= anchorAt && start.distanceTo(hit.point) <= COIN.ANCHOR_RANGE } : null;
     },
-    /** W18: deja una apoyada en `point` (el salto de acero la deja en el piso). Null si no hay monedas. */
+    /** W18: deja una apoyada en `point`. Null si no hay monedas. */
     place(point, normal = up) {
       if (api.held <= 0) return null;
       const coin = spawn(point, v2.set(0, 0, 0), 'rest', normal);
@@ -230,6 +247,12 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
       const coin = spawn(v1.copy(player.position).setY(player.position.y + 0.3), v2.set(0, 0, 0), 'falling');
       coin.left = false;
       return coin;
+    },
+    /** L43: soltaste el clic: deja de acelerarla y, si seguía volando, cae. */
+    release(coin) {
+      if (!coin?.boost) return;
+      coin.boost = false;
+      if (coin.state === 'flying') coin.state = 'falling';
     },
     /** W18: la suelta (la empujó o la tira un metal): deja de estar anclada y se mueve con su velocidad. */
     free(coin) {
@@ -267,6 +290,10 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
             coin.state = 'falling';   // se le acabó el impulso: pierde fuerza en el aire y cae
             coin.vel.multiplyScalar(Math.exp(-COIN.DRAG * dt));
             coin.vel.y -= COIN.GRAVITY * dt;
+          }
+          if (coin.boost) {   // L43: el acero la lleva hasta SPEED
+            const sp = coin.vel.length();
+            if (sp < COIN.SPEED) coin.vel.multiplyScalar(Math.min(sp + COIN.SHOT_ACCEL * dt, COIN.SPEED) / sp);
           }
           const step = coin.vel.length() * dt;
           if (step > 0) {

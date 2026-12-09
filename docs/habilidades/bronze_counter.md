@@ -28,13 +28,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L38, `src/allomancy/bronze-skills.js`). Un toque: a los alománticos a 12 m (no tu domado) se les apagan todos los metales 4 s (+15 % por nivel) y trastabillan 0,4 s. Recarga 60 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L38 | hecha |
 | Gesto (F) | F20 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

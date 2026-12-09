@@ -25,13 +25,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L38, `src/allomancy/bronze-skills.js`). Pasiva, con bronce encendido: +25 % a tus golpes a un alomántico que sentís quemar metales (`PLAYER_AURA.strikeBonus`).
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L38 | hecha |
 | Gesto (F) | F20 | no aplica: pasiva, solo el gesto de encender el metal (a confirmar por Fabri) |
 | VFX (G) | | pendiente |
 

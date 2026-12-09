@@ -17,7 +17,7 @@ const PEWTER_SPEED = 0.6, PEWTER_ROLL = 0.3, PEWTER_FOV = 5;
 export const DRAG_TIME = 15;
 const DRAG_SPEED = 0.6, DRAG_JUMP = 0.7;
 const EAR_RANGE = 22, EAR_FLARE = 8, EAR_DELAY = 0.5, HISTORY = 1, LOS_EVERY = 0.12;
-const BRONZE_RANGE = 60, PULSE_EVERY = 0.8, PULSE_LIFE = 0.7;
+const BRONZE_RANGE = 60, PULSE_EVERY = 0.8, PULSE_LIFE = 0.7, WARN_TINT = [1, 0.95, 0.6];
 const TIN_TINT = [0.82, 0.86, 0.72], HAZE_TINT = [0.6, 0.1, 0.05], MARK_TINT = [1, 0.92, 0.65];
 const MARK_RANGE = 80, EXTREME_RANGE = 45;
 /** Por modo: retraso del humo (s), volutas por segundo, borde de frente y color. */
@@ -52,18 +52,21 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
     return history[0]?.p ?? fallback;
   }
 
-  function pulse(position, metal) {
+  function pulse(position, metal, tint = METALS[metal].color) {
     let m = pulses.find((x) => x.age >= PULSE_LIFE);
     if (!m) { m = { mesh: shell(sphere), age: 0 }; pulses.push(m); scene.add(m.mesh); }
     m.age = 0;
     m.mesh.position.copy(position).y += 1.1;
-    m.mesh.material.uniforms.uTint.value.setRGB(...METALS[metal].color);
+    m.mesh.material.uniforms.uTint.value.setRGB(...tint);
     m.mesh.visible = true;
   }
 
   return {
     pulses: 0,       // (cuántos largó el bronce, para el chequeo)
     felt: [],        // la gente que el bronce siente ahora
+    clouds: [],      // las nubes de cobre: { position, radius } (L38: el Pulso no ve a los de adentro)
+    /** L38, Anticipar: un pulso fuerte, amarillo, sobre `position` (bronze_powers.gd _warn). */
+    warn(position) { pulse(position, null, WARN_TINT); },
     seen: [],        // la gente que el estaño percibe ahora: { person, through, mode }
     /** L34: Oído agudo aprendido, Sentidos extremos puestos y el marcado (los fija tin-skills.js). */
     tin: { ear: () => true, extreme: () => false, marked: () => null },
@@ -120,6 +123,7 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
       if (copper > 0) { cloud.position.copy(body); cloud.scale.set(copperRadius(copper), 1, copperRadius(copper)); }
       const clouds = people.filter((p) => p.burning.includes('copper')).map((p) => ({ position: p.position, radius: copperRadius(1) }));
       if (copper > 0) clouds.push({ position: body, radius: copperRadius(copper) });
+      this.clouds = clouds;
 
       // bronce
       const bronze = s('bronze'), range = bronzeRange(bronze);

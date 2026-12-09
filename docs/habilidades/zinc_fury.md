@@ -31,13 +31,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L35, `src/allomancy/zinc-skills.js`). Un toque al NPC de la mira (25 m): enardecido 10 s (+15 % por nivel); si mata a otro NPC, te llevás el 50 % de la experiencia (`npc.shareXp`). Con Contagio, pasa a los que están a 6 m con la mitad. Quien quema cobre lo resiste. Recarga 12 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L35 | hecha |
 | Gesto (F) | F17 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

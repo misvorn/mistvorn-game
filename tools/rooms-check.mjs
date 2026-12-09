@@ -68,10 +68,12 @@ export async function roomsCheck() {
     t('parkour: del borde largo se cuelga', res.parkour.hung);
     const page = await lab.open('?q=low&debug&sala=hierro');
     await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: 'Salas', exact: true }).click();   // (L57: las salas tienen su pestaña)
     await page.screenshot({ path: fileURLToPath(new URL('menu.png', dir)) });
     await page.getByRole('button', { name: 'Parkour', exact: true }).click();
     await page.waitForURL(/sala=parkour/); await page.waitForFunction(() => window.game?.room?.id === 'parkour');
     await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: 'Salas', exact: true }).click();
     await page.getByRole('button', { name: 'Luthadel', exact: true }).click();
     await page.waitForFunction(() => window.game && !window.game.room && window.game.terrain);
     t('Escape → Salas de práctica: cambia de sala y vuelve a Luthadel', true);

@@ -1,22 +1,25 @@
-// Kredik Shaw (W25a por fuera, W25b por dentro), de scripts/world/kredik_citadel.gd y docs/kredik_shaw.md: la fortaleza-palacio
-// del Ministerio sobre su meseta de roca, al norte de Luthadel. Coordenadas locales (x este, z sur; la Gran Entrada mira al
-// sur) con el origen en la colina; el suelo de la meseta (P) queda 8 m sobre la ciudad.
+// Kredik Shaw (W25a por fuera, W25b por dentro), de scripts/world/kredik_citadel.gd y docs/kredik_shaw.md: el palacio del
+// Lord Legislador sobre su colina de roca, en el centro-este de Luthadel junto al río (L62, docs/mundo/interiores.md).
+// Coordenadas locales (x este, z sur; la Gran Entrada mira al sur) con el origen en la colina; el suelo de la meseta (P)
+// queda 8 m sobre la ciudad.
 //   Por fuera: la meseta, un cordón de picos de roca alrededor (de 12 a 50 m, sin paso salvo el desfiladero de la rampa de la
-//   Gran Entrada), la muralla exterior (15 m, torres cuadradas en las esquinas, puertas oeste y este, la Gran Entrada entre dos
-//   torres redondas), la muralla interior (19 m) con cuatro torres redondas de 8 m de radio y 60 de alto, el torreón con dos
-//   agujas en la fachada y la gran aguja del Lord Legislador.
+//   Gran Entrada; se aparta del agua), sin murallas (como en el libro): las dos torres redondas de la Gran Entrada y las cuatro
+//   de 8 m de radio y 60 de alto quedan sueltas; el torreón con dos agujas en la fachada, la gran aguja del Lord Legislador y
+//   el bosque de agujas ("la Colina de las Mil Agujas"): torres de piedra de grosores distintos y varas finas de hierro, que
+//   son anclas para el acero y el hierro.
 //   Por dentro (se recorre): el Salón del Trono de dos alturas (13 m) con pilares, la tarima del trono al norte, y una escalera
 //   a la galería del primer piso sobre la pared oeste.
-//   const k = createKredik({ scene, heightAt });   k.meshes: las mallas para el controlador
-// shortcut: una sola sala y una galería, no los 9 niveles del plano (kredik_plan.gd: subniveles, ministerio, cuarteles,
-// celdas, pozo); sin ventanas ni arbotantes ni almacenes del patio, sin el tajo del oeste ni los túneles, y el cordón de picos
-// usa un ruido propio (no el de Godot). Portar los niveles de a uno cuando se juegue ahí adentro.
+//   const k = createKredik({ scene, heightAt, registry });   k.meshes: las mallas para el controlador · k.spires, k.rods
+// shortcut: una sola sala y una galería (el resto por dentro es L64), no los 9 niveles del plano (kredik_plan.gd:
+// subniveles, ministerio, cuarteles, celdas, pozo); sin ventanas ni arbotantes ni almacenes del patio, sin el tajo del
+// oeste ni los túneles, y el cordón de picos usa un ruido propio (no el de Godot). Portar los niveles de a uno cuando se
+// juegue ahí adentro.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HILL } from './city-plan.js';
-import { rng } from './city-plan.js';
+import { HILL, rng } from './city-plan.js';
+import { distToWater } from './ground.js';
 
-export const PLINTH = 8, HALF = [99, 47.6], TOP_SOUTH = 58, RAMP_LEN = 34, RAMP_HALF = 8;
+export const PLINTH = 8, HALF = [75, 47.6], TOP_SOUTH = 58, RAMP_LEN = 34, RAMP_HALF = 8;
 export const KEEP = { x: 23, z0: -23.5, z1: 11.5, wall: 2.5, ceiling: 13.5, height: 26, door: 4 };
 const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -34,7 +37,7 @@ export function rockHeight(x, z) {
   let h = PLINTH;
   if (out > 0) {
     const n = noise(x * 0.05, z * 0.05) - 0.5, d = Math.max(out + n * 6 * smooth(0, 6, out) - 7 * (noise(x * 0.04, z * 0.04) - 0.5), 0.01);
-    const width = Math.min(Math.max(30 * (1 + 0.5 * (noise(x * 0.014, z * 0.014) - 0.5)) + 4 * n, 20), 36), t = Math.min(d / width, 1);
+    const width = Math.min(Math.max(20 * (1 + 0.5 * (noise(x * 0.014, z * 0.014) - 0.5)) + 3 * n, 14), 24), t = Math.min(d / width, 1);
     const ridge = noise(x * 0.022 + 5, z * 0.022), peak = 12 + 38 * ridge ** 1.7, crest = 0.32 + 0.08 * n;
     const fall = Math.min(Math.max(1 - (t - crest) / (1 - crest), 0), 1), crag = noise(x * 0.16, z * 0.16) * 6;
     h = (PLINTH + (peak + crag) * smooth(0, crest, t)) * fall ** 1.5;
@@ -59,7 +62,29 @@ export function gallery() {
   return { x0: -KEEP.x + KEEP.wall, x1: -KEEP.x + KEEP.wall + 3.5, z0: KEEP.z0 + KEEP.wall, z1: last.z0, y: 7 };
 }
 
-export function createKredik({ scene, heightAt }) {
+/** El bosque de agujas (L62): { x, z, r, h } locales, sobre la meseta y fuera del torreón, la rampa y las torres grandes.
+ *  `rods`: las varas de hierro (finas y altas). */
+export function spireForest() {
+  const r = rng(4141), spires = [], rods = [];
+  const free = (x, z, rad) => {
+    if (Math.abs(x) > HALF[0] + 4 - rad || z < -HALF[1] - 7 + rad || z > TOP_SOUTH - 4 - rad) return false;   // sobre la meseta
+    if (Math.abs(x) < KEEP.x + 6 + rad && z > -42 - rad && z < KEEP.z1 + 6 + rad) return false;   // el torreón y la gran aguja
+    if (Math.abs(x) < RAMP_HALF + 6 + rad && z > 0) return false;   // el camino de la Gran Entrada
+    if ([[-52, -36], [52, -36], [-52, 36], [52, 36], [-11, 47.6], [11, 47.6]].some(([tx, tz]) => Math.hypot(x - tx, z - tz) < 11 + rad)) return false;
+    return [...spires, ...rods].every((o) => Math.hypot(x - o.x, z - o.z) > o.r + rad + 2.5);
+  };
+  for (let tries = 0; spires.length < 38 && tries < 4000; tries++) {
+    const rad = 1.2 + 4.3 * r() ** 2, x = (r() * 2 - 1) * HALF[0], z = -HALF[1] - 5 + r() * (TOP_SOUTH + HALF[1]);
+    if (free(x, z, rad)) spires.push({ x, z, r: rad, h: 30 + 70 * r() + (rad < 2.5 ? 15 : 0) });
+  }
+  for (let tries = 0; rods.length < 22 && tries < 4000; tries++) {
+    const x = (r() * 2 - 1) * HALF[0], z = -HALF[1] - 5 + r() * (TOP_SOUTH + HALF[1]);
+    if (free(x, z, 0.4)) rods.push({ x, z, r: 0.3, h: 25 + 45 * r() });
+  }
+  return { spires, rods };
+}
+
+export function createKredik({ scene, heightAt, registry = null }) {
   const [ox, oz] = HILL, y0 = heightAt(ox, oz), P = y0 + PLINTH, r = rng(2525), parts = [], c = new THREE.Color();
   const tone = (l = 0.3) => c.setHSL(0.08, 0.05, l + r() * 0.06).getStyle();
   const add = (g, color, x, y, z, ry = 0) => {
@@ -83,37 +108,22 @@ export function createKredik({ scene, heightAt }) {
     }
     if (roof) add(new THREE.ConeGeometry(rad * 1.25, roof, 14), '#2f3238', x, P + h + 1.4 + roof / 2, z);
   };
-  /** Un lienzo de muralla de a a b con almenas (`gaps`: [centro, medio ancho] a lo largo; las aberturas quedan libres). */
-  const wall = (ax, az, bx, bz, h, gaps = []) => {
-    const len = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / len, dz = (bz - az) / len, yaw = Math.atan2(-dz, dx);
-    const cuts = [0, ...gaps.flatMap(([g, w]) => [g - w, g + w]), len];
-    for (let i = 0; i < cuts.length; i += 2) {
-      const s = cuts[i], e = cuts[i + 1];
-      if (e - s < 0.5) continue;
-      const mid = (s + e) / 2;
-      add(new THREE.BoxGeometry(e - s, h + 2, 3), tone(), (ax + dx * mid), P + h / 2 - 1, az + dz * mid, yaw);
-      for (let m = s + 1.2; m < e - 0.6; m += 2.4) add(new THREE.BoxGeometry(1.2, 1.4, 3), tone(0.34), ax + dx * m, P + h + 0.7, az + dz * m, yaw);
-    }
-  };
 
   // la meseta
   add(new THREE.BoxGeometry(2 * (HALF[0] + 7), PLINTH + 2, HALF[1] + 9 + TOP_SOUTH), tone(0.22), 0, P - PLINTH / 2 - 1 + 0.0, (TOP_SOUTH - HALF[1] - 9) / 2);
-  // la muralla exterior: 15 m; puertas oeste y este (en z entre −3,5 y 10,8) y la Gran Entrada al sur
-  const [hx, hz] = HALF;
-  wall(-hx, -hz, hx, -hz, 15);
-  wall(-hx, hz, hx, hz, 15, [[hx, 8]]);
-  wall(-hx, -hz, -hx, hz, 15, [[hz + 3.65, 7]]);
-  wall(hx, -hz, hx, hz, 15, [[hz + 3.65, 7]]);
-  for (const [x, z] of [[-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]]) span(x - 5, -1, z - 5, x + 5, 17, z + 5, tone(0.27));
-  for (const s of [-1, 1]) tower(s * 11, hz, 6, 18, 12);   // la Gran Entrada, entre dos torres redondas con techo cónico
-  for (const s of [-1, 1]) { span(s * 99 - 4, -1, 3.65 - 9, s * 99 + 4, 15, 3.65 - 5); span(s * 99 - 4, -1, 3.65 + 5, s * 99 + 4, 15, 3.65 + 9); }
-  // la muralla interior: 19 m, con la puerta al sur y cuatro torres de 8 m de radio y 60 m de alto
-  const ix = 52, iz = 36;
-  wall(-ix, -iz, ix, -iz, 19);
-  wall(-ix, iz, ix, iz, 19, [[ix, 6]]);
-  wall(-ix, -iz, -ix, iz, 19, [[iz, 4]]);
-  wall(ix, -iz, ix, iz, 19, [[iz, 4]]);
-  for (const [x, z] of [[-ix, -iz], [ix, -iz], [-ix, iz], [ix, iz]]) tower(x, z, 8, 60, 16);
+  // sin murallas (L62, como en el libro): las torres de la Gran Entrada y las cuatro grandes quedan sueltas
+  for (const s of [-1, 1]) tower(s * 11, HALF[1], 6, 18, 12);   // la Gran Entrada, dos torres redondas con techo cónico
+  for (const [x, z] of [[-52, -36], [52, -36], [-52, 36], [52, 36]]) tower(x, z, 8, 60, 16);
+  // el bosque de agujas: torres de piedra con techo de pizarra en punta y varas de hierro, anclas para el acero y el hierro
+  const forest = spireForest(), iron = '#2e2b28';
+  for (const sp of forest.spires) {
+    add(new THREE.CylinderGeometry(sp.r * 0.8, sp.r, sp.h, sp.r > 3 ? 12 : 8), tone(0.27), sp.x, P + sp.h / 2 - 1, sp.z);
+    add(new THREE.ConeGeometry(sp.r * 0.95, sp.r * 7, sp.r > 3 ? 12 : 8), '#2f3238', sp.x, P + sp.h - 1 + sp.r * 3.5, sp.z);
+  }
+  for (const rd of forest.rods) {
+    add(new THREE.CylinderGeometry(rd.r * 0.6, rd.r, rd.h, 6), iron, rd.x, P + rd.h / 2, rd.z);
+    for (const f of [0.35, 0.7, 1]) registry?.addFixed(new THREE.Vector3(ox + rd.x, P + rd.h * f - 0.3, oz + rd.z), 'vara de hierro', 'iron');
+  }
 
   // el torreón (por dentro, el Salón del Trono): paredes de 2,5 m, la puerta al sur, techo a 13,5 m y azotea con almenas
   const K = KEEP, w = K.wall;
@@ -157,7 +167,10 @@ export function createKredik({ scene, heightAt }) {
   const X0 = -175, X1 = 175, Z0 = -125, Z1 = 135, S = 3, nx = Math.round((X1 - X0) / S) + 1, nz = Math.round((Z1 - Z0) / S) + 1;
   const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), rel = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = X0 + i * S, z = Z0 + j * S, h = rockHeight(x, z), t = heightAt(ox + x, oz + z), k = j * nx + i;
+    const x = X0 + i * S, z = Z0 + j * S, t = heightAt(ox + x, oz + z), k = j * nx + i;
+    // (L62: junto al río la roca baja a la orilla; la meseta y la rampa no cambian)
+    const plateau = (Math.abs(x) < HALF[0] + 7 && z > -HALF[1] - 9 && z < TOP_SOUTH) || (Math.abs(x) < RAMP_HALF + 4 && z > 46);
+    const raw = rockHeight(x, z), h = plateau ? raw : raw * smooth(6, 26, distToWater(ox + x, oz + z));
     rel[k] = h;
     pos.set([ox + x, h > 0.3 ? y0 + h : t - 0.3, oz + z], k * 3);
     c.setHSL(0.07, 0.05, 0.22 + 0.16 * smooth(0, 40, h) + 0.05 * hash(i, j));
@@ -179,5 +192,5 @@ export function createKredik({ scene, heightAt }) {
   const rock = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: false }));
   rock.receiveShadow = true;
   scene.add(rock);
-  return { solid, rock, meshes: [solid, rock], origin: [ox, oz], y0, P };
+  return { solid, rock, meshes: [solid, rock], origin: [ox, oz], y0, P, spires: forest.spires, rods: forest.rods };
 }

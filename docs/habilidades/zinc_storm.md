@@ -30,13 +30,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L35, `src/allomancy/zinc-skills.js`). Un toque: a 15 m, si pelean más de uno, el más débil queda domado y el resto enardecido peleando contra el más cercano (`npc.rage`, cartel "Furia"); te llevás el 50 % de lo que maten. No hay ciudadanos en la web (sin pánico). Recarga 60 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L35 | hecha |
 | Gesto (F) | F17 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

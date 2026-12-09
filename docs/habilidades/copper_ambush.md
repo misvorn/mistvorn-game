@@ -26,13 +26,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L37, `src/allomancy/copper-skills.js`). Pasiva (con puntos y cobre encendido): +50 % de daño al que no está peleando o te perdió de vista (`PLAYER_AURA.strikeBonus` en `npc.js`).
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L37 | hecha |
 | Gesto (F) | F19 | no aplica: pasiva, solo el gesto de encender el metal (a confirmar por Fabri) |
 | VFX (G) | | pendiente |
 

@@ -61,7 +61,7 @@ export async function steelSkillsCheck() {
       res.rafaga.impacto = ev.some((e) => e.type === 'impact' && e.skill_id === 'steel_coin_burst' && e.target === A);
       // al máximo: 19 (impar), 15 en círculo y 4 arriba y abajo
       progress.skills.steel_coin_burst = 5;
-      await put(); await step(40);
+      await put(); await step(60 * 3);   // (L46: recarga de 3 s)
       await tap('steel_coin_burst'); await step(60);
       res.rafaga.alMaximo = K.events.find((e) => e.type === 'burst')?.count;
       progress.skills.steel_coin_burst = 1;
@@ -74,6 +74,15 @@ export async function steelSkillsCheck() {
       res.lanza.gasta = held - coins.held;
       res.lanza.daño = [hurt(A), hurt(B)];
       res.lanza.recarga = await tap('steel_spear');
+      // L42: apuntada 3 s, la recarga arranca al soltar (recién soltada, entera)
+      await step(60 * 5); await put();
+      slots.press(keys.steel_spear); await step(180);
+      res.lanza.apuntando = +slots.cooldown('steel_spear').toFixed(2);
+      res.lanza.aceroApuntando = window.game.metals.isBurning('steel');   // (L50: el acero se enciende recién al salir)
+      slots.release(keys.steel_spear); await step(1);
+      res.lanza.alSoltar = +slots.cooldown('steel_spear').toFixed(2);
+      res.lanza.aceroAlSoltar = window.game.metals.isBurning('steel');
+      await step(90);   // (que salga la lanza antes del Escudo)
 
       // 3: Escudo: 8 monedas (nivel 1) que vuelven; desvía un golpe; a los 5,5 s se va solo
       await put();
@@ -117,6 +126,8 @@ export async function steelSkillsCheck() {
     t(`ráfaga al máximo: 19 monedas (${r.rafaga.alMaximo})`, r.rafaga.alMaximo === 19);
     t(`lanza: gasta 5 y atraviesa a los dos con 45 (${JSON.stringify(r.lanza)})`, r.lanza.usa && r.lanza.gasta === 5 && r.lanza.daño.every((d) => d === 45));
     t('lanza: 4 s de recarga', r.lanza.recarga === false);
+    t(`L50: apuntando la Lanza el acero sigue apagado y se enciende al soltar (${r.lanza.aceroApuntando}, ${r.lanza.aceroAlSoltar})`, r.lanza.aceroApuntando === false && r.lanza.aceroAlSoltar === true);
+    t(`L42: la recarga de la Lanza arranca al soltar (apuntando ${r.lanza.apuntando}, al soltar ${r.lanza.alSoltar})`, r.lanza.apuntando === 0 && r.lanza.alSoltar > 0.98);
     t(`escudo: 8 monedas del monedero, desvía el golpe y vuelven al monedero (${JSON.stringify(r.escudo)})`,
       r.escudo.usa && r.escudo.monedas === 8 && r.escudo.gasta === 8 && JSON.stringify(r.escudo.desvia) === '["deflected"]' && r.escudo.seVa);
     t(`ráfaga con escudo: revienta 48 monedas y la onda hiere a los dos (${JSON.stringify(r.reventon)})`,

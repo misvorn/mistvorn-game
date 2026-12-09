@@ -1,69 +1,67 @@
-// El plano de Luthadel (W22), portado de scripts/world/city_plan.gd: la muralla y sus 12 puertas, las avenidas y calles,
-// los callejones, la meseta de Kredik Shaw, las plazas, las mansiones y los cuarteles, la dársena y los barrios. Mismas
-// coordenadas que Godot (x, z; el norte es -z; el origen en la Plaza Central). La altura del suelo y el río están en
-// ground.js; acá, lo que hace falta para poner calles y casas.
+// El plano de Luthadel (W22, rehecho con el de los libros en L61-L62, docs/mundo/luthadel.md): la muralla y sus 8
+// puertas, las calles y los barrios con sus nombres. x, z; el norte es -z; el origen en la Plaza de la Fuente. La altura
+// del suelo, el río y el lago están en ground.js; dónde va cada lugar, en places.js; acá, lo que hace falta para poner
+// calles y casas. Las calles son las del plano de Nazh, calcadas una por una (tools/luthadel-trace.mjs → luthadel-trace.json),
+// menos las que caen en la colina, la plaza, el agua, los terrenos de places.js o la explanada de pruebas.
 //   const segs = streetSegments();   freeForHouse(x, z, radio);   district(x, z);   pave(x, z) para pintar el suelo
-// shortcut: los callejones usan otra semilla (mulberry32, no el PCG de Godot): la red sale con las mismas reglas y la
-// misma densidad pero no en los mismos lugares; avenidas y calles son iguales. Portar el PCG cuando importe.
-import { WALL, RIVER_WIDTH, distToRiver, insideWall } from './ground.js';
+import { CANAL, CANAL_WIDTH, RIVER_WIDTH, WALL, distToRiver, distToWater, insideWall } from './ground.js';
+const RIVER_HALF = RIVER_WIDTH / 2;
+import TRACE from './luthadel-trace.json' with { type: 'json' };
+import { PLAZA, HILL, HILL_HALF, TEST_AREA, LOTS, CANTONS, DOCKS, GARRISON, MARKET, MARKET_RADIUS, SQUARES, WORKSHOP } from './places.js';
 
-export { distToRiver, insideWall };
-export const BOUNDS = { x: -370, z: -474, w: 724, h: 910 };
+export { distToRiver, insideWall, HILL, TEST_AREA, MARKET, MARKET_RADIUS, WORKSHOP };
+const xs = WALL.map((p) => p[0]), zs = WALL.map((p) => p[1]);
+export const BOUNDS = { x: Math.floor(Math.min(...xs)) - 4, z: Math.floor(Math.min(...zs)) - 4, w: Math.ceil(Math.max(...xs) - Math.min(...xs)) + 8, h: Math.ceil(Math.max(...zs) - Math.min(...zs)) + 8 };
 
-// Puertas: [nombre, tramo de WALL, dónde en el tramo]. Las tres primeras son las de la historia.
-export const GATE_SPECS = [['Puerta Este', 4, 0.82], ['Puerta Sur', 11, 0.5], ['Puerta Oeste', 16, 0.5],
-  ['Puerta del Estaño', 0, 0.5], ['Puerta del Peltre', 1, 0.35], ['Puerta del Cinc', 6, 0.3], ['Puerta del Latón', 6, 0.75],
-  ['Puerta del Cobre', 10, 0.5], ['Puerta del Bronce', 12, 0.5], ['Puerta del Hierro', 17, 0.5],
-  ['Puerta del Acero', 19, 0.5], ['Puerta del Oro', 21, 0.5]];
+// Las 8 puertas, con nombre de metal: [nombre, x, z] (donde el camino cruza la muralla en el plano de Nazh). Las tres
+// primeras son las de la historia (Este, Sur y Oeste).
+export const GATE_SPECS = [['Puerta del Cinc', 920, 185], ['Puerta del Cobre', 354, 713], ['Puerta del Hierro', -635, 106],
+  ['Puerta del Acero', -326, -271], ['Puerta del Estaño', 459, -244], ['Puerta del Peltre', 929, -169],
+  ['Puerta del Latón', 774, 650], ['Puerta del Bronce', -201, 681]];
 export const STORY_GATES = 3;
+/** Qué puerta de la historia es cada una de las tres primeras. */
+export const STORY_NAMES = ['Puerta Este', 'Puerta Sur', 'Puerta Oeste'];
 
-export const HILL = [-4, -328], HILL_HALF = [152, 104], HILL_SOUTH = 104, HILL_RING = 6;
-export const PLAZA_HALF = 40;
-export const MARKET = [70, -165], MARKET_RADIUS = 19;
-export const ASSEMBLY = [-110, -85], ASSEMBLY_RADIUS = 18;
-export const MINISTRY = [166, -208];
-export const WORKSHOP = [-60, 189.5];   // el taller de Clubs (Workshop.POS): 14 × 18 m a cada lado
-// Mansiones nobles, Venture y cuarteles: [centro, ancho, fondo, ángulo]
-const ESTATES = [[[-150, -158], 46, 40, 0], [[-60, -175], 45, 35, 0.3], [[-222, -280], 112, 128, 0],
-  [[-267, -150], 120, 90, 0], [[205, -295], 80, 80, 0.1], [[90, 335], 110, 85, 0]];
-const PORT_A = [279, -56], PORT_B = [212, -6], PORT_DEPTH = 16;
-/** Solo web: la explanada donde están las zonas de prueba (patio, reja, pórtico, casas de muestra, faroles): sin casas
- *  de la ciudad y con el suelo empedrado. */
-export const TEST_AREA = { x0: -60, x1: 48, z0: 14, z1: 84 };
+export const PLAZA_HALF = PLAZA.hw, HILL_RING = 6;
 
-export const STREET_HALF = 4, ALLEY_HALF = 2.2, ALLEY_STEP = 34;
-const AVENUES = [
-  [[-369, -61], [150, -61], [336, -136]],
-  [[0, -40], [-3, -228]],
-  [[0, 40], [-21, 232], [-30, 428]],
+export const STREET_HALF = 4;
+/** Los puentes sobre el río (medidos en el plano): en el calco el agua los tapa, así que van aparte. Del punto medio
+ *  medido se estiran por la línea hasta 3 m de cada orilla del río. */
+const BRIDGE_SPECS = [
+  [[195, -146], [314, -150]],   // el Puente de la Muralla Vieja
+  [[151, 16], [258, 50]],       // la avenida de la Plaza de la Fuente a Kredik Shaw
+  [[101, 238], [251, 244]],     // la avenida de Kredik Shaw a la Puerta Vieja
+  [[476, 425], [576, 413]],     // Southbridge
 ];
-const STREETS = [
-  [[-195, -61], [-195, -203], [-110, -205], [-75, -258]],
-  [[-195, -203], [-222, -203], [-222, -216]],
-  [[150, -61], [195, -240]],
-  [[-2, -120], [-200, -120]],
-  [[40, -10], [200, -22]],
-  [[-40, 10], [-180, 40], [-300, 90]],
-  [[-180, 40], [-250, 180], [-280, 290]],
-  [[-21, 172], [-150, 172], [-280, 150]],
-  [[-26, 300], [-150, 330], [-220, 330]],
-  [[40, 40], [130, 140], [170, 250], [160, 380]],
-  [[170, 250], [330, 200]],
-  [[-25, 300], [35, 335]],
-];
+export const BRIDGES = BRIDGE_SPECS.map(([[ax, az], [bx, bz]]) => {
+  const mx = (ax + bx) / 2, mz = (az + bz) / 2, l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l;
+  const reach = (s) => { let t = 0; while (t < 200 && distToRiver(mx + ux * s * t, mz + uz * s * t) < RIVER_HALF + 3) t += 1; return [mx + ux * s * t, mz + uz * s * t]; };
+  return [reach(-1), reach(1)];
+});
+/** Un puente sobre el Canal del Lord, a mitad de camino (en el plano lo cruzan varias calles; el calco los corta). */
+export const CANAL_BRIDGE = (() => {
+  const [[ax, az], , [bx, bz]] = CANAL, mx = (ax + bx) / 2, mz = (az + bz) / 2, l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l;
+  return [[mx - nx * (CANAL_WIDTH / 2 + 4), mz - nz * (CANAL_WIDTH / 2 + 4)], [mx + nx * (CANAL_WIDTH / 2 + 4), mz + nz * (CANAL_WIDTH / 2 + 4)]];
+})();
+/** Las calles calcadas: { half (medio ancho, m), pts: [[x, z], ...] }. Las de más de 3 m de medio ancho son avenidas. */
+export const TRACED = TRACE.streets.map(([half, ...flat]) => ({ half: Math.min(Math.max(half, 1.1), 6), pts: flat.flatMap((v, i) => (i % 2 ? [] : [[v, flat[i + 1]]])) }));
+export const AVENUE_HALF = 3;
 
-/** Los barrios: el de cada punto es el del centro más cercano. `kind` elige cómo son sus casas (city-houses.js). */
+/** Los barrios del plano: el de cada punto es el del centro más cercano. `kind` elige cómo son sus casas (city-houses.js). */
 export const DISTRICTS = [
-  { name: 'Distrito Noble', centers: [[-200, -300], [-110, -240]], density: 'sparse', kind: 'noble', tint: [0.82, 0.78, 0.74] },
-  { name: 'Laderas de Kredik Shaw', centers: [[-80, -420], [110, -360]], density: 'medium', kind: 'merchant', tint: [0.62, 0.6, 0.58] },
-  { name: 'Distrito Mercantil', centers: [[70, -165], [170, -140], [250, -200]], density: 'medium', kind: 'merchant', tint: [0.64, 0.6, 0.56] },
-  { name: 'Viviendas de mercaderes', centers: [[-150, -40], [-60, -170], [110, -30]], density: 'medium', kind: 'merchant', tint: [0.7, 0.66, 0.62] },
-  { name: 'Plaza Central', centers: [[0, 0]], density: 'medium', kind: 'noble', tint: [0.62, 0.6, 0.58] },
-  { name: 'Distrito de Forja', centers: [[-270, 40], [-200, 90]], density: 'dense', kind: 'worker', tint: [0.5, 0.47, 0.45] },
-  { name: 'Corrales de carbón', centers: [[-280, 250]], density: 'medium', kind: 'worker', tint: [0.42, 0.4, 0.39] },
-  { name: 'Distrito Skaa', centers: [[-100, 190], [-150, 330], [30, 230], [-90, 80], [-40, 380]], density: 'dense', kind: 'skaa', tint: [0.56, 0.53, 0.5] },
-  { name: 'Talleres y almacenes', centers: [[190, 200], [220, 330], [90, 120]], density: 'dense', kind: 'worker', tint: [0.6, 0.56, 0.52] },
-  { name: 'Dársena', centers: [[270, -90], [310, 100], [300, 220]], density: 'medium', kind: 'worker', tint: [0.6, 0.57, 0.54] },
+  { name: 'Ashwarrens', centers: [[-575, -197]], density: 'dense', kind: 'skaa', tint: [0.5, 0.48, 0.46] },
+  { name: 'Aspen Row', centers: [[-532, -165], [-500, -283]], density: 'medium', kind: 'worker', tint: [0.6, 0.57, 0.54] },
+  { name: 'The Twists', centers: [[-357, -93], [-200, -250]], density: 'dense', kind: 'skaa', tint: [0.55, 0.52, 0.49] },
+  { name: 'Distrito de los Hoteles', centers: [[-418, 63], [-550, 133]], density: 'medium', kind: 'merchant', tint: [0.68, 0.64, 0.6] },
+  { name: 'Puerta Vieja', centers: [[-187, 263], [-333, 383], [-250, 500]], density: 'dense', kind: 'worker', tint: [0.58, 0.55, 0.52] },
+  { name: 'Distrito Comercial', centers: [[-57, 488], [-100, 650], [167, 617]], density: 'medium', kind: 'merchant', tint: [0.66, 0.62, 0.58] },
+  { name: 'The Cracks', centers: [[332, 543], [383, 467]], density: 'dense', kind: 'skaa', tint: [0.5, 0.47, 0.45] },
+  { name: 'Sootwarrens', centers: [[618, -218], [333, -300]], density: 'dense', kind: 'skaa', tint: [0.48, 0.46, 0.44] },
+  { name: 'Blockstreet', centers: [[875, 43], [900, -67]], density: 'medium', kind: 'merchant', tint: [0.64, 0.6, 0.56] },
+  { name: 'Distrito Industrial', centers: [[750, 288], [867, 233]], density: 'dense', kind: 'worker', tint: [0.46, 0.44, 0.42] },
+  { name: 'Southbridge', centers: [[632, 457], [667, 550]], density: 'medium', kind: 'worker', tint: [0.6, 0.56, 0.52] },
+  { name: 'Brassgate', centers: [[793, 598], [883, 500]], density: 'medium', kind: 'merchant', tint: [0.64, 0.6, 0.56] },
+  { name: 'Centro', centers: [[0, 0], [100, -67], [-133, 67], [250, 150], [167, 267], [33, 200], [300, -100], [100, -267]], density: 'medium', kind: 'noble', tint: [0.7, 0.67, 0.63] },
 ];
 
 /** Una semilla pequeña y repetible (mulberry32). */
@@ -96,7 +94,7 @@ export function districtIndex(x, z) {
 }
 export const district = (x, z) => DISTRICTS[districtIndex(x, z)];
 
-/** La calle que rodea la meseta de Kredik Shaw (esquinas redondeadas), como polilínea cerrada. */
+/** La calle que rodea la colina de Kredik Shaw (esquinas redondeadas), como polilínea cerrada. */
 export function hillRing() {
   const a = HILL_HALF[0] + HILL_RING, b = HILL_HALF[1] + HILL_RING, out = [];
   for (let i = 0; i <= 40; i++) {
@@ -106,82 +104,89 @@ export function hillRing() {
   return out;
 }
 
-/** ¿Cae (x, z) sobre la meseta de Kredik Shaw (o a menos de `margin` de ella)? */
+/** ¿Cae (x, z) sobre la colina de Kredik Shaw (o a menos de `margin` de ella)? */
 export function nearHill(x, z, margin = 0) {
   const lx = x - HILL[0], lz = z - HILL[1];
-  if (Math.abs(lx) < 14 + margin && lz > 0 && lz < HILL_SOUTH + margin) return true;   // la rampa
+  if (Math.abs(lx) < 14 + margin && lz > 0 && lz < HILL_HALF[1] + 14 + margin) return true;   // la rampa
   return Math.abs(lx) < HILL_HALF[0] + margin && Math.abs(lz) < HILL_HALF[1] + margin;
 }
 
-export function inEstate(x, z, margin = 0) {
-  for (const [[cx, cz], w, d, a] of ESTATES) {
-    const c = Math.cos(-a), s = Math.sin(-a), lx = (x - cx) * c - (z - cz) * s, lz = (x - cx) * s + (z - cz) * c;
-    if (Math.abs(lx) < w / 2 + margin && Math.abs(lz) < d / 2 + margin) return true;
-  }
-  return false;
-}
-export const inPort = (x, z, margin = 0) => distSeg(x, z, ...PORT_A, ...PORT_B) < PORT_DEPTH + margin;
+/** ¿Cae en el terreno de un torreón, un cantón u otro lugar (places.js)? */
+export const inLot = (x, z, margin = 0) => LOTS.some((l) => Math.abs(x - l.x) < l.hw + margin && Math.abs(z - l.z) < l.hd + margin);
+const inPlaza = (x, z, margin = 0) => Math.abs(x - PLAZA.x) < PLAZA.hw + margin && Math.abs(z - PLAZA.z) < PLAZA.hd + margin;
+const inSquare = (x, z, margin = 0) => Math.hypot(x - MARKET[0], z - MARKET[1]) < MARKET_RADIUS + margin
+  || SQUARES.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + margin);
 
 let gatesCache = null;
-/** Las puertas: { name, x, z, nx, nz (hacia fuera), ax, az (a lo largo de la muralla) }. */
+/** Las puertas: { name, story, x, z, nx, nz (hacia fuera), ax, az (a lo largo de la muralla), seg } (`seg`: el tramo de
+ *  WALL donde cae; la puerta va en el punto de la muralla más cercano al del plano). */
 export function gates() {
   if (gatesCache) return gatesCache;
-  return gatesCache = GATE_SPECS.map(([name, i, t]) => {
-    const [ax, az] = WALL[i], [bx, bz] = WALL[(i + 1) % WALL.length], len = Math.hypot(bx - ax, bz - az);
-    const alx = (bx - ax) / len, alz = (bz - az) / len, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+  return gatesCache = GATE_SPECS.map(([name, px, pz], gi) => {
+    let best = null;
+    for (let i = 0; i < WALL.length; i++) {
+      const [ax, az] = WALL[i], [bx, bz] = WALL[(i + 1) % WALL.length], abx = bx - ax, abz = bz - az;
+      const t = Math.min(Math.max(((px - ax) * abx + (pz - az) * abz) / (abx * abx + abz * abz), 0.15), 0.85);
+      const x = ax + abx * t, z = az + abz * t, d = Math.hypot(x - px, z - pz);
+      if (!best || d < best.d) best = { d, x, z, i, len: Math.hypot(abx, abz), abx, abz };
+    }
+    const alx = best.abx / best.len, alz = best.abz / best.len;
     let nx = alz, nz = -alx;
-    if (!inside(x - nx * 5, z - nz * 5)) { nx = -nx; nz = -nz; }   // que apunte hacia fuera
-    return { name, x, z, nx, nz, ax: alx, az: alz };
+    if (!inside(best.x - nx * 5, best.z - nz * 5)) { nx = -nx; nz = -nz; }   // que apunte hacia fuera
+    return { name, story: STORY_NAMES[gi] ?? null, x: best.x, z: best.z, nx, nz, ax: alx, az: alz, seg: best.i };
   });
 }
 
-function alleyOk(x, z) {
-  if (!inside(x, z, 10) || nearHill(x, z, 14)) return false;
-  if (Math.abs(x) < PLAZA_HALF + 6 && Math.abs(z) < PLAZA_HALF + 6) return false;
-  if (distToRiver(x, z) < RIVER_WIDTH / 2 + 5 || inEstate(x, z, 4) || inPort(x, z, 2)) return false;
-  if (inside_(TEST_AREA, x, z, 8)) return false;
-  return Math.hypot(x - MARKET[0], z - MARKET[1]) > 48 && Math.hypot(x - ASSEMBLY[0], z - ASSEMBLY[1]) > ASSEMBLY_RADIUS + 16;
-}
 const inside_ = (r, x, z, m = 0) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m;
+/** ¿Va una calle calcada por (x, z)? No en la colina, la plaza, el agua, un terreno ni la explanada de pruebas. */
+const streetOk = (x, z) => inside(x, z) && !nearHill(x, z, 2) && !inPlaza(x, z, 1) && distToWater(x, z) > 0.5
+  && !inLot(x, z, 0) && !inside_(TEST_AREA, x, z, 3);
 
-/** Callejones: red de nudos cada ALLEY_STEP m, movidos al azar, solo donde el barrio es denso (o mediano, 6 de cada 10). */
-export function alleys() {
-  const r = rng(2024), nx = Math.floor(BOUNDS.w / ALLEY_STEP) + 2, nz = Math.floor(BOUNDS.h / ALLEY_STEP) + 2, nodes = [];
-  for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
-    nodes.push([BOUNDS.x + ix * ALLEY_STEP + (r() * 16 - 8), BOUNDS.z + iz * ALLEY_STEP + (r() * 16 - 8)]);
-  }
-  const out = [];
-  for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
-    const a = nodes[iz * nx + ix];
-    for (const [jx, jz] of [[ix + 1, iz], [ix, iz + 1]]) {
-      if (jx >= nx || jz >= nz) continue;
-      const b = nodes[jz * nx + jx], keep = r(), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-      if (alleyOk(...a) && alleyOk(...b) && alleyOk(mx, mz)) {
-        const density = district(mx, mz).density;
-        if (density === 'dense' || (density === 'medium' && keep < 0.6)) out.push([a, b]);
+let linesCache = null;
+/** Las calles calcadas que quedan, como líneas { half, pts }: cada tramo se mira cada 6 m y la línea se corta donde entra
+ *  en un lugar prohibido (streetOk). */
+export function tracedLines() {
+  if (linesCache) return linesCache;
+  linesCache = [];
+  for (const { half, pts } of TRACED) {
+    let cur = null;
+    const close = () => { if (cur && cur.length > 1) linesCache.push({ half, pts: cur }); cur = null; };
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 6));
+      const at = (k) => [ax + (bx - ax) * k / n, az + (bz - az) * k / n];
+      for (let k = 0; k < n; k++) {
+        const ok = streetOk(...at(k)) && streetOk(...at(k + 0.5)) && streetOk(...at(k + 1));
+        if (!ok) { close(); continue; }
+        if (!cur) cur = [at(k)];
+        cur.push(at(k + 1));
       }
     }
+    close();
   }
-  return out;
+  return linesCache;
 }
+const tracedSegments = () => tracedLines().flatMap(({ half, pts }) => pts.slice(1).map((p, i) => [...pts[i], ...p, half]));
 
-/** Avenidas, calles, el anillo de la colina y, de cada puerta nueva, una calle hacia adentro. */
+/** Todas las calles como líneas { half, pts } (las calcadas, los puentes y el anillo de la colina): city-houses.js pone
+ *  las casas a lo largo de cada una. */
+export const streetLines = () => [...tracedLines(), ...[...BRIDGES, CANAL_BRIDGE, hillRing()].map((pts) => ({ half: STREET_HALF, pts }))];
+
+/** Las calles grandes, como líneas: los puentes, las avenidas calcadas y el anillo de la colina (wall.js busca los
+ *  cruces con el agua). */
 export function mainStreets() {
-  const spurs = gates().slice(STORY_GATES).map((g) => [[g.x, g.z], [g.x - g.nx * 45, g.z - g.nz * 45]]);
-  return [...AVENUES, ...STREETS, hillRing(), ...spurs];
+  return [...BRIDGES, CANAL_BRIDGE, ...tracedSegments().filter((s) => s[4] >= AVENUE_HALF).map((s) => [[s[0], s[1]], [s[2], s[3]]]), hillRing()];
 }
 
-const HASH = 40;
+const HASH = 8, REACH = 16;   // celdas chicas: las calles calcadas son miles de tramos cortos (pave se pide por texel)
 let segCache = null;
-/** Todas las calles como segmentos [ax, az, bx, bz, medio ancho], con una grilla de 40 m para buscar las cercanas. */
+/** Todas las calles como segmentos [ax, az, bx, bz, medio ancho] (las calcadas, los puentes y el anillo de la colina), con
+ *  una grilla de 8 m para buscar las cercanas. */
 export function streetSegments() {
   if (segCache) return segCache.list;
-  const list = [], cells = new Map();
-  for (const line of mainStreets()) for (let i = 0; i + 1 < line.length; i++) list.push([...line[i], ...line[i + 1], STREET_HALF]);
-  for (const [a, b] of alleys()) list.push([...a, ...b, ALLEY_HALF]);
+  const list = streetLines().flatMap(({ half, pts }) => pts.slice(1).map((p, i) => [...pts[i], ...p, half])), cells = new Map();
   list.forEach((s, i) => {
-    const x0 = Math.floor((Math.min(s[0], s[2]) - HASH) / HASH), x1 = Math.floor((Math.max(s[0], s[2]) + HASH) / HASH);
-    const z0 = Math.floor((Math.min(s[1], s[3]) - HASH) / HASH), z1 = Math.floor((Math.max(s[1], s[3]) + HASH) / HASH);
+    const x0 = Math.floor((Math.min(s[0], s[2]) - REACH) / HASH), x1 = Math.floor((Math.max(s[0], s[2]) + REACH) / HASH);
+    const z0 = Math.floor((Math.min(s[1], s[3]) - REACH) / HASH), z1 = Math.floor((Math.max(s[1], s[3]) + REACH) / HASH);
     for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) {
       const k = cx + ',' + cz;
       if (!cells.has(k)) cells.set(k, []);
@@ -192,36 +197,31 @@ export function streetSegments() {
   return list;
 }
 
-/** Las calles a menos de ~40 m de (x, z): [segmento, distancia al eje]. */
+/** Las calles a menos de 16 m de (x, z) (y algunas más): [segmento, distancia al eje]. */
 export function streetsNear(x, z) {
   const list = streetSegments(), ids = segCache.cells.get(Math.floor(x / HASH) + ',' + Math.floor(z / HASH)) ?? [];
   return ids.map((i) => [list[i], distSeg(x, z, list[i][0], list[i][1], list[i][2], list[i][3])]);
 }
 
-/** ¿Hay sitio para una casa de radio `radius` en (x, z)? (CityPlan.free_for_house, más el taller y la explanada de pruebas.) */
+/** ¿Hay sitio para una casa de radio `radius` en (x, z)? (CityPlan.free_for_house, con los lugares de places.js.) */
 export function freeForHouse(x, z, radius) {
-  if (!inside(x, z, 8 + radius)) return false;
-  if (Math.abs(x) < PLAZA_HALF + radius && Math.abs(z) < PLAZA_HALF + radius) return false;
-  if (Math.hypot(x - MARKET[0], z - MARKET[1]) < MARKET_RADIUS + radius || Math.hypot(x - ASSEMBLY[0], z - ASSEMBLY[1]) < ASSEMBLY_RADIUS + radius) return false;
-  if (Math.hypot(x - MINISTRY[0], z - MINISTRY[1]) < 12 + radius || nearHill(x, z, radius)) return false;
-  if (distToRiver(x, z) < RIVER_WIDTH / 2 + 4 + radius) return false;
-  if (inEstate(x, z, radius + 2) || inPort(x, z, radius)) return false;
-  if (Math.abs(x - WORKSHOP[0]) < 14 + radius && Math.abs(z - WORKSHOP[1]) < 18 + radius) return false;
-  if (inside_(TEST_AREA, x, z, radius)) return false;
+  if (!inside(x, z, 8 + radius) || inPlaza(x, z, radius) || inSquare(x, z, radius) || nearHill(x, z, radius)) return false;
+  if (distToWater(x, z) < 4 + radius || inLot(x, z, radius + 2) || inside_(TEST_AREA, x, z, radius)) return false;
   return gates().every((g) => Math.hypot(x - g.x, z - g.z) >= 18 + radius);
 }
 
 /** Qué tan empedrado está el suelo en (x, z) dentro de la muralla (0 tierra apisonada, 1 empedrado): calles, plazas, la
- *  colina de Kredik Shaw, la dársena, las puertas y la explanada de pruebas. Borde suave de ~2 m (un texel del suelo). */
+ *  colina de Kredik Shaw, los cantones, la guarnición, los muelles, las puertas y la explanada de pruebas. Borde suave de
+ *  ~2 m (un texel del suelo). */
 export function pave(x, z) {
   const soft = (outside) => Math.min(Math.max(0.5 - outside / 2, 0), 1);
+  const rect = (l, m = 0) => soft(Math.max(Math.abs(x - l.x) - l.hw - m, Math.abs(z - l.z) - l.hd - m));
   let v = 0;
   for (const [s, d] of streetsNear(x, z)) v = Math.max(v, soft(d - s[4]));
-  v = Math.max(v, soft(Math.max(Math.abs(x), Math.abs(z)) - PLAZA_HALF - 2));
-  v = Math.max(v, soft(Math.hypot(x - MARKET[0], z - MARKET[1]) - MARKET_RADIUS - 2), soft(Math.hypot(x - ASSEMBLY[0], z - ASSEMBLY[1]) - ASSEMBLY_RADIUS - 2));
-  v = Math.max(v, soft(Math.hypot(x - MINISTRY[0], z - MINISTRY[1]) - 14));
+  v = Math.max(v, rect(PLAZA, 2), soft(Math.hypot(x - MARKET[0], z - MARKET[1]) - MARKET_RADIUS - 2));
+  for (const q of SQUARES) v = Math.max(v, soft(Math.hypot(x - q.x, z - q.z) - q.r - 2));
+  for (const l of [...CANTONS, DOCKS, GARRISON]) v = Math.max(v, rect(l));
   if (nearHill(x, z, 12)) v = 1;
-  v = Math.max(v, soft(distSeg(x, z, ...PORT_A, ...PORT_B) - PORT_DEPTH));
   for (const g of gates()) v = Math.max(v, soft(Math.hypot(x - g.x, z - g.z) - 12));
   if (inside_(TEST_AREA, x, z, 2)) v = Math.max(v, soft(Math.max(TEST_AREA.x0 - x, x - TEST_AREA.x1, TEST_AREA.z0 - z, z - TEST_AREA.z1)));
   return v;

@@ -2,41 +2,152 @@
 // quienes pegarle. Lo emocional (L29): enardecido te ve a 24 m, corre un 30 % más y te pega aunque no lo provoques;
 // aplacado deja de perseguirte y de pegarte (lo demás, en npc.js). Lleva armadura y lanza de metal (95 kg: el acero y el hierro lo mueven).
 // Espera, recorre unos puntos cerca de su casa y, si te ve (a 14 m), se acerca en guardia y se queda a 2,8 m mirándote.
-// Te pega con la lanza solo si lo provocaste (un golpe tuyo en los últimos PROVOKED_TIME s): el golpe llega al 40 % del
-// ataque si sigue a tiro. Si te alejás a más de 24 m, se queda un rato y vuelve a su ronda.
-//   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, player: { position(), down(), hit(impulso, daño, atacante) } })
+// Te pega con la lanza solo si lo provocaste (un golpe tuyo en los últimos PROVOKED_TIME s), o siempre si es `hostile`
+// (para los encuentros, L52). Si te alejás a más de 24 m, se queda un rato y vuelve a su ronda.
+// FL4: pelea de verdad.
+//  - Cada ataque tiene tres fases (anticipación, activa y recuperación) y su contrato: `npc.attack = { kind, t, phase,
+//    windup, active, recover, at }` mientras dura, con los eventos de NPC_EVENTS (npc.js): attack:start, attack:hit (pegó
+//    o no), attack:end y attack:cancel (aturdido, noqueado, empujado).
+//  - Tres ataques (ATTACKS): estocada de frente (`thrust`), barrido (`sweep`, contra el que lo rodea o se le pega) y
+//    estocada larga con un paso (`lunge`, desde 3 a 4,5 m). Elige por distancia y ángulo; no repite tres veces el mismo.
+//  - El daño sale durante la fase activa, en la forma del arma: una línea al frente (estocadas) o un arco (barrido). Si
+//    no estás ahí, o estás invulnerable (la voltereta, FL5), falla: attack:hit con hit = false y sin daño.
+//  - A veces para tu combo con la lanza (`block`: poco daño y lo empuja) y retrocede un paso (`backstep`) si te le quedás
+//    encima después de su ataque.
+//  - Te ve solo con línea de vista (`cast`); te oye pelear (otro NPC en combate a menos de HEAR m) aunque no te vea, y al
+//    verte avisa a los que tiene cerca (`alert`: vienen a mirarte).
+// FL3: pelea en grupo (crowd.js): de los que te pelean, solo pegan a la vez los que tienen turno (2 cuerpo a cuerpo); los
+//    demás esperan en un anillo a 3,5-5 m (circulan, amagan, uno a tu espalda si son 3 o más), no se atraviesan, y entran
+//    cuando se libera un turno. Si cae uno cerca, los otros dudan un instante.
+//   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, hostile,
+//                               player: { position(), down(), hit(impulso, daño, atacante) → resultado, invulnerable?(), facing?() → yaw } })
 import * as THREE from 'three';
-import { createNpc } from './npc.js';
+import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS } from './npc.js';
+import { crowdFor } from './crowd.js';
 
 export const GUARD = {
-  STRIKE_REACH: 2.4, STRIKE_DAMAGE: 12, STRIKE_EVERY: 1.4, PROVOKED_TIME: 12, NOTICE: 14, LOSE: 24,
-  ATTACK_LEN: 0.6, IMPACT_AT: 0.4, ROAM: 12, MASS: 95, XP: 180, LOOT: [4, 8],
+  STRIKE_REST: 0.6, PROVOKED_TIME: 12, NOTICE: 14, LOSE: 24, HEAR: 12, ALARM: 24,
+  ROAM: 12, MASS: 95, XP: 180, LOOT: [4, 8],
+  // FL4 (hipótesis para el encuentro y el balance de L54): tiempos en s, alcance en m, ancho de la estocada, arco del barrido
+  BLOCK_CHANCE: 0.35, BLOCK_TIME: 0.6, BLOCK_DAMAGE: 0.2, BLOCK_PUSH: 0.5, BACKSTEP_NEAR: 1.3, BACKSTEP_SPEED: 4, BACKSTEP_TIME: 0.35,
+};
+/** FL4: el repertorio del soldado. `from`-`to`: la distancia (m) desde la que lo elige; `step`: el paso del `lunge` (m/s). */
+/** F28: the spear (m): shaft, head, how much of it is behind the back hand when wielded and when carried. */
+const SPEAR = { LENGTH: 2.0, HEAD: 0.22, BEHIND: 0.85, CARRY: 0.7 };
+const UP_Y = new THREE.Vector3(0, 1, 0);
+
+export const ATTACKS = {
+  thrust: { windup: 0.55, active: 0.12, recover: 0.6, reach: 2.4, width: 0.7, damage: 12, from: 0, to: 2.6 },
+  sweep: { windup: 0.6, active: 0.15, recover: 0.75, reach: 2.3, arc: Math.PI * 2 / 3, damage: 10, from: 0, to: 2.4 },
+  lunge: { windup: 0.5, active: 0.15, recover: 0.9, reach: 2.6, width: 0.7, damage: 14, from: 3, to: 4.5, step: 9 },
 };
 
-export function createGuard({ scene, heightAt, cast, at, registry, player, onDefeat = null }) {
+export function createGuard({ scene, heightAt, cast, at, registry, player, onDefeat = null, hostile = false }) {
   const G = GUARD;
-  let mode = 'wait', wp = 0, until = 0.5 + Math.random() * 1.5, replanAt = 0, provokedUntil = -1, nextStrike = 0, attack = null;
+  let mode = 'wait', wp = 0, until = 0.5 + Math.random() * 1.5, replanAt = 0, provokedUntil = -1, nextStrike = 0;
+  let attack = null, blockUntil = -1, last = [], alertUntil = -1;
+  const crowd = crowdFor(player.position());
   const home = new THREE.Vector3(at[0], 0, at[1]);
   const waypoints = Array.from({ length: 3 }, () => home.clone().add(new THREE.Vector3((Math.random() * 2 - 1) * G.ROAM, 0, (Math.random() * 2 - 1) * G.ROAM)));
-  const to = new THREE.Vector3(), v = new THREE.Vector3();
+  const to = new THREE.Vector3(), v = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
 
-  function strike(npc) {
-    nextStrike = npc.time + G.STRIKE_EVERY;
-    attack = { t: 0, hit: false };
+  /** Te ve: cerca y sin nada en el medio (de sus ojos a tu pecho). */
+  function sees(npc, target, d) {
+    if (!cast || d < 1) return true;
+    eye.copy(npc.position).setY(npc.position.y + 1.6);
+    look.copy(target).setY(target.y + 1.2).sub(eye);
+    const far = look.length(), hit = cast(eye, look.normalize(), far, false);
+    return !hit || hit.distance >= far - 0.3;
+  }
+  /** Oye una pelea: otro NPC en combate a menos de HEAR m. */
+  const hears = (npc) => [...NPCS].some((o) => o !== npc && !o.down && o.inCombat && o.position.distanceTo(npc.position) < G.HEAR);
+
+  /** Elige el ataque por distancia y ángulo (el barrido si lo rodeás o te le pegás); null si ninguno sirve desde ahí. */
+  function choose(npc, d, side) {
+    const ok = Object.keys(ATTACKS).filter((k) => d >= ATTACKS[k].from && d <= ATTACKS[k].to && !(last.length === 2 && last[0] === k && last[1] === k));
+    if (!ok.length) return null;
+    if (ok.includes('lunge')) return 'lunge';
+    if (ok.includes('sweep') && (side > 0.6 || d < 1.4)) return 'sweep';
+    return ok.includes('thrust') && Math.random() < 0.75 ? 'thrust' : ok[Math.floor(Math.random() * ok.length)];
+  }
+
+  function start(npc, kind, extra = {}) {
+    const A = ATTACKS[kind] ?? { windup: 0, active: extra.active ?? 0, recover: 0 };
+    attack = { kind, t: 0, phase: 'windup', windup: A.windup * (ATTACKS[kind] ? npc.windupScale : 1), active: A.active, recover: A.recover,
+      at: player.position().clone(), hit: false, dir: to.clone().setY(0).normalize(), ...extra };
+    if (A.windup === 0) attack.phase = 'active';
+    NPC_EVENTS.emit('attack:start', { npc, kind, windup: attack.windup, active: attack.active, recover: attack.recover });
+  }
+  function strike(npc, kind) {
+    last = [kind, ...last].slice(0, 2);
+    npc.markCombat();
+    start(npc, kind);
+  }
+  const end = (npc, cancel = null) => {
+    // la pausa hasta el próximo ataque cuenta desde que termina este (L36: el Sosiego la alarga)
+    if (ATTACKS[attack.kind]) nextStrike = npc.time + G.STRIKE_REST / npc.tempo * PLAYER_AURA.attackDelay(npc.position);
+    if (cancel) NPC_EVENTS.emit('attack:cancel', { npc, kind: attack.kind, reason: cancel });
+    else NPC_EVENTS.emit('attack:end', { npc, kind: attack.kind });
+    attack = null;
+    crowd.release(npc);   // (FL3: devuelve su turno de ataque)
+  };
+
+  /** El golpe durante la fase activa, en la forma del arma: ¿estás dentro? */
+  function inShape(npc, A) {
+    to.subVectors(player.position(), npc.position).setY(0);
+    const d = to.length();
+    if (d > A.reach + 0.4) return false;   // (0,4: tu radio)
+    if (A.arc) return d < 0.3 || attack.dir.angleTo(to) <= A.arc / 2;
+    const along = to.dot(attack.dir), across = Math.sqrt(Math.max(d * d - along * along, 0));
+    return along > -0.3 && across <= A.width / 2 + 0.35;
   }
 
   function think(npc, dt) {
     const target = player.position();
     to.subVectors(target, npc.position).setY(0);
     const d = to.length();
-    const foe = !player.down() && !npc.soothed && (npc.time < provokedUntil || npc.rioted);
-    const notice = npc.rioted ? G.LOSE : G.NOTICE;
-    if (mode !== 'chase' && d < notice && !npc.knockedBack && !npc.soothed) { mode = 'chase'; replanAt = 0; }
-    else if (mode === 'chase' && (d > G.LOSE || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); }
+    // F27 (test mode, for the body's pose sheets; the real circling is FL3's ring, crowd.js): `npc.circleTest = speed` walks round you at 2,5 m facing you
+    if (npc.circleTest) {
+      npc.markCombat(); npc.facePoint = target;
+      const r = to.clone().normalize();
+      npc.planVelocity(v.set(-r.z, 0, r.x).multiplyScalar(npc.circleTest).addScaledVector(r, (d - 2.5) * 1.5));
+      return;
+    }
+    const foe = !player.down() && !npc.soothed && (hostile || npc.time < provokedUntil || npc.rioted);
+    const notice = npc.rioted ? G.LOSE : G.NOTICE * npc.sight * PLAYER_AURA.concealment();
+    if (mode !== 'chase' && !npc.knockedBack && !npc.soothed && ((d < notice && sees(npc, target, d)) || (d < G.LOSE && hears(npc)))) {
+      mode = 'chase'; replanAt = 0;
+      // da la voz de alarma: avisa a los soldados de alrededor (los vecinos y, más lejos, los que oyen el grito)
+      NPC_EVENTS.emit('alarm', { npc, kind: 'soldado', radius: G.ALARM });
+      for (const o of NPCS) if (o !== npc && !o.down && o.position.distanceTo(npc.position) < G.ALARM && o.kind !== 'koloss') o.alert?.();
+    } else if (mode === 'chase' && ((d > G.LOSE && npc.time > alertUntil) || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); crowd.leave(npc); }
 
     if (mode === 'chase') {
-      npc.facePoint = target;
-      if (foe && d < G.STRIKE_REACH && npc.time >= nextStrike) strike(npc);
+      // FL3: si te pelea, está en el grupo (turnos, anillo, separación); si no, no
+      if (foe) { crowd.join(npc); crowd.tick(npc, dt, player.facing?.()); } else crowd.leave(npc);
+      const hesitating = foe && crowd.hesitating(npc);
+      // (F28: attacking he faces the way the blow goes, FL4's `dir` from its start, so the pose and the hit agree)
+      npc.facePoint = attack && attack.kind !== 'block' ? facing.copy(npc.position).addScaledVector(attack.dir, 3) : target;
+      if (foe && !attack && !hesitating && npc.time >= nextStrike && npc.time >= blockUntil) {
+        const side = 1 - Math.abs(npc.heading.dot(to.clone().normalize()));   // 0 de frente, 1 de costado
+        const kind = choose(npc, d, side);
+        if (kind && crowd.request(npc)) strike(npc, kind);   // (FL3: sin turno no ataca)
+      }
+      if (attack) return;   // atacando no se replanea (el paso del lunge y el retroceso los pone el ataque)
+      if (hesitating) {   // FL3: cayó uno cerca: duda un instante o da un paso atrás
+        const back = crowd.retreatDir(npc);
+        npc.planVelocity(back ? v.copy(back).multiplyScalar(npc.walkSpeed) : v.set(0, 0, 0));
+        replanAt = npc.time + 0.2;
+        return;
+      }
+      if (foe && d < G.BACKSTEP_NEAR && npc.time < nextStrike) {   // te le quedaste encima: un paso atrás
+        start(npc, 'backstep', { active: G.BACKSTEP_TIME });
+        return;
+      }
+      if (foe && !crowd.advancing(npc)) {   // FL3: sin turno espera en el anillo (circula, amaga, uno a tu espalda)
+        if (npc.time >= replanAt) { replanAt = npc.time + 0.25; npc.planVelocity(crowd.ringVelocity(npc, v)); }
+        return;
+      }
       if (npc.time >= replanAt) {
         replanAt = npc.time + 0.5;
         // corre y, cerca, afloja según lo que le falta: la orden llega hasta ~1,1 s tarde (replaneo + decisionLead) y a
@@ -57,26 +168,90 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   const npc = createNpc({ scene, heightAt, cast, at, height: 1.85, color: 0x7a3a2c, registry, metal: 'iron', mass: G.MASS,
     walkSpeed: 1.7, runSpeed: 4.2, decisionLead: 0.6, xpReward: G.XP, lootCoins: G.LOOT, onDefeat,
     think: (n, dt) => think(n, dt) });
+
+  /** Avanza el ataque en curso: fases, el golpe en la activa, el paso del lunge y el retroceso. */
+  function advance(dt) {
+    if (npc.down || npc.stunned || npc.knockedBack) return end(npc, npc.down ? 'down' : npc.stunned ? 'stunned' : 'knocked');
+    attack.t += dt;
+    const a = attack, A = ATTACKS[a.kind];
+    a.phase = a.t < a.windup ? 'windup' : a.t < a.windup + a.active ? 'active' : 'recover';
+    if (a.kind === 'backstep') {
+      if (a.phase === 'active') npc.velocity.copy(a.dir).multiplyScalar(-G.BACKSTEP_SPEED);
+    } else if (A && a.phase === 'active') {
+      if (A.step) npc.velocity.copy(a.dir).multiplyScalar(A.step);   // el lunge: el paso largo mientras pincha
+      if (!a.hit && !player.down() && !player.invulnerable?.() && inShape(npc, A)) {
+        a.hit = true;
+        const point = player.position().clone().setY(player.position().y + 1.1);
+        const result = player.hit(to.clone().normalize().multiplyScalar(5), A.damage * npc.power, npc) ?? null;
+        NPC_EVENTS.emit('attack:hit', { npc, kind: a.kind, hit: true, result, target: 'player', point });
+      }
+    }
+    if (A && !a.missReported && !a.hit && a.t >= a.windup + a.active) {   // la activa terminó sin alcanzarte: falló
+      a.missReported = true;
+      NPC_EVENTS.emit('attack:hit', { npc, kind: a.kind, hit: false, result: null, target: null, point: null });
+    }
+    if (a.t >= a.windup + a.active + a.recover) end(npc);
+  }
+
   // (no se cuelga de update: el ataque avanza aunque esté pensando otra cosa, y se corta si lo aturden o lo noquean)
   const baseUpdate = npc.update;
   npc.update = (dt) => {
-    if (attack) {
-      attack.t += dt;
-      if (npc.down || npc.stunned) attack = null;
-      else {
-        if (!attack.hit && attack.t >= G.ATTACK_LEN * G.IMPACT_AT) {
-          attack.hit = true;
-          to.subVectors(player.position(), npc.position).setY(0);
-          if (!player.down() && to.length() <= G.STRIKE_REACH + 0.5) player.hit(to.normalize().multiplyScalar(5), G.STRIKE_DAMAGE, npc);
-        }
-        if (attack.t >= G.ATTACK_LEN) attack = null;
-      }
-    }
-    npc.gesture = attack ? { u: Math.min(attack.t / G.ATTACK_LEN, 1), at: player.position().clone().setY(player.position().y + 1.2) } : null;
+    if (attack) advance(dt);
+    // (F28: the attack's body is its choreography, reactions.js ATTACK_POSES, picked in npc.js)
     baseUpdate(dt);
+    holdSpear();
   };
-  npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + G.PROVOKED_TIME; };
+  // F28: the spear in his hands: in both while a pose holds it (man.grip), else carried in the right hand, upright
+  const spear = new THREE.Group(), spearDir = new THREE.Vector3(), facing = new THREE.Vector3();
+  {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, SPEAR.LENGTH, 6), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 }));
+    shaft.position.y = SPEAR.LENGTH / 2;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.035, SPEAR.HEAD, 6), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.8, roughness: 0.35 }));
+    head.position.y = SPEAR.LENGTH + SPEAR.HEAD / 2;
+    spear.add(shaft, head);
+    spear.traverse((o) => { o.castShadow = true; });
+    scene?.add(spear);
+  }
+  function holdSpear() {
+    spear.visible = npc.isArmed() && !npc.down;
+    if (!spear.visible) return;
+    const j = npc.man.joints, grip = npc.man.grip;
+    if (grip) spearDir.copy(grip);
+    else spearDir.set(0, 1, 0).addScaledVector(npc.man.forward, 0.3).normalize();
+    // the butt this far behind the back (right) hand
+    spear.position.copy(j.handR).addScaledVector(spearDir, -(grip ? SPEAR.BEHIND : SPEAR.CARRY));
+    spear.quaternion.setFromUnitVectors(UP_Y, spearDir);
+    if (npc.item) npc.item.position.copy(spear.position).addScaledVector(spearDir, SPEAR.LENGTH / 2);
+  }
+  const baseDispose = npc.dispose;
+  npc.dispose = () => { scene?.remove(spear); baseDispose(); };
+  // (L36: con el Sosiego cerca, se olvida en la mitad del tiempo)
+  npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + G.PROVOKED_TIME * (PLAYER_AURA.attackDelay(npc.position) > 1 ? 0.5 : 1); };
+  // FL4: a veces para tu combo con la lanza (de frente, armado, sin estar atacando): poco daño y lo empuja
+  const baseTakeHit = npc.takeHit;
+  npc.takeHit = (impulse, damage, attacker = null, kind = null) => {
+    to.subVectors(player.position(), npc.position).setY(0);
+    const facing = to.lengthSq() > 0.01 && npc.heading.dot(to.normalize()) > 0.5;
+    const guarding = npc.time < blockUntil
+      || (mode === 'chase' && !attack && !npc.down && !npc.stunned && npc.isArmed() && facing && Math.random() < G.BLOCK_CHANCE);
+    if (attacker === 'player' && kind === 'melee' && facing && guarding) {
+      if (npc.time >= blockUntil) {
+        blockUntil = npc.time + G.BLOCK_TIME;
+        start(npc, 'block', { active: G.BLOCK_TIME });
+      }
+      return baseTakeHit(impulse.clone().multiplyScalar(G.BLOCK_PUSH), damage * G.BLOCK_DAMAGE, attacker, kind);
+    }
+    return baseTakeHit(impulse, damage, attacker, kind);
+  };
+  /** FL4: el ataque en curso (el contrato para el gesto y los efectos), o null. */
+  Object.defineProperty(npc, 'attack', { get: () => attack && { kind: attack.kind, t: attack.t, phase: attack.phase,
+    windup: attack.windup, active: attack.active, recover: attack.recover, at: attack.at } });
+  npc.kind = 'soldado';
   npc.isArmed = () => !npc.disarmed;   // la lanza (sin ella pega igual: así estaba en Godot)
+  /** Lo avisa otro que te vio: viene a mirarte (no lo pone en combate). */
+  npc.alert = () => { if (!npc.soothed && !npc.down) { alertUntil = npc.time + 8; if (mode !== 'chase') { mode = 'chase'; replanAt = 0; } } };   // (un aviso lo trae aunque esté a más de LOSE, 8 s)
+  /** F28: start an attack now at the player (for the pose sheets and checks). */
+  npc.strike = (kind) => { to.subVectors(player.position(), npc.position).setY(0); mode = 'chase'; strike(npc, kind); };
   npc.mode = () => mode;
   npc.provoked = () => npc.time < provokedUntil;
   return npc;

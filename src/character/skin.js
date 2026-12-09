@@ -238,9 +238,10 @@ export function createSkin({ scene, man, height, on = false }) {
 
   const director = createMoves(), log = new Set();
   const smooth = { move: 0, run: 0, sprint: 0, sneak: 0, yaw: 0, rise: 0, soar: 0, sink: 0, swim: 0, stroke: 0 };
-  const TURN = 16;   // radians per second her body turns, at most
+  const TURN = 16, AIM_TURN = 24;   // radians per second her body turns, at most (a coin leaves at once)
+  let pointed = null, backing = false;   // where her hips go while she aims, and whether that means walking backwards
   let heading = 0, cycle = 0, idleTime = 0, sneakAt = 0, lastYaw = 0, lastPace = 0, bank = 0, pitch = 0, gazeAt = 0, gazeUp = 0;
-  let gather = 0, lastY = 0, backed = false, grabbed = false, toAnchor = null, lap = 0;
+  let cut = false, left = 0, stale = false, gather = 0, lastY = 0, backed = false, grabbed = false, toAnchor = null, lap = 0;
   const towards = (key, goal, rate, dt) => (smooth[key] += (goal - smooth[key]) * (1 - Math.exp(-rate * dt)));
   const turn = new THREE.Quaternion(), local = new THREE.Quaternion(), side = new THREE.Vector3(), ahead = new THREE.Vector3();
   const hipsTo = new THREE.Vector3(), hands = new THREE.Vector3(), hand = new THREE.Vector3();
@@ -270,12 +271,12 @@ export function createSkin({ scene, man, height, on = false }) {
   function ground(dt, { body, speed, crouch }) {
     towards('move', THREE.MathUtils.smoothstep(speed, 0.1, 1.1), 8, dt);
     towards('run', THREE.MathUtils.smoothstep(speed, 1.9, 4), 8, dt);
-    towards('sprint', THREE.MathUtils.smoothstep(speed, 6.3, 8.8), 6, dt);
+    towards('sprint', backing ? 0 : THREE.MathUtils.smoothstep(speed, 6.3, 8.8), 6, dt);   // nobody sprints backwards
     towards('sneak', crouch ? 1 : 0, 8, dt);
     const { clips } = rig, { move, run, sprint, sneak } = smooth, up = 1 - sneak;
     const gaits = [[clips.walk, up * (1 - run)], [clips.run, up * run * (1 - sprint)], [clips.sprint, up * run * sprint], [clips.sneak, sneak]];
     const stride = gaits.reduce((a, [clip, w]) => a + (clip === clips.sprint ? SPRINT_STRIDE : clip.stride) * w, 0);
-    cycle = (cycle + (speed * dt) / stride) % 1;
+    cycle = (cycle + ((backing ? -1 : 1) * speed * dt) / stride + 1) % 1;   // backwards, the same steps in reverse
     idleTime += dt;
     // stopped while sneaking, she settles on the frame with both feet down instead of freezing mid-step
     const gap = (speed > 0.15 ? clips.sneak.start + cycle : clips.sneak.hold) - sneakAt;
@@ -423,6 +424,17 @@ export function createSkin({ scene, man, height, on = false }) {
     lie.faceDown = spine.cross(at('RightArm').sub(at('LeftArm'))).y < 0;
   }
 
+  /** Turns the whole pose so her hips face `smooth.yaw`, whatever heading the clip itself has. */
+  function square() {
+    const hips = rig.byName.Hips.getWorldPosition(new THREE.Vector3());
+    side.subVectors(rig.byName.LeftUpLeg.getWorldPosition(hand), rig.byName.RightUpLeg.getWorldPosition(spot));
+    const off = wrap(smooth.yaw - Math.atan2(-side.z, side.x));
+    swung.setFromAxisAngle(UP, off);
+    root.quaternion.premultiply(swung);
+    root.position.sub(hips).applyQuaternion(swung).add(hips);
+    root.updateMatrixWorld(true);
+  }
+
   /** One of the actions of moves.js, fitted to where the stickman (and so the controller) really is. */
   function action(move, { body, lip, grip }, dt) {
     const watching = move.name === 'watch', clip = watching ? rig.clips.idle : rig.moves[move.name];
@@ -445,6 +457,7 @@ export function createSkin({ scene, man, height, on = false }) {
       : move.anchor === 'floor' ? hipsTo.set(0, at.y, 0).applyAxisAngle(UP, smooth.yaw).add(body)
       // 'path': her hips ride the controller's own arc, not the stickman's pose, which wobbles over obstacles
       : move.anchor === 'path' ? hipsTo.set(body.x, body.y + 0.53 * height, body.z) : hipsTo.copy(J.pelvis)));
+    if (move.kind === 'crash') square();   // the recoil clip turns her about: off a wall she stays facing it
     if (move.anchor === 'path' && move.kind !== 'hurdle' && lip != null) clear(move, lip, dt);   // a stride needs no lifting
     if (move.anchor === 'hands') {   // slide the whole body so her hands are where the real grip is
       hands.addVectors(J.handL, J.handR);
@@ -538,13 +551,72 @@ export function createSkin({ scene, man, height, on = false }) {
     twist('Head', grope.setFromAxisAngle(flank, 0.4), w);
   }
 
+  let aloft = 0;
+  /** F23: nothing in the air holds still: arms and legs work against it, harder the faster she goes. */
+  function flail(dt, kind, vy) {
+    if (kind !== 'fall' && kind !== 'dive' && kind !== 'launch' && kind !== 'drop') { aloft = 0; return; }
+    aloft += dt;
+    const rush = THREE.MathUtils.smoothstep(Math.abs(vy), 4, 18), w = THREE.MathUtils.smoothstep(aloft, 0.12, 0.55);
+    const rate = 3 + 5 * rush, size = 0.16 + 0.22 * rush;
+    ahead.set(0, 0, 1).applyAxisAngle(UP, smooth.yaw);
+    flank.set(Math.cos(smooth.yaw), 0, -Math.sin(smooth.yaw));
+    for (const [limb, phase, out] of [['Left', 0, 1], ['Right', 2.3, -1]]) {
+      const t = aloft * rate + phase;
+      twist(`${limb}Arm`, grope.setFromAxisAngle(ahead, out * size * Math.sin(t)), w);
+      twist(`${limb}ForeArm`, grope.setFromAxisAngle(flank, -size * Math.max(Math.sin(t + 1.2), 0)), w);
+      twist(`${limb}UpLeg`, grope.setFromAxisAngle(flank, size * 0.8 * Math.sin(t * 0.8 + Math.PI)), w);
+      twist(`${limb}Leg`, grope.setFromAxisAngle(flank, size * Math.max(Math.sin(t * 0.8 + 2), 0)), w);
+    }
+  }
+
+  let hangs = 0, peek = 0, peekDown = 0;
+  /** F22: hanging a while she looks over one shoulder, then the other, then at the drop; at the end of the ledge, that way. */
+  function survey(dt, on, end) {
+    hangs = on ? hangs + dt : 0;
+    const t = hangs % 9, during = (a, b) => t > a && t < b;
+    const turned = !on ? 0 : end ? end * 0.8 : during(1.6, 3) ? 0.75 : during(4.4, 5.8) ? -0.75 : 0;
+    peek += (turned - peek) * (1 - Math.exp(-5 * dt));
+    peekDown += ((on && !end && during(6.8, 8.2) ? 0.5 : 0) - peekDown) * (1 - Math.exp(-5 * dt));
+    if (Math.abs(peek) + peekDown < 0.02) return;
+    flank.set(Math.cos(smooth.yaw + peek), 0, -Math.sin(smooth.yaw + peek));
+    for (const [bone, part] of [['Neck', 0.45], ['Head', 0.55]]) {
+      twist(bone, grope.setFromAxisAngle(UP, peek * part), 1);
+      twist(bone, grope.setFromAxisAngle(flank, peekDown * part), 1);
+    }
+  }
+
+  let brink = 0, wobble = 0;
+  /** F21: standing with her toes at a drop she minds it: arms out for balance, weight back, eyes down. */
+  function teeter(dt, { ground, body, speed }, free) {
+    ahead.set(0, 0, 1).applyAxisAngle(UP, smooth.yaw);
+    const drop = free && speed < 0.4 && ground(body.x + ahead.x * 0.45, body.z + ahead.z * 0.45) < body.y - 1.4;
+    brink += ((drop ? 1 : 0) - brink) * (1 - Math.exp(-4 * dt));
+    if (brink < 0.02) return;
+    wobble += dt;
+    flank.set(Math.cos(smooth.yaw), 0, -Math.sin(smooth.yaw));
+    const sway = Math.sin(wobble * 3.1) * 0.12;
+    twist('Spine', grope.setFromAxisAngle(flank, -0.14), brink);
+    twist('Spine2', grope.setFromAxisAngle(ahead, sway * 0.5), brink);
+    for (const [limb, out] of [['Left', 1], ['Right', -1]]) {
+      twist(`${limb}Arm`, grope.setFromAxisAngle(ahead, out * (0.75 + out * sway)), brink);
+      twist(`${limb}ForeArm`, grope.setFromAxisAngle(ahead, out * 0.2), brink);
+    }
+    twist('Head', grope.setFromAxisAngle(flank, 0.4), brink);
+  }
+
   /** Hanging still: each hand exactly on the ledge it holds (the clip alone leaves them a few centimetres off). */
-  function hold(grip, w) {
+  function hold(grip, w, free = null, end = 0) {
     const J = man.joints, where = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3());
     for (const [side, s] of [['Left', 'L'], ['Right', 'R']]) {
+      if (side === free) continue;
       const upper = `${side}Arm`, lower = `${side}ForeArm`, tip = `${side}Hand`;
       aimed.wrist.copy(J[`hand${s}`]);
       if (grip != null) aimed.wrist.y = grip;
+      if (end === (side === 'Right' ? -1 : 1)) {   // nothing further along: that hand pats past the corner of the ledge
+        const reachOut = 0.09 + 0.07 * Math.sin(snag.t * 9);
+        aimed.wrist.x += end * Math.cos(smooth.yaw) * reachOut; aimed.wrist.z -= end * Math.sin(smooth.yaw) * reachOut;
+        aimed.wrist.y += 0.04 * Math.max(Math.sin(snag.t * 9), 0);
+      }
       if (w < 1) aimed.wrist.lerpVectors(where(tip), aimed.wrist, w);   // reaching for it, not jumping to it
       aimed.elbow.copy(where(lower));
       reach([upper, lower, tip, 'elbow', 'wrist'], aimed);
@@ -700,13 +772,13 @@ export function createSkin({ scene, man, height, on = false }) {
    * far behind): her clips' strides never match the controller's speed exactly, and without this the soles skate.
    * Her hips sink as much as needed so the pinned leg never locks straight. Each foot also follows the real ground
    * under it (steps, slopes, edges) and `dip` bends her knees on landing. */
-  function plant(dt, body, grounded, cast, dip) {
+  function plant(dt, body, grounded, ground, dip) {
     let drop = 0;
     ahead.set(0, 0, 1).applyAxisAngle(UP, smooth.yaw);
     for (const f of feet) {
       const toe = rig.byName[`${f.side}ToeBase`].getWorldPosition(new THREE.Vector3()), high = toe.y - body.y - rig.floor;
-      const under = grounded && cast(probe.set(toe.x, body.y + 0.45, toe.z), downward, 0.9);
-      const step = under ? THREE.MathUtils.clamp(under.point.y - body.y, -0.35, 0.35) : 0;
+      const under = grounded ? ground(toe.x, toe.z) - body.y : 0;   // meshes and terrain: the ray only sees the first
+      const step = Math.abs(under) < 0.45 ? THREE.MathUtils.clamp(under, -0.35, 0.35) : 0;
       f.step += (step - f.step) * (1 - Math.exp(-18 * dt));
       drop = Math.max(drop, -f.step);
       rig.byName[`${f.side}UpLeg`].getWorldPosition(f.hip);
@@ -749,7 +821,7 @@ export function createSkin({ scene, man, height, on = false }) {
   }
 
   const LAUNCH = { ...GESTURES.steel_light_push, hands: 1, arm: 'Right' };
-  const power = { w: 0, t: 0, skill: null, at: new THREE.Vector3(), turn: 0, side: 'Right', arm: { Left: 0, Right: 0 } };
+  const power = { w: 0, t: 0, skill: null, at: new THREE.Vector3(), turn: 0, side: 'Right', arm: { Left: 0, Right: 0 }, neck: 0, point: { Left: [0, 0], Right: [0, 0] } };
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const WIND = 0.03, SNAP = 0.07, OUT = 0.2;   // seconds: the coin leaves at once, so the snap has to be there with it
   const handAt = new THREE.Vector3(), elbowAt = new THREE.Vector3(), way = new THREE.Vector3(), aside = new THREE.Vector3(), above = new THREE.Vector3();
@@ -789,24 +861,35 @@ export function createSkin({ scene, man, height, on = false }) {
 
   /** A power's gesture on the arms, over whatever the rest of her is doing, within what a body can do: the torso turns
    * at most 50 degrees (shared along the spine) and an arm never reaches across or behind her back. */
-  function cast(dt, { gesture: g, body, launch }) {
+  const TUMBLING = new Set(['roll', 'airRoll', 'landRoll', 'kick', 'slam', 'crash', 'hardLand', 'death', 'upBack', 'upProne', 'revive']);
+  const pushed = new THREE.Vector3(), accel = new THREE.Vector3();
+  let braced = 0;
+  function cast(dt, { gesture: g, body, launch, drift, onFloor }, kind) {
     let skill = g && GESTURES[SKILL_OF[g.kind]];   // no entry: neutral pose (the contract), not a crash
+    const hanging = /^(ledge|shimmy)/.test(kind ?? '');
+    if (hanging && g?.kind === 'skill') skill = LAUNCH;   // a whole-body power while hanging: one hand, the other holds on
+    if (TUMBLING.has(kind)) skill = null;   // curled up or on the ground she cannot aim
+    accel.subVectors(drift, pushed).divideScalar(Math.max(dt, 1e-4)); pushed.copy(drift);
     if (launch) skill = LAUNCH;   // one hand down at what throws her, instead of both fists forward
     const fresh = skill && (!power.on || g.t < power.t);
+    // let go, swapped for another or thrown again: the arms cross over from where they were (settle), never jump
+    if (power.on && !skill) { cut = true; power.w = 0; }
+    else if (skill && power.w > 0.2 && (fresh || skill !== power.skill)) cut = true;
     if (skill) { power.skill = skill; power.t = g.t; power.at.copy(g.at); power.variant = Math.max(0, ['throw', 'throw2', 'throw3'].indexOf(g.clip)); }
     power.on = !!skill;
     const ease = (rate) => 1 - Math.exp(-rate * dt);
-    power.w += ((skill ? 1 : 0) - power.w) * ease(!skill ? 9 : power.skill.flicks ? 45 : 18);
-    if (!power.skill || power.w < 0.01) { power.turn = 0; power.arm.Left = power.arm.Right = 0; return; }
+    if (skill) power.w += (1 - power.w) * ease(power.skill.flicks ? 45 : 18);
+    if (!skill) { power.turn = 0; power.arm.Left = power.arm.Right = 0; return; }
     const { clip, from, hit, hands, aim, flicks } = power.skill;
     const dx = power.at.x - body.x, dz = power.at.z - body.z;
-    const off = Math.hypot(dx, dz) > 0.5 ? wrap(Math.atan2(dx, dz) - smooth.yaw) : 0;   // positive: to her left
+    const off = Math.hypot(dx, dz) > 0.5 ? wrap(Math.atan2(dx, dz) - (pointed ?? smooth.yaw)) : 0;   // positive: to her left
     // a flick is one hand, chosen as it starts: the right one unless the target is well round to her left
     if (flicks && fresh) power.side = off > 1.2 ? 'Left' : 'Right';
     // (right behind her the side would flicker: keep the last one)
     if (!flicks && Math.abs(off) > 0.35 && Math.abs(off) < 2.7) power.side = off > 0 ? 'Left' : 'Right'; else if (!flicks && Math.abs(off) <= 0.35 && hands === 1) power.side = 'Right';
     const round = Math.abs(off) > 2.7 ? (power.side === 'Left' ? 1 : -1) * Math.abs(off) : off;
-    const casting = (side) => power.skill.arm ? side === power.skill.arm : !aim || side === power.side || (hands === 2 && Math.abs(off) < 1);
+    const casting = (side) => hanging ? side === power.side
+      : power.skill.arm ? side === power.skill.arm : !aim || side === power.side || (hands === 2 && Math.abs(off) < 1);
     for (const side of ['Left', 'Right']) power.arm[side] += ((casting(side) ? 1 : 0) - power.arm[side]) * ease(10);
     const { tracks, duration } = clip ? rig.moves[clip] : { tracks: [], duration: 0 };
     const u = from + (hit - from) * Math.min(power.t / 0.22, 1);
@@ -817,7 +900,13 @@ export function createSkin({ scene, man, height, on = false }) {
     root.updateMatrixWorld(true);
     power.turn += (THREE.MathUtils.clamp(round, -0.87, 0.87) - power.turn) * ease(9);
     for (const bone of ['Spine', 'Spine1', 'Spine2']) twist(bone, swung.setFromAxisAngle(UP, power.turn / 3), power.w);
-    twist('Neck', swung.setFromAxisAngle(UP, THREE.MathUtils.clamp(round - power.turn, -0.7, 0.7)), power.w);
+    // against something heavy the force goes into her: she leans into it with her whole back
+    ahead.set(0, 0, 1).applyAxisAngle(UP, smooth.yaw);
+    braced += ((onFloor && g?.kind !== 'drink' ? THREE.MathUtils.clamp(-accel.dot(ahead) * 0.016, -0.35, 0.35) : 0) - braced) * ease(8);
+    flank.set(Math.cos(smooth.yaw), 0, -Math.sin(smooth.yaw));
+    for (const bone of ['Spine', 'Spine1']) twist(bone, swung.setFromAxisAngle(flank, braced / 2), power.w);
+    power.neck += (THREE.MathUtils.clamp(round - power.turn, -0.7, 0.7) - power.neck) * ease(12);
+    twist('Neck', swung.setFromAxisAngle(UP, power.neck), power.w);
     if (flicks) return flick(power.t, power.w, smooth.yaw + power.turn);
     if (!aim) return;
     for (const [side, out] of [['Left', 1], ['Right', -1]]) {
@@ -825,11 +914,30 @@ export function createSkin({ scene, man, height, on = false }) {
       const now = rig.byName[`${side}Hand`].getWorldPosition(new THREE.Vector3()).sub(shoulder).normalize();
       const want = power.at.clone().sub(shoulder), chest = smooth.yaw + power.turn;
       // from 35 degrees across the chest to 105 out to its own side
-      const yaw = chest + out * THREE.MathUtils.clamp(out * wrap(Math.atan2(want.x, want.z) - chest), -0.6, 1.85);
-      const pitch = THREE.MathUtils.clamp(Math.atan2(want.y, Math.hypot(want.x, want.z)), -1.25, 1.4);
+      const point = power.point[side], k = power.arm[side] < 0.2 ? 1 : ease(14);   // not raised yet: no sweep
+      point[0] += (THREE.MathUtils.clamp(out * wrap(Math.atan2(want.x, want.z) - chest), -0.6, 1.85) - point[0]) * k;
+      point[1] += (THREE.MathUtils.clamp(Math.atan2(want.y, Math.hypot(want.x, want.z)), -1.25, 1.4) - point[1]) * k;
+      const yaw = chest + out * point[0], pitch = point[1];
       want.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
       twist(`${side}Arm`, swung.setFromUnitVectors(now, want), power.w * power.arm[side]);
     }
+  }
+
+  /** Trunk and arms after the powers: what is left of the pose they were in fades out. */
+  function settle(dt) {
+    if (cut) left = 1;
+    left *= Math.exp(-9 * dt);
+    for (const e of rig.list) {
+      if (!/^(Spine\d?|Neck|(Left|Right)(Shoulder|Arm|ForeArm|Hand))$/.test(e.bone.name)) continue;
+      if (cut && e.last) {
+        (e.was ??= new THREE.Quaternion()).copy(e.last).multiply(sample.copy(e.bone.quaternion).invert());
+        if (e.was.w < 0) e.was.set(-e.was.x, -e.was.y, -e.was.z, -e.was.w);
+      }
+      if (e.was && left > 0.01) e.bone.quaternion.premultiply(sample.identity().slerp(e.was, left));
+      (e.last ??= new THREE.Quaternion()).copy(e.bone.quaternion);
+    }
+    cut = false;
+    root.updateMatrixWorld(true);
   }
 
   /** `w` of a clip's frame on the bones `which` picks, over whatever the rest of her is doing. */
@@ -840,12 +948,17 @@ export function createSkin({ scene, man, height, on = false }) {
   }
 
   /** A blow taken: her torso and head jolt with it while the rest carries on. A fall or a crash has its own. */
-  function flinch({ hit, impact, dead }) {
+  function flinch({ hit, impact, dead }) {   // F24
     if (!hit || impact || dead != null) return;
     const [name, from, to] = MOVES.flinch.list[hit.n % MOVES.flinch.list.length];
     // hard in at once, eased out; a scratch (a blocked blow) barely moves her
     const w = THREE.MathUtils.smoothstep(hit.t, 0, 0.07) * (1 - THREE.MathUtils.smoothstep(hit.t, 0.25, 0.55)) * THREE.MathUtils.clamp(hit.amount / 12, 0.3, 1);
-    layer(name, THREE.MathUtils.lerp(from, to, Math.min(hit.t / 0.55, 1)), w, /^(Spine|Neck|Head)/);
+    // the clips hunch her over, which from the front would cancel the blow: there they give way to the push alone
+    const frontal = hit.from ? Math.max(0, -(hit.from.x * Math.sin(smooth.yaw) + hit.from.z * Math.cos(smooth.yaw))) : 0;
+    layer(name, THREE.MathUtils.lerp(from, to, Math.min(hit.t / 0.55, 1)), w * (1 - 0.8 * frontal), /^(Spine|Neck|Head)/);
+    // and it goes the way the blow goes: backwards from the front, aside from the side, forwards from behind
+    if (hit.from) side.crossVectors(UP, hit.from).normalize(); else side.set(-Math.cos(smooth.yaw), 0, Math.sin(smooth.yaw));
+    for (const [bone, part] of [['Spine', 0.14], ['Spine1', 0.14], ['Spine2', 0.1], ['Head', 0.2]]) twist(bone, swung.setFromAxisAngle(side, part), w);
   }
 
   /** A blow on the move: the same clip from the waist up, her legs keep going. */
@@ -908,6 +1021,17 @@ export function createSkin({ scene, man, height, on = false }) {
     fingers.update(dt, pose('Left'), pose('Right'), power.on && power.skill?.flicks ? 38 : 14);
   }
 
+  /** While she aims a power her hips are never more than 50 degrees off the target (the spine does the rest): with it
+   * behind her she faces it and walks backwards, instead of turning her head and twisting her arms. Null: not aiming. */
+  const AIMS = new Set(['throw', 'push', 'pull', 'skill']);
+  function aimYaw({ gesture: g, body, speed, drift, ledge }) {
+    const dx = g ? g.at.x - body.x : 0, dz = g ? g.at.z - body.z : 0;
+    if (!g || !AIMS.has(g.kind) || SKILLS[g.clip]?.charges || ledge || TUMBLING.has(struck) || Math.hypot(dx, dz) < 1.5) { backing = false; return null; }
+    const aim = Math.atan2(dx, dz), going = speed > 0.5 ? Math.atan2(drift.x, drift.z) : heading;
+    backing = Math.abs(wrap(aim - going)) > (backing ? 1.4 : 2);   // (two limits: right at the side it would flicker)
+    return aim - THREE.MathUtils.clamp(wrap(aim - (backing ? going + Math.PI : going)), -0.87, 0.87);
+  }
+
   /** Lays her own clips over the pose that follows the stickman (already worn), blending from what was shown before. */
   let struck = null;   // the move of the last frame
   function own(dt, state) {
@@ -928,11 +1052,15 @@ export function createSkin({ scene, man, height, on = false }) {
     const foe = !struck || timed(state.gesture)?.[0] !== struck ? null
       : !SKILLS[struck]?.charges ? Math.atan2(state.gesture.at.x - body.x, state.gesture.at.z - body.z)
       : state.speed > 3 ? Math.atan2(state.drift.x, state.drift.z) : null;   // a charge faces where it is going
-    if (!backed) smooth.yaw += THREE.MathUtils.clamp(wrap((toAnchor ?? foe ?? heading) - smooth.yaw), -TURN * dt, TURN * dt);
+    pointed = aimYaw(state);
+    const fast = pointed == null ? TURN : AIM_TURN;
+    // knocked, hit or dead she keeps facing what did it: the stickman's ragdoll spins, and a shove turned her round
+    if (!backed && !state.impact && state.dead == null && !(state.hit && state.hit.t < 0.4)) smooth.yaw += THREE.MathUtils.clamp(wrap((toAnchor ?? foe ?? pointed ?? heading) - smooth.yaw), -fast * dt, fast * dt);
     const move = director.pick(dt, { ...state, faceDown: lie.faceDown });
     struck = move?.kind;
     // against a wall (sliding down it, or flipping off it) she faces the wall, whatever the stickman does
     if (state.wall && (move?.kind === 'wallSlide' || move?.kind === 'kick')) smooth.yaw = Math.atan2(-state.wall.x, -state.wall.z);
+    if (move?.kind === 'slip' && state.contact) { smooth.yaw = Math.atan2(-state.contact.normal.x, -state.contact.normal.z); backed = true; }
     // a backflip off a wall lands facing it: no twirl in mid-air to follow the stickman around
     if (move?.kind === 'kick') backed = true;
     // over an obstacle she faces the way she is going, straight
@@ -952,6 +1080,7 @@ export function createSkin({ scene, man, height, on = false }) {
     if (next !== key) {
       for (const e of rig.list) e.fromQ.copy(e.shownQ);
       fromHips.copy(shownHips);
+      stale = true;
       fadeRate = next.startsWith('land') || next.startsWith('roll') || next.startsWith('slide') ? 16 : 11;
       // coming back she is somewhere else already: no fading from the corpse (face down to on her back goes through upright)
       fade = next.startsWith('revive') ? 0 : 1; key = next;
@@ -960,7 +1089,16 @@ export function createSkin({ scene, man, height, on = false }) {
     const hips = rig.byName.Hips;
     hips.getWorldPosition(spot).sub(body);
     if (fade > 0.01) {
-      for (const e of rig.list) e.bone.quaternion.slerp(e.fromQ, fade);
+      // the gap to the old pose is taken once and shrunk: slerping towards the old pose itself flipped sides
+      // half way round a roll, throwing the whole body
+      for (const e of rig.list) {
+        if (stale) {
+          (e.gap ??= new THREE.Quaternion()).copy(e.fromQ).multiply(sample.copy(e.bone.quaternion).invert());
+          if (e.gap.w < 0) e.gap.set(-e.gap.x, -e.gap.y, -e.gap.z, -e.gap.w);
+        }
+        e.bone.quaternion.premultiply(sample.identity().slerp(e.gap, fade));
+      }
+      stale = false;
       spot.lerp(fromHips, fade);
       root.updateMatrixWorld(true);
       root.position.add(spot.clone().add(body).sub(hips.getWorldPosition(hipsTo)));
@@ -969,23 +1107,31 @@ export function createSkin({ scene, man, height, on = false }) {
     offWall(dt, state.contact);
     const hanging = move?.kind === 'ledge' || move?.kind === 'ledgeFeet';
     jolt(dt, hanging, move?.kind === 'swim', state.vy);
-    if (hanging) hold(state.grip, THREE.MathUtils.smoothstep(snag.t, 0, 0.12));   // the hands stay put while the body gives
+    const gripped = THREE.MathUtils.smoothstep(snag.t, 0, 0.12);
+    if (hanging) hold(state.grip, gripped, null, state.ledgeEnd);   // the hands stay put while the body gives
     shownHips.copy(spot);
     for (const e of rig.list) e.shownQ.copy(e.bone.quaternion);
     scrape(dt, move?.kind === 'wallSlide');   // after the snapshot: it must not pile up in the blend
+    flail(dt, move?.kind, state.vy);
+    survey(dt, hanging, state.ledgeEnd);
+    teeter(dt, state, (move?.kind === 'ground' || move?.kind === 'wait') && state.onFloor && !state.gesture && !state.contact);
     gaze(dt, state, (move?.kind === 'ground' || move?.kind === 'breathe') && !state.contact && !state.gesture);
     jab(move, state);
     blow(state);
-    performer.update(dt, state.gesture, state.body, smooth.yaw, move?.kind === state.gesture?.clip);
+    // its two arms would let go of a ledge or aim from inside a somersault
+    const busyBody = /^(ledge|shimmy)/.test(move?.kind ?? '') || TUMBLING.has(move?.kind);
+    performer.update(dt, busyBody ? null : state.gesture, state.body, smooth.yaw, move?.kind === state.gesture?.clip);
     flinch(state);
-    cast(dt, state);   // after the blend snapshot: it fades by its own weight
+    cast(dt, state, move?.kind);   // after the blend snapshot: it fades by its own weight
+    if (hanging && power.w > 0.01) hold(state.grip, gripped, power.side);   // turning the torso moved the holding hand
+    settle(dt);
     handsFor(dt, move, state);
     support(move, state);   // before tuck: the legs are checked where the swing leaves them
     over = move?.anchor === 'path' ? 0.3 : over - dt;   // the trailing foot clears it just after landing
     if (over > 0) tuck(dt, state); else lifted.fill(0);
     lean(dt, state, move?.kind === 'ground' && !state.contact);
     const standing = (move?.kind === 'ground' || move?.kind === 'stop') && !state.contact, dip = absorb(dt, state);
-    plant(dt, body, standing, state.cast, standing ? dip + gather : 0);   // after the blend, so a pinned leg never feeds the next one
+    plant(dt, body, standing, state.ground, standing ? dip + gather : 0);   // after the blend, so a pinned leg never feeds the next one
     aboveGround(dt, body, !!move && state.onFloor && move.anchor !== 'path' && move.anchor !== 'hands' && !state.swim);
     stance = lead();
     sip(dt, state);

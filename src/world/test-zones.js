@@ -4,7 +4,7 @@
 //   - el pórtico de la W5 (piedra y madera soldadas por la carga), con un carro de hierro y lingotes para tirarle encima;
 //   - un barrio de casas del kit (W21), que no se atraviesan;
 //   - los faroles de la W18.
-// ZONES dice dónde está cada una (el panel de Escape lleva al jugador ahí).
+// ZONES dice dónde está cada una (L58: son los lugares del mapa de la M).
 import * as THREE from 'three';
 import { createHouse, createHouseMaterial, randomHouse } from './house.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -12,28 +12,36 @@ import { createBodyDraw } from '../physics/draw.js';
 import { Builder } from '../physics/structure/builder.ts';
 import { Structure } from '../physics/structure/structure.ts';
 
-/** [nombre, x, z, mirando hacia (x, z)] */
+/** [nombre, x, z, mirando hacia (x, z), de prueba] (L58: el mapa de la M muestra las de prueba solo probando) */
 export const ZONES = [
   ['Inicio', 0, 44, 0, 0],
-  ['Plaza central (fuente)', 8, -10, 0, -2],
-  ['Patio de movimiento', 0, 42, 0, 30],
-  ['Reja contra el muro viejo', 22, 40, 22, 30],
-  ['Pórtico y carro de hierro', 32, 41, 32, 52],
+  ['Plaza de la Fuente (patio y fuentes)', 24, -24, 0, 0],
+  ['Patio de movimiento', 0, 42, 0, 30, true],
+  ['Reja contra el muro viejo', 22, 40, 22, 30, true],
+  ['Pórtico y carro de hierro', 32, 41, 32, 52, true],
   ['Barrio de casas', -22, 50, -32, 30],
-  ['Casa que se rompe (B: bala de cañón)', -40, 54, -40, 64],
+  ['Casa que se rompe (B: bala de cañón)', -40, 54, -40, 64, true],
   ['Faroles', 0, 60, 6, 64],
-  ['Kredik Shaw (rampa)', -4, -214, -4, -280],
-  ['Kredik Shaw (salón del trono)', -4, -322, -4, -345],
-  ['Puerta Sur (muralla)', -30, 400, -30, 428],
-  ['Río (nadar)', 225, 11, 205, 15],
-  ['Avenida principal', -150, -61, -50, -61],
-  ['Distrito Skaa', -100, 172, -21, 172],
-  ['Mercado', 70, -135, 70, -165],
-  ['Foso de ceniza (borde)', -455, 330, -580, 330],
-  ['Taller de Clubs (puerta)', -60, 172, -60, 189],
-  ['Mansión Venture (entrada)', -222, -228, -222, -277],
-  ['Aldea del sur (puerta norte)', -20, 580, -20, 715],
-  ['Distrito de Forja', -180, 40, -300, 90],
+  ['Kredik Shaw (rampa)', 468, 267, 468, 212],
+  ['Kredik Shaw (salón del trono)', 468, 169, 468, 146],
+  ['Tienda de Clubs (puerta)', -84, 26, -84, 42],
+  ['Torreón Venture (entrada)', 524, -54, 524, -103],
+  ['Torreón Hasting', -62, 138, -62, 176],
+  ['Cantón de las Finanzas', 79, 306, 79, 338],
+  ['Rotonda de la Muralla Vieja', 454, -20, 454, -53],
+  ['Río (nadar)', 290, -80, 264, -81],
+  ['Lago Luthadel', 1010, 170, 1060, 170],
+  ['Puerta del Hierro (oeste)', -600, 100, -640, 106],
+  ['Puerta del Cinc (este)', 880, 185, 930, 185],
+  ['Puerta del Cobre (sur)', 354, 670, 354, 720],
+  ['Plaza Ahlstrom', 615, -130, 615, -159],
+  ['Cruce Quince', 89, 365, 89, 391],
+  ['The Cracks', 327, 500, 327, 540],
+  ['Muelles', 430, 590, 460, 590],
+  ['Mercado skaa', 58, 655, 58, 690],
+  ['Guarnición de Luthadel', -360, -190, -360, -232],
+  ['Foso de ceniza (borde)', -790, 420, -920, 420],
+  ['Aldea del sur (puerta norte)', -20, 770, -20, 900],
 ];
 
 // El barrio: 6 casas del kit en dos hileras, al oeste del patio (la plaza es plana a 9,5 m).

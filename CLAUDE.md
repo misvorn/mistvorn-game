@@ -43,7 +43,19 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
   ranuras (1-5, R, F, Z, X, C). Para probar a mano una tarea de habilidades.
 - `?estado=domado` (con `?soldados`): le pone ese estado al primer soldado 10 minutos (L29: enardecido, aplacado,
   desalentado, huyendo, domado, perdido, desarmado, rendido). Con `?debug`, `game.poner('domado')` al más cerca.
+- `?hostiles` (con `?soldados`): los soldados pelean sin que los provoques (FL4, para encuentros).
+- `?alomanticos=violento,lanzamonedas` (o `=todos`): alománticos enemigos a ~20 m adelante (L30). Tipos: violento,
+  lanzamonedas, atraedor, ojo, humeador, buscador, nacido, aplacador, encendedor.
+- `?koloss=N` (con `&tamano=1.5..3`, el alto en m; al azar si no): koloss (enemigo pesado, L51; los de 3 m son más viejos, fuertes y lentos) a ~16 m adelante; persiguen y pegan sin provocarlos. El panel º (pestaña Enemigos)
+  crea cualquier enemigo siempre cerca tuyo.
+- `?encuentro`: el encuentro de referencia de H2 (L52): arena al este de la plaza (altura, cobertura, anclas) y cuatro oleadas
+  (soldados, lanzamonedas, koloss). Empieza al entrar a la arena; Y lo reinicia; te podés morir. Con `?dificultad=`.
+- `?dificultad=facil|medio|dificil`: la de los enemigos que piden `?soldados`, `?alomanticos` y `?koloss` (medio si no); el panel º la elige
+  para los que crea (L51).
+- Con `?test` y `?soldados`, `?alomanticos` o `?koloss` (sin `?en`), arrancás en el lado este de la plaza (40, 62), despejado.
 - `?en=x,z`: arranca en ese punto del mundo. `?debug`: expone `window.game`.
+- Sin parámetros, Luthadel arranca limpia: sin soldados ni nada de prueba (L56). El panel P de pruebas sale solo con
+  `?test` o `?debug`.
 - `?test`: muestra los elementos de prueba. Con `?test`, `?capture` o `?sala` la progresión no se guarda ni bloquea
   metales; `?progreso` la usa igual (para probarla). `?capture`: lo mismo, más `?cam=` y `?demo=` para los chequeos.
 

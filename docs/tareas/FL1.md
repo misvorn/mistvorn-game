@@ -3,7 +3,7 @@ id: FL1
 dueño: Lucho
 tipo: lógica
 prioridad: baja
-estado: no hecho
+estado: hecho
 relacionadas: [F9, L20]
 ---
 ## Qué hay que hacer
@@ -16,3 +16,4 @@ Beber y rodar enseguida no gasta el frasco ni recupera metal.
 
 ## Notas
 - 2026-12-07 — Fabri — Creada al cerrar F9.
+- 2026-12-08 — Lucho — Rodar antes de los 0,5 s corta el trago (`vials.cancel()`, evento `cancel`, `player.dropGesture('drink')`); chequeo en `progreso`. Solo la voltereta (en Godot también salto, paso al costado y dash: no pedido). Hecha y aprobada por Lucho.

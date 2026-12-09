@@ -1,15 +1,15 @@
 // Acero (empujar) y hierro (tirar), W18, de steel_iron.gd y metals.gd: dos agarres independientes que pueden ir a la vez.
-// Q mantenida empuja (acero) y E mantenida tira (hierro); el clic derecho queda para la moneda. Mientras mantenés la tecla, agarra el metal del registro (metal-registry.js) más alineado con la mira, dentro de
-// SELECT_CONE y de su alcance según la masa (una moneda sirve de cerca, un farol desde lejos), con línea de vista. La fuerza
+// Q mantenida empuja (acero) y E mantenida tira (hierro); el clic derecho queda para la moneda. Al apretar agarra el metal del registro (metal-registry.js) más alineado con la mira, dentro de
+// SELECT_CONE y de su alcance según la masa (una moneda sirve de cerca, un farol desde lejos), con línea de vista, y se queda en ese (L41: aunque la mira pase por otro; si algo se interpone o se
+// sale del alcance se suelta, y para agarrar otro hay que volver a apretar). La fuerza
 // es la de metals.js pushPull (1800 N a distancia 0 quemando, el doble avivando, 3ª ley): lo anclado (un farol, una moneda
 // o pared contra la que apretás una moneda) te mueve a vos; una moneda suelta sale disparada (empujar) o
 // vuela a tu mano (tirar). Arranca al 35 % y llega entera en RAMP_TIME s. Líneas azules del pecho a cada metal a tu alcance
 // (el azul es solo de la alomancia): tenues lejos, claras cerca, brillantes la que agarrás. Al agarrar, el FOV se abre
 // FOV_PUSH grados empujando y se cierra FOV_PULL tirando (con resorte), y la cámara tiembla un poco.
-// Salto de acero: con acero encendido y monedas, doble Espacio (300 ms) deja una moneda en el piso y te lanza: 3,5 m de alto y
-// 10 m hacia donde ibas, o 5 m derecho para arriba si estabas quieto (recarga 4 s). Sin atium: solo acero y hierro.
+// L44: sin salto de acero (doble Espacio): lo sacó Lucho; para subir, empujá una moneda contra el piso.
 //   const steel = createSteelIron({ player, camera, allomancy, registry, coins, heightAt, scene, canvas });
-//   cada cuadro, ANTES de player.update: steel.update(dt)   ·   steel.press('push'|'pull') / steel.release(...) / steel.leap()
+//   cada cuadro, ANTES de player.update: steel.update(dt)   ·   steel.press('push'|'pull') / steel.release(...)
 import * as THREE from 'three';
 import { createMistThread, MIST } from './mist.js';
 import { pushPull, effectiveReach } from './metals.js';
@@ -19,7 +19,6 @@ export const STEEL = {
   MAX_HEIGHT: 40, CHEST: 1.2, INTO_SURFACE: -0.3, TOUCH: 0.15, LOS_SLACK: 0.3,
   FOV_PUSH: 4, FOV_PULL: -2.5, FOV_HZ: 3.2, FOV_DAMP: 0.75, TRAUMA_PUSH: 0.22, TRAUMA_PULL: 0.12, SHAKE: 0.1,
   PULL_COIN_SPEED: 22, PULL_COIN_ACCEL: 160, CATCH_DIST: 1.1,
-  LEAP_DIST: 10, LEAP_HEIGHT: 3.5, LEAP_UP_HEIGHT: 5, LEAP_COOLDOWN: 4, LEAP_BACK: 0.4, DOUBLE_TAP: 0.3, LEAP_FLASH: 0.3,
   MAX_LINES: 96,
 };
 
@@ -36,7 +35,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   };
   const chest = new THREE.Vector3(), camDir = new THREE.Vector3(), to = new THREE.Vector3(), acc = new THREE.Vector3();
   const tmp = new THREE.Vector3(), bodyVel = new THREE.Vector3(), zero = { x: 0, y: 0, z: 0 };
-  let time = 0, fov = 0, fovVel = 0, trauma = 0, leapCd = 0, leapFlash = 0, leapCoin = null, lastSpace = -1;
+  let time = 0, fov = 0, fovVel = 0, trauma = 0;
   const shake = new THREE.Vector3();
   // balanceo (E en el aire, con hierro) y freno de caída (Espacio sostenido, con acero y una moneda)
   const SWING_LET = 0.8, SWING_REACH = 27, BRAKE_FROM = -7, BRAKE_TO = -4, BRAKE_HIGH = 16, BRAKE_ACCEL = 30;
@@ -96,7 +95,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     const over = player.ctl.velocity.dot(to) - (3 + d * 3.5);
     if (over > 0) acc.addScaledVector(to, -over * 10);
   }
-  const stats = { grabs: 0, leaps: 0, catches: 0, kicks: 0, swings: 0, brakes: 0 };
+  const stats = { grabs: 0, catches: 0, kicks: 0, swings: 0, brakes: 0 };
 
   // --- qué se puede agarrar ---
   const anchoredFor = (item, sign) => {
@@ -120,6 +119,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   function pick(grip, strength) {
     const cands = [];
     for (const item of registry.list()) {
+      if (item.kind === 'npc' && !item.ref?.heavy) continue;   // (L49: a la gente no se la empuja ni se la tira; sí con las habilidades de hierro. L51: al koloss sí, y te mueve a vos)
       to.copy(item.position).sub(camera.position);
       const dc = to.length();
       if (dc < 1e-3) continue;
@@ -154,11 +154,13 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   function reachable() {
     const strength = Math.max(allomancy.strength('steel'), allomancy.strength('iron'));
     if (strength <= 0) return [];
-    return registry.list().filter((i) => chest.distanceTo(i.position) <= reachFor(i, strength, 1));
+    return registry.list().filter((i) => (i.kind !== 'npc' || i.ref?.heavy) && chest.distanceTo(i.position) <= reachFor(i, strength, 1));
   }
 
+  /** L41: el agarre queda en lo que elegiste; si se pierde (algo se interpone, se aleja o desaparece) no agarra otro
+   *  hasta que sueltes la tecla (`only`). */
   function grab(grip, item) {
-    grip.target = item; grip.held = 0; stats.grabs++;
+    grip.target = item; grip.held = 0; grip.only = true; stats.grabs++;
     trauma = Math.min(1, trauma + (grip.sign > 0 ? STEEL.TRAUMA_PUSH : STEEL.TRAUMA_PULL));
   }
   function drop(grip) { grip.target = null; grip.held = 0; }
@@ -167,8 +169,12 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   function stepGrip(grip, dt) {
     const strength = allomancy.strength(grip.metal);
     if (!grip.input || strength <= 0) { if (grip.target) drop(grip); return; }
-    if (grip.target && (!registry.list().includes(grip.target) || (grip.target.kind === 'body' && !grip.target.ref.body.alive) || !visible(grip.target)
-      || chest.distanceTo(grip.target.position) > reachFor(grip.target, strength, grip.sign) * 1.1)) drop(grip);
+    const shot = grip.target?.kind === 'coin' && grip.target.ref?.shot;   // (L43: la del clic derecho llega más lejos)
+    if (grip.target && (!registry.list().includes(grip.target) || grip.target.ref?.spent || (grip.target.kind === 'body' && !grip.target.ref.body.alive) || !visible(grip.target)
+      || chest.distanceTo(grip.target.position) > (shot ? coins.COIN.SHOT_RANGE : reachFor(grip.target, strength, grip.sign) * 1.1))) {
+      drop(grip); api.onLost?.(grip.name);   // (L43: se cortó: se suelta el poder)
+      return;
+    }
     if (!grip.target) { if (grip.only) return; const item = pick(grip, strength); if (item) grab(grip, item); else return; }
     const item = grip.target, c = item.kind === 'coin' ? item.ref : null;
     grip.held += dt;
@@ -191,7 +197,12 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     const target = {
       center: item.position, mass: anchored ? 0 : item.mass,
       velocity: c ? c.vel : pb ? bodyVel.fromArray(pb.body.velocity) : np ? np.velocity : zero,
-      impulse: c ? (dv) => { coins.free(c); c.vel.x += dv.x; c.vel.y += dv.y; c.vel.z += dv.z; }
+      impulse: c ? (dv) => {
+        if (c.boost) return;   // (L43: la del clic derecho la acelera coins.js)
+        coins.free(c); c.vel.x += dv.x; c.vel.y += dv.y; c.vel.z += dv.z;
+        const sp = c.vel.length(), cap = coins.COIN.PUSHED_SPEED;   // (L43: suelta, no sale disparada a más de 20 m/s)
+        if (sp > cap) c.vel.multiplyScalar(cap / sp);
+      }
         : pb ? (dv) => { pb.body.applyImpulse([dv.x * pb.mass, dv.y * pb.mass, dv.z * pb.mass]); stats.kicks++; }
         : np ? (dv) => np.applyImpulse(dv) : null,
     };
@@ -206,7 +217,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   function draw(senseStrength) {
     let n = 0;
     const swinging = swingAnchor?.item ?? null;
-    const tied = [grips.push.target, grips.pull.target, leapFlash > 0 && leapCoin ? leapCoin.item : null, swinging];
+    const tied = [grips.push.target, grips.pull.target, null, swinging];
     // el cuerpo hace el gesto hacia el metal que agarra
     if (tied[1]) player.gesture?.('pull', tied[1].position); else if (tied[0]) player.gesture?.('push', tied[0].position);
     const colors = [MIST.steel, MIST.iron, MIST.steel, MIST.iron];
@@ -234,7 +245,6 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     grips, stats, STEEL, lineCount: 0, aimed: null, reachable, swingHeld: false, brakeHeld: false,
     get fov() { return fov; },
     get trauma() { return trauma; },
-    get leapReady() { return leapCd <= 0; },
     press(which) { grips[which].input = true; },
     release(which) { grips[which].input = false; grips[which].only = false; },
     /** Empuja esa moneda (la de combate, L24) mientras no se suelte: no agarra otra cosa aunque la pierda. */
@@ -246,25 +256,8 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
       if (!down) api.swingHeld = false;
       api[down ? 'press' : 'release']('pull');
     },
-    /** Salto de acero (player.gd _steel_leap). Devuelve false si no se puede (sin acero, sin monedas o en recarga). */
-    leap() {
-      if (leapCd > 0 || allomancy.strength('steel') <= 0 || coins.held <= 0) return false;
-      const v = player.ctl.velocity, flat = Math.hypot(v.x, v.z);
-      const dir = flat > 1 ? tmp.set(v.x / flat, 0, v.z / flat) : tmp.set(0, 0, 0);
-      const h = flat > 1 ? STEEL.LEAP_HEIGHT : STEEL.LEAP_UP_HEIGHT;
-      const up = Math.sqrt(2 * 9.8 * h), ahead = flat > 1 ? STEEL.LEAP_DIST / (2 * up / 9.8) : 0;
-      // la moneda queda en el piso, un poco atrás: es la que te empuja
-      const p = player.position, x = p.x - dir.x * STEEL.LEAP_BACK, z = p.z - dir.z * STEEL.LEAP_BACK;
-      const down = coins.castWorld(new THREE.Vector3(x, p.y + 0.5, z), new THREE.Vector3(0, -1, 0), 3);
-      leapCoin = coins.place(down ? down.point : new THREE.Vector3(x, heightAt(x, z), z), down ? down.normal : undefined);
-      player.ctl.launch(new THREE.Vector3(dir.x * ahead, up, dir.z * ahead));
-      leapCd = STEEL.LEAP_COOLDOWN; leapFlash = STEEL.LEAP_FLASH; stats.leaps++;
-      trauma = Math.min(1, trauma + STEEL.TRAUMA_PUSH);
-      fovVel += STEEL.FOV_PUSH * 2 * Math.PI * STEEL.FOV_HZ;   // un golpe de FOV que vuelve solo
-      return true;
-    },
     update(dt) {
-      time += dt; leapCd -= dt; leapFlash -= dt;
+      time += dt;
       chest.copy(player.position); chest.y += STEEL.CHEST;
       camera.getWorldDirection(camDir);
       acc.set(0, 0, 0);
@@ -301,12 +294,6 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     addEventListener('keydown', (e) => { if (!e.repeat && !e.ctrlKey && !e.metaKey) hold(e, true); });
     addEventListener('keyup', (e) => hold(e, false));
     addEventListener('blur', () => { api.release('push'); api.release('pull'); api.swingHeld = api.brakeHeld = false; });
-    addEventListener('keydown', (e) => {
-      if (e.code !== 'Space' || e.repeat) return;
-      const now = performance.now() / 1000;
-      if (lastSpace >= 0 && now - lastSpace < STEEL.DOUBLE_TAP && api.leap()) { lastSpace = -1; return; }
-      lastSpace = now;
-    });
   }
   return api;
 }

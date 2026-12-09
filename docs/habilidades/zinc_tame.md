@@ -31,13 +31,13 @@ integración:
 
 ## En la web
 
-Sin implementar.
+Sí (L35, `src/allomancy/zinc-skills.js`). Un toque al NPC de la mira (25 m): te sigue y pelea por vos 45 s (los de más de 100 de vida, el 45 %); la experiencia de lo que mate es tuya. Domar a otro suelta al anterior. Recarga 40 s.
 
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
-| Lógica (L) | | pendiente |
+| Lógica (L) | L35 | hecha |
 | Gesto (F) | F17 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
 | VFX (G) | | pendiente |
 

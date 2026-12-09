@@ -41,7 +41,7 @@ Sí (L31, `src/allomancy/steel-skills.js`). Se apunta: mantener la tecla y solta
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L31 | hecha |
-| Gesto (F) | F13 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
+| Gesto (F) | F13, LF1 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri. LF1: revisarla con el golpe a 0,3 s (L46) |
 | VFX (G) | | pendiente |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
