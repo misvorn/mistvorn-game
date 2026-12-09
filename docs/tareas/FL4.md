@@ -3,7 +3,7 @@ id: FL4
 dueño: Lucho
 tipo: lógica
 prioridad: alta
-estado: no hecho
+estado: hecho
 relacionadas: [F28, F29, FL3, FL5, L51, L52, L27]
 ---
 ## Qué hay que hacer
@@ -41,3 +41,5 @@ pared pero te oye pelear. Chequeo `soldado` ampliado (fases, fallo, barrido, lí
 - 2026-12-08 — Fabri — Creada desde la investigación de combate de NPC (Fabri). Fabri hace el gesto de cada fase
   (F28) y las reacciones (F29) con placeholder mientras tanto; los nombres de `kind` y fases se pueden cambiar, pero
   avisando. Los tiempos del punto 2 son hipótesis, no valores aprobados.
+- 2026-12-08 — Lucho — Hecho (`guard.js`): contrato `npc.attack = { kind, t, phase, windup, active, recover, at }` y `NPC_EVENTS` en `npc.js` (`attack:start`, `attack:hit` con `hit` y `result`, `attack:end`, `attack:cancel` con `reason`), también en `window.game.npcEvents`. Repertorio en `ATTACKS`: thrust (0,55 / 0,12 / 0,6 s, 12 de daño, línea de 2,4 m), sweep (0,6 / 0,15 / 0,75, 10, arco de 120°, de cerca o si lo rodeás), lunge (0,5 / 0,15 / 0,9, 14, paso de 9 m/s desde 3-4,5 m); no repite tres veces. Pausa de 0,6 s entre ataques desde que termina el anterior. Bloqueo (35 %, `kind: block`, 20 % del daño y la mitad del empuje) solo contra puños de frente; `backstep` si te quedás a menos de 1,3 m en la pausa. Ve con línea de vista, oye una pelea a 12 m y avisa a los de al lado (`alert`, sin ponerlos en combate). `?hostiles` pelea sin provocación. El jugador: `melee.takeHit` devuelve el resultado; `invulnerable()` lee `player.ctl.roll.iframes` (lo pone FL5). Chequeo `soldado` ampliado; estados ajustado a los daños nuevos. soldado, golpe, estados, alomantico, coins, progreso, cinc y latón en verde.
+- 2026-12-08 — Lucho — Aprobada por Lucho.

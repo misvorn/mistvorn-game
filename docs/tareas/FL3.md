@@ -35,3 +35,4 @@ ataques simultáneos y distancia mínima entre NPC durante 30 s de pelea simulad
 - 2026-12-08 — Fabri — Creada desde la investigación de combate de NPC. Antecedente de la técnica: el sistema de
   tokens de ataque de los juegos de acción en tercera persona y la separación de DetourCrowd (recastnavigation). Se
   puede hacer sin navmesh (en campo abierto alcanza); con FL2 el anillo usa puntos de la navmesh.
+- 2026-12-08 — Lucho — FL4 ya está en develop: contrato `npc.attack` y `NPC_EVENTS` (`npc.js`); `guard.js` tiene `ATTACKS`, `alert()` y el hook `player.invulnerable()` que lee `player.ctl.roll.iframes`.

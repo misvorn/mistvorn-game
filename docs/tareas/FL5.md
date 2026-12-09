@@ -28,3 +28,4 @@ expuesto. Los golpes leves no interrumpen el remate. Chequeo `golpe` ampliado en
 ## Notas
 - 2026-12-08 — Fabri — Creada desde la investigación de combate de NPC. Los tiempos son hipótesis. Fabri hace la
   parte de cuerpo y cámara (F29, F30).
+- 2026-12-08 — Lucho — FL4 ya está en develop: contrato `npc.attack` y `NPC_EVENTS` (`npc.js`); `guard.js` tiene `ATTACKS`, `alert()` y el hook `player.invulnerable()` que lee `player.ctl.roll.iframes`.

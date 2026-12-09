@@ -24,6 +24,14 @@ export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY
 export const PLAYER_AURA = { concealment: () => 1, attackDelay: () => 1, strikeBonus: () => 1 };
 /** Todos los NPC vivos (para que el domado encuentre a quién pegarle: _tame_foe). */
 export const NPCS = new Set();
+/** FL4: los eventos de los ataques de los NPC (como cast:start/hit/end de las habilidades), para el gesto (F28) y los
+ *  efectos (FG2): NPC_EVENTS.on('attack:start', ({ npc, kind, windup, active, recover }) => …); también 'attack:hit'
+ *  ({ hit, result, point }: pegó o no, y qué pasó: 'hurt', 'blocked', 'parry', 'deflected' o null si no te alcanzó),
+ *  'attack:end' y 'attack:cancel' ({ reason }: 'stunned', 'down', 'knocked'). */
+export const NPC_EVENTS = (() => {
+  const listeners = { 'attack:start': [], 'attack:hit': [], 'attack:end': [], 'attack:cancel': [] };
+  return { on(type, f) { listeners[type].push(f); }, emit(type, data) { for (const f of listeners[type]) f({ type, ...data }); } };
+})();
 /** El cartel provisional de cada estado (hasta los efectos de Gabi), del más al menos importante. */
 const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado', '#7fd17f'], ['panicked', 'Huyendo', '#f0c040'],
   ['lost', 'Te perdió', '#9aa8c0'], ['rioted', 'Enardecido', '#e85a3a'], ['soothed', 'Aplacado', '#5aa0e8'],
@@ -102,7 +110,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       if (!npc.down) hitT = 0;
     },
     /** Golpe cuerpo a cuerpo o de moneda: empujón, daño y, sin vida, noqueado (take_hit). attacker: 'player', otro npc o null. */
-    takeHit(impulse, damage, attacker = null) {
+    takeHit(impulse, damage, attacker = null, kind = null) {   // (FL4: kind 'melee' para los puños, que el soldado puede bloquear)
       npc.applyImpulse(o.copy(impulse).addScaledVector(UP, impulse.length() * 0.25));
       if (npc.down) return;
       if (attacker === 'player') damage *= PLAYER_AURA.strikeBonus(npc);   // (L37: antes de marcar el combate)

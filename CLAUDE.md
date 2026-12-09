@@ -43,6 +43,7 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
   ranuras (1-5, R, F, Z, X, C). Para probar a mano una tarea de habilidades.
 - `?estado=domado` (con `?soldados`): le pone ese estado al primer soldado 10 minutos (L29: enardecido, aplacado,
   desalentado, huyendo, domado, perdido, desarmado, rendido). Con `?debug`, `game.poner('domado')` al más cerca.
+- `?hostiles` (con `?soldados`): los soldados pelean sin que los provoques (FL4, para encuentros).
 - `?alomanticos=violento,lanzamonedas` (o `=todos`): alománticos enemigos a ~20 m adelante (L30). Tipos: violento,
   lanzamonedas, atraedor, ojo, humeador, buscador, nacido, aplacador, encendedor.
 - Con `?test` y `?soldados` o `?alomanticos` (sin `?en`), arrancás en el lado este de la plaza (40, 62), despejado.
