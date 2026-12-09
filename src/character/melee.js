@@ -14,7 +14,7 @@ import { HIT_FEEL } from './hit-feel.js';
 export const MELEE = {
   DAMAGE: 8, KNOCKBACK: 4, REACH: 1.6, ARC: 1.2,
   /** [duración (s), × daño, × empuje] de cada golpe del combo; el último es el remate. */
-  COMBO: [[0.45, 1.0, 1.0], [0.5, 1.1, 1.2], [0.55, 1.2, 1.2], [0.7, 1.7, 2.5]],
+  COMBO: [[0.45, 1.0, 1.0], [0.5, 1.1, 1.2], [0.55, 1.2, 1.2], [0.7, 1.7, 1.1]],
   COMBO_KNOCK: 0.25, COMBO_WINDOW: 0.45, FINISHER_STEP: 4,
   /** Cuándo llega el golpe, en fracción del gesto (en Godot salía del cuadro de impacto de la animación). */
   IMPACT_AT: 0.4,

@@ -19,8 +19,8 @@ const RISE_TIME = 1.6;
 const STRAFE_MAX = 2.8;
 /** F29 (7): the states that show in his body (reactions.js MOODS), the first that holds wins. */
 const MOOD_ORDER = ['surrendered', 'tamed', 'panicked', 'disarmed', 'lost', 'raging', 'rioted', 'greedy', 'disheartened', 'soothed'];
-/** F29: from this push (m/s) a blow is heavy: a finisher (4 × 2.5) or a critical, not a plain jab (4 to 4.8). */
-const HEAVY_PUSH = 7;
+/** F29: from this push (m/s) a blow is heavy: a finisher (4 × 1.1, about 2 m) or a blow with pewter, not a plain jab (1 to 1.8). */
+const HEAVY_PUSH = 4;
 const UP = new THREE.Vector3(0, 1, 0);
 /** L29: lo emocional (npc.gd): a qué distancia pega el domado o enfurecido, cuánto, y cada cuánto. */
 export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY: 0.9, RIOTED_SPEED: 1.3, RIOTED_HURT: 1.25,
