@@ -4,7 +4,7 @@ dueño: Fabri
 tipo: gesto
 habilidad: steel_coin_burst
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [L46, F13]
 ---
 ## Qué hay que hacer
@@ -23,3 +23,5 @@ Con `?probar=acero&soldados=3`, la Ráfaga se ve fluida: el golpe del brazo coin
 
 ## Notas
 - 2026-12-08 — Lucho — Creada por Lucho tras L46 (cambio del tiempo de la Ráfaga). Mi parte ya está (mergeada en develop, 93565e8).
+- 2026-12-08 — Fabri — Coreografía rehecha corta (`skill-poses.js`): un solo envión que pasa por la bolsa, latigazo
+  en el cuadro en que salen las monedas (0,3 s) y el seguimiento de antes. Aprobada por Fabri el 2026-12-09 y mergeada a develop.
