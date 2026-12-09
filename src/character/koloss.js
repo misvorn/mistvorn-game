@@ -27,8 +27,8 @@ export const KOLOSS = {
 };
 /** Anticipación, activa y recuperación en s; alcance y ancho en m; `pose`: la pose de ataque que lo representa por ahora. */
 export const ATTACKS = {
-  smash: { windup: 0.9, active: 0.2, recover: 1.3, reach: 3.6, width: 1.6, damage: 26, push: 9, from: 0, to: 3.6, pose: 'thrust' },
-  slam: { windup: 1.1, active: 0.2, recover: 1.5, radius: 4.0, damage: 16, push: 14, from: 0, to: 3.2, pose: 'sweep', knockdown: true },
+  smash: { windup: 0.9, active: 0.2, recover: 1.3, reach: 3.6, width: 1.6, damage: 26, push: 9, from: 0, to: 3.6, pose: 'kolossSmash' },
+  slam: { windup: 1.1, active: 0.2, recover: 1.5, radius: 4.0, damage: 16, push: 14, from: 0, to: 3.2, pose: 'kolossSlam', knockdown: true },
 };
 
 /** Un tamaño al azar entre MIN y MAX, más seguido los medianos (promedio de dos tiradas). */
@@ -142,9 +142,9 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
 
   npc = createNpc({ scene, heightAt, cast, at, height: H, color: 0x6a5a52, registry, metal: 'iron', mass: Math.round(K.MASS * grow ** 3), maxHealth: Math.round(K.HEALTH * (0.3 + 0.7 * grow)),
     walkSpeed: K.WALK, runSpeed: K.RUN * (1.25 - 0.4 * age), accel: 14, decisionLead: 0.3, knockoutTime: 1e6, xpReward: Math.round(K.XP * (0.4 + 0.6 * grow)),
-    lootCoins: age > 0.6 ? [K.LOOT[0] + 1, K.LOOT[1] + 2] : K.LOOT, onDefeat,
+    lootCoins: age > 0.6 ? [K.LOOT[0] + 1, K.LOOT[1] + 2] : K.LOOT, onDefeat, heavy: 0.6 + 0.4 * age,
     think: (n, dt) => think(n, dt) });
-  npc.kind = 'koloss'; npc.heavy = true; npc.age = age;
+  npc.kind = 'koloss'; npc.heavy = true; npc.age = age; npc.flinch = 0.45;   // (LF2: pesado, los golpes apenas le mueven el cuerpo)
   if (npc.item) npc.item.label = `koloss ${H.toFixed(1)} m`;
   npc.isArmed = () => !npc.disarmed;
 
