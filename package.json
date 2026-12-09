@@ -32,6 +32,7 @@
     "halls": "node tools/halls-check.mjs",
     "region": "node tools/region-check.mjs",
     "life": "node tools/life-check.mjs",
+    "terris": "node tools/terris-check.mjs",
     "buildings": "node tools/buildings-check.mjs",
     "red": "node tools/net-check.mjs",
     "brecha": "node tools/breach-check.mjs",

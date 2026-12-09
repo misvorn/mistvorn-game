@@ -23,6 +23,7 @@ import { kredikCheck } from './kredik-check.mjs';
 import { hallsCheck } from './halls-check.mjs';
 import { regionCheck } from './region-check.mjs';
 import { lifeCheck } from './life-check.mjs';
+import { terrisCheck } from './terris-check.mjs';
 import { buildingsCheck } from './buildings-check.mjs';
 import { netCheck } from './net-check.mjs';
 import { skinCheck } from './skin-check.mjs';
@@ -55,7 +56,7 @@ const CHECKS = [
   ['move', 'movimiento', moveCheck], ['metals', 'metales', metalCheck], ['coins', 'monedas', coinCheck],
   ['steel', 'empujar y tirar', steelCheck], ['pieces', 'piezas despiertas', piecesCheck], ['senses', 'sentidos', sensesCheck],
   ['jump', 'salto que perdona', jumpCheck], ['houses', 'casas', houseCheck], ['city', 'ciudad', cityCheck],
-  ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['halls', 'salones de baile', hallsCheck], ['region', 'afueras', regionCheck], ['life', 'vida y ambiente', lifeCheck], ['buildings', 'edificios', buildingsCheck],
+  ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['halls', 'salones de baile', hallsCheck], ['region', 'afueras', regionCheck], ['life', 'vida y ambiente', lifeCheck], ['terris', 'Terris bloqueada', terrisCheck], ['buildings', 'edificios', buildingsCheck],
   ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['rooms', 'salas de práctica', roomsCheck],
   ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck],
   ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],
