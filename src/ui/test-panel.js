@@ -1,5 +1,5 @@
-// Panel de prueba del personaje (L47): la tecla º (Backquote) lo abre y lo cierra; también Escape → Pruebas. Desde el
-// 2026-12-09 (Lucho) está siempre, no solo con ?test, ?capture o ?debug.
+// Panel de prueba del personaje (L47): la tecla º (Backquote) lo abre y lo cierra. Desde el 2026-12-09 (Lucho) está
+// siempre, no solo con ?test, ?capture o ?debug; se mueve arrastrando el título (el lugar queda guardado).
 // Para probar sin que sea tedioso: ver y cambiar la vida, la resistencia, las monedas, la reserva de cada metal y el
 // nivel, y fijarlos (cada cuadro vuelven al valor puesto: no bajan). "Sin recargas" deja usar las habilidades seguido.
 // L57: los trucos que estaban en el menú de Escape (apagar metales, experiencia, todo al máximo, vida fija).
@@ -12,7 +12,7 @@ const CSS = `
 .tp{position:fixed;top:56px;left:12px;z-index:25;display:none;width:330px;max-height:calc(100vh - 80px);overflow:auto;
   background:rgba(24,19,16,.94);border:1px solid #6b5a4a;border-radius:8px;padding:10px 12px;font:12px system-ui,sans-serif;color:#f0e6d8}
 .tp.open{display:block}
-.tp h2{margin:0 0 6px;font-size:14px;font-weight:600}
+.tp h2{margin:0 0 6px;font-size:14px;font-weight:600;cursor:move;user-select:none;touch-action:none}
 .tp-row{display:grid;grid-template-columns:86px 52px 64px auto;gap:6px;align-items:center;margin:4px 0}
 .tp-row>span:first-child{opacity:.8}
 .tp-row b{font-weight:600;text-align:right}
@@ -29,8 +29,25 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
   document.head.appendChild(style);
   const root = document.createElement('div');
   root.className = 'tp';
-  root.innerHTML = '<h2>Prueba del personaje (º)</h2>';
+  root.innerHTML = '<h2 title="Arrastrá para moverlo">Prueba del personaje (º)</h2>';
   document.body.appendChild(root);
+  // se mueve arrastrando el título; el lugar se guarda en el navegador
+  const head = root.firstChild, PLACE = 'mistvorn.panelPrueba';
+  const place = (x, y) => {
+    x = Math.min(Math.max(x, 0), innerWidth - 60); y = Math.min(Math.max(y, 0), innerHeight - 30);
+    root.style.left = `${x}px`; root.style.top = `${y}px`;
+  };
+  try { const p = JSON.parse(localStorage.getItem(PLACE)); if (p) place(p[0], p[1]); } catch { /* sin lugar guardado */ }
+  head.addEventListener('pointerdown', (e) => {
+    const r = root.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    head.setPointerCapture(e.pointerId);
+    const move = (m) => place(m.clientX - dx, m.clientY - dy);
+    const up = () => {
+      head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up);
+      localStorage.setItem(PLACE, JSON.stringify([parseFloat(root.style.left), parseFloat(root.style.top)]));
+    };
+    head.addEventListener('pointermove', move); head.addEventListener('pointerup', up);
+  });
 
   /** Cada valor: cómo leerlo y escribirlo, y si está fijo (con qué valor). */
   const values = [

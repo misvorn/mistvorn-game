@@ -16,10 +16,14 @@
 //    encima después de su ataque.
 //  - Te ve solo con línea de vista (`cast`); te oye pelear (otro NPC en combate a menos de HEAR m) aunque no te vea, y al
 //    verte avisa a los que tiene cerca (`alert`: vienen a mirarte).
+// FL3: pelea en grupo (crowd.js): de los que te pelean, solo pegan a la vez los que tienen turno (2 cuerpo a cuerpo); los
+//    demás esperan en un anillo a 3,5-5 m (circulan, amagan, uno a tu espalda si son 3 o más), no se atraviesan, y entran
+//    cuando se libera un turno. Si cae uno cerca, los otros dudan un instante.
 //   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, hostile,
-//                               player: { position(), down(), hit(impulso, daño, atacante) → resultado, invulnerable?() } })
+//                               player: { position(), down(), hit(impulso, daño, atacante) → resultado, invulnerable?(), facing?() → yaw } })
 import * as THREE from 'three';
 import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS } from './npc.js';
+import { crowdFor } from './crowd.js';
 
 export const GUARD = {
   STRIKE_REST: 0.6, PROVOKED_TIME: 12, NOTICE: 14, LOSE: 24, HEAR: 12,
@@ -42,6 +46,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   const G = GUARD;
   let mode = 'wait', wp = 0, until = 0.5 + Math.random() * 1.5, replanAt = 0, provokedUntil = -1, nextStrike = 0;
   let attack = null, blockUntil = -1, last = [];
+  const crowd = crowdFor(player.position());
   const home = new THREE.Vector3(at[0], 0, at[1]);
   const waypoints = Array.from({ length: 3 }, () => home.clone().add(new THREE.Vector3((Math.random() * 2 - 1) * G.ROAM, 0, (Math.random() * 2 - 1) * G.ROAM)));
   const to = new THREE.Vector3(), v = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
@@ -84,6 +89,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     if (cancel) NPC_EVENTS.emit('attack:cancel', { npc, kind: attack.kind, reason: cancel });
     else NPC_EVENTS.emit('attack:end', { npc, kind: attack.kind });
     attack = null;
+    crowd.release(npc);   // (FL3: devuelve su turno de ataque)
   };
 
   /** El golpe durante la fase activa, en la forma del arma: ¿estás dentro? */
@@ -100,7 +106,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     const target = player.position();
     to.subVectors(target, npc.position).setY(0);
     const d = to.length();
-    // F27 (test mode until FL3 brings the circling): `npc.circleTest = speed` walks round you at 2,5 m facing you
+    // F27 (test mode, for the body's pose sheets; the real circling is FL3's ring, crowd.js): `npc.circleTest = speed` walks round you at 2,5 m facing you
     if (npc.circleTest) {
       npc.markCombat(); npc.facePoint = target;
       const r = to.clone().normalize();
@@ -112,19 +118,32 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     if (mode !== 'chase' && !npc.knockedBack && !npc.soothed && ((d < notice && sees(npc, target, d)) || (d < G.LOSE && hears(npc)))) {
       mode = 'chase'; replanAt = 0;
       for (const o of NPCS) if (o !== npc && !o.down && o.position.distanceTo(npc.position) < G.HEAR) o.alert?.();   // avisa a los de al lado
-    } else if (mode === 'chase' && (d > G.LOSE || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); }
+    } else if (mode === 'chase' && (d > G.LOSE || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); crowd.leave(npc); }
 
     if (mode === 'chase') {
+      // FL3: si te pelea, está en el grupo (turnos, anillo, separación); si no, no
+      if (foe) { crowd.join(npc); crowd.tick(npc, dt, player.facing?.()); } else crowd.leave(npc);
+      const hesitating = foe && crowd.hesitating(npc);
       // (F28: attacking he faces the way the blow goes, FL4's `dir` from its start, so the pose and the hit agree)
       npc.facePoint = attack && attack.kind !== 'block' ? facing.copy(npc.position).addScaledVector(attack.dir, 3) : target;
-      if (foe && !attack && npc.time >= nextStrike && npc.time >= blockUntil) {
+      if (foe && !attack && !hesitating && npc.time >= nextStrike && npc.time >= blockUntil) {
         const side = 1 - Math.abs(npc.heading.dot(to.clone().normalize()));   // 0 de frente, 1 de costado
         const kind = choose(npc, d, side);
-        if (kind) strike(npc, kind);
+        if (kind && crowd.request(npc)) strike(npc, kind);   // (FL3: sin turno no ataca)
       }
       if (attack) return;   // atacando no se replanea (el paso del lunge y el retroceso los pone el ataque)
+      if (hesitating) {   // FL3: cayó uno cerca: duda un instante o da un paso atrás
+        const back = crowd.retreatDir(npc);
+        npc.planVelocity(back ? v.copy(back).multiplyScalar(npc.walkSpeed) : v.set(0, 0, 0));
+        replanAt = npc.time + 0.2;
+        return;
+      }
       if (foe && d < G.BACKSTEP_NEAR && npc.time < nextStrike) {   // te le quedaste encima: un paso atrás
         start(npc, 'backstep', { active: G.BACKSTEP_TIME });
+        return;
+      }
+      if (foe && !crowd.advancing(npc)) {   // FL3: sin turno espera en el anillo (circula, amaga, uno a tu espalda)
+        if (npc.time >= replanAt) { replanAt = npc.time + 0.25; npc.planVelocity(crowd.ringVelocity(npc, v)); }
         return;
       }
       if (npc.time >= replanAt) {

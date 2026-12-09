@@ -20,6 +20,7 @@
 //          push(aceleración), emotion(metal) }
 import * as THREE from 'three';
 import { createNpc, PLAYER_AURA } from './npc.js';
+import { crowdFor } from './crowd.js';
 import { createAllomancy } from '../allomancy/allomancy.js';
 import { METAL_IDS, BURN, FLARE, OFF, pushPull } from '../allomancy/metals.js';
 import { sightRange } from '../world/weather.js';
@@ -51,7 +52,8 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
   const set = (m, to) => metals.setState(m, to);
   const home = new THREE.Vector3(at[0], 0, at[1]);
   let target = false, seenAt = -Infinity, cooldown = 0, meleeCd = 0, jumpCd = 0, replanAt = 0, wanderAt = 0, inCombat = false;
-  let attack = null;
+  let attack = null, shotUntil = -1;
+  const crowd = crowdFor(foe.position());   // FL3: turnos de ataque y anillo de espera compartidos con los soldados (crowd.js)
   const grips = [];   // { target: { center, mass, velocity, impulse? } | 'foe', sign, metal, until }
   const to = new THREE.Vector3(), v = new THREE.Vector3(), from = new THREE.Vector3(), dir = new THREE.Vector3(), chest = new THREE.Vector3();
 
@@ -140,13 +142,13 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
   function updateAttack(dt) {
     if (!attack) return;
     attack.t += dt;
-    if (npc.down || npc.stunned) { attack = null; return; }   // parado antes de llegar: el golpe no sale
+    if (npc.down || npc.stunned) { attack = null; crowd.release(npc); return; }   // parado antes de llegar: el golpe no sale
     if (!attack.hit && attack.t >= attack.len * A.IMPACT_AT) {
       attack.hit = true;
       toFoe();
       if (!foe.down() && to.length() <= attack.reach) foe.hit(to.normalize().multiplyScalar(attack.knock), attack.damage, npc);
     }
-    if (attack.t >= attack.len) attack = null;
+    if (attack.t >= attack.len) { attack = null; crowd.release(npc); }
   }
   function grip(t, sign, metal, time) {
     if (!metals.isBurning(metal)) set(metal, BURN);
@@ -195,6 +197,10 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     for (const m of METAL_IDS) metals.refill(m, A.REFILL * dt);
     updateTarget();
     setCombat(target);
+    // FL3: el que te pelea está en el grupo (el Aplacador, el Encendedor y los de apoyo no: no pegan ni tiran de verdad)
+    if (target && ['violento', 'lanzamonedas', 'atraedor', 'nacido'].includes(kind)) { crowd.join(npc, { ranged: kind === 'lanzamonedas' }); crowd.tick(npc, dt, foe.facing?.()); }
+    else crowd.leave(npc);
+    if (shotUntil > 0 && npc.time >= shotUntil) { shotUntil = -1; crowd.release(npc); }   // (el turno de distancia dura un rato tras el tiro)
     passiveMetals();
     if (!target) { wander(); return; }
     npc.facePoint = foe.position();
@@ -203,8 +209,9 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
   function thug() {
     const d = toFoe().length();
     set('pewter', d < 6 ? FLARE : BURN);
-    steer(d > 1.8 ? to.normalize().multiplyScalar(npc.runSpeed * (1 + 0.4 * metals.strength('pewter'))) : v.set(0, 0, 0));
-    if (d < 2.5 && meleeCd <= 0) melee(14, 5, 2.7, 1);
+    if (!attack && !crowd.advancing(npc)) steer(crowd.ringVelocity(npc, v));   // FL3: sin turno, espera en el anillo
+    else steer(d > 1.8 ? to.normalize().multiplyScalar(npc.runSpeed * (1 + 0.4 * metals.strength('pewter'))) : v.set(0, 0, 0));
+    if (d < 2.5 && meleeCd <= 0 && !attack && !crowd.hesitating(npc) && crowd.request(npc)) melee(14, 5, 2.7, 1);
   }
   function coinshot() {
     const d = toFoe().length();
@@ -215,15 +222,18 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
       if (jumpCd <= 0) steelJump(v.copy(to).negate());
     } else if (d > 16) steer(v.copy(to).multiplyScalar(npc.runSpeed * 0.8));
     else steer(v.set(0, 0, 0));
-    if (cooldown <= 0 && d < 24 && lineOfSight()) { shootCoin(); cooldown = metals.isFlaring('steel') ? 0.9 : 1.4; }
+    if (cooldown <= 0 && d < 24 && !crowd.hesitating(npc) && lineOfSight() && crowd.request(npc)) {   // (FL3: un tirador a la vez)
+      shootCoin(); cooldown = metals.isFlaring('steel') ? 0.9 : 1.4; shotUntil = npc.time + 0.6;
+    }
     // L53: no te empuja por tus monedas como a un objeto (injugable); un poder que lo haga, con su recarga, más adelante
   }
   function lurcher() {
     const d = toFoe().length();
     set('iron', d > 10 ? FLARE : BURN);
     // L53: ya no te atrae por tus monedas como a un objeto (injugable): te persigue para pegarte
-    steer(d > 2.5 ? to.normalize().multiplyScalar(npc.runSpeed) : v.set(0, 0, 0));
-    if (d < 2.3 && meleeCd <= 0) melee(8, 4, 2.5, 1);
+    if (!attack && !crowd.advancing(npc)) steer(crowd.ringVelocity(npc, v));   // FL3: sin turno, espera en el anillo
+    else steer(d > 2.5 ? to.normalize().multiplyScalar(npc.runSpeed) : v.set(0, 0, 0));
+    if (d < 2.3 && meleeCd <= 0 && !attack && !crowd.hesitating(npc) && crowd.request(npc)) melee(8, 4, 2.5, 1);
   }
   /** Ojo, Humeador y Buscador: se mantienen a distancia (el Humeador, cerca de un aliado que pelea). */
   function support() {
@@ -274,7 +284,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
       }
     } else {
       steer(v.set(0, 0, 0));
-      if (meleeCd <= 0) { if (sword) melee(17, 6, 2.9, 0.95); else melee(11, 4, 2.4, 0.6); }
+      if (meleeCd <= 0 && !attack && !crowd.hesitating(npc) && crowd.request(npc)) { if (sword) melee(17, 6, 2.9, 0.95); else melee(11, 4, 2.4, 0.6); }
     }
   }
 

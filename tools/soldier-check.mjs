@@ -106,11 +106,12 @@ export async function soldierCheck() {
       const fases = [];
       for (let i = 0; i < 4 * 60 && !log.some((e) => e.type === 'attack:end'); i++) {
         await step(); prov();
-        const ph = S.attack && `${S.attack.kind}:${S.attack.phase}`;
+        const ph = S.attack && S.attack.kind !== 'backstep' && `${S.attack.kind}:${S.attack.phase}`;   // (FL3: el grupo lo frena a 0,9 m de vos y el paso atrás que sigue no es parte del ataque)
         if (ph && fases[fases.length - 1] !== ph) fases.push(ph);
       }
-      res.contrato = { fases, eventos: log.map((e) => e.type), tiempos: log[0] && [log[0].windup, log[0].active, log[0].recover] };
+      res.contrato = { fases, eventos: log.filter((e) => e.kind !== 'backstep').map((e) => e.type), tiempos: log[0] && [log[0].windup, log[0].active, log[0].recover] };
       // 7: empieza a atacar y te alejás 8 m de costado: falla (attack:hit sin pegar) y no hace daño
+      await put(0, 90, 30); await step(120);   // (FL3: que se le pase el paso atrás del ataque anterior)
       await put(0, 90, 2.2); log.length = 0; hurt = 0; prov();
       for (let i = 0; i < 3 * 60 && !S.attack; i++) { await step(); prov(); }
       const k0 = S.attack?.kind;
@@ -170,7 +171,7 @@ export async function soldierCheck() {
     t(`una moneda le pega: daño, barra y provocado (${JSON.stringify(r.moneda)})`,
       r.moneda.tirada && r.moneda.evento && r.moneda.daño >= 3 && r.moneda.provocado && r.moneda.enCombate);
     t(`provocado te persigue y te pega con la lanza (${JSON.stringify(r.persigue)})`,
-      r.persigue.modo === 'chase' && r.persigue.distancia < 2.6 && r.persigue.daño >= 24);
+      r.persigue.modo === 'chase' && r.persigue.distancia < 3.2 && r.persigue.daño >= 24);
     t(`L49: el acero no lo empuja (${JSON.stringify(r.empuje)})`, r.empuje.agarro !== 'soldado');
     t(`L49: el hierro no lo trae (${JSON.stringify(r.tiron)})`, r.tiron.agarro !== 'soldado');
     t(`L49: desarmado tampoco (${JSON.stringify(r.desarmado)})`, r.desarmado.agarro !== 'soldado');

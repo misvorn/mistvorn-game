@@ -50,7 +50,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   const man = createStickman({ height, color, groundAt: heightAt, cast });
   scene.add(man.object);
   const position = new THREE.Vector3(at[0], heightAt(at[0], at[1]), at[1]), velocity = new THREE.Vector3();
-  const desired = new THREE.Vector3(), pending = new THREE.Vector3(), face = new THREE.Vector3(0, 0, -1);
+  const desired = new THREE.Vector3(), pending = new THREE.Vector3(), face = new THREE.Vector3(0, 0, -1), local = { fwd: 0, side: 0 };
   const flat = new THREE.Vector3(), o = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), still = new THREE.Vector3();
   let switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, riseT = Infinity, combatAt = -Infinity;
   let looted = false, gesture = null, onFloor = true, disarmedUntil = -1;
@@ -120,6 +120,13 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     burning: [],
     /** Hacia dónde mira, en el plano (para los golpes por la espalda, L28). */
     heading: new THREE.Vector3(0, 0, -1),
+    /** FL3: la velocidad que quiere llevar, respecto de hacia dónde mira (m/s): fwd > 0 avanza, < 0 retrocede; side > 0 a su
+     *  derecha, < 0 a su izquierda. Para que el gesto (F27) sepa si avanza, retrocede o camina de lado. */
+    get desiredLocal() {
+      const h = npc.heading;
+      local.fwd = desired.x * h.x + desired.z * h.z; local.side = -desired.x * h.z + desired.z * h.x;
+      return local;
+    },
     /** Su lugar en el registro de metales, solo con metal en la mano (isArmed, L49): lo usan las habilidades de hierro (Arrastre, Tirón masivo); el empuje y el tirón de Q y E no lo agarran. */
     item: null,
     /** Mientras golpea: { u (0 a 1), at (Vector3) } para el gesto del cuerpo. */
