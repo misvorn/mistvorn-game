@@ -27,7 +27,7 @@ export const COIN = {
   SPEED: 60, MAX_FLIGHT: 80, ANCHOR_RANGE: 25, ANCHOR_COOLDOWN: 1.0, COOLDOWN: 0.45, AIM_RANGE: 150,
   HAND_SPEED: 13, SHOT_ACCEL: 150, PUSHED_SPEED: 20, MAX_DAMAGE: 12, SHOT_RANGE: 30,   // (L43)
   START: 1000, MAX_HELD: 9999, MAX_WORLD: 256, PICKUP: 0.8, SHOOTER_CLEAR: 1.5, SHOOTER_GRACE: 4, GRAVITY: 9.8,
-  HARMFUL_SPEED: 12, DRAG: 2.5, BOUNCE: 0.3, WALL_BOUNCE: 0.05, SLIDE: 0.8, REST_SPEED: 1.5, RADIUS: 0.06, THICK: 0.014, CHEST: 1.2, MAX_AIR_TIME: 8,
+  ENEMY_DAMAGE: 0.6, HARMFUL_SPEED: 12, DRAG: 2.5, BOUNCE: 0.3, WALL_BOUNCE: 0.05, SLIDE: 0.8, REST_SPEED: 1.5, RADIUS: 0.06, THICK: 0.014, CHEST: 1.2, MAX_AIR_TIME: 8,
 };
 
 export function createCoins({ camera, player, heightAt, registry, scene = null, canvas = null }) {
@@ -150,7 +150,8 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         if (up < 0 || up > b.height || Math.hypot(hitAt.x - p.x, hitAt.z - p.z) > b.radius) continue;
         if (coin.passed?.has(b) || coin.owner === b || (b.isPlayer && !coin.owner)) continue;   // (las tuyas no te pegan)
         const strong = coin.power > 1;   // la lanza (coin.gd hit_power)
-        const damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 0.25, 3, COIN.MAX_DAMAGE);   // (L43: antes ×1,1 hasta 25)
+        let damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 0.25, 3, COIN.MAX_DAMAGE);   // (L43: antes ×1,1 hasta 25)
+        if (coin.owner?.power != null) damage *= COIN.ENEMY_DAMAGE * coin.owner.power;   // (L54: las de un enemigo pegan menos que las tuyas, y según su dificultad)
         b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : speed * 0.06), damage, coin.owner ?? 'player', strong ? null : 'coin');
         events.push({ type: 'hitBody', coin, body: b, damage });
         coin.onHit?.(b, damage);

@@ -37,9 +37,9 @@ const SPEAR = { LENGTH: 2.0, HEAD: 0.22, BEHIND: 0.85, CARRY: 0.7 };
 const UP_Y = new THREE.Vector3(0, 1, 0);
 
 export const ATTACKS = {
-  thrust: { windup: 0.55, active: 0.12, recover: 0.6, reach: 2.4, width: 0.7, damage: 12, from: 0, to: 2.6 },
-  sweep: { windup: 0.6, active: 0.15, recover: 0.75, reach: 2.3, arc: Math.PI * 2 / 3, damage: 10, from: 0, to: 2.4 },
-  lunge: { windup: 0.5, active: 0.15, recover: 0.9, reach: 2.6, width: 0.7, damage: 14, from: 3, to: 4.5, step: 9 },
+  thrust: { windup: 0.55, active: 0.12, recover: 0.6, reach: 2.4, width: 0.7, damage: 10, from: 0, to: 2.6 },
+  sweep: { windup: 0.6, active: 0.15, recover: 0.75, reach: 2.3, arc: Math.PI * 2 / 3, damage: 8, from: 0, to: 2.4 },
+  lunge: { windup: 0.5, active: 0.15, recover: 0.9, reach: 2.6, width: 0.7, damage: 12, from: 3, to: 4.5, step: 9 },
 };
 
 export function createGuard({ scene, heightAt, cast, at, registry, player, onDefeat = null, hostile = false }) {

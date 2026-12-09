@@ -171,7 +171,7 @@ export async function soldierCheck() {
     t(`una moneda le pega: daño, barra y provocado (${JSON.stringify(r.moneda)})`,
       r.moneda.tirada && r.moneda.evento && r.moneda.daño >= 3 && r.moneda.provocado && r.moneda.enCombate);
     t(`provocado te persigue y te pega con la lanza (${JSON.stringify(r.persigue)})`,
-      r.persigue.modo === 'chase' && r.persigue.distancia < 3.2 && r.persigue.daño >= 24);
+      r.persigue.modo === 'chase' && r.persigue.distancia < 3.2 && r.persigue.daño >= 20);
     t(`L49: el acero no lo empuja (${JSON.stringify(r.empuje)})`, r.empuje.agarro !== 'soldado');
     t(`L49: el hierro no lo trae (${JSON.stringify(r.tiron)})`, r.tiron.agarro !== 'soldado');
     t(`L49: desarmado tampoco (${JSON.stringify(r.desarmado)})`, r.desarmado.agarro !== 'soldado');

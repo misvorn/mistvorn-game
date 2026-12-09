@@ -20,10 +20,10 @@ import * as THREE from 'three';
 import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS } from './npc.js';
 
 export const KOLOSS = {
-  MIN: 1.5, MAX: 3.0, BIG: 2.2, MASS: 700, HEALTH: 240, WALK: 1.4, RUN: 3.6,
+  MIN: 1.5, MAX: 3.0, BIG: 2.2, MASS: 700, HEALTH: 170, WALK: 1.4, RUN: 3.6,
   NOTICE: 24, LOSE: 45, HEAR: 14, XP: 220, LOOT: [3, 8],   // (MASS, HEALTH, RUN, XP: los de un koloss de 2,9 m)
   STRIKE_REST: 0.9, STAND_OFF: 2.8, STUN_SCALE: 0.25, STUN_MAX: 0.6, HIT_PUSH: 0.25,
-  RAGE_AT: 0.4, RAGE_SPEED: 1.25, RAGE_DAMAGE: 1.35, RAGE_REST: 0.6,
+  OPENING: 1.5, RAGE_AT: 0.4, RAGE_SPEED: 1.25, RAGE_DAMAGE: 1.35, RAGE_REST: 0.6,
 };
 /** Anticipación, activa y recuperación en s; alcance y ancho en m; `pose`: la pose de ataque que lo representa por ahora. */
 export const ATTACKS = {
@@ -154,7 +154,8 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
   const baseStun = npc.stun;
   npc.stun = (time, from) => baseStun(time > 0 ? Math.min(time * K.STUN_SCALE * (1.4 - 0.8 * age), K.STUN_MAX) : time, from);
   const baseTakeHit = npc.takeHit;
-  npc.takeHit = (impulse, damage, attacker = null, kind = null) => baseTakeHit(impulse.clone().multiplyScalar(K.HIT_PUSH * (1.6 - 0.9 * age)), damage, attacker, kind);
+  npc.takeHit = (impulse, damage, attacker = null, kind = null) => baseTakeHit(impulse.clone().multiplyScalar(K.HIT_PUSH * (1.6 - 0.9 * age)),
+    damage * (attack?.phase === 'recover' ? K.OPENING : 1), attacker, kind);   // (L54: la recuperación es la ventana: ahí recibe ×1,5)
   npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + 10; };
   // el golpe no lo corta el tambaleo (solo caer o el aturdimiento largo): se sobrescribe lo que corta advance()
   Object.defineProperty(npc, 'attack', { get: () => attack && { kind: attack.kind, t: attack.t, phase: attack.phase, pose: attack.pose,
