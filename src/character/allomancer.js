@@ -14,7 +14,7 @@
 //   avivando a menos de 8): el cobre o la Mente despejada te protegen.
 // Te ve a sightRange × (1 + 1,4 × estaño) si no hay paredes en medio; con bronce te siente a 60 m por cada nivel si
 // quemás algo que no sea cobre (y no cobre). Te olvida 4 s después de perderte de vista; al verte avisa a los suyos a
-// 35 m; pelea si le pegás o lo empujás. El peltre lo hace pegar más (×(1 + 0,75 p)), más seguido y recibir menos.
+// 35 m; pelea si le pegás o lo empujás. El peltre lo hace pegar más (×(1 + 0,4 p), L54), más seguido y recibir menos.
 // Empuja y tira con el pushPull de siempre (agarres de `until` s). Sus monedas salen de su bolsa, no de la tuya.
 //   const a = createAllomancer({ kind: 'lanzamonedas', scene, heightAt, cast, at, registry, coins, weather, foe, onDefeat })
 //   foe: { position(), velocity, chest(out), down(), hit(impulso, daño, atacante), burning(), carriesMetal(),
@@ -136,7 +136,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     if (npc.disarmed) damage *= 0.3;   // sin su arma pega poco
     const p = metals.strength('pewter');
     meleeCd = every / (1 + 0.5 * p) / npc.tempo * PLAYER_AURA.attackDelay(npc.position);
-    attack = { t: 0, len: A.ATTACK_LEN * npc.windupScale / (1 + 0.4 * p), hit: false, damage: damage * npc.power * (1 + 0.75 * p), knock: knockback * (1 + p), reach };
+    attack = { t: 0, len: A.ATTACK_LEN * npc.windupScale / (1 + 0.4 * p), hit: false, damage: damage * npc.power * (1 + 0.4 * p), knock: knockback * (1 + p), reach };
   }
   function updateAttack(dt) {
     if (!attack) return;
@@ -206,7 +206,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     const d = toFoe().length();
     set('pewter', d < 6 ? FLARE : BURN);
     steer(d > 1.8 ? to.normalize().multiplyScalar(npc.runSpeed * (1 + 0.4 * metals.strength('pewter'))) : v.set(0, 0, 0));
-    if (d < 2.5 && meleeCd <= 0 && !attack) melee(14, 5, 2.7, 1);
+    if (d < 2.5 && meleeCd <= 0 && !attack) melee(11, 5, 2.7, 1);
   }
   /** Una moneda tuya que va hacia él (rápida, a menos de 14 m, casi de frente), o null. */
   function incomingCoin() {

@@ -1,6 +1,6 @@
 // El alomántico enemigo (L30): en el juego sin pantalla, con los nueve tipos (?alomanticos=todos) y de a uno por vez
 // cerca (los demás, lejos). Cada uno quema lo suyo (el bronce del jugador lo siente; el Humeador lo tapa con su cobre);
-// el Violento aviva el peltre y pega 35 (14 × 2,5); el Lanzamonedas te dispara monedas de su bolsa (no de la tuya) y,
+// el Violento aviva el peltre y pega 19,8 (11 × 1,8); el Lanzamonedas te dispara monedas de su bolsa (no de la tuya) y,
 // de cerca, se aleja saltando con acero; el Atraedor te tira hacia él; el Nacido de la bruma recibe menos con el
 // peltre; el Aplacador no te deja avivar y el Encendedor te enardece (el cobre te protege); lejos no te ve, pero si
 // le pegás pelea.
@@ -45,7 +45,7 @@ export async function allomancerCheck() {
       res.bronce.conHumeador = senses.felt.filter((x) => x.kind).map((x) => x.kind);
       metals.stopAll();
 
-      // 2: el Violento aviva el peltre de cerca y pega 14 × (1 + 0,75 × 2) = 35
+      // 2: el Violento aviva el peltre de cerca y pega 11 × (1 + 0,4 × 2) = 19,8
       await only('violento', 8);
       await step(60 * 4);
       res.violento = { golpes: hurts(by('violento')), peltre: by('violento').allomancy.strength('pewter') };
@@ -99,7 +99,7 @@ export async function allomancerCheck() {
     t(`cada uno quema lo suyo, aun sin pelear (${JSON.stringify(q)})`, q.lanzamonedas.includes('steel') && q.humeador === 'copper'
       && q.buscador === 'bronze' && q.ojo === 'tin' && /tin/.test(q.nacido) && /bronze/.test(q.nacido));
     t(`el bronce siente al Lanzamonedas, no al Humeador ni a quien tapa su nube (${JSON.stringify(r.bronce)})`, JSON.stringify(r.bronce.solo) === '["lanzamonedas"]' && r.bronce.conHumeador.length === 0);
-    t(`el Violento aviva el peltre y pega 35 (${JSON.stringify(r.violento)})`, r.violento.peltre >= 1 && r.violento.golpes.length > 0 && r.violento.golpes.every((x) => x === 35));
+    t(`el Violento aviva el peltre y pega 19,8 (${JSON.stringify(r.violento)})`, r.violento.peltre >= 1 && r.violento.golpes.length > 0 && r.violento.golpes.every((x) => Math.abs(x - 19.8) < 0.01));
     t(`el Lanzamonedas te pega con monedas de su bolsa y de cerca salta (${JSON.stringify(r.lanzamonedas)})`,
       r.lanzamonedas.monedas >= 2 && r.lanzamonedas.golpes >= 2 && r.lanzamonedas.bolsa >= 0 && r.lanzamonedas.salto.alto > 0.5 && r.lanzamonedas.salto.lejos > 5);
     t(`L53: el Atraedor no te mueve, se te acerca él (${JSON.stringify(r.atraedor)})`, r.atraedor.teMovio < 0.5 && r.atraedor.antes - r.atraedor.despues > 3);
