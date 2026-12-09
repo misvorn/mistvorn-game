@@ -16,7 +16,7 @@ import { pushPull, effectiveReach } from './metals.js';
 
 export const STEEL = {
   SENSE_RANGE: 40, SELECT_CONE: THREE.MathUtils.degToRad(12), STICKY: THREE.MathUtils.degToRad(3), RAMP_FROM: 0.35, RAMP_TIME: 0.12, USER_MASS: 70,
-  MAX_HEIGHT: 40, CHEST: 1.2, INTO_SURFACE: -0.3, TOUCH: 0.15, LOS_SLACK: 0.3,
+  MAX_HEIGHT: 40, CHEST: 1.2, INTO_SURFACE: -0.3, SURFACE_BAND: 0.4, TOUCH: 0.15, LOS_SLACK: 0.3,
   FOV_PUSH: 4, FOV_PULL: -2.5, FOV_HZ: 3.2, FOV_DAMP: 0.75, TRAUMA_PUSH: 0.22, TRAUMA_PULL: 0.12, SHAKE: 0.1,
   PULL_COIN_SPEED: 22, PULL_COIN_ACCEL: 160, CATCH_DIST: 1.1,
   MAX_LINES: 96,
@@ -98,15 +98,19 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   const stats = { grabs: 0, catches: 0, kicks: 0, swings: 0, brakes: 0 };
 
   // --- qué se puede agarrar ---
-  const anchoredFor = (item, sign) => {
-    if (item.anchored || item.kind === 'fixed') return true;
+  /** 0 a 1 cuánto es ancla: lo fijo, 1; una moneda empujada contra la superficie que toca (el piso donde está, o la pared de
+   * la que rebotó), de 0 a 1 según el ángulo (L55: gradual en una franja, no un corte brusco). */
+  const anchorFrac = (item, sign) => {
+    if (item.anchored || item.kind === 'fixed') return 1;
     const c = item.ref;
-    // una moneda que empujás contra la superficie que toca (el piso donde está, o la pared de la que rebotó) es un ancla
-    if (sign <= 0 || !c) return false;
+    if (sign <= 0 || !c) return 0;
     const n = c.state === 'rest' ? c.normal
       : c.wall && tmp.copy(c.pos).sub(c.wall.point).dot(c.wall.normal) < STEEL.TOUCH ? c.wall.normal : null;
-    return !!n && to.copy(item.position).sub(chest).normalize().dot(n) < STEEL.INTO_SURFACE;
+    if (!n) return 0;
+    const k = THREE.MathUtils.clamp((STEEL.INTO_SURFACE + STEEL.SURFACE_BAND - to.copy(item.position).sub(chest).normalize().dot(n)) / STEEL.SURFACE_BAND, 0, 1);
+    return k * k * (3 - 2 * k);
   };
+  const anchoredFor = (item, sign) => anchorFrac(item, sign) > 0;
   const reachFor = (item, strength, sign) => effectiveReach(anchoredFor(item, sign) ? 0 : item.mass, senseRange(strength));
   function visible(item) {
     to.copy(item.position).sub(chest);
@@ -178,8 +182,8 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     if (!grip.target) { if (grip.only) return; const item = pick(grip, strength); if (item) grab(grip, item); else return; }
     const item = grip.target, c = item.kind === 'coin' ? item.ref : null;
     grip.held += dt;
-    const s = strength * ramp(grip.held), anchored = anchoredFor(item, grip.sign);
-    if (c && anchored && grip.sign > 0) c.pinned = true;
+    const s = strength * ramp(grip.held), frac = anchorFrac(item, grip.sign), anchored = frac > 0;
+    if (c && frac >= 1 && grip.sign > 0) c.pinned = true;
     if (c && !anchored && grip.sign < 0) {
       // tirar de una moneda suelta: vuela a tu mano (player.gd _steer_pulled) y la agarrás
       coins.free(c); c.pulled = true;
@@ -195,11 +199,12 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     const pb = item.kind === 'body' ? item.ref : null;
     const np = item.kind === 'npc' ? item.ref : null;   // L27: el soldado (Npc.apply_allomantic_impulse)
     const target = {
-      center: item.position, mass: anchored ? 0 : item.mass,
+      center: item.position, mass: frac >= 1 ? 0 : item.mass,
       velocity: c ? c.vel : pb ? bodyVel.fromArray(pb.body.velocity) : np ? np.velocity : zero,
       impulse: c ? (dv) => {
         if (c.boost) return;   // (L43: la del clic derecho la acelera coins.js)
-        coins.free(c); c.vel.x += dv.x; c.vel.y += dv.y; c.vel.z += dv.z;
+        const k = 1 - frac;   // (L55: en la franja del ángulo, parte te impulsa y parte la despide)
+        coins.free(c); c.vel.x += dv.x * k; c.vel.y += dv.y * k; c.vel.z += dv.z * k;
         const sp = c.vel.length(), cap = coins.COIN.PUSHED_SPEED;   // (L43: suelta, no sale disparada a más de 20 m/s)
         if (sp > cap) c.vel.multiplyScalar(cap / sp);
       }
@@ -208,6 +213,10 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
     };
     const a = pushPull(chest, STEEL.USER_MASS, target, s, grip.sign, dt, effectiveReach(target.mass, senseRange(strength)));
     acc.x += a.x; acc.y += a.y; acc.z += a.z;
+    if (c && frac > 0 && frac < 1) {
+      const b = pushPull(chest, STEEL.USER_MASS, { center: item.position, mass: 0 }, s, grip.sign, dt, effectiveReach(0, senseRange(strength)));
+      acc.x += b.x * frac; acc.y += b.y * frac; acc.z += b.z * frac;
+    }
     if (anchored && grip.sign < 0) { cushion(item); item.onPull?.(s, dt); }   // L64: la pared del Pozo se abre con un tirón de hierro muy fuerte
   }
 

@@ -538,7 +538,7 @@ if (vials) {
     if (e.type === 'start') player?.gesture('drink', player.position, 'drink');   // F9
     else if (e.type === 'cancel') player?.dropGesture('drink');   // FL1: el frasco vuelve al cinturón
   });
-  addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !slots?.blocked && !document.querySelector('.wp.open')) vials.drink(); });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !slots?.blocked && !player?.down && !document.querySelector('.wp.open')) vials.drink(); });
 }
 const net = player && flags.has('red') ? createNet({ scene, player }) : null;   // L10: experimento de red
 if (terrain && !sala) {
@@ -570,7 +570,7 @@ function frame(real) {
   if (player) {
     slots.update();
     vitals.update(clock.dt, player.ctl);
-    if (vials?.drinking > 0 && player.ctl.roll != null) vials.cancel();   // FL1: rodar corta el trago (_start_roll)
+    if (vials?.drinking > 0 && (player.ctl.roll != null || player.down)) vials.cancel();   // FL1: rodar corta el trago (_start_roll)
     vials?.update(clock.dt);
     if (vials) player?.skin.belt?.set(vials.kind, vials.charges);   // G6
     player.ctl.tired = vitals.speed;
