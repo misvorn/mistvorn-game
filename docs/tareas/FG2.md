@@ -1,0 +1,31 @@
+---
+id: FG2
+dueño: Gabi
+tipo: vfx
+prioridad: media
+estado: no hecho
+relacionadas: [FL4, F28, F30, LG2]
+---
+## Qué hay que hacer
+Los efectos del combate cuerpo a cuerpo contra NPC, con los eventos de FL4 (`attack:start`, `attack:hit`,
+`attack:end`): el brillo del arma en la anticipación (la señal de que viene el golpe, que no tape la pose), la estela
+de la estocada y del barrido, las chispas cuando la lanza pega contra la guardia del jugador o contra metal, el polvo
+y el destello del golpe que entra, y la esquiva perfecta (FL5). Sin entrada: destello genérico.
+
+Lo investigado (Fabri, 2026-12-08), para que Gabi elija la herramienta:
+- **El juego dibuja con WebGL** (`THREE.WebGLRenderer`, `src/main.js`); solo la física usa WebGPU. Por eso
+  **EffekseerForWebGL sí es compatible** (MIT): comparte el contexto de three, se dibuja después de la escena y pide
+  `renderer.resetState()`. Lo que no dice su documentación es cómo ordena la profundidad con lo transparente de three.
+- La rama `godot` ya tenía Effekseer y efectos hechos (`addons/effekseer`, `assets/effects/effekseer`): se pueden
+  reutilizar los `.efkefc` si cargan en la web.
+- Alternativa dentro de three: **three.quarks** (MIT, 0.18, three ≥ 0.182) con editor web (quarks.art) y versión
+  WebGL y WebGPU; hace billboards estirados (lanzas y estelas), estelas y hojas de sprites.
+- Probar un efecto (chispa de lanza contra guardia) con las dos y elegir; ver el peso en el build.
+
+## Cuándo está hecha
+Con `?soldados=1`: se lee cuándo viene el golpe sin mirar la barra, el golpe que entra, el bloqueado y la esquiva se
+distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx.js`) queda anotado con el porqué.
+
+## Notas
+- 2026-12-08 — Fabri — Creada desde la investigación de combate de NPC (incluye la lista de repos de Fabri:
+  Effekseer). Respeta el orden de prioridad de Gabi; no reemplaza G11-G19.
