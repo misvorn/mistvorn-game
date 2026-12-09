@@ -317,6 +317,7 @@ const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metal
 // L34: Foco, Oído agudo, Marca del cazador, Mente despejada y Sentidos extremos de estaño
 const tinSkills = steelSkills && senses ? createTinSkills({ player, camera, slots, progress, melee, senses,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
+if (vfx && steelSkills) vfx.others({ pewter: pewterSkills, tin: tinSkills, melee, slots });   // G14/G15: sus ondas y bruma
 // L35: Ira, Pánico, Avaricia, Domar, Contagio emocional y Tormenta de emociones de cinc
 const zincSkills = steelSkills ? createZincSkills({ player, camera, coins, slots, progress,
   targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
