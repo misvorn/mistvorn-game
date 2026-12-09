@@ -117,6 +117,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
   // --- moverse ---
   function wander() {
     if (npc.time < wanderAt) return;
+    npc.pursue = null;
     wanderAt = npc.time + 4 + Math.random() * 4;
     const a = Math.random() * Math.PI * 2, r = Math.random() * 8;
     v.set(home.x + Math.cos(a) * r - npc.position.x, 0, home.z + Math.sin(a) * r - npc.position.z);
@@ -128,7 +129,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     replanAt = npc.time + A.STEER_EVERY;
     npc.planVelocity(vel);
   }
-  const toFoe = () => to.subVectors(foe.position(), npc.position).setY(0);
+  const toFoe = () => { npc.pursue = foe.position(); return to.subVectors(npc.pursue, npc.position).setY(0); };   // (FL2: rodea las paredes)
 
   // --- acciones ---
   /** Golpe con arma o puños; el peltre lo hace más rápido, fuerte y potente (_melee). */

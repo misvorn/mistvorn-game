@@ -118,6 +118,7 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
     if (mode !== 'chase' && !npc.knockedBack && !npc.soothed && ((d < notice && sees(d)) || (d < K.LOSE && (hears() || npc.time < provokedUntil)))) { mode = 'chase'; replanAt = 0; }
     else if (mode === 'chase' && (d > K.LOSE || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)) }
 
+    npc.pursue = mode === 'chase' ? target : null;   // FL2: rodea las paredes por la navmesh
     if (mode === 'chase') {
       npc.facePoint = attack ? facing.copy(npc.position).addScaledVector(attack.dir, 3) : target;
       if (foe && !attack && npc.time >= nextStrike) {

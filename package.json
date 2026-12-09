@@ -38,6 +38,7 @@
     "koloss": "node tools/koloss-check.mjs",
     "inteligencia": "node tools/ai-check.mjs",
     "encuentro": "node tools/encounter-check.mjs",
+    "navmesh": "node tools/nav-check.mjs",
     "golpe": "node tools/melee-check.mjs",
     "acero": "node tools/steel-skills-check.mjs",
     "hierro": "node tools/iron-skills-check.mjs",
@@ -51,6 +52,7 @@
     "bronce": "node tools/bronze-skills-check.mjs"
   },
   "dependencies": {
+    "navcat": "^0.4.1",
     "three": "0.187.0",
     "three-mesh-bvh": "^0.10.0"
   },

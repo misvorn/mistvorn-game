@@ -3,7 +3,7 @@ id: FL2
 dueño: Lucho
 tipo: lógica
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [FL3, L52, L60, L61, L63]
 ---
 ## Qué hay que hacer
@@ -38,3 +38,9 @@ de que un NPC llega a un punto detrás de una casa.
 - 2026-12-08 — Fabri — Creada como propuesta: decide Lucho (IA y dependencia nueva). Alternativa sin dependencia:
   A* sobre una grilla del BVH hecha a mano (más código propio y más lento). Conviene hacerla después de que se
   asiente el mapa nuevo (L61-L63) para medir sobre el Luthadel real.
+- 2026-12-09 — Lucho — Decidido: va con navcat (0.4.1, MIT). Implementada en rama `FL2-navmesh`:
+  - `src/world/navmesh.js`: navmesh solo-baldosa de una ventana de 96 m alrededor del jugador (se rehace al alejarse 20 m), con el terreno (grilla de 2 m) y los triángulos de las mallas fijas que no están todos a más de 2,4 m del suelo (techos y pisos altos no cuentan). NPC: radio 0,35, alto 1,8, escalón 0,35, pendiente 45°; celda 0,5 m. Se genera en un worker (`navmesh-worker.js`): lo que traba el cuadro es juntar la geometría, ~15 ms; la generación tarda ~1,8 a 2,8 s en el navegador de pruebas (sin GPU) y ~10 MB de heap. Mientras no está lista (o fuera de la ventana) los NPC van derecho como antes. Solo se genera cuando hay algún NPC.
+  - `src/character/npc.js`: `npc.pursue` (a quién persigue; lo ponen soldado, koloss y alománticos), `planVelocity` lo redirige a la próxima esquina del camino si la línea está tapada (rayos a rodillas y pecho), replanea cada 0,5 s o si el objetivo se movió 1,5 m, detecta trabado (menos de 0,2 m en 1 s queriendo moverse: `npc.stuckCount`, rehace el camino) y `npc.walledOff(goal)`. El anillo de FL3 (`guard.js`) no retiene a quien tiene una pared en el medio.
+  - Chequeo `navmesh`: cinco pares de puntos del barrio con una casa en el medio; con navmesh el soldado llega (0,3 a 3 m), sin ella se queda contra la pared (7 a 15 m, 20+ trabados).
+  - Pendiente / límites: las brechas son cuerpos de la física y el controlador tampoco los tiene en su BVH, así que la navmesh no los ve (`nav.invalidate()` queda para cuando entren); saltos y bordes (techos, escalera de Kredik) como conexiones aparte, más adelante; la ventana sigue al jugador, un NPC lejos de él va derecho.
+- 2026-12-09 — Lucho — Aprobada por Lucho.

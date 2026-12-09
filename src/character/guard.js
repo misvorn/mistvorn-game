@@ -122,6 +122,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       for (const o of NPCS) if (o !== npc && !o.down && o.position.distanceTo(npc.position) < G.ALARM && o.kind !== 'koloss') o.alert?.();
     } else if (mode === 'chase' && ((d > G.LOSE && npc.time > alertUntil) || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); crowd.leave(npc); }
 
+    npc.pursue = mode === 'chase' ? target : null;   // FL2: rodea las paredes por la navmesh
     if (mode === 'chase') {
       // FL3: si te pelea, está en el grupo (turnos, anillo, separación); si no, no
       if (foe) { crowd.join(npc); crowd.tick(npc, dt, player.facing?.()); } else crowd.leave(npc);
@@ -144,7 +145,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
         start(npc, 'backstep', { active: G.BACKSTEP_TIME });
         return;
       }
-      if (foe && !crowd.advancing(npc)) {   // FL3: sin turno espera en el anillo (circula, amaga, uno a tu espalda)
+      if (foe && !crowd.advancing(npc) && !npc.walledOff(target)) {   // (FL2: con una pared en el medio todavía no llegó al anillo: va por la navmesh)   // FL3: sin turno espera en el anillo (circula, amaga, uno a tu espalda)
         if (npc.time >= replanAt) { replanAt = npc.time + 0.25; npc.planVelocity(crowd.ringVelocity(npc, v)); }
         return;
       }
