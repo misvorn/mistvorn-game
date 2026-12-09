@@ -2,12 +2,17 @@
 // contra tres soldados quietos, cada poder con su nombre arriba, a tiempo real (cada cuadro se dibuja y se espera lo que
 // falta para 1/60 s). Lo graba el mismo navegador (MediaRecorder sobre una copia del lienzo con el nombre escrito): mp4
 // si lo sabe hacer, si no webm. Deja out/videos/<rama>.mp4 y una foto por poder en out/videos/<rama>_<poder>.png.
-// Uso: node tools/skill-video.mjs peltre|estano|trago (después de npm run build).
+// Uso: node tools/skill-video.mjs peltre|estano|cinc|laton|cobre|bronce|trago (después de npm run build).
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { openLab, outDir } from './lab.mjs';
 
 const which = process.argv[2] ?? 'peltre';
+/** Las de cinc, latón, cobre y bronce: cada una con su tecla (1 a 6), en orden, contra los soldados de `ahead`. */
+const SETS = {
+  cinc: { metal: 'zinc', passives: ['zinc_contagion'], skills: [['zinc_fury', 'Ira'], ['zinc_panic', 'Pánico'], ['zinc_greed', 'Avaricia'],
+    ['zinc_tame', 'Domar'], ['zinc_storm', 'Tormenta de emociones']] },
+}; 
 const [X, Z] = (process.env.AT ?? '0,60').split(',').map(Number);   // la plaza central, abierta hacia -z
 const dir = outDir('videos');
 const lab = await openLab({ width: 960, height: 540 });
@@ -88,6 +93,19 @@ try {
     for (let i = 0; i < 4; i++) {
       await say(names[i]); await run(() => window.film.put([[0, -9], [-3, -12], [3, -12]]));
       await run(async (k) => { await window.film.tap(k); await window.film.step(30); }, i); await shot(files[i]); await run(() => window.film.step(150));
+    }
+  } else if (SETS[which]) {
+    const { metal, skills, passives = [], ahead = [[0, -5], [-2.5, -7], [2.5, -7]], hold = 150 } = SETS[which];
+    await run(([metal, ids, passives]) => {
+      const { learn, burn } = window.film;
+      learn(ids); for (const id of passives) window.game.progress.skills[id] = 3; burn(metal);
+      window.game.coins.held = Math.max(window.game.coins.held, 20);
+    }, [metal, skills.map((k) => k[0]), passives]);
+    for (let i = 0; i < skills.length; i++) {
+      await say(skills[i][1]); await run((a) => window.film.put(a), ahead);
+      await run(async (k) => { await window.film.tap(k); await window.film.step(14); }, i); await shot(skills[i][0].split('_').slice(1).join('_'));
+      console.log(skills[i][0], await run((m) => window.game[`${m}Skills`].events.slice(-2).map((e) => e.type), metal));
+      await run((h) => window.film.step(h), hold);
     }
   } else if (which === 'trago') {
     await say('Trago de un frasco'); await run(() => window.film.put([[0, -40], [-6, -40], [6, -40]]));

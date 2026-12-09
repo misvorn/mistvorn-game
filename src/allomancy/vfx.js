@@ -7,6 +7,7 @@
 // No toca la lógica: mira los agarres de steel-iron.js y los eventos de coins.js.
 import * as THREE from 'three';
 import { createMistThread, MIST } from './mist.js';
+import { METALS } from './metals.js';
 
 const SPHERE = new THREE.SphereGeometry(1, 32, 16);
 const ease = (t) => 1 - (1 - t) ** 3;
@@ -92,7 +93,15 @@ export const VFX = {
   tin_mark: { 'cast:hit': mark },
   tin_clear_mind: { 'cast:hit': clearMind },
   tin_extreme: { 'cast:hit': extreme },
+  // G16: las de cinc de L35 (zinc-skills.js), como en Godot (zinc_powers.gd: _fx, _greed, _storm)
+  zinc_fury: { 'cast:hit': (fx, c) => aimed(fx, c.target, METALS.zinc.color) },
+  zinc_panic: { 'cast:hit': (fx, c) => aimed(fx, c.target, METALS.zinc.color) },
+  zinc_tame: { 'cast:hit': (fx, c) => aimed(fx, c.target, METALS.zinc.color) },
+  zinc_greed: { 'cast:hit': greed },
+  zinc_storm: { 'cast:hit': (fx, c) => around(fx, METALS.zinc.color, fx.zinc.ZINC.STORM_RADIUS, 0.04, 0.9, c.s) },
 };
+/** Eventos de las listas de cinc, latón, cobre y bronce que no son `{ type: skill_id }` (null: ese no lleva efecto). */
+const OTHER_EVENTS = { zinc_greed: null, greedCount: ['zinc_greed', 'cast:hit'] };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
   charge: ['pewter_charge', 'cast:start'], slam: ['pewter_slam', 'cast:hit'], fury: ['pewter_fury', 'cast:hit'],
@@ -109,7 +118,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   const live = [];
   const time = { value: 0 };
   const threads = [];
-  const fx = { time, spawn, thread, run, player, camera, skills: null, pewter: null, tin: null, melee: null };
+  const fx = { time, spawn, thread, run, player, camera, skills: null, pewter: null, tin: null, melee: null, targets: () => [] };
 
   /** Agrega una malla por `life` s (en el aire si `inAir`); tick(k 0→1, mesh) la anima. Se saca sola al terminar. */
   function spawn(mesh, inAir, life, tick, delay = 0) {
@@ -194,7 +203,10 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     }
     // G14: el peltre (sus eventos, a quién pega por su ranura y el Golpe reforzado en los golpes de cuerpo a cuerpo)
     fresh(fx.pewter?.events, (e) => { const to = PEWTER_EVENTS[e.type]; if (to) emit(to[0], to[1], e); });
-    fresh(fx.tin?.events, (e) => { if (VFX[e.type]) emit(e.type, 'cast:hit', e); });
+    for (const k of ['tin', 'zinc', 'brass', 'copper', 'bronze']) fresh(fx[k]?.events, (e) => {
+      const to = e.type in OTHER_EVENTS ? OTHER_EVENTS[e.type] : VFX[e.type]?.['cast:hit'] && [e.type, 'cast:hit'];
+      if (to) emit(to[0], to[1], e);
+    });
     fresh(fx.melee?.events, (e) => {
       const p = e.type === 'hit' ? fx.melee.pewter?.() ?? 0 : 0;
       if (p > 0) emit('pewter_strike', 'impact', { target: e.npc, size: 1 + p * 0.5 + (e.finisher ? 0.5 : 0) });
@@ -223,8 +235,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     /** G12: las habilidades de acero (se crean después que los efectos, en main.js). */
     set steelSkills(v) { fx.skills = v; },
     /** G14/G15: peltre, estaño y el cuerpo a cuerpo; de la ranura, solo a quién pega cada poder (impact). */
-    others({ pewter = null, tin = null, melee = null, slots = null }) {
-      Object.assign(fx, { pewter, tin, melee });
+    others({ pewter = null, tin = null, zinc = null, brass = null, copper = null, bronze = null, melee = null, slots = null, targets = () => [] }) {
+      Object.assign(fx, { pewter, tin, zinc, brass, copper, bronze, melee, targets });
       slots?.on('impact', ({ skill_id, target }) => { if (VFX[skill_id]?.impact && /^(pewter|tin)_/.test(skill_id)) emit(skill_id, 'impact', { target }); });
     },
   };
@@ -574,4 +586,32 @@ function clearMind(fx) {
 function extreme(fx) {
   waveIn(fx, lift(fx.chestAt(), 0.4), 6, 0.045, 0.8);
   shell(fx, fx.player, TIN_GOLD, 1.3, () => fx.tin.extreme, { count: 5, density: 0.25, height: 1.2 });
+}
+
+// --- G16-G19: cinc, latón, cobre y bronce como en Godot (metal_powers.gd _fx y los *_powers.gd) --------------------------
+// Allá la onda se teñía del metal; acá el aire no tiene color, así que la acompaña un poco de bruma del color del metal.
+
+/** Al de la mira (_fx): el aire se cierra sobre él y le queda un poco de bruma del metal encima. */
+function aimed(fx, target, color) {
+  if (!target?.position) return;
+  const at = lift(target.position, 1.2);
+  waveIn(fx, at, 2, 0.03, 0.5);
+  cloud(fx, at, 0.9, color, 0.45, 1.1, 4, 0.5);
+}
+/** Los de alrededor: el aire se cierra sobre vos desde `radius` m y la bruma del metal viene del borde. */
+function around(fx, color, radius, amp, life, s = 1) {
+  const at = fx.chestAt().clone();
+  waveIn(fx, at, radius, amp * Math.min(s, 1.5), life);
+  const n = THREE.MathUtils.clamp(Math.round(radius), 6, 10), feet = lift(fx.player.position, 0.4);
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + Math.random() * 0.4, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    const from = feet.clone().addScaledVector(out, radius * 0.8);
+    puff(fx, from, Math.min(radius * 0.15 + 0.6, 2), color, 0.3, life * 1.6, out.multiplyScalar(-radius * 0.7 / (life * 1.6 * 0.7)));
+  }
+}
+/** Avaricia: donde cae la moneda, el aire se cierra y la bruma se junta (los de 12 m van a buscarla). */
+function greed(fx, { point }) {
+  if (!point) return;
+  waveIn(fx, lift(point, 0.5), fx.zinc.ZINC.GREED_RADIUS * 0.4, 0.03, 0.6);
+  cloud(fx, lift(point, 0.4), 0.8, METALS.zinc.color, 0.35, 1.1, 4, 0.3);
 }

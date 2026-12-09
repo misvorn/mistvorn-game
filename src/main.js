@@ -317,7 +317,6 @@ const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metal
 // L34: Foco, Oído agudo, Marca del cazador, Mente despejada y Sentidos extremos de estaño
 const tinSkills = steelSkills && senses ? createTinSkills({ player, camera, slots, progress, melee, senses,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
-if (vfx && steelSkills) vfx.others({ pewter: pewterSkills, tin: tinSkills, melee, slots });   // G14/G15: sus ondas y bruma
 // L35: Ira, Pánico, Avaricia, Domar, Contagio emocional y Tormenta de emociones de cinc
 const zincSkills = steelSkills ? createZincSkills({ player, camera, coins, slots, progress,
   targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
@@ -331,6 +330,9 @@ const copperSkills = steelSkills ? createCopperSkills({ player, slots, progress,
 // L38: las de bronce (Pulso, Anticipar, Ritmo, Cazar, Resonancia, Contrapulso; Ritmo y Resonancia, después del cobre)
 const bronzeSkills = steelSkills ? createBronzeSkills({ player, scene, senses, slots, progress, allomancy: metals,
   targets: () => people, now: () => clock.time }) : null;
+// G14-G19: las ondas y la bruma de los poderes de peltre, estaño, cinc, latón, cobre y bronce
+if (vfx && steelSkills) vfx.others({ pewter: pewterSkills, tin: tinSkills, zinc: zincSkills, brass: brassSkills, copper: copperSkills,
+  bronze: bronzeSkills, melee, slots, targets: () => people });
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
 const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: experiencia y unas monedas (L35: o una parte, sin botín)
