@@ -22,7 +22,7 @@
 //   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, hostile,
 //                               player: { position(), down(), hit(impulso, daño, atacante) → resultado, invulnerable?(), facing?() → yaw } })
 import * as THREE from 'three';
-import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS } from './npc.js';
+import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED } from './npc.js';
 import { crowdFor } from './crowd.js';
 
 export const GUARD = {
@@ -180,7 +180,12 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       if (a.phase === 'active') npc.velocity.copy(a.dir).multiplyScalar(-G.BACKSTEP_SPEED);
     } else if (A && a.phase === 'active') {
       if (A.step) npc.velocity.copy(a.dir).multiplyScalar(A.step);   // el lunge: el paso largo mientras pincha
-      if (!a.hit && !player.down() && !player.invulnerable?.() && inShape(npc, A)) {
+      if (!a.hit && !a.dodged && !player.down() && inShape(npc, A) && player.invulnerable?.()) {   // FL5: rodó a tiempo: el golpe falla
+        a.dodged = true;
+        const perfect = !!player.dodge?.()?.perfect;
+        if (perfect) a.recover += EXPOSED;
+        NPC_EVENTS.emit('attack:dodge', { npc, kind: a.kind, perfect });
+      } else if (!a.hit && !a.dodged && !player.down() && inShape(npc, A)) {
         a.hit = true;
         const point = player.position().clone().setY(player.position().y + 1.1);
         const result = player.hit(to.clone().normalize().multiplyScalar(5), A.damage * npc.power, npc) ?? null;

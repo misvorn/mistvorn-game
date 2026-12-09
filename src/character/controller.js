@@ -44,6 +44,9 @@ const FLOOR = Math.cos(THREE.MathUtils.degToRad(45));      // floor_max_angle
 const SUBSTEP = 1 / 240;   // (a 15 m/s de caída son 6 cm por paso: no cruza una pared de 30 cm)
 const CROUCH_HEIGHT = 1.15, CROUCH_SPEED = 0.2 * RUN;         // CROUCH_SPEED de player.gd
 const ROLL_HEIGHT = 0.9, ROLL_SPEED = 7.5, ROLL_TIME = 0.75;   // roll_speed, roll_duration
+/** FL5 (hipótesis): la voltereta es invulnerable de IFRAMES[0] a IFRAMES[1] s de empezar; si el golpe llega en los primeros
+ *  PERFECT s de esa ventana, es una esquiva perfecta. Los lee `ctl.iframes`. */
+export const ROLL = { TIME: ROLL_TIME, IFRAMES: [0.08, 0.4], PERFECT: 0.15, STAGGER: 0.3 };
 const ROLL_BUFFER = 0.35;
 // frenadas: cambiar de golpe de dirección corriendo, o soltar esprintando, se afirma en el piso
 const SKID = { turn: 0.36, stop: 0.45 }, SKID_TURN_FROM = 5.5, SKID_STOP_FROM = 7.2;
@@ -365,7 +368,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     rollT = 0; crouched = false;
   }
 
-  let trav = null, kicked = false, styles = 0, blow = null, rope = null;
+  let trav = null, kicked = false, styles = 0, blow = null, rope = null, staggerT = 0;
   let skid = null, brace = null, onWall = false, upHeld = false, sprintT = 0, slipT = 0, flipT = 0, scrambleCd = 0, shimmy = 0, ledgeEnd = 0;
   const wallN = new THREE.Vector3(), wallAt = new THREE.Vector3(), slipN = new THREE.Vector3(), slipAt = new THREE.Vector3();
   const tan = new THREE.Vector3(), was3 = new THREE.Vector3();
@@ -641,6 +644,17 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     get crouched() { return crouched; },
     /** Cuánto lleva de la voltereta (0 a 1), o null si no rueda. */
     get roll() { return rollT > 0 ? 1 - rollT / ROLL_TIME : null; },
+    /** FL5: la ventana de invulnerabilidad de la voltereta (no la del deslizamiento): { t (s desde que empezó), perfect } o null.
+     *  Los ataques de los NPC fallan mientras no sea null (`invulnerable` en guard.js y koloss.js). */
+    get staggered() { return staggerT > 0; },
+    get iframes() {
+      if (!(rollT > 0) || sliding) return null;
+      const t = ROLL_TIME - rollT;
+      return t >= ROLL.IFRAMES[0] && t <= ROLL.IFRAMES[1] ? { t, perfect: t < ROLL.IFRAMES[0] + ROLL.PERFECT } : null;
+    },
+    /** FL5: un golpe fuerte lo tira (el `hurt` de F10) y uno mediano lo tambalea `s` s sin dejarlo actuar. */
+    knockDown() { hurt('hurt'); },
+    stagger(s = ROLL.STAGGER) { staggerT = Math.max(staggerT, s); },
     get height() { return tall; },
     get sliding() { return rollT > 0 && sliding; },
     get swimming() { return swimming; },
@@ -672,6 +686,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         if (!locked && blow.kind === 'epic' && (input.x || input.y || input.jump)) blow = null;   // moverse corta la pose
         else if (locked) { input.jump = input.crouch = input.roll = false; input = { x: 0, y: 0 }; jumpBuf = 0; }
       }
+      if (staggerT > 0) { staggerT -= dt; input.jump = input.crouch = input.roll = false; input = { x: 0, y: 0 }; jumpBuf = 0; }   // FL5: tambaleándose
       // (adelante de la cámara es -z girado por yaw)
       move.set(input.x * Math.cos(yaw) - input.y * Math.sin(yaw), 0, -input.x * Math.sin(yaw) - input.y * Math.cos(yaw));
       if (move.lengthSq() > 1) move.normalize();

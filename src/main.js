@@ -353,7 +353,7 @@ const levelFlag = DIFFICULTY[flags.get('dificultad')] ? flags.get('dificultad') 
 function spawnSoldier(at, level = levelFlag, hostile = flags.has('hostiles')) {
   const s = createGuard({ scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
     hostile,   // FL4: pelean sin que los provoques (para los encuentros, L52)
-    player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.roll?.iframes,
+    player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.iframes, dodge: () => player.ctl.iframes,
       facing: () => player.look.y } });   // (FL3: hacia dónde mirás, para repartir el anillo de espera)
   soldiers.push(s); people.push(s);   // (se mueven con la gente, y el estaño los ve)
   coins?.bodies.push(s);
@@ -401,7 +401,7 @@ if (player && vitals && coins && flags.has('alomanticos')) {
 const kolosses = [];
 function spawnKoloss(at, size = undefined, level = levelFlag) {
   const k = createKoloss({ size, scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
-    player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.roll?.iframes,
+    player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.iframes, dodge: () => player.ctl.iframes,
       facing: () => player.look.y } });
   kolosses.push(k); people.push(k);
   coins?.bodies.push(k);

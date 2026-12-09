@@ -32,6 +32,8 @@ export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY
  *  Fantasma (concealment 0) y lo que multiplica tu golpe (strike_bonus: a traición, desde las sombras). */
 export const PLAYER_AURA = { concealment: () => 1, attackDelay: () => 1, strikeBonus: () => 1 };
 /** Todos los NPC vivos (para que el domado encuentre a quién pegarle: _tame_foe). */
+/** FL5: cuánto más dura la recuperación del que erró contra una esquiva perfecta (s). */
+export const EXPOSED = 0.3;
 export const NPCS = new Set();
 /** FL2: la navmesh (world/navmesh.js) que usan todos para rodear paredes; null y van derecho. */
 let navigator = null;
@@ -43,7 +45,7 @@ export const NAV_STEER = { REPATH: 0.5, MOVED: 1.5, STUCK_TIME: 1, STUCK_DIST: 0
  *  'attack:end' y 'attack:cancel' ({ reason }: 'stunned', 'down', 'knocked'). L51: también 'alarm' ({ npc, kind, radius }): el que
  *  da la voz de alarma al verte (el soldado, el Ojo de estaño, el Buscador): el sonido del grito es de Fabri (LF3). */
 export const NPC_EVENTS = (() => {
-  const listeners = { 'attack:start': [], 'attack:hit': [], 'attack:end': [], 'attack:cancel': [], alarm: [] };
+  const listeners = { 'attack:start': [], 'attack:hit': [], 'attack:end': [], 'attack:cancel': [], 'attack:dodge': [], alarm: [] };
   return { on(type, f) { listeners[type].push(f); }, emit(type, data) { for (const f of listeners[type]) f({ type, ...data }); } };
 })();
 /** L51: qué tan bueno es un enemigo jugando (el panel º). `health`, `power` (daño que hace), `tempo` (qué tan seguido ataca),

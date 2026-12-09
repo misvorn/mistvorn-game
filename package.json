@@ -39,6 +39,7 @@
     "inteligencia": "node tools/ai-check.mjs",
     "encuentro": "node tools/encounter-check.mjs",
     "navmesh": "node tools/nav-check.mjs",
+    "defensa": "node tools/defense-check.mjs",
     "golpe": "node tools/melee-check.mjs",
     "acero": "node tools/steel-skills-check.mjs",
     "hierro": "node tools/iron-skills-check.mjs",

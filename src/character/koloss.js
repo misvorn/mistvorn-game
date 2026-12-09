@@ -17,7 +17,7 @@
 //   const k = createKoloss({ scene, heightAt, cast, at: [x, z], registry, player: { position(), down(), hit(impulso, daño, atacante),
 //                            invulnerable?(), facing?() } , onDefeat })
 import * as THREE from 'three';
-import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS } from './npc.js';
+import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED } from './npc.js';
 
 export const KOLOSS = {
   MIN: 1.5, MAX: 3.0, BIG: 2.2, MASS: 700, HEALTH: 170, WALK: 1.4, RUN: 3.6,
@@ -94,7 +94,12 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
     attack.t += dt;
     const a = attack, A = ATK[a.kind];
     a.phase = a.t < a.windup ? 'windup' : a.t < a.windup + a.active ? 'active' : 'recover';
-    if (a.phase === 'active' && !a.hit && !player.down() && !player.invulnerable?.() && inShape(A)) {
+    if (a.phase === 'active' && !a.hit && !a.dodged && !player.down() && inShape(A) && player.invulnerable?.()) {   // FL5: rodó a tiempo
+      a.dodged = true;
+      const perfect = !!player.dodge?.()?.perfect;
+      if (perfect) a.recover += EXPOSED;
+      NPC_EVENTS.emit('attack:dodge', { npc, kind: a.kind, perfect });
+    } else if (a.phase === 'active' && !a.hit && !a.dodged && !player.down() && inShape(A)) {
       a.hit = true;
       const dmg = A.damage * npc.power * (enraged() ? K.RAGE_DAMAGE : 1), dir = to.clone().normalize();
       const impulse = dir.multiplyScalar(A.push).setY(A.knockdown ? 4 : 1.5);
