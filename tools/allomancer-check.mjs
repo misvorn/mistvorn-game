@@ -61,10 +61,10 @@ export async function allomancerCheck() {
       for (let i = 0; i < 60; i++) { await step(1); const a = by('lanzamonedas'); alto = Math.max(alto, a.position.y - terrain.heightAt(a.position.x, a.position.z)); }
       res.lanzamonedas.salto = { alto: +alto.toFixed(2), lejos: flat(by('lanzamonedas')) };
 
-      // 4: el Atraedor te tira hacia él (con monedas encima)
+      // 4: el Atraedor (L53) ya no te tira hacia él aunque lleves monedas: te persigue él
       await only('atraedor', 15);
-      const d0 = flat(by('atraedor')); await step(70);
-      res.atraedor = { antes: d0, despues: flat(by('atraedor')) };
+      const d0 = flat(by('atraedor')), at0 = p.ctl.position.clone(); await step(70);
+      res.atraedor = { antes: d0, despues: flat(by('atraedor')), teMovio: +Math.hypot(p.ctl.position.x - at0.x, p.ctl.position.z - at0.z).toFixed(2) };
 
       // 5: el Nacido de la bruma pelea con peltre: un golpe de 10 le saca 10 / (1 + 0,6 × peltre)
       await only('nacido', 10);
@@ -102,7 +102,7 @@ export async function allomancerCheck() {
     t(`el Violento aviva el peltre y pega 35 (${JSON.stringify(r.violento)})`, r.violento.peltre >= 1 && r.violento.golpes.length > 0 && r.violento.golpes.every((x) => x === 35));
     t(`el Lanzamonedas te pega con monedas de su bolsa y de cerca salta (${JSON.stringify(r.lanzamonedas)})`,
       r.lanzamonedas.monedas >= 2 && r.lanzamonedas.golpes >= 2 && r.lanzamonedas.bolsa >= 0 && r.lanzamonedas.salto.alto > 0.5 && r.lanzamonedas.salto.lejos > 5);
-    t(`el Atraedor te tira hacia él (${JSON.stringify(r.atraedor)})`, r.atraedor.antes - r.atraedor.despues > 3);
+    t(`L53: el Atraedor no te mueve, se te acerca él (${JSON.stringify(r.atraedor)})`, r.atraedor.teMovio < 0.5 && r.atraedor.antes - r.atraedor.despues > 3);
     t(`el Nacido de la bruma recibe menos con el peltre (${JSON.stringify(r.nacido)})`, r.nacido.peltre >= 1 && Math.abs(r.nacido.recibe - 10 / (1 + 0.6 * r.nacido.peltre)) < 0.01);
     t(`el Aplacador no te deja avivar, el Encendedor te enardece y el cobre te protege (${JSON.stringify(r.emociones)})`,
       r.emociones.aplacado && r.emociones.enardecido && !r.emociones.conCobre);

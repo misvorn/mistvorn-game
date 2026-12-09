@@ -216,13 +216,13 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     } else if (d > 16) steer(v.copy(to).multiplyScalar(npc.runSpeed * 0.8));
     else steer(v.set(0, 0, 0));
     if (cooldown <= 0 && d < 24 && lineOfSight()) { shootCoin(); cooldown = metals.isFlaring('steel') ? 0.9 : 1.4; }
-    else if (cooldown <= 0 && d < 10 && foe.carriesMetal()) { grip('foe', 1, 'steel', 0.5); cooldown = 2; }   // te empuja lejos por tus monedas
+    // L53: no te empuja por tus monedas como a un objeto (injugable); un poder que lo haga, con su recarga, más adelante
   }
   function lurcher() {
     const d = toFoe().length();
     set('iron', d > 10 ? FLARE : BURN);
-    if (cooldown <= 0 && d < 20 && d > 3 && foe.carriesMetal()) { grip('foe', -1, 'iron', 0.9); cooldown = 3; }   // te atrae
-    steer(d > 2.5 ? to.normalize().multiplyScalar(npc.runSpeed * 0.6) : v.set(0, 0, 0));
+    // L53: ya no te atrae por tus monedas como a un objeto (injugable): te persigue para pegarte
+    steer(d > 2.5 ? to.normalize().multiplyScalar(npc.runSpeed) : v.set(0, 0, 0));
     if (d < 2.3 && meleeCd <= 0) melee(8, 4, 2.5, 1);
   }
   /** Ojo, Humeador y Buscador: se mantienen a distancia (el Humeador, cerca de un aliado que pelea). */
@@ -262,16 +262,14 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
       steer(v.copy(to).multiplyScalar(npc.runSpeed * 1.3));
       if (cooldown <= 0) {
         cooldown = 2.2;
-        if (foe.carriesMetal() && Math.random() < 0.6) grip('foe', -1, 'iron', 0.6);
-        else if (jumpCd <= 0) steelJump(to);
+        if (jumpCd <= 0) steelJump(to);   // (L53: ya no te tira hacia él)
       }
     } else if (d > 3.2) {
       steer(v.copy(to).multiplyScalar(npc.runSpeed));
       if (cooldown <= 0) {
         cooldown = 0.8 + Math.random() * 0.5;
         const r = Math.random();
-        if (r < 0.55) shootCoin();
-        else if (r < 0.8 && foe.carriesMetal()) grip('foe', -1, 'iron', 0.45);   // te acerca para rematarte
+        if (r < 0.75) shootCoin();   // (L53: ya no te acerca con hierro para rematarte)
         else if (jumpCd <= 0) steelJump(v.set(-to.z, 0, to.x).multiplyScalar(Math.random() < 0.5 ? 1 : -1));   // esquiva de costado
       }
     } else {

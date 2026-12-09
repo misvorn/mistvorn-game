@@ -147,6 +147,14 @@ export async function progressCheck() {
       val('Monedas').locked = null; val('Vida').locked = null; window.game.coins.held = 1000;
       dispatchEvent(new KeyboardEvent('keydown', { code: 'Backquote' }));
       out.panel.cierra = !tp.open;
+      // L53: enemigos desde el panel: un soldado y un Violento a 10 m adelante; Sacar enemigos los quita a todos
+      const en = window.game.enemies, pp = window.game.player.ctl.position, people0 = window.game.people.length;
+      const a1 = en.spawn('soldado'), a2 = en.spawn('violento');
+      await window.lab.step(1 / 30, 2);
+      out.enemigos = { cuantos: en.count, lejos: [a1, a2].map((n) => +Math.hypot(n.position.x - pp.x, n.position.z - pp.z).toFixed(1)), gente: window.game.people.length - people0 };
+      en.clear();
+      await window.lab.step(1 / 30, 2);
+      Object.assign(out.enemigos, { tras: en.count, genteTras: window.game.people.length - people0, enRegistro: window.game.registry.list().includes(a1.item) });
       slots.noCooldown = true;
       await window.lab.step(1 / 30, 250);
       out.panel.seguido = [slots.press('Digit1'), (await window.lab.step(1 / 30, 3), slots.press('Digit1'))];
@@ -288,6 +296,8 @@ export async function progressCheck() {
     t(`L46: la Embestida gasta 5 de reserva de peltre (${r.gasto})`, r.gasto >= 5 && r.gasto < 5.5);
     t(`L47: el panel de prueba abre, fija valores y deja usar sin recarga (${JSON.stringify(r.panel)})`,
       r.panel.abre && r.panel.monedas === 7 && r.panel.vida === 30 && r.panel.cierra && r.panel.seguido.join() === 'true,true');
+    t(`L53: el panel pone enemigos a 10 m y los saca (${JSON.stringify(r.enemigos)})`, r.enemigos.cuantos === 2 && r.enemigos.gente === 2
+      && r.enemigos.lejos.every((d) => d > 8 && d < 12) && r.enemigos.tras === 0 && r.enemigos.genteTras === 0 && !r.enemigos.enRegistro);
     t(`L40: F3 mientras la habilidad tiene el peltre encendido lo deja encendido (${r.aMano})`, r.aMano === true);
     t(`el clic derecho tira la moneda (${r.moneda})`, r.moneda === 1);
     t(`eventos cast:start y cast:end (${r.casts})`,
