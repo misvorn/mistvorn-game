@@ -17,7 +17,7 @@
 //   const k = createKoloss({ scene, heightAt, cast, at: [x, z], registry, player: { position(), down(), hit(impulso, daño, atacante),
 //                            invulnerable?(), facing?() } , onDefeat })
 import * as THREE from 'three';
-import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS } from './npc.js';
+import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED } from './npc.js';
 
 export const KOLOSS = {
   MIN: 1.5, MAX: 3.0, BIG: 2.2, MASS: 700, HEALTH: 170, WALK: 1.4, RUN: 3.6,
@@ -27,8 +27,8 @@ export const KOLOSS = {
 };
 /** Anticipación, activa y recuperación en s; alcance y ancho en m; `pose`: la pose de ataque que lo representa por ahora. */
 export const ATTACKS = {
-  smash: { windup: 0.9, active: 0.2, recover: 1.3, reach: 3.6, width: 1.6, damage: 26, push: 9, from: 0, to: 3.6, pose: 'thrust' },
-  slam: { windup: 1.1, active: 0.2, recover: 1.5, radius: 4.0, damage: 16, push: 14, from: 0, to: 3.2, pose: 'sweep', knockdown: true },
+  smash: { windup: 0.9, active: 0.2, recover: 1.3, reach: 3.6, width: 1.6, damage: 26, push: 9, from: 0, to: 3.6, pose: 'kolossSmash' },
+  slam: { windup: 1.1, active: 0.2, recover: 1.5, radius: 4.0, damage: 16, push: 14, from: 0, to: 3.2, pose: 'kolossSlam', knockdown: true },
 };
 
 /** Un tamaño al azar entre MIN y MAX, más seguido los medianos (promedio de dos tiradas). */
@@ -94,7 +94,12 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
     attack.t += dt;
     const a = attack, A = ATK[a.kind];
     a.phase = a.t < a.windup ? 'windup' : a.t < a.windup + a.active ? 'active' : 'recover';
-    if (a.phase === 'active' && !a.hit && !player.down() && !player.invulnerable?.() && inShape(A)) {
+    if (a.phase === 'active' && !a.hit && !a.dodged && !player.down() && inShape(A) && player.invulnerable?.()) {   // FL5: rodó a tiempo
+      a.dodged = true;
+      const perfect = !!player.dodge?.()?.perfect;
+      if (perfect) a.recover += EXPOSED;
+      NPC_EVENTS.emit('attack:dodge', { npc, kind: a.kind, perfect });
+    } else if (a.phase === 'active' && !a.hit && !a.dodged && !player.down() && inShape(A)) {
       a.hit = true;
       const dmg = A.damage * npc.power * (enraged() ? K.RAGE_DAMAGE : 1), dir = to.clone().normalize();
       const impulse = dir.multiplyScalar(A.push).setY(A.knockdown ? 4 : 1.5);
@@ -118,6 +123,7 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
     if (mode !== 'chase' && !npc.knockedBack && !npc.soothed && ((d < notice && sees(d)) || (d < K.LOSE && (hears() || npc.time < provokedUntil)))) { mode = 'chase'; replanAt = 0; }
     else if (mode === 'chase' && (d > K.LOSE || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)) }
 
+    npc.pursue = mode === 'chase' ? target : null;   // FL2: rodea las paredes por la navmesh
     if (mode === 'chase') {
       npc.facePoint = attack ? facing.copy(npc.position).addScaledVector(attack.dir, 3) : target;
       if (foe && !attack && npc.time >= nextStrike) {
@@ -142,9 +148,9 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
 
   npc = createNpc({ scene, heightAt, cast, at, height: H, color: 0x6a5a52, registry, metal: 'iron', mass: Math.round(K.MASS * grow ** 3), maxHealth: Math.round(K.HEALTH * (0.3 + 0.7 * grow)),
     walkSpeed: K.WALK, runSpeed: K.RUN * (1.25 - 0.4 * age), accel: 14, decisionLead: 0.3, knockoutTime: 1e6, xpReward: Math.round(K.XP * (0.4 + 0.6 * grow)),
-    lootCoins: age > 0.6 ? [K.LOOT[0] + 1, K.LOOT[1] + 2] : K.LOOT, onDefeat,
+    lootCoins: age > 0.6 ? [K.LOOT[0] + 1, K.LOOT[1] + 2] : K.LOOT, onDefeat, heavy: 0.6 + 0.4 * age,
     think: (n, dt) => think(n, dt) });
-  npc.kind = 'koloss'; npc.heavy = true; npc.age = age;
+  npc.kind = 'koloss'; npc.heavy = true; npc.age = age; npc.flinch = 0.45;   // (LF2: pesado, los golpes apenas le mueven el cuerpo)
   if (npc.item) npc.item.label = `koloss ${H.toFixed(1)} m`;
   npc.isArmed = () => !npc.disarmed;
 

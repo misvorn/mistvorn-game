@@ -40,11 +40,16 @@ export async function routeCheck() {
       out.row = await go([[0, 50], [-16, 33], [-30, 33], [-36, 34.2]]);
       const ground = p.ctl.position.y;
       face(-36, 40); await step({}, 20);
+      // (L44/L55: el salto de acero es empujar una moneda apoyada a los pies, mirando hacia abajo)
+      const { coins, steel } = window.game;
       metals.toggleBurn('steel'); await step({}, 2);
-      dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
-      dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));
+      const look0 = p.look.x; p.look.x = -1.45; await step({}, 3);
+      coins.place(p.ctl.position.clone().setY(p.ctl.position.y));
+      await step({}, 1);
       let top = 0;
-      await step({}, 12, () => { top = Math.max(top, p.ctl.position.y - ground); });
+      steel.press('push');
+      await step({}, 40, () => { top = Math.max(top, p.ctl.position.y - ground); });
+      steel.release('push'); p.look.x = look0;
       await step({ y: 1 }, 90, () => { face(-36, 40); top = Math.max(top, p.ctl.position.y - ground); return p.ctl.onFloor || p.ctl.position.z > 38.5; });
       await step({}, 40);
       out.ledge = +(p.ctl.position.y - ground).toFixed(2);
@@ -72,7 +77,7 @@ export async function routeCheck() {
     t('recorrido: salta el banco de la plaza', r.vault.seen.length > 0 && r.vault.missed < 1.2, r.vault.seen.join(','));
     t('recorrido: llega al farol y el hierro la acerca', r.lamp.missed < 1.2 && r.pulled > 2, `${r.pulled} m`);
     t('recorrido: llega al barrio de casas', r.row.missed < 1.2);
-    t('recorrido: sube a un techo con el salto de acero', r.roof.height > 3, `${r.roof.height} m`);
+    t('recorrido: sube a un techo empujando una moneda', r.roof.height > 3, `${r.roof.height} m`);
     t('recorrido: baja y cruza las calles hasta el taller', r.down.missed < 1.2 && r.streets.missed < 1.2);
     t('recorrido: entra al taller y baja al sótano', r.basement < -2.4, `${r.basement} m`);
     t('recorrido: sale del taller', r.exit.missed < 1.2);

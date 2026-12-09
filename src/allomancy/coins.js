@@ -113,6 +113,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
   }
   /** Choque: en el piso resbala y se apoya; de una pared rebota apenas y cae (recordando la pared, para empujar contra ella). */
   function impact(coin, hit, flying) {
+    if (flying) hit.dynamic?.onImpact?.({ kind: 'coin', speed: coin.vel.length(), strong: coin.power > 1, point: hit.point.clone() });   // L64: el vitral
     coin.boost = false;
     const floor = hit.normal.y > 0.5, speed = coin.vel.length();
     if (floor && flying) { rest(coin, hit, speed); return; }

@@ -22,7 +22,7 @@
 //   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, hostile,
 //                               player: { position(), down(), hit(impulso, daño, atacante) → resultado, invulnerable?(), facing?() → yaw } })
 import * as THREE from 'three';
-import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS } from './npc.js';
+import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED } from './npc.js';
 import { crowdFor } from './crowd.js';
 
 export const GUARD = {
@@ -122,6 +122,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       for (const o of NPCS) if (o !== npc && !o.down && o.position.distanceTo(npc.position) < G.ALARM && o.kind !== 'koloss') o.alert?.();
     } else if (mode === 'chase' && ((d > G.LOSE && npc.time > alertUntil) || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); crowd.leave(npc); }
 
+    npc.pursue = mode === 'chase' ? target : null;   // FL2: rodea las paredes por la navmesh
     if (mode === 'chase') {
       // FL3: si te pelea, está en el grupo (turnos, anillo, separación); si no, no
       if (foe) { crowd.join(npc); crowd.tick(npc, dt, player.facing?.()); } else crowd.leave(npc);
@@ -144,7 +145,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
         start(npc, 'backstep', { active: G.BACKSTEP_TIME });
         return;
       }
-      if (foe && !crowd.advancing(npc)) {   // FL3: sin turno espera en el anillo (circula, amaga, uno a tu espalda)
+      if (foe && !crowd.advancing(npc) && !npc.walledOff(target)) {   // (FL2: con una pared en el medio todavía no llegó al anillo: va por la navmesh)   // FL3: sin turno espera en el anillo (circula, amaga, uno a tu espalda)
         if (npc.time >= replanAt) { replanAt = npc.time + 0.25; npc.planVelocity(crowd.ringVelocity(npc, v)); }
         return;
       }
@@ -179,7 +180,12 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       if (a.phase === 'active') npc.velocity.copy(a.dir).multiplyScalar(-G.BACKSTEP_SPEED);
     } else if (A && a.phase === 'active') {
       if (A.step) npc.velocity.copy(a.dir).multiplyScalar(A.step);   // el lunge: el paso largo mientras pincha
-      if (!a.hit && !player.down() && !player.invulnerable?.() && inShape(npc, A)) {
+      if (!a.hit && !a.dodged && !player.down() && inShape(npc, A) && player.invulnerable?.()) {   // FL5: rodó a tiempo: el golpe falla
+        a.dodged = true;
+        const perfect = !!player.dodge?.()?.perfect;
+        if (perfect) a.recover += EXPOSED;
+        NPC_EVENTS.emit('attack:dodge', { npc, kind: a.kind, perfect });
+      } else if (!a.hit && !a.dodged && !player.down() && inShape(npc, A)) {
         a.hit = true;
         const point = player.position().clone().setY(player.position().y + 1.1);
         const result = player.hit(to.clone().normalize().multiplyScalar(5), A.damage * npc.power, npc) ?? null;

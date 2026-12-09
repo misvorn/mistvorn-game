@@ -1,3 +1,4 @@
+// (L66: es la Plantación skaa del Sur: region.js le pone los campos alrededor y el camino.)
 // La aldea del Camino Sur (W27b), de scripts/world/south_village.gd: un pueblo amurallado a ~300 m de la Puerta Sur, con calles en
 // cuadrícula, casas a los dos lados, una plaza de mercado con fuente, puestos y campanario, y la mansión de un noble. Se
 // entra por las puertas del norte, el sur y el oeste, donde pasan los caminos.

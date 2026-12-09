@@ -30,6 +30,10 @@
     "city": "node tools/city-check.mjs",
     "wall": "node tools/wall-check.mjs",
     "kredik": "node tools/kredik-check.mjs",
+    "halls": "node tools/halls-check.mjs",
+    "region": "node tools/region-check.mjs",
+    "life": "node tools/life-check.mjs",
+    "terris": "node tools/terris-check.mjs",
     "buildings": "node tools/buildings-check.mjs",
     "red": "node tools/net-check.mjs",
     "brecha": "node tools/breach-check.mjs",
@@ -39,6 +43,8 @@
     "koloss": "node tools/koloss-check.mjs",
     "inteligencia": "node tools/ai-check.mjs",
     "encuentro": "node tools/encounter-check.mjs",
+    "navmesh": "node tools/nav-check.mjs",
+    "defensa": "node tools/defense-check.mjs",
     "golpe": "node tools/melee-check.mjs",
     "acero": "node tools/steel-skills-check.mjs",
     "hierro": "node tools/iron-skills-check.mjs",
@@ -52,6 +58,7 @@
     "bronce": "node tools/bronze-skills-check.mjs"
   },
   "dependencies": {
+    "navcat": "^0.4.1",
     "three": "0.187.0",
     "three-mesh-bvh": "^0.10.0"
   },

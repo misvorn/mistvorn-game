@@ -117,7 +117,8 @@ export function createMoves() {
     if (s.impact) {
       const { kind, t } = s.impact;
       // down on her own clip, not the stickman's ragdoll (copying it bent her out of shape), then back up
-      if (kind === 'hurt') return t < GET_UP ? act(s.onFloor ? 'slam' : 'crash', Math.min(t / (GET_UP * 0.6), 1)) : act(s.faceDown ? 'upProne' : 'upBack', (t - GET_UP) / (1 - GET_UP));
+      // (L55: si otro la lanza al aire estando caída, no se levanta flotando: sigue en el golpe)
+      if (kind === 'hurt') return t < GET_UP || !s.onFloor ? act(s.onFloor ? 'slam' : 'crash', Math.min(t / (GET_UP * 0.6), 1)) : act(s.faceDown ? 'upProne' : 'upBack', (t - GET_UP) / (1 - GET_UP));
       return act(kind === 'epic' && s.onFloor ? 'hardLand' : 'crash', t);
     }
     if (s.busy) return null;   // knocked down or braced against a wall by a metal: the stickman knows those

@@ -45,6 +45,12 @@ export function createLocal({ x, z, yaw = 0, y0 = 0 }) {
       const g = new THREE.BoxGeometry(x1 - x0, thick, len).translate(0, -thick / 2, 0).rotateX(a);
       put(g.translate((x0 + x1) / 2, (yTop + yBot) / 2, (zTop + zBot) / 2), color);
     },
+    /** Rampa a lo largo de x, de ancho z0..z1: sube de (xBot, yBot) a (xTop, yTop). */
+    rampX(xBot, yBot, xTop, yTop, z0, z1, color, thick = 0.2) {
+      const dx = xTop - xBot, dy = yTop - yBot, len = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      const g = new THREE.BoxGeometry(len, thick, z1 - z0).translate(0, -thick / 2, 0).rotateZ(a);
+      put(g.translate((xBot + xTop) / 2, (yBot + yTop) / 2, (z0 + z1) / 2), color);
+    },
     cyl(cx, cz, r0, r1, ya, yb, color, seg = 14, list = solid) { put(new THREE.CylinderGeometry(r1, r0, yb - ya, seg).translate(cx, (ya + yb) / 2, cz), color, list); },
     cone(cx, cz, r, ya, h, color, seg = 14) { put(new THREE.ConeGeometry(r, h, seg).translate(cx, ya + h / 2, cz), color); },
     /** Techo a dos aguas con el caballete a lo largo de z (o de x si `alongX`). */
