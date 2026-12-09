@@ -37,6 +37,7 @@ import { createPit } from './world/pit.js';
 import { createWorkshop } from './world/workshop.js';
 import { createManor } from './world/manor.js';
 import { createVillage } from './world/village.js';
+import { createRegion } from './world/region.js';
 import { TEST_AREA } from './world/city-plan.js';
 import { createAllomancy } from './allomancy/allomancy.js';
 import { METALS, METAL_IDS } from './allomancy/metals.js';
@@ -165,7 +166,7 @@ let houses = null, room = null;
 const encounterOn = playing && flags.has('encuentro');   // L52: el encuentro de referencia (también activa lo de ?test: sin progresión guardada, todos los metales)
 const tests = flags.has('capture') || flags.has('test') || encounterOn;
 const sandbox = (tests || !!sala) && !flags.has('progreso');   // (L11: sin progresión guardada ni metales bloqueados; ?progreso la fuerza)
-let progress = null, nav = null, kredik = null, landmarks = null, manor = null;
+let progress = null, nav = null, kredik = null, landmarks = null, manor = null, region = null;
 if (playing) {
   let meshes, start;
   if (sala) {
@@ -189,6 +190,8 @@ if (playing) {
     meshes.push(...createWorkshop({ scene, terrain }).meshes);   // W27a: el taller de Clubs con sótano
     manor = createManor({ scene, heightAt: terrain.heightAt });
     meshes.push(...manor.meshes, ...createVillage({ scene, heightAt: terrain.heightAt }).meshes);   // W27b: la mansión Venture y la aldea del sur
+    region = createRegion({ scene, heightAt: terrain.heightAt, registry });   // L66: las afueras (calzada, Fellise, Pozos de Hathsin, plantaciones)
+    meshes.push(...region.meshes);
     start = [0, 44];
     // con ?test y enemigos pedidos (?soldados, ?alomanticos), la pelea es en el lado este de la plaza, despejado: en el
     // patio de pruebas de movimiento (z ≈ 34) aparecían entre columnas y escaleras (los chequeos usan ?capture y siguen ahí)
@@ -631,7 +634,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { lockOn, kredik, landmarks, manor, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
+if (flags.has('debug')) window.game = { lockOn, kredik, landmarks, manor, region, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

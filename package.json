@@ -30,6 +30,7 @@
     "wall": "node tools/wall-check.mjs",
     "kredik": "node tools/kredik-check.mjs",
     "halls": "node tools/halls-check.mjs",
+    "region": "node tools/region-check.mjs",
     "buildings": "node tools/buildings-check.mjs",
     "red": "node tools/net-check.mjs",
     "brecha": "node tools/breach-check.mjs",

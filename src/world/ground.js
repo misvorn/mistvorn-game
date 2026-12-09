@@ -62,6 +62,8 @@ const LAKE_LEVEL = rawGround(LAKE.z + LAKE.rz, 999) - 0.5;
 const FLATS = [
   [...HILL, HILL_HALF[0], HILL_HALF[1], 0, 40],   // la colina de Kredik Shaw
   [-920, 420, 145, 145, 0, 40],                    // el campamento del foso de ceniza (PIT)
+  [-1300, 200, 95, 135, 0, 30], [700, -850, 60, 60, 0, 25], [-500, 760, 60, 60, 0, 25],   // L66: Fellise y dos plantaciones skaa
+  [-985, -835, 45, 40, 0, 25],                     // L66: el campo de presos, a la entrada del desfiladero de Hathsin
   [PLAZA.x, PLAZA.z, PLAZA.hw + 6, PLAZA.hd + 6, 0, 20],   // la Plaza de la Fuente
   [...MARKET, MARKET_RADIUS + 6, MARKET_RADIUS + 6, 0, 20],   // el mercado skaa
   ...SQUARES.map((q) => [q.x, q.z, q.r + 4, q.r + 4, 0, 16]),
@@ -91,7 +93,29 @@ export function groundHeight(x, z, river = true, pit = true) {
   const c = distToCanal(x, z), ch = CANAL_WIDTH / 2;
   if (c < ch + 2) h -= CANAL_DEPTH * (c <= ch ? 1 : 1 - (c - ch) / 2);
   if (q < 1) h -= (LAKE.depth + 1) * smoothstep(1, 0.75, q);
-  return pit ? h - pitDepth(x, z) : h;
+  return pit ? h - pitDepth(x, z) - hathsinDepth(x, z) : h;
+}
+
+// Los Pozos de Hathsin (L66, docs/mundo/region.md): un desfiladero angosto que baja desde el campo de presos hasta una cuenca
+// redonda con las cuevas de los cristales. `path`: el eje del desfiladero; `floor`/`top`: ancho del piso y de la boca (medio);
+// `enter`: lo que tarda en llegar a la hondura completa (se baja caminando por el fondo).
+export const HATHSIN = { path: [[-1010, -860], [-1090, -905], [-1170, -935], [-1250, -985], [-1310, -1040]], basin: [-1335, -1065, 42], depth: 15, floor: 4.5, top: 14, enter: 90 };
+let hathsinLen = null;
+export function hathsinDepth(x, z) {
+  if (x > -940 || z > -790 || x < -1420 || z < -1160) return 0;
+  const P = HATHSIN.path;
+  if (!hathsinLen) { hathsinLen = [0]; for (let i = 1; i < P.length; i++) hathsinLen.push(hathsinLen[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); }
+  let best = Infinity, s = 0;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const [ax, az] = P[i], [bx, bz] = P[i + 1], abx = bx - ax, abz = bz - az, len2 = abx * abx + abz * abz;
+    const t = Math.min(Math.max(((x - ax) * abx + (z - az) * abz) / len2, 0), 1), dx = x - ax - abx * t, dz = z - az - abz * t, d = dx * dx + dz * dz;
+    if (d < best) { best = d; s = hathsinLen[i] + t * Math.sqrt(len2); }
+  }
+  const d = Math.sqrt(best), { depth, floor, top, enter, basin } = HATHSIN;
+  let out = depth * (1 - smoothstep(floor, top, d)) * smoothstep(0, enter, s);
+  const q = Math.hypot(x - basin[0], z - basin[1]);
+  out = Math.max(out, depth * (1 - smoothstep(basin[2] - 12, basin[2], q)));
+  return out;
 }
 
 // El foso de ceniza (AshPit.depth, W26): un pozo de trabajo forzado al oeste de la muralla, de cuatro paredes de 10 m con
