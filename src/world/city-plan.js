@@ -72,7 +72,8 @@ export function rng(seed) {
 
 const distSeg = (px, pz, ax, az, bx, bz) => {
   const abx = bx - ax, abz = bz - az, t = Math.min(Math.max(((px - ax) * abx + (pz - az) * abz) / Math.max(abx * abx + abz * abz, 1e-6), 0), 1);
-  return Math.hypot(px - ax - abx * t, pz - az - abz * t);
+  const dx = px - ax - abx * t, dz = pz - az - abz * t;
+  return Math.sqrt(dx * dx + dz * dz);   // (F33: sqrt, not hypot: much faster in V8; same houses and ground, bit for bit)
 };
 
 export function distToWall(x, z) {
@@ -203,6 +204,14 @@ export function streetsNear(x, z) {
   return ids.map((i) => [list[i], distSeg(x, z, list[i][0], list[i][1], list[i][2], list[i][3])]);
 }
 
+/** (F33) ¿Alguna calle cercana (las de streetsNear) cumple test(segmento, distancia al eje)? Sin armar la lista: corta
+ *  en la primera (city-houses.js lo pide miles de veces al cargar). */
+export function someStreetNear(x, z, test) {
+  const list = streetSegments(), ids = segCache.cells.get(Math.floor(x / HASH) + ',' + Math.floor(z / HASH));
+  if (ids) for (let i = 0; i < ids.length; i++) { const s = list[ids[i]]; if (test(s, distSeg(x, z, s[0], s[1], s[2], s[3]))) return true; }
+  return false;
+}
+
 /** ¿Hay sitio para una casa de radio `radius` en (x, z)? (CityPlan.free_for_house, con los lugares de places.js.) */
 export function freeForHouse(x, z, radius) {
   if (!inside(x, z, 8 + radius) || inPlaza(x, z, radius) || inSquare(x, z, radius) || nearHill(x, z, radius)) return false;
@@ -213,14 +222,17 @@ export function freeForHouse(x, z, radius) {
 /** Qué tan empedrado está el suelo en (x, z) dentro de la muralla (0 tierra apisonada, 1 empedrado): calles, plazas, la
  *  colina de Kredik Shaw, los cantones, la guarnición, los muelles, las puertas y la explanada de pruebas. Borde suave de
  *  ~2 m (un texel del suelo). */
+let paveLots = null;
 export function pave(x, z) {
   const soft = (outside) => Math.min(Math.max(0.5 - outside / 2, 0), 1);
   const rect = (l, m = 0) => soft(Math.max(Math.abs(x - l.x) - l.hw - m, Math.abs(z - l.z) - l.hd - m));
   let v = 0;
-  for (const [s, d] of streetsNear(x, z)) v = Math.max(v, soft(d - s[4]));
+  // (F33: streetsNear without its arrays: pave is asked once per ground texel, 2,4 millones al cargar)
+  const list = streetSegments(), ids = segCache.cells.get(Math.floor(x / HASH) + ',' + Math.floor(z / HASH));
+  if (ids) for (let i = 0; i < ids.length; i++) { const s = list[ids[i]]; v = Math.max(v, soft(distSeg(x, z, s[0], s[1], s[2], s[3]) - s[4])); }
   v = Math.max(v, rect(PLAZA, 2), soft(Math.hypot(x - MARKET[0], z - MARKET[1]) - MARKET_RADIUS - 2));
   for (const q of SQUARES) v = Math.max(v, soft(Math.hypot(x - q.x, z - q.z) - q.r - 2));
-  for (const l of [...CANTONS, DOCKS, GARRISON]) v = Math.max(v, rect(l));
+  for (const l of (paveLots ??= [...CANTONS, DOCKS, GARRISON])) v = Math.max(v, rect(l));
   if (nearHill(x, z, 12)) v = 1;
   for (const g of gates()) v = Math.max(v, soft(Math.hypot(x - g.x, z - g.z) - 12));
   if (inside_(TEST_AREA, x, z, 2)) v = Math.max(v, soft(Math.max(TEST_AREA.x0 - x, x - TEST_AREA.x1, TEST_AREA.z0 - z, z - TEST_AREA.z1)));
