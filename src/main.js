@@ -346,7 +346,7 @@ const ironSkills = steelSkills ? createIronSkills({ player, camera, coins, allom
 const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metals, slots, vitals, melee,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 // L34: Marca del cazador y Sentidos extremos de estaño
-const tinSkills = steelSkills && senses ? createTinSkills({ camera, slots, senses,
+const tinSkills = steelSkills && senses ? createTinSkills({ camera, slots, senses, progress, allomancy: metals, player, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 if (vfx && steelSkills) vfx.others({ pewter: pewterSkills, tin: tinSkills, melee, slots });   // G14/G15: sus ondas y bruma
 // L36: Calma, Desaliento y Rendición de latón
@@ -712,7 +712,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { ironSkills, npcEvents: NPC_EVENTS, announceIncoming, party, hitPunch, charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
+if (flags.has('debug')) window.game = { tinSkills, ironSkills, npcEvents: NPC_EVENTS, announceIncoming, party, hitPunch, charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

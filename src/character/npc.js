@@ -98,6 +98,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   const desired = new THREE.Vector3(), pending = new THREE.Vector3(), face = new THREE.Vector3(0, 0, -1), local = { fwd: 0, side: 0 };
   const flat = new THREE.Vector3(), o = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), still = new THREE.Vector3();
   let corpseT = 0, switchAt = Infinity, knockback = 0, stunUntil = -1, downUntil = -1, riseT = Infinity, combatAt = -Infinity;
+  let trailAt = -1;   // L80: cuándo guardó su último paso (Rastro)
   let looted = false, gesture = null, onFloor = true, disarmedUntil = -1, gone = false;   // (F32: gone, popped and removed)
   // FL2: el camino a `pursue` (el punto al que va, que pone quien lo piensa) por la navmesh, y la detección de trabado
   let stuckTotal = 0, walledAt = -Infinity, walled = false;
@@ -178,6 +179,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     rank, stats: createStats({ base: npcBase(kind, rank) }),
     /** L70: lo que lleva (`metal: true` = se puede agarrar con hierro; ver gear.js). */
     gear: gearOf(kind),
+    /** L80 (Rastro): dónde estuvo (un punto por segundo, los últimos 10) y, si patrulla, dónde va a estar (`futureRoute(n)`: n puntos, uno por segundo). */
+    trail: [], futureRoute: null,
     position, velocity, man, height, radius: RADIUS, maxHealth, health: maxHealth, mass, walkSpeed, runSpeed, xpReward,
     /** Noqueado: tumbado hasta que se levanta. */
     down: false,
@@ -391,6 +394,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     update(dt) {
       if (dt <= 0 || gone) return;
       npc.time += dt;
+      if (npc.time - trailAt >= 1 && !npc.down) { trailAt = npc.time; npc.trail.push(position.clone()); if (npc.trail.length > 10) npc.trail.shift(); }
       if (npc.down) {   // L51: muerto no se levanta. F32: cae, queda tirado POP.LIE s, se infla (POP.INFLATE s) y revienta: desaparece
         corpseT += dt;
         const P = HIT_PUNCH.POP, swell = (corpseT - P.LIE) / P.INFLATE;

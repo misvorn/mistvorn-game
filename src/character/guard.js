@@ -233,6 +233,22 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   const baseDispose = npc.dispose;
   npc.dispose = () => { scene?.remove(spear); baseDispose(); };
   // (L36: con el Sosiego cerca, se olvida en la mitad del tiempo)
+  /** L80: los próximos n puntos de su patrulla, uno por segundo de caminata (vacío si ya te vio y no patrulla). */
+  npc.futureRoute = (n) => {
+    if (mode !== 'patrol' && mode !== 'wait') return [];
+    const out = [], p = npc.position.clone();
+    let w = mode === 'wait' ? (wp + 1) % waypoints.length : wp;
+    for (let i = 0; i < n; i++) {
+      let move = npc.walkSpeed;
+      for (let k = 0; k < 4 && move > 0; k++) {
+        const to = waypoints[w].clone().sub(p).setY(0), d = to.length();
+        if (d <= move) { p.x = waypoints[w].x; p.z = waypoints[w].z; move -= d; w = (w + 1) % waypoints.length; }
+        else { p.addScaledVector(to, move / d); move = 0; }
+      }
+      out.push(new THREE.Vector3(p.x, heightAt(p.x, p.z), p.z));
+    }
+    return out;
+  };
   npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + G.PROVOKED_TIME * (PLAYER_AURA.attackDelay(npc.position) > 1 ? 0.5 : 1); };
   // FL4: a veces para tu combo con la lanza (de frente, armado, sin estar atacando): poco daño y lo empuja
   const baseTakeHit = npc.takeHit;

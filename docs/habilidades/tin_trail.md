@@ -9,7 +9,7 @@ lógica: L80
 gesto: LF8
 vfx: LG6
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Rastro (`tin_trail`)
 
@@ -26,4 +26,4 @@ De los 3 enemigos más cercanos ves 10 pasos del pasado y 10 del futuro (su patr
 ## Tareas
 
 - Lógica: L80. Gesto: LF8. VFX: LG6. Integración: la crea quien cierre la tercera parte.
-- Estado: próximamente (bloqueada en el árbol hasta que L80 la implemente; ahí se saca de `SOON` en `skill-tree.js`).
+- Estado: hecho (L80 la implementó y la sacó de `SOON`; `src/allomancy/tin-skills.js`).

@@ -70,6 +70,8 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
     seen: [],        // la gente que el estaño percibe ahora: { person, through, mode }
     /** L34: Oído agudo aprendido, Sentidos extremos puestos y el marcado (los fija tin-skills.js). */
     tin: { ear: () => true, extreme: () => false, marked: () => null },
+    /** L80: multiplica la velocidad de movimiento (el haste de Lectura de combate al esquivar justo). */
+    haste: 1,
     get drag() { return drag; },
     update(dt, real) {
       time += real;
@@ -82,7 +84,7 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
       flaring = allomancy.isFlaring('pewter');
       drag = Math.max(drag - real, 0);
       const boost = player.ctl.boost;
-      boost.speed = drag > 0 ? DRAG_SPEED : 1 + PEWTER_SPEED * pewter;
+      boost.speed = (drag > 0 ? DRAG_SPEED : 1 + PEWTER_SPEED * pewter) * this.haste;
       boost.jump = drag > 0 ? DRAG_JUMP : 1;
       boost.roll = 1 + PEWTER_ROLL * pewter;
       player.senseFov += (PEWTER_FOV * pewter - player.senseFov) * Math.min(6 * real, 1);

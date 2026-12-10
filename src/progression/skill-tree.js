@@ -139,7 +139,7 @@ const ALLOMANCY_LAYOUT = {
 
 /** L72: las 25 que todavía no tienen lógica (24 nuevas y Contagio): salen en el árbol, bloqueadas ("próximamente"), y no
  *  se les ponen puntos ni van en ranura. Cada tarea que implementa una la saca de acá. */
-export const SOON = new Set(['tin_read', 'tin_trail', 'zinc_provoke', 'zinc_rally', 'zinc_discord', 'zinc_contagion', 'zinc_burst',
+export const SOON = new Set(['zinc_provoke', 'zinc_rally', 'zinc_discord', 'zinc_contagion', 'zinc_burst',
   'brass_field', 'brass_relief', 'copper_cloud', 'copper_mirror', 'copper_step', 'bronze_probe', 'bronze_warning', 'bronze_reserves',
   'bronze_heartbeat']);
 

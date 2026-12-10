@@ -42,8 +42,8 @@ de `HeroClips.SKILLS` que usaba esa habilidad.
 | `pewter_riposte` | Contragolpe | peltre | activa | — | — | no | hecho (plan v2, L79) |
 | `pewter_postpone` | Postergar | peltre | activa | — | — | no | hecho (plan v2, L79) |
 | `pewter_frenzy` | Frenesí | peltre | activa | — | — | no | hecho (plan v2, L79) |
-| `tin_read` | Lectura de combate | estaño | pasiva | — | — | no | próximamente (plan v2, L80) |
-| `tin_trail` | Rastro | estaño | activa | — | — | no | próximamente (plan v2, L80) |
+| `tin_read` | Lectura de combate | estaño | pasiva | — | — | no | hecho (plan v2, L80) |
+| `tin_trail` | Rastro | estaño | activa | — | — | no | hecho (plan v2, L80) |
 | `zinc_provoke` | Provocar | cinc | activa | — | — | no | próximamente (plan v2, L83) |
 | `zinc_rally` | Arenga | cinc | activa | — | — | no | próximamente (plan v2, L83) |
 | `zinc_discord` | Discordia | cinc | activa | — | — | no | próximamente (plan v2, L83) |
