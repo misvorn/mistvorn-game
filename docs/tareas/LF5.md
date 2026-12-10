@@ -29,3 +29,4 @@ Cada una con su gesto (o anotado que reutiliza uno), pegando donde la lógica em
 - 2026-12-10 — Fabri — El Escopetazo seguía sonando a arma de fuego: ahora el tiro elegido en `?sonidos` va apagado (solo el
   golpe grave) y mandan cinco monedas que cantan, el soplo del empujón y las campanitas del acero, con eco. Las monedas que
   pegan ya no usan la grabación de bala en la carne. Falta que Fabri lo pruebe.
+- 2026-12-10 — Fabri — Escopetazo aceptado para seguir, pero el resultado no le gusta: queda como provisional, no como terminado a su gusto.

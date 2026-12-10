@@ -28,3 +28,4 @@ Cada habilidad activa tiene gesto (o anotado que reutiliza), y las pasivas dicen
 - 2026-12-10 — Fabri — Marca del cazador aprobada. El aura de los Sentidos extremos tapaba la vista: ahora es casi todo aire, un velo
   apenas y hebras finas y brillantes que suben; el estallido quedó más chico y se sacó la silueta que dejaba al correr (la cámara va
   detrás y la atravesaba). Falta que Fabri la pruebe.
+- 2026-12-10 — Fabri — Sentidos extremos aceptados para seguir, pero el resultado no le gusta: quedan como provisionales, no como terminados a su gusto.
