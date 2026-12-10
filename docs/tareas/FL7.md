@@ -17,6 +17,17 @@ Mirar lo que F34 cambió en tu lógica (está en la rama `F34-calidad`, sin merg
   exponen `cloudList`, `trail`, `well` y, en peltre, `frenzyOn`.
 - **`cast-sounds.js`:** un poder que alcanza a varios a la vez suena una sola vez.
 
+- **Apuntado (`aim.js`, 2026-12-10):** cada poder elegía su blanco por su lado. Ahora `aim.take(alcance, ok)` da el mismo que se ve marcado
+  (el fijado, o el más cerca de la mira a menos de 5°); si no hay, sigue tu cono de antes. La moneda y el Escopetazo corrigen hasta 2,5° sin
+  fijar y 16° con fijado, adelantándose al que se mueve; no persigue en el aire. Con fijado, un toque alcanza: la moneda sigue impulsada
+  hasta 30 m (`coin.sure`). Si te parece mucho, los números están en `AIM`.
+- **Pozo y Zona de sosiego** salen sobre el fijado si está a su alcance.
+- **`lock-on.js`:** la cámara centra al fijado, cede con el mouse, pasa a otro si lo mirás de lleno y, si cae, sigue con el más cercano.
+- **Aplacar** duerme de verdad (`npc.asleep`): se queda quieto, con su pose y su cartel "Dormido".
+- **Cinc, latón y estaño:** se fueron las barras, el aviso de cargas, el cilindro y la esfera de prueba; los dibuja `vfx.js`. Se exponen `cast`,
+  `zoneList`, `warnList`, `swingItem` y quiénes reciben Arenga y Alivio. Las reglas no cambian.
+- **Garra:** el enemigo queda a ~1,4 m, no encima.
+
 ## Cuándo está hecha
 Lucho probó el combo contra soldados y contra el koloss, y aprobó o corrigió los valores del avance.
 

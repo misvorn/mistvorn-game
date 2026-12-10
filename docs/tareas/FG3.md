@@ -19,6 +19,10 @@ Revisar y hacer definitivo lo visual que F34 dejó **provisional** (rama `F34-ca
   niebla, sol y ambiente, y Vin tiene un borde de luz (`rimLight`). Las montañas y el volcán se funden en la niebla.
 - **Enemigos delante de la cámara:** se deshacen en puntos (`nearFade`).
 
+- **Cinc (L83) y latón (L84), Ancla de vuelo, Lectura de combate y Postergar** (2026-12-10): efectos provisionales. La barra de Discordia y
+  Aplacar y las cargas son un arco y brasas sobre el enemigo (`gaugeSign`).
+- **Mira nueva** (`target-hud.js`): trazos que se cierran, esquinas sobre el blanco y rombo donde pega la moneda. El texto sigue opcional.
+
 ## Cuándo está hecha
 Gabi aprobó o rehízo cada punto, y dejó de decir "provisional" en `vfx.js`.
 
