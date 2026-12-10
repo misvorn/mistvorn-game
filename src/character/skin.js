@@ -743,7 +743,7 @@ export function createSkin({ scene, man, height, on = false }) {
     }
   }
 
-  const feet = ['Left', 'Right'].map((side) => ({ side, down: false, spent: false, lock: new THREE.Vector3(), off: new THREE.Vector3(), ahead: 0, step: 0, hip: new THREE.Vector3(), foot: new THREE.Vector3(), reach: 0 }));
+  const feet = ['Left', 'Right'].map((side) => ({ side, down: false, spent: false, round: false, lift: 0, yaw: 0, lock: new THREE.Vector3(), off: new THREE.Vector3(), ahead: 0, step: 0, hip: new THREE.Vector3(), foot: new THREE.Vector3(), reach: 0 }));
   const PLANT = 0.04, LIFT_OFF = 0.07, DRAG = 0.4, SOFT = 0.985, SWING = 0.4;   // toe height, metres a pinned foot may lag, m/s
   let sunk = 0, guard = 0;
   const thud = { t: 1, amp: 0, air: 0, vy: 0 };
@@ -804,17 +804,18 @@ export function createSkin({ scene, man, height, on = false }) {
         else drop = Math.max(drop, f.hip.y - goal.y - Math.sqrt(f.reach * f.reach - flat * flat));
       }
       if (!f.down) f.off.multiplyScalar(Math.exp(-7 * dt));
+      f.lift += ((f.round ? Math.min(Math.hypot(f.off.x, f.off.z) * 0.4, 0.07) : 0) - f.lift) * (1 - Math.exp(-14 * dt));
     }
     sunk += (Math.min(drop, 0.3) - sunk) * (1 - Math.exp(-(drop > sunk ? 25 : 8) * dt));
     root.position.y -= sunk + dip;
     root.updateMatrixWorld(true);
     for (const f of feet) {
-      if (f.off.lengthSq() < 1e-6 && sunk + dip < 1e-3 && Math.abs(f.step) < 5e-3) continue;
+      if (f.off.lengthSq() < 1e-6 && f.lift < 1e-3 && sunk + dip < 1e-3 && Math.abs(f.step) < 5e-3) continue;
       const upper = `${f.side}UpLeg`, lower = `${f.side}Leg`, tip = `${f.side}Foot`;
       const where = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3()), flat = rig.byName[tip].getWorldQuaternion(new THREE.Quaternion());
       const hip = where(upper);
       aimed.wrist.copy(f.foot).add(f.off).sub(hip);   // from where the foot was before the hips sank
-      aimed.wrist.y += f.step + (f.round ? Math.min(Math.hypot(f.off.x, f.off.z) * 0.4, 0.07) : 0);
+      aimed.wrist.y += f.step + f.lift;
       if (aimed.wrist.length() > f.reach) aimed.wrist.setLength(f.reach);
       aimed.wrist.add(hip);
       aimed.elbow.copy(where(lower)).addScaledVector(ahead, 0.03);   // keeps the knee's own plane, only breaking a dead straight leg
