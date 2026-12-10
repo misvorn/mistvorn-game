@@ -4,6 +4,11 @@
 //   sin metal no se agarra.
 // - Arrebatar (`iron_snatch`): al que lleva un arma de metal se la sacás de la mano; queda flotando delante tuyo 2 s y
 //   se lanza sola hacia él: lo hiere y la recupera. Si antes le tirás un empuje de acero, sale con ese empuje (adapta el Desarme).
+// - Ancla de vuelo (`iron_swing`): mantenés la tecla y te colgás de un ancla fija (la que apuntás o, si no, la mejor de adelante y
+//   arriba), sin soltarte sola como el balanceo del tirón; al soltar salís disparado con lo que traías (× poder por nivel).
+//   Soltás y volvés a apretar en otra: encadenás anclas.
+// - Pozo gravitatorio (`iron_well`): marcás un punto (adonde apuntás) y 6 s junta ahí las monedas sueltas y a los enemigos
+//   con armadura de metal a 14 m a la redonda (adapta Atracción masiva).
 //   const ironSkills = createIronSkills({ player, camera, coins, allomancy, slots, registry, targets, scene, now });
 //   cada cuadro: ironSkills.update(dt)
 import * as THREE from 'three';
@@ -14,6 +19,8 @@ import { STEEL as GRIP, senseRange } from './steel-iron.js';
 
 export const IRON = {
   DRAG_SPEED: 16, DRAG_TIME: 1.5, DRAG_STOP: 2, DRAG_STUN: 1, BODY_CONTACT: 0.7,
+  SWING_REACH: 30, SWING_MAX_TIME: 8, SWING_CONE: THREE.MathUtils.degToRad(14), SWING_EXTRA_CAP: 28,
+  WELL_RANGE: 30, WELL_RADIUS: 14, WELL_TIME: 6, WELL_PULL: 12, WELL_NPC_PULL: 7, WELL_HOLD: 1.2,
   MASS_FACTOR: 1.5,   // cuánto pesa lo que agarra: el poder de tirón del nivel de la habilidad × esto (un soldado, 95 kg, desde el nivel 1)
   SNATCH_SECONDS: 8, SNATCH_FLIGHT: 0.35, HOVER_TIME: 2, THROW_SPEED: 24, HOMING: 8, HOVER_DIST: 2.4, WEAPON_MASS: 4, HIT_SPEED: 7, HIT_RADIUS: 0.9, WEAPON_DAMAGE: 22, WEAPON_KNOCK: 9,
 };
@@ -45,6 +52,7 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     }
     return best;
   }
+  const armored = (npc) => (npc.gear ?? []).some((g) => g.metal && g.slot === 'cuerpo');
   const hasMetalOn = (npc) => metalItems(npc).length > 0;
   const heldWeapon = (npc) => metalItems(npc).find((i) => i.slot === 'arma') ?? null;
   const liftable = (npc, id) => npc.mass <= powerMass(slots.levelOf(id)) * I.MASS_FACTOR;
@@ -135,6 +143,81 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     }
   }
 
+  // --- Ancla de vuelo ---
+  let swing = null;   // { item, until }
+  function swingAnchor() {
+    const dir = look(), from = chest();
+    const aimed = registry.pick(camera.position, dir, { range: I.SWING_REACH + 6, cone: I.SWING_CONE, filter: (i) => i.kind === 'fixed' && from.distanceTo(i.position) <= I.SWING_REACH && inSight(i.position) });
+    if (aimed) return aimed;
+    const flatDir = dir.clone().setY(0).normalize();
+    let best = null, score = Infinity;
+    for (const item of registry.list('fixed')) {   // la mejor de adelante y arriba (la del balanceo del tirón)
+      const to = item.position.clone().sub(from), d = to.length(), flat = Math.hypot(to.x, to.z);
+      if (to.y < 3 || d > I.SWING_REACH || flat < 1e-3) continue;
+      const a = Math.acos(THREE.MathUtils.clamp((to.x * flatDir.x + to.z * flatDir.z) / flat, -1, 1)), sc = a + Math.abs(d - 16) / 14;
+      if (a < 1.6 && sc < score && inSight(item.position)) { best = item; score = sc; }
+    }
+    return best;
+  }
+  function swingEnd(bonus = true) {
+    if (!swing) return;
+    swing = null;
+    ctl.tether(null);   // el controlador ya lo despide con envión
+    if (bonus && !ctl.onFloor) {
+      const k = skillStat('iron_swing', 'power', slots.levelOf('iron_swing'));
+      ctl.velocity.multiplyScalar(k).clampLength(0, I.SWING_EXTRA_CAP);
+    }
+    events.push({ type: 'swingEnd' });
+  }
+  slots.handle('iron_swing', {
+    press: () => {
+      if (allomancy.strength('iron') <= 0) return false;
+      const item = swingAnchor();
+      if (!item) return false;
+      swing = { item, until: now() + I.SWING_MAX_TIME };
+      ctl.tether(item.position);
+      events.push({ type: 'swing', item });
+      slots.emit('cast:hit', 'iron_swing');
+      return true;
+    },
+    release: () => swingEnd(),
+  });
+
+  // --- Pozo gravitatorio ---
+  let well = null;   // { point, until, coins: Set }
+  const wellMark = scene ? new THREE.Mesh(new THREE.SphereGeometry(0.9, 20, 14), new THREE.MeshBasicMaterial({ color: 0x9aa7c7, transparent: true, opacity: 0.28, depthWrite: false })) : null;
+  if (wellMark) { wellMark.visible = false; scene.add(wellMark); }
+  function startWell() {
+    const dir = look(), hit = coins.castWorld(camera.position, dir, I.WELL_RANGE + 4);
+    const point = hit ? hit.point.clone().addScaledVector(hit.normal, 0.8) : camera.position.clone().addScaledVector(dir, I.WELL_RANGE * 0.6);
+    if (point.distanceTo(chest()) > I.WELL_RANGE) return false;
+    well = { point, until: now() + I.WELL_TIME * skillStat('iron_well', 'power', slots.levelOf('iron_well')) };
+    events.push({ type: 'well', point });
+    slots.emit('cast:hit', 'iron_well');
+    return true;
+  }
+  function updateWell(dt) {
+    if (!well) { if (wellMark) wellMark.visible = false; return; }
+    if (now() >= well.until) { well = null; events.push({ type: 'wellEnd' }); return; }
+    if (wellMark) { wellMark.visible = true; wellMark.position.copy(well.point); wellMark.scale.setScalar(1 + 0.08 * Math.sin(now() * 6)); }
+    for (const coin of coins.coins) {
+      if (coin.owner || coin.state === 'held') continue;
+      const to = well.point.clone().sub(coin.pos), d = to.length();
+      if (d > I.WELL_RADIUS) continue;
+      coins.free(coin);
+      coin.state = 'loose'; coin.pulled = true;
+      if (d < 0.25) { coin.pos.copy(well.point); coin.vel.set(0, 0, 0); }   // queda clavada en el centro del pozo
+      else coin.vel.copy(to).setLength(Math.min(I.WELL_PULL * 2, d * 4 + 2, d / dt * 0.5));
+    }
+    for (const npc of targets()) {
+      if (!npc || npc.down || npc.tamed || !armored(npc) || !liftable(npc, 'iron_well')) continue;
+      const to = well.point.clone().setY(npc.position.y).sub(npc.position);
+      if (Math.hypot(to.x, to.z) > I.WELL_RADIUS || Math.abs(well.point.y - npc.position.y) > 6) continue;
+      if (Math.hypot(to.x, to.z) > I.WELL_HOLD) npc.pullToward(to, I.WELL_NPC_PULL, dt);
+    }
+  }
+  slots.handle('iron_well', { press: startWell });
+
   slots.handle('iron_claw', { press: claw });
   slots.handle('iron_snatch', { press: snatch });
 
@@ -142,6 +225,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     events, IRON,
     get dragging() { return drags.length; },
     get weapons() { return weapons.length; },
+    get swinging() { return !!swing; },
+    get wellOn() { return !!well; },
     update(dt) {
       const c = chest();
       for (let i = drags.length - 1; i >= 0; i--) {
@@ -166,6 +251,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
         if (h < I.BODY_CONTACT && toward > 0) { v.x -= toward * tx / h; v.z -= toward * tz / h; }
       }
       for (let i = weapons.length - 1; i >= 0; i--) updateWeapon(weapons[i], dt);
+      if (swing && (now() >= swing.until || !ctl.swinging)) swingEnd(now() >= swing.until);   // saltó, se golpeó o se agotó
+      updateWell(dt);
     },
   };
 }

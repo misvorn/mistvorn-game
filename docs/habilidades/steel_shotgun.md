@@ -1,6 +1,6 @@
 ---
 id: steel_shotgun
-nombre: Escopetazo de monedas
+nombre: Metralla de acero
 metal: acero
 tipo: activa
 alcance: activa (plan v2)
@@ -11,7 +11,7 @@ vfx: LG4
 integración:
 estado: hecho
 ---
-# Escopetazo de monedas (`steel_shotgun`)
+# Metralla de acero (`steel_shotgun`)
 
 Nueva del plan v2 (`PLAN_V2.md`, L72). No existía en Godot.
 

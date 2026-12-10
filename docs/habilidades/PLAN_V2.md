@@ -39,10 +39,10 @@ bronce solo recibe pulsos y el peltre potencia el cuerpo y puede postergar el da
 | Acero | `steel_combat_coin` | Moneda de combate | activa | (queda, clic derecho) | — |
 | Acero | `steel_coin_shield` | Escudo de monedas | activa | (queda) | — |
 | Acero | `steel_magnetic_field` | Campo magnético | activa | (queda) | — |
-| Acero | *`steel_shotgun`* | Escopetazo de monedas | activa | 5 monedas en abanico angosto, corto alcance, empujón corto | `steel_spear`, `steel_coin_burst` |
+| Acero | *`steel_shotgun`* | Metralla de acero | activa | 5 monedas en abanico angosto, corto alcance, empujón corto | `steel_spear`, `steel_coin_burst` |
 | Hierro | `iron_pull` | Tirón básico | activa | (queda) | — |
 | Hierro | *`iron_claw`* | Garra | activa | tira de un NPC con metal hasta tu puño y lo aturde | `iron_hook` |
-| Hierro | *`iron_swing`* | Columpio | activa | ancla, mantenés el tirón, conservás el impulso y al soltar salís | `iron_drag` |
+| Hierro | *`iron_swing`* | Ancla de vuelo | activa | ancla, mantenés el tirón, conservás el impulso y al soltar salís | `iron_drag` |
 | Hierro | *`iron_snatch`* | Arrebatar | activa | le sacás el arma metálica; con acero se la devolvés | `iron_disarm` |
 | Hierro | *`iron_well`* | Pozo gravitatorio | activa | punto que junta metal suelto y NPC con armadura unos segundos | `iron_mass_yank` |
 | Peltre | *`pewter_dash`* | Paso de peltre | activa | esquiva rápida con invulnerabilidad corta | — |
@@ -86,8 +86,8 @@ bronce solo recibe pulsos y el peltre potencia el cuerpo y puede postergar el da
 quedan archivadas con estado "retirada" (nada se pierde en el historial). Quien adapte algo reciclable lo hace dentro de
 la tarea de la habilidad nueva, para no duplicar ni dejar código muerto.
 
-Nota: en el planteo se habló de "reemplazar la Ráfaga por un Escopetazo" y de una "Lluvia de monedas". Quedó el
-**Escopetazo** como 5.ª de acero y la Lluvia descartada; si era al revés, se corrige acá.
+Nota: en el planteo se habló de "reemplazar la Ráfaga por una Metralla" y de una "Lluvia de monedas". Quedó el
+**Metralla** como 5.ª de acero y la Lluvia descartada; si era al revés, se corrige acá.
 
 ## Tareas (orden recomendado)
 
@@ -97,10 +97,10 @@ las de Lucho: arrancan con un disparo a mano y se enganchan al integrar (D2).
 | Fase | Lucho | Fabri | Gabi |
 |---|---|---|---|
 | Base | L69 stats y dos pozos · L70 reconocido, resistencia, ítems metálicos · L71 retirar las 32 · L72 árbol de 40 · L73 costo, cooldown y 5 niveles · L74 grupo · L75 aviso de ataque | LF4 limpiar gestos | LG3 limpiar VFX · LG10 UI de stats, íconos y niveles |
-| Acero, hierro, peltre | L76 Escopetazo · L77 Garra y Arrebatar · L78 Columpio y Pozo · L79 peltre | LF5 acero y hierro · LF6 peltre | LG4 acero y hierro · LG5 peltre |
+| Acero, hierro, peltre | L76 Metralla · L77 Garra y Arrebatar · L78 Ancla de vuelo y Pozo · L79 peltre | LF5 acero y hierro · LF6 peltre | LG4 acero y hierro · LG5 peltre |
 | Estaño, cobre, bronce | L80 estaño · L81 cobre · L82 bronce | LF8 estaño, cobre y bronce | LG6 estaño · LG8 cobre · LG9 bronce |
 | Cinc, latón | L83 cinc · L84 latón | LF7 cinc y latón | LG7 cinc y latón |
 | Sonido | — | LF9 sonido de las nuevas | — |
 
 Integraciones (`LE<n>`): una por metal cuando estén las tres partes. `LE1` (acero) se reduce a Empuje, Tirón, Moneda,
-Escudo y Campo; el Escopetazo entra en una integración posterior.
+Escudo y Campo; la Metralla entra en una integración posterior.

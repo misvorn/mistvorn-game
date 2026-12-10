@@ -73,7 +73,7 @@ export async function steelSkillsCheck() {
       res.campo.devuelta = K.events.some((e) => e.type === 'deflect' && e.coin === enemy) && enemy.owner === null;
       await step(60 * 6);
       res.campo.seApaga = !K.fieldOn;
-      // 4: Escopetazo (L76): 5 monedas del monedero, un soldado a 6 m recibe varias y empuje; otro a 14 m no recibe ninguna
+      // 4: Metralla (L76): 5 monedas del monedero, un soldado a 6 m recibe varias y empuje; otro a 14 m no recibe ninguna
       await step(60 * 15); await put(3, 14);
       held = coins.held;
       const hp = [A.health, B.health];
@@ -92,7 +92,7 @@ export async function steelSkillsCheck() {
       r.escudo.usa && r.escudo.monedas === 8 && r.escudo.gasta === 8 && JSON.stringify(r.escudo.desvia) === '["deflected"]' && r.escudo.seVa);
     t(`campo con escudo: revienta 48 monedas y la onda hiere a los dos (${JSON.stringify(r.reventon)})`,
       r.reventon.salen === 48 && r.reventon.escudo === 0 && r.reventon.daño.every((d) => d > 10));
-    t(`escopetazo: 5 monedas, varias le pegan al de 3 m y ninguna llega al de 14 m (${JSON.stringify(r.escopeta)})`,
+    t(`metralla: 5 monedas, varias le pegan al de 3 m y ninguna llega al de 14 m (${JSON.stringify(r.escopeta)})`,
       r.escopeta.usa && r.escopeta.sale && r.escopeta.impactos >= 2 && r.escopeta.cerca && r.escopeta.lejos);
     t(`campo: devuelve la moneda enemiga y se apaga solo (${JSON.stringify(r.campo)})`, r.campo.prendido && r.campo.devuelta && r.campo.seApaga);
   } finally { await lab.close(); }

@@ -5,9 +5,9 @@
 // - Campo magnético (se apunta): 5 s a 3,5 m, las monedas de los enemigos que se acercan vuelven a quien las tiró.
 // - Campo con el Escudo puesto: el escudo revienta (sus monedas y 40 más en todas direcciones) con una onda
 //   magnética que hiere y empuja alrededor (8 m).
-// - Escopetazo (L76): 5 monedas en un abanico angosto, de corto alcance (8 m; después caen y se recogen), con un empujón corto.
+// - Metralla (L76): 5 monedas en un abanico angosto, de corto alcance (8 m; después caen y se recogen), con un empujón corto.
 //   Se apunta y sale al soltar la tecla. Daño y alcance suben con el nivel (skill-stats.js).
-// L71: la Ráfaga y la Lanza se retiraron (plan v2, docs/habilidades/PLAN_V2.md); el Escopetazo (L76) las reemplaza.
+// L71: la Ráfaga y la Lanza se retiraron (plan v2, docs/habilidades/PLAN_V2.md); la Metralla (L76) las reemplaza.
 // El poder sale cuando el gesto llega a su golpe (el cuadro de impacto del clip de Godot, proporcional a su tramo).
 // Las ondas y la bruma de cada una las pone G12 (vfx.js, con `events`); acá quedan las monedas del escudo girando.
 //   const steelSkills = createSteelSkills({ player, camera, coins, allomancy, progress, slots, melee, targets, scene, now });
@@ -42,7 +42,7 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
     pending.push({ at: now() + delay, fire: () => { fire(); slots.emit('cast:hit', id); } });
   }
   const hit = (id) => (body, damage) => slots.emit('impact', id, { target: body, damage });
-  // --- Escopetazo ---
+  // --- Metralla ---
   /** Desde dónde y hacia dónde salen (_coin_origin): del punto de la línea de la cámara más cercano al pecho, por esa línea. */
   function shot() {
     const chest = coins.chest(new THREE.Vector3()), look = camera.getWorldDirection(new THREE.Vector3());
