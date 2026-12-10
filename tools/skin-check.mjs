@@ -2,6 +2,7 @@
 // on the ground and in the air (standing, sprinting, braking, sneaking, jumping), taking turns between variants.
 // Usage: node tools/skin-check.mjs (after npm run build). Leaves screenshots in out/skin/.
 import { SKILLS } from '../src/character/gestures.js';
+import { SKILLS as TREE } from '../src/progression/skill-tree.js';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { openLab, outDir } from './lab.mjs';
@@ -501,6 +502,8 @@ export async function skinCheck() {
     // iron, pewter and tin act on the key press (steel tells its own moment): the gesture must not lag behind
     const late = Object.entries(SKILLS).filter(([id, s]) => /^(iron|pewter|tin)_/.test(id) && (s.lands ?? s.hit * s.dur) > 0.45).map(([id]) => id);
     t(`los poderes que ya funcionan pegan a tiempo (${late.join(', ') || 'todos'})`, !late.length);
+    const known = new Set(TREE.map((s) => s.id)), orphan = Object.keys(SKILLS).filter((id) => !known.has(id));
+    t(`ningún gesto es de un poder que ya no está en el árbol (${orphan.join(', ') || 'ninguno'})`, !orphan.length);
     t(`ningún poder repite la coreografía de otro`, new Set(Object.values(SKILLS).map((s) => JSON.stringify(s.keys))).size === Object.keys(SKILLS).length);
     t(`los ${Object.keys(SKILLS).length} poderes tienen su gesto (${cast.missing.join(', ') || 'todos'})`, !cast.missing.length);
     t(`usar un poder corriendo no frena las piernas (${cast.running})`, cast.running.startsWith('ground'));
@@ -540,12 +543,12 @@ export async function skinCheck() {
       return seen.join(' ');
     });
     t(`caída fuerte sin morir: cae y se levanta del mismo lado (${down})`, down === 'slam upBack');
-    // the choreographies themselves: Foco takes both hands to her temples; a lunge faces where it goes
+    // the choreographies themselves: Sondeo takes both hands to her temples; a lunge faces where it goes
     const acted = await hurt.evaluate(async () => {
       const p = window.game.player, step = (n) => window.lab.step(1 / 60, n);
       p.ctl.position.set(-10, 0.05, 160); p.ctl.velocity.set(0, 0, 0);
       await step(300);
-      p.skill('tin_focus', p.ctl.position.clone().setZ(p.ctl.position.z - 5));
+      p.skill('bronze_probe', p.ctl.position.clone().setZ(p.ctl.position.z - 5));
       await step(40);
       const head = p.skin.bone('Head').clone(), temples = Math.max(p.skin.bone('LeftHand').distanceTo(head), p.skin.bone('RightHand').distanceTo(head));
       await step(180);
@@ -578,7 +581,7 @@ export async function skinCheck() {
     }, Object.keys(SKILLS));
     t(`ningún poder pliega el codo de más (mínimo ${joints.elbow[0]}° en ${joints.elbow[1]})`, joints.elbow[0] > 40);
     t(`ningún poder quiebra la muñeca (máximo ${joints.wrist[0]}° en ${joints.wrist[1]})`, joints.wrist[0] < 80);
-    t(`Foco: las dos manos a las sienes (a ${acted.temples} m de la cabeza)`, acted.temples < 0.24);
+    t(`Sondeo: las dos manos a las sienes (a ${acted.temples} m de la cabeza)`, acted.temples < 0.24);
     t(`Embestida: carga con el cuerpo hacia donde va (${acted.move}, cabeza ${acted.lead} m delante)`, acted.move.startsWith('pewter_charge') && acted.lead > 0.2);
     // F21-F24: arms out only with a drop at her toes, the body gives way from where the blow comes,
     // limbs that live in a long fall, and wary after a fight
@@ -631,7 +634,7 @@ export async function skinCheck() {
       // crouched, a power plays on her arms: she does not stand up for it
       await home();
       p.drive = { x: 0, y: 0, crouch: true }; await step(1); p.drive = { x: 0, y: 0 }; await step(200);
-      p.skill('steel_spear', aim(0), 0.55); await step(90);
+      p.skill('steel_coin_shield', aim(0), 0.55); await step(90);
       const crouched = p.skin.move;
       p.drive = { x: 0, y: 0, crouch: true }; await step(1); p.drive = { x: 0, y: 0 };
       return { roll, swap, around, crouched };
@@ -639,7 +642,7 @@ export async function skinCheck() {
     t(`rodando desde parada no hay latigazo (${lash.roll} m por cuadro)`, lash.roll < 0.25);
     t(`empujar, tirar una moneda y soltar sin saltos de brazo (${lash.swap} m por cuadro)`, lash.swap < 0.25);
     t(`el metal pasando por detrás no le revolea el brazo (${lash.around} m por cuadro)`, lash.around < 0.25);
-    t(`agachada, un poder no la para (${lash.crouched})`, !lash.crouched.startsWith('steel_spear'));
+    t(`agachada, un poder no la para (${lash.crouched})`, !lash.crouched.startsWith('steel_coin_shield'));
     await hurt.close();
     t(`pasando una caja apoya una mano arriba (a ${palm} m)`, palm > -0.05 && palm < 0.2);
     // the edge of a platform and the ledge: balance at the drop, shimmy to the side she goes, powers with one hand
