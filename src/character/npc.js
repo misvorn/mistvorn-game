@@ -282,6 +282,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     recognize(time = 30, by = null) { recognizedUntil = npc.time + time; recognizedBy = by; return true; },
     get recognized() { return npc.time < recognizedUntil; },
     get recognizedBy() { return npc.recognized ? recognizedBy : null; },
+    /** Segundos que le quedan de reconocido y de resistencia recortada (0 = ninguno). */
+    get recognizedLeft() { return Math.max(recognizedUntil - npc.time, 0); },
+    get resistCutLeft() { return Math.max(resistCutUntil - npc.time, 0); },
     /** L70 (Sondeo): baja su resistencia alomántica `fraction` (0,3 = 30 %) `time` s. */
     cutResistance(fraction, time) { resistCut = Math.min(Math.max(fraction, 0), 1); resistCutUntil = npc.time + time; return true; },
     /** Su resistencia alomántica ahora, con el Sondeo aplicado. */

@@ -8,6 +8,7 @@
 // Abierto, suelta el mouse y las teclas no usan habilidades.
 //   const panel = createTestPanel({ vitals, coins, metals, progress, slots, enemies });   cada cuadro: panel.update()
 import { METALS, METAL_IDS } from '../allomancy/metals.js';
+import { casteoContra, resistChance } from '../allomancy/resistance.js';
 
 const CSS = `
 .tp{position:fixed;top:56px;left:12px;z-index:25;display:none;width:340px;max-height:calc(100vh - 80px);overflow:auto;
@@ -163,7 +164,7 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
     ['Todo al máximo', () => progress.fillAll()]]);
 
   // --- Enemigos ---
-  let paintAmount = null, foes = null, list = null, amount = get('panelPruebaCantidad', 1), level = get('panelPruebaNivel', 'medio');
+  let paintAmount = null, foes = null, list = null, near = null, amount = get('panelPruebaCantidad', 1), level = get('panelPruebaNivel', 'medio');
   if (enemies) {
     const en = pages.enemigos;
     section(en, 'Dificultad (qué tan bueno es jugando)');
@@ -175,6 +176,10 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
     section(en, 'Crear cerca tuyo');
     const grid = buttons(en, enemies.kinds.map(([kind, name]) => [name, () => { for (let i = 0; i < amount; i++) enemies.spawn(kind, level); }]), 'tp-grid');
     [...grid.children].forEach((b, i) => { b.title = enemies.kinds[i][2]; b.innerHTML = `${enemies.kinds[i][1]}<small>${enemies.kinds[i][2]}</small>`; });
+    section(en, 'Reconocido y resistencia (L70, el enemigo más cercano)');
+    buttons(en, [['Reconocer (30 s)', () => enemies.nearest()?.recognize(30, 'jugador')],
+      ['Sondear (−30 % resistencia, 60 s)', () => { const n = enemies.nearest(); n?.recognize(30, 'jugador'); n?.cutResistance(0.3, 60); }]]);
+    near = document.createElement('div'); near.className = 'tp-info'; near.style.cssText = 'flex-direction:column;align-items:flex-start;gap:3px'; en.appendChild(near);
     section(en, 'En el mundo');
     foes = document.createElement('div'); foes.className = 'tp-info'; en.appendChild(foes);
     list = document.createElement('div'); list.className = 'tp-list'; en.appendChild(list);
@@ -196,6 +201,14 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
       foes.innerHTML = `<span>Enemigos vivos o caídos</span><b>${enemies.count}</b>`;
       list.innerHTML = enemies.list().map((e) => `<div class="${e.down ? 'tp-down' : ''}"><span>${e.name}</span><span>${e.down ? 'caído' : `${e.health}/${e.max}`}</span></div>`).join('');
     }
+    if (near) {
+      const n = enemies.nearest();
+      near.innerHTML = !n ? '<span>No hay enemigos vivos: creá uno arriba</span>' : `<span><b>${n.item?.label ?? n.kind}</b> (rango ${n.rank})</span>
+        <span>Reconocido: <b>${n.recognized ? `sí, ${Math.ceil(n.recognizedLeft)} s` : 'no'}</b></span>
+        <span>Resistencia alomántica: <b>${n.allomanticResist().toFixed(1)}</b> de ${n.stats.stat('resist_allomantic')}${n.resistCutLeft > 0 ? ` (recortada, ${Math.ceil(n.resistCutLeft)} s)` : ''}</span>
+        <span>Casteo de 3 s contra él: <b>${casteoContra(n, 3).toFixed(2)} s</b> · chance de resistir (nivel ${progress.level}): <b>${Math.round(resistChance(n, { level: progress.level }) * 100)} %</b></span>
+        <span>Metal que lleva: <b>${n.gear.filter((i) => i.metal).map((i) => i.name).join(', ') || 'ninguno'}</b></span>`;
+    }
     fixed.checked = vitals.fixed;
     levelInfo.innerHTML = `<span>Nivel <b>${progress.level}</b></span><span>puntos libres: ${progress.pointsFree()}</span>`;
     paintAmount?.();
@@ -214,7 +227,7 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
 
   let frame = 0;
   return {
-    toggle,
+    toggle, root,
     values,
     get open() { return root.classList.contains('open'); },
     /** Cada cuadro: vuelve a poner lo fijo; abierto, refresca lo que muestra (cada 10 cuadros). */

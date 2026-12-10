@@ -472,6 +472,15 @@ const enemies = player && vitals && coins && melee ? {
   },
   /** Los que hay: tipo, dificultad y vida (para el panel). */
   list: () => [...soldiers, ...kolosses, ...allomancers].map((e) => ({ name: e.item?.label ?? e.kind, level: e.level, health: Math.round(e.health), max: e.maxHealth, down: e.down })),
+  /** L70: el enemigo vivo más cerca tuyo (para probar el reconocido), o null. */
+  nearest() {
+    let best = null, d = Infinity;
+    for (const e of [...soldiers, ...kolosses, ...allomancers]) {
+      const k = e.down ? Infinity : e.position.distanceTo(player.ctl.position);
+      if (k < d) { d = k; best = e; }
+    }
+    return best;
+  },
   clear: clearEnemies,
   get count() { return soldiers.length + kolosses.length + allomancers.length; },
 } : null;

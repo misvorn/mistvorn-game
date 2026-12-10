@@ -32,6 +32,15 @@ export async function reconCheck() {
       a.time += 61;
       out.resistVuelve = a.allomanticResist();
       out.gear = [s, a, k].map((n) => n.gear.map((i) => i.metal).join('/'));
+      // el panel de pruebas (º): los botones de reconocer y sondear y lo que muestra
+      const tp = g.testPanel, click = (txt) => [...tp.root.querySelectorAll('button')].find((b) => b.textContent.includes(txt))?.click();
+      tp.toggle(true);
+      const txt = () => (tp.toggle(false), tp.toggle(true), tp.root.textContent);
+      const near = g.enemies.nearest();
+      out.cercano = !!near;
+      near.time += 100; click('Reconocer (30 s)'); out.panelReconoce = near.recognized && txt().includes('Reconocido: sí');
+      near.time += 100; click('Sondear'); out.panelSondea = near.resistCutLeft > 0 && txt().includes('recortada');
+      tp.toggle(false);
       s.disarm?.(10);
       out.armado = s.isArmed?.();
       return out;
@@ -39,6 +48,7 @@ export async function reconCheck() {
     console.log(JSON.stringify(r));
     t('reconocido: empieza sin, se reconoce y a los 30 s se pierde', r.antes[0] === false && r.reconoce[0] === true && r.reconoce[1] === 'jugador' && r.vence === false);
     t('Sondeo: baja 30 % la resistencia 60 s y después vuelve', r.resistBase === 25 && Math.abs(r.resistCortada - 17.5) < 1e-9 && r.resistVuelve === 25, `${r.resistBase}/${r.resistCortada}/${r.resistVuelve}`);
+    t('panel de pruebas: reconocer y sondear al más cercano, y lo muestra', r.cercano && r.panelReconoce && r.panelSondea, `${r.panelReconoce}/${r.panelSondea}`);
     t('ítems: los NPC del juego llevan metal', r.gear.every((x) => x.includes('true')), r.gear.join(' | '));
     t('recon: sin errores en la página', lab.errors.length === 0, lab.errors[0] ?? '');
   } finally { await lab.close(); }
