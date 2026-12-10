@@ -83,18 +83,19 @@ export async function aiCheck() {
       let desviada = null;
       for (let i = 0; i < 30; i++) { await step(1); still(); if (coin && coin.state === 'falling') { desviada = +coin.vel.length().toFixed(1); break; } }
       res.desvia = { moneda: !!coin, velocidad: desviada, vida: A.health };
-      // 6: una moneda no lo noquea ni lo frena; un golpe, sí. Y sin vida muere: no se levanta y el cuerpo desaparece
+      // 6: una moneda no lo noquea ni lo frena; un golpe, sí. Y sin vida muere: no se levanta y (F32) revienta al instante
       await reset();
       const T = enemies.spawn('soldado', 'medio'); place(T, 0, -8);
       T.takeHit(new V(0, 0, -3), 3, 'player', 'coin');
       const coinKnock = T.knockedBack;
       T.takeHit(new V(0, 0, -6), 3, 'player');
       res.moneda = { tambalea: coinKnock, golpeTambalea: T.knockedBack };
+      const vivos = enemies.list().length;
       T.takeHit(new V(0, 0, -1), 1000, 'player'); T.takeHit(new V(0, 0, -1), 1000, 'player');
-      await step(60 * 12);
-      const abajo12 = T.down, vive12 = enemies.list().length;
-      await step(60 * 10);
-      res.muerte = { abajoA12s: abajo12, enLista: vive12, tras22s: enemies.list().length };
+      await step(60);
+      const tirado = enemies.list().length;   // (F32: lies POP.LIE s, then pops)
+      await step(150);
+      res.muerte = { abajo: T.down, enLista: vivos, tirado, trasTresSegundos: enemies.list().length };
       return res;
     });
     const n = r.nivel;
@@ -109,7 +110,7 @@ export async function aiCheck() {
     t(`el Atraedor se lanza hacia vos (${JSON.stringify(r.atraedor)})`, r.atraedor.tras1s < r.atraedor.desde - 4);
     t(`el Atraedor frena tus monedas (${JSON.stringify(r.desvia)})`, r.desvia.moneda && r.desvia.velocidad != null && r.desvia.velocidad < 10 && r.desvia.vida >= 0);
     t(`una moneda no lo noquea ni lo frena, un golpe sí (${JSON.stringify(r.moneda)})`, r.moneda.tambalea === false && r.moneda.golpeTambalea === true);
-    t(`sin vida muere: sigue caído y el cuerpo desaparece (${JSON.stringify(r.muerte)})`, r.muerte.abajoA12s && r.muerte.tras22s === r.muerte.enLista - 1);
+    t(`sin vida muere: no se levanta, queda tirado y después el cuerpo revienta y desaparece (F32) (${JSON.stringify(r.muerte)})`, r.muerte.abajo && r.muerte.tirado === r.muerte.enLista && r.muerte.trasTresSegundos === r.muerte.enLista - 1);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
   writeFileSync(new URL('inteligencia.json', outDir('inteligencia')), JSON.stringify({ fails, r }, null, 1));

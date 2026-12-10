@@ -1006,11 +1006,58 @@ export function createSkin({ scene, man, height, on = false }) {
     for (const [bone, child] of [[upper, lower], [lower, tip]]) twist(bone, swung.setFromUnitVectors(where(child).sub(where(bone)).normalize(), bent[bone]), w);
   }
 
+  // F32: her guard, its blows and parries, an upper-body layer over her own clips (the legs and her spine keep walking,
+  // turning and aiming on hers): the spine takes only the guard's turns on top (stickman guardLayer: blade, rounding, the
+  // chin tucked), the shoulders follow his, and the arms reach for his fists measured in his chest's frame, put in hers
+  const GUARD_BONES = /^(Left|Right)(Shoulder|Arm|ForeArm|Hand)$/, followed = new Map();
+  function keepGuard(on) {
+    if (!on) return;
+    for (const e of rig.list) if (GUARD_BONES.test(e.bone.name)) (followed.get(e) ?? followed.set(e, new THREE.Quaternion()).get(e)).copy(e.bone.quaternion);
+  }
+  // her arms are not the stickman's length for her height: the same directions put her fists over her head, so each arm
+  // reaches (two-bone IK) for where his fist is from his head, from her own head; the elbow goes where his goes from his shoulder
+  const GUARD_HEAD = 0.07;   // (m: her Head bone sits at the base of the skull, his head joint is its middle)
+  const guardAt = { elbowL: new THREE.Vector3(), handL: new THREE.Vector3(), elbowR: new THREE.Vector3(), handR: new THREE.Vector3() };
+  const herHead = new THREE.Vector3(), herShoulder = new THREE.Vector3(), boneTo = new THREE.Vector3();
+  const hisChest = new THREE.Quaternion(), herChest = new THREE.Quaternion(), hisToHer = new THREE.Quaternion(), turnBy = new THREE.Quaternion(), unturn = new THREE.Quaternion(), headTurn = new THREE.Quaternion();
+  const bonePos = (n, v = new THREE.Vector3()) => rig.byName[n].getWorldPosition(v);
+  /** Turns `bone` in world space by `local` (a turn in the upright frame) carried into her chest frame, as much as `w`. */
+  const layered = (bone, local, w) => twist(bone, turnBy.copy(herChest).multiply(local).multiply(unturn.copy(herChest).invert()), w);
+  function guardUp({ guard: w = 0 }) {
+    if (w < 1e-3) return;
+    const J = man.joints, G = man.guardLayer;
+    root.updateMatrixWorld(true);
+    frame(herChest, bonePos('Hips'), bonePos('Neck'), bonePos('LeftArm'), bonePos('RightArm'));
+    if (G?.w > 1e-3) {   // the guard's turns on top of hers: the head's own, then half the trunk's on each spine bone
+      const k = Math.min(G.w * 2.5, 1);
+      layered('Head', headTurn.copy(G.trunk).invert().multiply(G.head), k);   // (first: the spine then carries it)
+      layered('Spine1', G.trunk, 0.5 * k); layered('Spine2', G.trunk, 0.5 * k);
+      root.updateMatrixWorld(true);
+      frame(herChest, bonePos('Hips'), bonePos('Neck'), bonePos('LeftArm'), bonePos('RightArm'));
+    }
+    for (const [e, q] of followed) e.bone.quaternion.slerp(q, w);
+    root.updateMatrixWorld(true);
+    frame(hisChest, J.pelvis, J.neck, J.shoulderL, J.shoulderR);
+    hisToHer.copy(herChest).multiply(hisChest.invert());   // his chest's frame to hers
+    rig.byName.Head.getWorldPosition(herHead).add(boneTo.set(0, GUARD_HEAD, 0).applyQuaternion(herChest));   // (up her chest)
+    for (const s of ['L', 'R']) {
+      const side = s === 'L' ? 'Left' : 'Right';
+      rig.byName[`${side}Arm`].getWorldPosition(herShoulder);
+      guardAt[`hand${s}`].subVectors(J[`hand${s}`], J.head).applyQuaternion(hisToHer).add(herHead);
+      guardAt[`elbow${s}`].subVectors(J[`elbow${s}`], J[`shoulder${s}`]).applyQuaternion(hisToHer).add(herShoulder);
+      reach([`${side}Arm`, `${side}ForeArm`, `${side}Hand`, `elbow${s}`, `hand${s}`], guardAt);
+      for (const [bone, child] of [[`${side}Arm`, `${side}ForeArm`], [`${side}ForeArm`, `${side}Hand`]]) {
+        rig.byName[bone].getWorldPosition(herShoulder);
+        twist(bone, swung.setFromUnitVectors(rig.byName[child].getWorldPosition(boneTo).sub(herShoulder).normalize(), bent[bone]), w);
+      }
+    }
+  }
+
   /** What each hand is doing: casting, holding on, running or hanging loose. */
-  function handsFor(dt, move, { speed, gesture }) {
+  function handsFor(dt, move, { speed, gesture, guard: guarding = 0 }) {
     const idle = move?.anchor === 'hands' ? HAND.grip : speed > 3.5 && move?.kind === 'ground' ? HAND.run : HAND.rest;
     const pose = (side) => {
-      if (gesture?.kind === 'strike') return HAND.fist;
+      if (gesture?.kind === 'strike' || guarding > 0.4) return HAND.fist;
       if (gesture?.kind === 'skill') return performer.shape(side) ?? idle;
       if (!power.on || !power.skill || power.arm[side] < 0.4) return idle;
       const { flicks, hands } = power.skill, t = power.t;
@@ -1121,6 +1168,7 @@ export function createSkin({ scene, man, height, on = false }) {
     gaze(dt, state, (move?.kind === 'ground' || move?.kind === 'breathe') && !state.contact && !state.gesture);
     jab(move, state);
     blow(state);
+    guardUp(state);
     // its two arms would let go of a ledge or aim from inside a somersault
     const busyBody = /^(ledge|shimmy)/.test(move?.kind ?? '') || TUMBLING.has(move?.kind);
     performer.update(dt, busyBody ? null : state.gesture, state.body, smooth.yaw, move?.kind === state.gesture?.clip);
@@ -1134,7 +1182,7 @@ export function createSkin({ scene, man, height, on = false }) {
     if (over > 0) tuck(dt, state); else lifted.fill(0);
     lean(dt, state, move?.kind === 'ground' && !state.contact);
     const standing = (move?.kind === 'ground' || move?.kind === 'stop') && !state.contact, dip = absorb(dt, state);
-    plant(dt, body, standing, state.ground, standing ? dip + gather : 0);   // after the blend, so a pinned leg never feeds the next one
+    plant(dt, body, standing, state.ground, standing ? dip + gather + 0.045 * (state.guard ?? 0) : 0);   // (F32: a little lower in guard)   // after the blend, so a pinned leg never feeds the next one
     aboveGround(dt, body, !!move && state.onFloor && move.anchor !== 'path' && move.anchor !== 'hands' && !state.swim);
     stance = lead();
     sip(dt, state);
@@ -1279,6 +1327,7 @@ export function createSkin({ scene, man, height, on = false }) {
       for (const chain of CHAINS) if (grip || !chain[5]) reach(chain);
       pose(bent);
       root.updateMatrixWorld(true);
+      keepGuard(move?.guard > 1e-3);
       if (move) own(move.dt, move);
       if (cloak && cloakOn && move) { root.updateMatrixWorld(true); cloak.update(move.dt, move.onFloor ? move.body.y : -Infinity); }
     },

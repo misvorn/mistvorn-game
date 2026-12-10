@@ -85,8 +85,9 @@ import { DIFFICULTY, setDifficulty, setNavigator, NPCS } from './character/npc.j
 import { createNavigator, NAV } from './world/navmesh.js';
 import { crowdFor } from './character/crowd.js';
 import { NPC_EVENTS } from './character/npc.js';
+import { createHitPunch } from './character/hit-punch.js';
 import { createMelee } from './character/melee.js';
-import { createLockOn } from './character/lock-on.js';
+import { createLockOn, blockSettings } from './character/lock-on.js';
 import { createSteelSkills } from './allomancy/steel-skills.js';
 import { createPewterSkills } from './allomancy/pewter-skills.js';
 import { createTinSkills } from './allomancy/tin-skills.js';
@@ -314,13 +315,17 @@ if (metalList && senses) metalList.drag = () => senses.drag;
 // L27: soldados de prueba (el guardia de Godot) un poco adelante de donde empezás, solo si se piden: ?soldados=N (3 sin
 // número). L56: jugando sin parámetros, Luthadel no tiene nada de prueba.
 const soldiers = [];
-// L28: el cuerpo a cuerpo (clic izquierdo pega, Ctrl guardia y parry) contra la gente que recibe golpes
+// L28: el cuerpo a cuerpo (clic izquierdo pega; F32: guardia y parry con el Lateral 1 del mouse, se elige en Opciones)
 const melee = player && vitals ? createMelee({ player, vitals, scene, targets: () => people.filter((p) => p.takeHit) }) : null;
 if (melee) {
   const canvas = renderer.domElement;
   canvas.addEventListener('mousedown', (e) => { if (e.button === 0 && document.pointerLockElement === canvas) melee.attack(); });
-  addEventListener('keydown', (e) => { if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) melee.block(true); });
-  addEventListener('keyup', (e) => { if (e.code === 'ControlLeft' || e.code === 'ControlRight') melee.block(false); });
+  const playing = () => document.pointerLockElement === canvas;
+  canvas.addEventListener('mousedown', (e) => { if (e.button > 2) { e.preventDefault(); if (`Mouse${e.button}` === blockSettings.button && playing()) melee.block(true); } });
+  addEventListener('mouseup', (e) => { if (e.button > 2) { e.preventDefault(); if (`Mouse${e.button}` === blockSettings.button) melee.block(false); } });
+  addEventListener('auxclick', (e) => { if (e.button > 2 && playing()) e.preventDefault(); });   // (the side buttons do not go back/forward)
+  addEventListener('keydown', (e) => { if (e.code === blockSettings.button && !e.repeat && playing()) melee.block(true); });
+  addEventListener('keyup', (e) => { if (e.code === blockSettings.button) melee.block(false); });
   addEventListener('blur', () => melee.block(false));
 }
 // F31: fijar un enemigo (G o la rueda del mouse); la cámara y el cuerpo lo siguen, los golpes salen hacia él
@@ -566,6 +571,8 @@ addEventListener('resize', () => {
 });
 
 const clock = createClock();
+// F32: every blow on an NPC flashes, sounds, chips, kicks and freezes the game; the dead pop
+const hitPunch = player ? createHitPunch({ scene, clock, player, events: NPC_EVENTS, sfx, hud: targetHud }) : null;
 
 // F12: los poderes que suenan (como vfx.update: un agarre nuevo y los eventos nuevos de las monedas)
 sfx.attach();
@@ -596,6 +603,7 @@ function hearPowers() {
     e.snd = true;
     if (e.type === 'hit') sfx.play('punch', e.npc.position, { crit: e.crit, finisher: e.finisher, guarded: e.guarded });
     else if (e.type === 'swing') sfx.play('swing');
+    else if (e.type === 'blocked' || e.type === 'parry') hitPunch?.clash(e);   // F32: your guard clashes (sparks, clang, freeze)
   }
   // F12: el balanceo (steel-iron.js engancha con ctl.tether, no con el agarre de tirar: por eso no sonaba). Cada enganche
   // es una liana nueva (otro punto): suena el enganche; al soltar, el "fwip"; mientras cuelga, el viento según la velocidad.
@@ -646,13 +654,14 @@ function frame(real) {
       metals.rioted = clock.time < feel.rioted;
     }
     lockOn?.update(clock.dt);
-    player.update(clock.dt);
+    player.update(clock.dt, clock.paused ? 0 : clock.real);
     metals.update(clock.paused ? 0 : clock.real);   // (tiempo real: si el mundo va más lento, las reservas no duran más)
     metalList.update(clock.real);
     hurtVignette?.update(clock.real); abilityBar.update(clock.real); hudCorner?.update(); cityMap?.update(); testPanel?.update();
     net?.update();
     coins.update(clock.dt);
     vfx.update(clock.dt);
+    hitPunch?.update();
     hearPowers();
     targetHud.update();
     lockOn?.mark();
@@ -692,7 +701,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
+if (flags.has('debug')) window.game = { hitPunch, charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

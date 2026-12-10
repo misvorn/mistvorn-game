@@ -160,8 +160,8 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
   const baseStun = npc.stun;
   npc.stun = (time, from) => baseStun(time > 0 ? Math.min(time * K.STUN_SCALE * (1.4 - 0.8 * age), K.STUN_MAX) : time, from);
   const baseTakeHit = npc.takeHit;
-  npc.takeHit = (impulse, damage, attacker = null, kind = null) => baseTakeHit(impulse.clone().multiplyScalar(K.HIT_PUSH * (1.6 - 0.9 * age)),
-    damage * (attack?.phase === 'recover' ? K.OPENING : 1), attacker, kind);   // (L54: la recuperación es la ventana: ahí recibe ×1,5)
+  npc.takeHit = (impulse, damage, attacker = null, kind = null, point = null) => baseTakeHit(impulse.clone().multiplyScalar(K.HIT_PUSH * (1.6 - 0.9 * age)),
+    damage * (attack?.phase === 'recover' ? K.OPENING : 1), attacker, kind, point);   // (L54: la recuperación es la ventana: ahí recibe ×1,5)
   npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + 10; };
   // el golpe no lo corta el tambaleo (solo caer o el aturdimiento largo): se sobrescribe lo que corta advance()
   Object.defineProperty(npc, 'attack', { get: () => attack && { kind: attack.kind, t: attack.t, phase: attack.phase, pose: attack.pose,
