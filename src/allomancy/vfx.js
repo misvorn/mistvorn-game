@@ -85,18 +85,23 @@ function auraMist(time, color) {
         float n = vnoise(vec3(p.x * 3.2, p.y * 1.5 - uTime * 2.3, uTime * 0.25)) * 0.6 + vnoise(vec3(p.x * 7.5, p.y * 3.6 - uTime * 3.6, 3.0)) * 0.4;
         float reach = uReach * (0.16 + 1.9 * n * n * (0.45 + 1.5 * smoothstep(0.4, 1.9, p.y)));
         float flame = 1.0 - smoothstep(0.0, reach, body);
-        float core = 1.0 - smoothstep(0.0, 0.09 * uReach, body);   // el filo claro, pegado a ella
-        float a = max(flame * flame * (0.3 + 0.9 * n), core * 0.6 * n * 1.6) * smoothstep(0.0, 0.7, p.y + 0.25 * n);
-        gl_FragColor = vec4(mix(uColor * 0.82, vec3(1.0), core * 0.7), min(a, 1.0) * uDensity);
+        float core = 1.0 - smoothstep(0.0, 0.05 * uReach, body);   // el filo claro, pegado a ella
+        // casi todo es aire: un velo apenas, y hebras finas y brillantes que suben
+        float s = vnoise(vec3(p.x * 5.5, p.y * 1.1 - uTime * 2.0, uTime * 0.35));
+        float strand = pow(1.0 - abs(2.0 * s - 1.0), 14.0) * smoothstep(0.0, 0.35, flame);
+        float a = max(max(flame * flame * 0.16 * n, strand * 0.72), core * 0.45 * n) * smoothstep(0.0, 0.7, p.y + 0.25 * n);
+        gl_FragColor = vec4(mix(uColor, vec3(1.0), max(strand, core)), min(a, 1.0) * uDensity);
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
 }
 
-/** LF8: la marca sobre la presa: un ojo de bruma con su iris, dentro de un anillo cortado que gira. Se ve a través de las paredes. */
-function markSign(time, color) {
+/** LF8: la marca sobre la presa: un ojo de bruma con su iris, dentro de un anillo cortado que gira. Se ve a través de las paredes.
+ *  LF3: con `alert`, el del vigía que te vio: el mismo ojo con un ! de pupila y ondas que se abren, como las del cuerno. */
+function markSign(time, color, alert = false) {
   return new THREE.ShaderMaterial({
+    defines: alert ? { ALERT: 1 } : {},
     uniforms: { uTime: time, uShow: { value: 0 }, uColor: { value: new THREE.Color().setRGB(...color, THREE.SRGBColorSpace) } },
     vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: NOISE + /* glsl */`
@@ -108,6 +113,13 @@ function markSign(time, color) {
         float ring = line(r - 0.86, 0.1) * smoothstep(0.12, 0.3, abs(sin(a * 1.5)));
         float lid = max(length(p - vec2(0.0, 0.42)), length(p + vec2(0.0, 0.42))) - 0.74;   // dos arcos: la almendra del ojo
         float eye = max(line(lid, 0.09), 1.0 - smoothstep(0.13, 0.19, r));
+        #ifdef ALERT
+          lid = max(length(p - vec2(0.0, 0.35)), length(p + vec2(0.0, 0.35))) - 0.93;
+          float bar = max(abs(p.x) - 0.07 - 0.1 * smoothstep(-0.1, 0.4, p.y), abs(p.y - 0.17) - 0.25);   // el palo, más ancho arriba
+          eye = max(line(lid, 0.13), max(1.0 - smoothstep(0.0, 0.04, bar), 1.0 - smoothstep(0.09, 0.13, length(p + vec2(0.0, 0.28)))));
+          float w = fract(uTime * 0.9);
+          ring = line(r - 0.8 - 0.3 * w, 0.06) * (1.0 - w) * smoothstep(0.1, 0.4, abs(p.y) - 0.35);
+        #endif
         float n = vnoise(vec3(p * 5.0, uTime * 0.8));
         float a2 = max(ring, eye) * smoothstep(0.1, 0.45, n + 0.25);
         float haze = (1.0 - smoothstep(0.2, 1.1, r)) * 0.28 * vnoise(vec3(p * 2.5 - vec2(0.0, uTime * 0.6), 4.0));
@@ -272,6 +284,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   fx.chestAt = chest;
   return {
     emit, update, VFX, get live() { return live.length; },
+    /** LF3: `npc` dio la alarma. */
+    alert: (npc) => alertSign(fx, npc),
     /** G12: las habilidades de acero (se crean después que los efectos, en main.js). */
     set steelSkills(v) { fx.skills = v; },
     /** G14/G15: peltre, estaño y el cuerpo a cuerpo; de la ranura, solo a quién pega cada poder (impact). */
@@ -629,6 +643,26 @@ function focus(fx) {
   waveIn(fx, lift(fx.chestAt(), 0.4), 1.8, 0.03, 0.45);
   shell(fx, fx.player, TIN_GOLD, 0.8, () => fx.tin.focused, { count: 3, density: 0.3, height: 1.5 });
 }
+/** Una señal de bruma sobre la cabeza de alguien mientras on(): cae al aparecer y queda flotando, siempre de frente y legible de lejos. */
+function sign(fx, npc, material, on, delay = 0, size = 1) {
+  const tall = npc.height ?? 1.8;
+  let show = 0, ending = false, last = 0;
+  fx.spawn(new THREE.Mesh(SIGN, material), false, Infinity, (k, m, t) => {
+    const dt = t - last; last = t;
+    ending ||= !on(t);
+    show = ending ? Math.max(show - dt * 2.5, 0) : Math.min(show + dt * 4, 1);
+    const far = fx.camera.position.distanceTo(npc.position), land = ease(Math.min(t / 0.3, 1));
+    m.position.copy(npc.position);
+    m.position.y += tall + 0.6 + (size - 1) * 1.4 + 0.05 * Math.sin(t * 2.6) + 0.9 * (1 - land) + far * 0.03;
+    m.quaternion.copy(fx.camera.quaternion);
+    m.scale.setScalar(size * THREE.MathUtils.clamp(far * 0.045, 0.36, 3) * (1 + 1.2 * (1 - land) + 0.06 * Math.sin(t * 5)) * (ending ? 1 + (1 - show) : 1));
+    m.material.uniforms.uShow.value = show;
+    return !(ending && show <= 0);
+  }, delay);
+}
+/** LF3 (provisional, LG6): el vigía que da la alarma: un ojo de alerta rojo encima un rato (o hasta que cae). */
+const ALERT_RED = [0.95, 0.12, 0.05], ALERT_TIME = 3.5;
+const alertSign = (fx, npc) => sign(fx, npc, markSign(fx.time, ALERT_RED, true), (t) => t < ALERT_TIME && !npc.down, 0, 1.5);
 /** LF8 (pedido de Fabri, provisional hasta LG6): la Marca del cazador se lee como el Track de Bounty Hunter: un hilo de
  *  bruma va de tu mano a la presa, queda un ojo de bruma sobre su cabeza y, mientras dura, deja un rastro por donde pasa. */
 function mark(fx) {
@@ -637,20 +671,7 @@ function mark(fx) {
   const tall = npc.height ?? 1.8, on = () => fx.tin.marked === npc, chest = new THREE.Vector3();
   fx.thread(() => fx.chestAt(), () => chest.copy(npc.position).setY(npc.position.y + tall * 0.65), MARK_GOLD, 0.22, 2);
   wave(fx, lift(npc.position, tall * 0.65), 1.4, 0.035, 0.35, 0.2);
-  // el ojo: cae sobre él al marcarlo y queda flotando, siempre de frente y legible de lejos
-  let show = 0, ending = false, last = 0;
-  fx.spawn(new THREE.Mesh(SIGN, markSign(fx.time, MARK_GOLD)), false, Infinity, (k, m, t) => {
-    const dt = t - last; last = t;
-    ending ||= !on();
-    show = ending ? Math.max(show - dt * 2.5, 0) : Math.min(show + dt * 4, 1);
-    const far = fx.camera.position.distanceTo(npc.position), land = ease(Math.min(t / 0.3, 1));
-    m.position.copy(npc.position);
-    m.position.y += tall + 0.6 + 0.05 * Math.sin(t * 2.6) + 0.9 * (1 - land) + far * 0.03;
-    m.quaternion.copy(fx.camera.quaternion);
-    m.scale.setScalar(THREE.MathUtils.clamp(far * 0.045, 0.36, 3) * (1 + 1.2 * (1 - land) + 0.06 * Math.sin(t * 5)) * (ending ? 1 + (1 - show) : 1));
-    m.material.uniforms.uShow.value = show;
-    return !(ending && show <= 0);
-  }, 0.12);
+  sign(fx, npc, markSign(fx.time, MARK_GOLD), on, 0.12);
   // el rastro: una voluta cada tanto camino; quieto, apenas un hilo que sube
   const at = npc.position.clone(), step = new THREE.Vector3();
   let wait = 0, then = 0;
@@ -672,7 +693,7 @@ function clearMind(fx) {
 }
 /** LF8 (pedido de Fabri, provisional hasta LG6): los Sentidos extremos como el Ultra Instinto: primero todo se calla y el
  *  aire se junta en ella; después revienta en bruma de plata y queda un aura que sube pegada al cuerpo, con volutas que
- *  se escapan y, al moverse, su silueta de bruma quedándose atrás. */
+ *  se escapan. Todo fino y transparente: la cámara va detrás de ella y tiene que verse para dónde va. */
 const SURGE = 0.7;
 function extreme(fx) {
   const p = fx.player, on = () => fx.tin.extreme;
@@ -684,8 +705,8 @@ function extreme(fx) {
     wave(fx, lift(p.position, 0.15), 4.5, 0.045, 0.7, 0.08, 0.12);
     for (let i = 0; i < 9; i++) {
       const a = (Math.PI * 2 * i) / 9, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-      puff(fx, lift(p.position, 0.2).addScaledVector(out, 0.4), 0.8, TIN_SILVER, 0.55, 1.1, out.clone().multiplyScalar(3.2).setY(0.5));
-      if (i % 2) puff(fx, lift(p.position, 0.5).addScaledVector(out, 0.35), 0.5, TIN_SILVER, 0.6, 0.9, out.multiplyScalar(0.4).setY(4.5));
+      puff(fx, lift(p.position, 0.1).addScaledVector(out, 0.4), 0.45, TIN_SILVER, 0.22, 0.7, out.clone().multiplyScalar(2.6).setY(0.2));
+      if (i % 2) puff(fx, lift(p.position, 0.5).addScaledVector(out, 0.35), 0.3, TIN_SILVER, 0.35, 0.8, out.multiplyScalar(0.4).setY(5));
     }
     return false;
   }, SURGE);
@@ -708,25 +729,14 @@ function extreme(fx) {
     m.material.uniforms.uAmp.value = 0.01 * level * flare;
     return !(ending && level <= 0);
   }, SURGE);
-  // las volutas que suben y, si se mueve, la silueta que queda atrás
-  const was = p.position.clone();
+  // las volutas que suben
   let wait = 0, then = 0;
   fx.run((k, _, t) => {
     if (!on()) return false;
     wait -= t - then; then = t;
-    if (was.distanceTo(p.position) > 0.8) { ghost(fx, was, TIN_SILVER); was.copy(p.position); }
     if (wait > 0) return;
     wait = 0.16;
     const a = Math.random() * Math.PI * 2;
-    puff(fx, new THREE.Vector3(Math.cos(a) * 0.4, 0.2 + Math.random() * 0.9, Math.sin(a) * 0.4).add(p.position), 0.22, TIN_SILVER, 0.75, 0.9, new THREE.Vector3(0, 1.8, 0));
+    puff(fx, new THREE.Vector3(Math.cos(a) * 0.4, 0.2 + Math.random() * 0.9, Math.sin(a) * 0.4).add(p.position), 0.12, TIN_SILVER, 0.5, 0.8, new THREE.Vector3(0, 2.2, 0));
   }, SURGE);
-}
-/** Una silueta de bruma, alta y angosta, que queda donde ella estaba y se deshace. */
-function ghost(fx, feet, color) {
-  const at = lift(feet, 0.95);
-  fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, color, [0, 0.8, 0])), false, 0.55, (k, m) => {
-    m.position.copy(at);
-    m.scale.set(0.36 * (1 + 0.5 * k), 0.95, 0.36 * (1 + 0.5 * k));
-    m.material.uniforms.uDensity.value = 0.22 * (1 - k) ** 1.5;
-  });
 }

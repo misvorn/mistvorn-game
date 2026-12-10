@@ -23,7 +23,7 @@ const VOICE = {
 };
 /** El motivo de cada habilidad, en semitonos desde la tónica de su metal (re menor pentatónica: 0 3 5 7 10 12 15…). */
 export const MOTIFS = {
-  steel_coin_shield: [0, 3, 7, 12], steel_magnetic_field: [12, 7, 0, 7, 12],
+  steel_coin_shield: [0, 3, 7, 12], steel_shotgun: [0, 7, 12, 17], steel_magnetic_field: [12, 7, 0, 7, 12],
   iron_claw: [12, 7, 0], iron_snatch: [7, 12], iron_well: [12, 10, 7, 3, 0],
   pewter_dash: [0, 3], pewter_charge: [-5, 0, 0], pewter_riposte: [3, -5], pewter_postpone: [0, -2, -5], pewter_frenzy: [0, 0, 3, 0],
   tin_read: [7, 12], tin_mark: [12, 10, 12, 7], tin_trail: [7, 5, 3, 0], tin_extreme: [-12, -5, 0, 3, 7, 10, 12],

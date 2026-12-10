@@ -25,3 +25,6 @@ Cada habilidad activa tiene gesto (o anotado que reutiliza), y las pasivas dicen
   pasa. Los Sentidos extremos, como el Ultra Instinto: se queda quieta, revienta en bruma de plata y le queda un aura que sube
   mientras duran. Son gesto y efecto (`vfx.js`, `mark` y `extreme`); el efecto es provisional hasta que Gabi lo vea (LG6). La mecánica no cambió:
   no esquiva sola.
+- 2026-12-10 — Fabri — Marca del cazador aprobada. El aura de los Sentidos extremos tapaba la vista: ahora es casi todo aire, un velo
+  apenas y hebras finas y brillantes que suben; el estallido quedó más chico y se sacó la silueta que dejaba al correr (la cámara va
+  detrás y la atravesaba). Falta que Fabri la pruebe.

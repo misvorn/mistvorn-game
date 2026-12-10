@@ -50,9 +50,6 @@ previa HQ (mp3) de cada una y se recortó al golpe útil (sin silencio al princi
 | `coins/swingmetal/cadena2.ogg` | [733608](https://freesound.org/people/C_Sander/sounds/733608/) | chains_whipAndTighten (toma a los 4,2 s) | C_Sander | CC0 |
 | `coins/swingmetal/roce.ogg` | [347820](https://freesound.org/people/Mafon2/sounds/347820/) | Chain rustle | Mafon2 | CC0 |
 | `coins/guardshout/eyoh.ogg` | [859347](https://freesound.org/people/qubodup/sounds/859347/) | Yelling Eyoh in Empty Parking Garage | qubodup | CC0 |
-| `coins/whistle/owlstorm.ogg` | [320140](https://freesound.org/people/OwlStorm/sounds/320140/) | Attention Whistle | OwlStorm | CC0 |
-| `coins/whistle/skiggz.ogg` | [256552](https://freesound.org/people/Skiggz/sounds/256552/) | Attention Whistle.wav | Skiggz | CC0 |
-| `coins/whistle/kirmm.ogg` | [617012](https://freesound.org/people/kirmm/sounds/617012/) | Short Loud Whistle.wav | kirmm | CC0 |
 | `coins/shotgun/seco.ogg` | [660299](https://freesound.org/people/hyperix6/sounds/660299/) | Shotgun Fire | hyperix6 | CC0 |
 | `coins/shotgun/calibre20.ogg` | [427595](https://freesound.org/people/michorvath/sounds/427595/) | 20 gauge shotgun gunshot | michorvath | CC0 |
 | `coins/shotgun/campo.ogg` | [473846](https://freesound.org/people/LilMati/sounds/473846/) | Shotgun Shot 03.wav | LilMati | CC0 |

@@ -28,7 +28,7 @@ export async function sfxCheck() {
   t('grabaciones: ninguna suelta sin usar', onDisk.every((f) => files.includes(f)));
   t('grabaciones: cada una en LICENCIAS.md con su id de freesound y CC0',
     files.every((f) => lic.some((l) => l.includes(`coins/${f}`) && /freesound\.org\/people\/[^/]+\/sounds\/\d+/.test(l) && /\| CC0 \|$/.test(l))));
-  const LONG = /^(guardshout|whistle|horn|shotgun)/;   // (LF3, LF5: no son de moneda)
+  const LONG = /^(guardshout|horn|shotgun)/;   // (LF3, LF5: no son de moneda)
   const info = files.filter((f) => existsSync(`${dir}/${f}`)).map((f) => [f, oggInfo(`${dir}/${f}`)]);
   const long = info.filter(([f, i]) => i.dur < 0.05 || i.dur > (LONG.test(f) ? 2.7 : f.startsWith('fire') || f.startsWith('punch') ? 0.6 : 0.55));
   t(`grabaciones: mono, 44,1 kHz, de 0,05 a 0,6 s (disparo y puño) o 0,55 s${long.length ? ' — ' + long.map(([f, i]) => `${f} ${i.dur.toFixed(2)}`) : ''}`,
@@ -133,8 +133,12 @@ export async function sfxCheck() {
     const slow = [at('cast:start', 'zinc_discord', 20), at('cast:hit', 'zinc_discord', 23), at('cast:end', 'zinc_discord', 23)];
     return tap.join() === 'hit,,' && slow.join() === 'start,hit,end' && at('cast:hit', 'steel_combat_coin', 30) === null && at('impact', 'pewter_charge', 30) === null && at('impact', 'iron_claw', 30) === 'impact';
   })());
-  t('LF3: la alarma: el soldado grita (con cuerno la primera vez), el Ojo y el Buscador silban', has('alarm', {}, 'guardshout') && !has('alarm', {}, 'horn') && has('alarm', { horn: true }, 'horn') && has('alarm', { high: true }, 'whistle'));
-  t('LF5: el Escopetazo: lo más fuerte de todo, con su golpe grave y las monedas', loud('shotgun', {}) > loud('hit', { speed: 60 }) && has('shotgun', {}, 'shotgun') && has('shotgun', {}, 'fire'));
+  t('LF3: la alarma: el soldado grita y el Ojo y el Buscador tocan el cuerno, más bajo; nunca los dos juntos', has('alarm', {}, 'guardshout') && !has('alarm', {}, 'horn') && has('alarm', { horn: true }, 'horn') && !has('alarm', { horn: true }, 'guardshout')
+    && loud('alarm', { horn: true }) < loud('alarm', {}) - 8);
+  t('LF5: el Escopetazo: monedas y campanitas de acero por encima del tiro, que va apagado; al pegar no suenan balas', (() => {
+    const L = coinRecipe('shotgun', {}, rnd), coins = L.filter((l) => existsSync(`${dir}/${l.sample}.ogg`)), shot = L.find((l) => l.sample === 'shotgun');
+    return coins.length === 5 && shot.lp < 600 && Math.max(...coins.map((l) => l.db)) > shot.db && L.filter((l) => l.note).length === 4 && loud('shotgun', {}) > loud('hit', { speed: 60 }) && !has('hit', { pellet: true }, 'confirm');
+  })());
   const a1 = coinRecipe('fire', {}, rnd)[0].f, a2 = coinRecipe('fire', {}, rnd)[0].f;
   t('cada disparo un poco distinto', a1 !== a2);
 

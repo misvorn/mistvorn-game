@@ -26,3 +26,6 @@ Cada una con su gesto (o anotado que reutiliza uno), pegando donde la lógica em
   y hace volar al enemigo, con retroceso, patada de cámara y un tiro de escopeta grabado (cinco para elegir en `?sonidos`). Cambia la
   mecánica de L76: Lucho la revisa en FL6. El efecto del tiro es provisional (LG4). Garra, Columpio, Arrebatar y Pozo se ven en el panel º
   (Gestos) hasta que estén L77 y L78.
+- 2026-12-10 — Fabri — El Escopetazo seguía sonando a arma de fuego: ahora el tiro elegido en `?sonidos` va apagado (solo el
+  golpe grave) y mandan cinco monedas que cantan, el soplo del empujón y las campanitas del acero, con eco. Las monedas que
+  pegan ya no usan la grabación de bala en la carne. Falta que Fabri lo pruebe.

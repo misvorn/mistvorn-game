@@ -15,3 +15,4 @@ El halo se lee de pasado a futuro y se difumina, sin ocultar al NPC. Gabi lo pru
 ## Notas
 - 2026-12-09 — Lucho — Creada por Lucho para Gabi, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar disparando el efecto a mano y engancharlo al integrar. Contrato: `skill_id → efecto por evento` (`cast:start`, `cast:hit`, `cast:end`, `impact`); sin entrada, destello genérico. Colores por metal: los de `metals.js`.
 - 2026-12-10 — Fabri — Fabri pidió otra Marca del cazador y otros Sentidos extremos, así que estos dos sí cambiaron (`vfx.js`: `mark`, `markSign`, `extreme`, `auraMist`). Son provisionales: miralos y ajustalos a tu criterio (LF8).
+- 2026-12-10 — Fabri — También es provisional el ojo de alerta del vigía que toca el cuerno (`vfx.js`: `alertSign`, sale de `markSign`; LF3).

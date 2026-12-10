@@ -531,8 +531,12 @@ const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 const statsWindow = player ? createStatsWindow({ progress, stats: charStats, slots, canvas: renderer.domElement }) : null;   // L69: stats (J)
 // L47: el panel de prueba del personaje (º), solo probando
-// LF3: la voz de alarma: el soldado grita; el Ojo y el Buscador silban, más agudo. Al que la da se lo ve darla
-NPC_EVENTS.on('alarm', ({ npc, kind }) => { sfx.play('alarm', npc.position, { high: kind !== 'soldado' }); npc.react('shout', 1); });
+// LF3: la voz de alarma: el soldado grita; el Ojo y el Buscador tocan el cuerno, con un ojo de alerta encima. Al que la da se lo ve darla
+NPC_EVENTS.on('alarm', ({ npc, kind }) => {
+  const horn = kind !== 'soldado';
+  sfx.play('alarm', npc.position, { horn }); npc.react('shout', 1);
+  if (horn) vfx?.alert(npc);
+});
 const castSounds = player ? createCastSounds({ slots, sfx }) : null;   // LF9: cada habilidad suena según su metal
 // LF5-LF8: los gestos a mano (pestaña Gestos), para verlos sin esperar la lógica de cada habilidad
 const gestureTest = player && {
@@ -616,7 +620,7 @@ function hearPowers() {
       // shortcut: "metal" = un ancla fija o una pieza a menos de 1,2 m (no hay material en el choque); si hace falta, que el rayo lo diga
       const metal = registry.near(pos, 1.2).some((m) => m.kind === 'fixed' || m.kind === 'body');
       sfx.play(metal ? 'coin_metal' : 'coin_stone', pos, { speed, land: e.type === 'land' });
-    } else if (e.type === 'hitBody') sfx.play('coin_hit', pos, { speed });
+    } else if (e.type === 'hitBody') sfx.play('coin_hit', pos, { speed, pellet: e.coin.pellet });
   }
   // F12: el puño suena al pegar (el evento 'hit' sale en el impacto, no al tirar el golpe) y el aire al tirarlo
   const fist = melee?.events ?? [];

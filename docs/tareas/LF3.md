@@ -26,3 +26,6 @@ vos. Fabri lo aprueba jugando.
 - 2026-12-10 — Fabri — Más agresiva y realista, a su pedido: gritos de guerra de varios hombres en vez del "hey", y un cuerno de batalla detrás
   con la primera alarma (a lo sumo uno cada 10 s). El Ojo y el Buscador silban y después gritan. En `?sonidos` se elige entre
   cinco gritos, tres cuernos (o ninguno) y tres silbidos.
+- 2026-12-10 — Fabri — A su pedido: el grito de guerra es solo del soldado, y el cuerno, más bajo, solo del Ojo y el Buscador (sin silbido
+  ni grito; se borraron las grabaciones de silbido). Sobre el que toca el cuerno aparece 3,5 s un ojo rojo con un ! de pupila
+  (`vfx.alert`, se ve a través de las paredes). Falta que Fabri la pruebe.
