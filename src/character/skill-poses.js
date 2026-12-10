@@ -188,6 +188,14 @@ export const SKILL_POSES = {
       Lf: [0.18, 0.12, 0.44], Rf: [-0.2, 0.16, -0.26] },
     { at: 0.88, R: [-0.08, 1.18, 0.66], lean: 0.48 },
   ] },
+  // Leer: she has already seen it coming: a short sway out of the line, weight on the back foot, the near hand guiding the
+  // blow past her and her eyes never off him.
+  tin_read: { dur: 0.8, hit: 0.2, lands: 0.12, keys: [
+    { at: 0.18, hips: [0.14, -0.14, -0.1], tilt: -0.34, lean: -0.22, turn: -0.5, R: [-0.06, 1.3, 0.42], Re: [-0.5, 1.0, 0.2], Rd: [0.3, 1, 0.2], Rp: [-1, 0, 0.2], Rh: OPEN, L: [0.46, 1.08, -0.1], Lh: CLAW,
+      head: [0.5, 0.05], Rf: [-0.06, 0.16, 0.1], Lf: [0.3, 0.12, -0.2] },
+    { at: 0.42, R: [-0.3, 1.22, 0.3], Rd: [-0.4, 0.8, 0.5], hips: [0.16, -0.18, -0.12], tilt: -0.28, head: [0.5, 0.08] },
+    { at: 0.74, hips: [0.04, -0.12, 0], tilt: -0.04, lean: 0.12, turn: -0.2, R: [-0.22, 1.1, 0.3], L: [0.24, 1.06, 0.2], head: [0.2, 0], Rf: [-0.18, 0.12, 0.14], Lf: [0.22, 0.12, -0.16] },
+  ] },
   // --- zinc ---------------------------------------------------------------------------------------------------------
   // Provocar (the old rage): she provokes them: chin up, thumps her own chest twice and flings her arms wide — "come on, then".
   zinc_provoke: { dur: 1.7, hit: 0.5, keys: [
@@ -283,6 +291,44 @@ export const SKILL_POSES = {
       Rf: [-0.28, 0.12, -0.36], Lf: [0.02, 0.18, -0.08] },
     { at: 0.9, hips: [-0.13, -0.16, -0.26], Lf: [0, 0.12, -0.12] },
   ] },
+  // Nube de cobre: she breaks it in her fist by her ear and bowls it underarm, low and long; then a palm spreads the
+  // smoke where it fell.
+  copper_cloud: { dur: 1.35, hit: 0.42, keys: [
+    { at: 0.14, R: ['head', -0.16, 0, 0.08], Re: [-0.65, 1.25, 0.1], Rd: [0, 1, 0.2], Rh: FIST, L: [0.16, 1.2, 0.4], Lh: OPEN, Ld: [0, 0.6, 1], Lp: [0, -0.6, 1], head: [0.15, 0.1], hips: [0, -0.06, -0.02] },
+    { at: 0.28, R: [-0.36, 0.86, -0.46], Re: [-0.5, 1.15, -0.45], Rd: [0, -0.4, -1], Rp: [0, -0.4, 1], L: [0.22, 1.3, 0.52], turn: -0.55, lean: 0.3, head: [0.45, -0.1], hips: [0, -0.22, -0.06],
+      Rf: [-0.18, 0.14, -0.3], Lf: [0.16, 0.12, 0.3] },
+    { at: 0.42, R: [-0.14, 0.92, 0.6], Re: [-0.45, 1.0, 0.1], Rd: [0, 0.3, 1], Rp: [0, 1, 0.2], Rh: FLUNG, L: [0.46, 1.02, -0.18], turn: 0.4, lean: 0.42, head: [-0.3, -0.2], hips: [0, -0.28, 0.16] },
+    { at: 0.56, R: [-0.06, 1.36, 0.54], Rd: [0, 1, 0.5] },
+    { at: 0.72, R: [-0.34, 1.16, 0.52], Rd: [-0.2, 0.9, 0.6], Rp: [0, 0, 1], Rh: OPEN, turn: 0, lean: 0.14, head: [0, 0], hips: [0, -0.14, 0.08] },
+    { at: 0.88, R: [-0.44, 1.06, 0.4], L: [0.32, 0.98, 0.04] },
+  ] },
+  // Coming back from it: she opens the cloak with a flick of both arms and rises out of the crouch, there again. (Not a
+  // cast: the logic plays it when the invisibility ends by itself; if an attack ends it, the attack is the exit.)
+  copper_vanish_end: { dur: 0.9, hit: 0.35, keys: [
+    { at: 0.1, hips: [0, -0.4, 0], lean: 0.4, turn: 0.7, R: ['head', 0.16, 0, 0.18], Re: [-0.2, 1.1, 0.8], Rd: [1, 0.2, -0.1], Rh: FIST, L: ['chest', -0.12, -0.04, 0.16], Lh: FIST, head: [-0.45, 0.2],
+      Rf: [-0.14, 0.12, 0.18], Lf: [0.18, 0.12, -0.24] },
+    { at: 0.36, hips: [0, -0.12, 0], lean: -0.08, turn: 0, R: [-0.62, 1.22, 0.02], L: [0.62, 1.1, -0.04], Re: [-0.5, 1.0, -0.3], Le: [0.5, 1.0, -0.3], Rh: OPEN, Lh: OPEN, Rd: [-1, 0.1, 0.1], Ld: [1, -0.1, 0.1], head: [0, -0.15] },
+    { at: 0.72, R: [-0.4, 0.94, 0.02], L: [0.4, 0.92, 0], lean: 0.04, head: [0, 0], hips: [0, -0.04, 0], Rf: [-0.15, 0.12, 0.06], Lf: [0.15, 0.12, -0.04] },
+  ] },
+  // Espejo: she brings up a flat hand between her face and his, like a looking glass, turns it over, and he gets his own
+  // feeling back off it.
+  copper_mirror: { dur: 1.4, hit: 0.5, keys: [
+    { at: 0.18, R: ['head', 0, 0, 0.2], Re: [-0.55, 1.1, 0.35], Rd: [0.2, 1, 0], Rp: [0, 0, -1], Rh: OPEN, L: ['chest', -0.1, -0.16, 0.15], Ld: [-1, 0, 0.2], Lp: [0, 1, 0], Lh: OPEN, head: [0.1, 0.12], tilt: 0.1, hips: [0, -0.08, -0.02] },
+    { at: 0.34, head: [-0.1, 0.08] },
+    { at: 0.5, R: [-0.04, 1.46, 0.54], Rd: [0, 1, 0.1], Rp: [0, 0, 1], L: [0.12, 1.18, 0.36], Lp: [0, 0.4, 1], Ld: [-0.8, 0.5, 0.2], lean: 0.14, tilt: -0.08, head: [0, -0.1], hips: [0, -0.12, 0.1],
+      Lf: [0.15, 0.12, 0.22], Rf: [-0.16, 0.12, -0.12] },
+    { at: 0.57, shake: 0.014 },
+    { at: 0.74, R: [-0.06, 1.44, 0.52], shake: 0 },
+    { at: 0.89, R: [-0.24, 1.08, 0.3], L: [0.24, 1.0, 0.2], tilt: 0, lean: 0.04 },
+  ] },
+  // Paso de humo: she folds into her cloak, forearm over her face, and spins through it, one hand trailing the smoke behind
+  // her; she comes out of the turn low and side on. The dash is the logic's (ctl.charge), as pewter's.
+  copper_step: { dur: 0.85, hit: 0.12, charges: true, keys: [
+    { at: 0.12, run: 1, hips: [0, -0.26, 0.08], lean: 0.5, turn: 0.4, spin: 0, R: ['head', 0.15, -0.02, 0.18], Re: [-0.25, 1.05, 0.7], Rd: [1, 0.1, 0], Rh: FIST, L: [0.42, 0.92, -0.38], Ld: [0.3, -0.2, -1], Lh: OPEN, head: [-0.3, -0.1] },
+    { at: 0.46, run: 1, spin: 6.2832, hips: [0, -0.28, 0.08], lean: 0.46 },
+    { at: 0.6, run: 0, hips: [0, -0.36, -0.06], lean: 0.3, turn: 0.75, L: [0.56, 1.16, -0.24], Ld: [0.8, 0.3, -0.5], R: ['chest', 0.1, 0.04, 0.18], head: [-0.6, -0.1], Rf: [-0.12, 0.12, 0.3], Lf: [0.22, 0.14, -0.3] },
+    { at: 0.85, hips: [0, -0.14, 0], lean: 0.12, turn: 0.2, L: [0.36, 0.98, -0.02], R: [-0.2, 1.06, 0.26], head: [-0.15, 0] },
+  ] },
   // --- bronze -------------------------------------------------------------------------------------------------------
   // Pulso: down on one knee with her palm flat on the ground to feel for them; then her head snaps up.
   bronze_pulse: { dur: 1.8, hit: 0.5, keys: [
@@ -302,5 +348,17 @@ export const SKILL_POSES = {
     { at: 0.5, head: [-0.14, 0.52], tilt: -0.06 },
     { at: 0.58, head: [0, -0.12], tilt: 0, lean: 0.06 },
     { at: 0.82, R: ['head', -0.1, 0.08, 0.05], L: ['head', 0.1, 0.08, 0.05], head: [0, -0.08] },
+  ] },
+  // Latido: a palm on her heart, two beats through the whole of her, and the hand opens out to the ones beside her: "hear
+  // it too".
+  bronze_heartbeat: { dur: 1.9, hit: 0.55, keys: [
+    { at: 0.14, R: ['chest', 0.06, 0.02, 0.09], Re: [-0.6, 1.0, 0.2], Rd: [1, 0.2, 0], Rp: [0, 0, -1], Rh: OPEN, L: [0.28, 0.94, 0.06], Lh: REST, head: [0, 0.42], hips: [0, -0.06, 0] },
+    { at: 0.22, hips: [0, -0.12, 0], lean: 0.12 },
+    { at: 0.28, hips: [0, -0.05, 0], lean: 0.02 },
+    { at: 0.34, hips: [0, -0.12, 0], lean: 0.12 },
+    { at: 0.4, hips: [0, -0.04, 0], lean: 0 },
+    { at: 0.56, R: [-0.52, 1.2, 0.3], L: [0.52, 1.2, 0.3], Re: [-0.45, 0.95, -0.1], Le: [0.45, 0.95, -0.1], Rd: [-0.7, 0.2, 0.7], Ld: [0.7, 0.2, 0.7], Rp: [0, 1, 0.3], Lp: [0, 1, 0.3], Lh: OPEN, head: [0.25, -0.1], lean: -0.06 },
+    { at: 0.74, head: [-0.3, -0.05], R: [-0.54, 1.14, 0.3], L: [0.54, 1.14, 0.3] },
+    { at: 0.89, R: [-0.34, 0.96, 0.14], L: [0.34, 0.96, 0.14], head: [0, 0.05] },
   ] },
 };

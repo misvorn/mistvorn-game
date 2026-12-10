@@ -23,14 +23,14 @@ try {
   }, process.argv[3] === 'close');
   const rows = [];
   for (const id of ids) {
-    const has = await page.evaluate(async (id) => {
+    const has = await page.evaluate(async ([id, charges]) => {
       const p = window.game.player;
       await window.lab.step(1 / 60, 90);
       const at = p.ctl.position.clone(); at.z -= 6; at.y += 1.3;
       const has = p.skill(id, at);
-      if (id === 'pewter_charge') p.ctl.charge({ x: 0, z: -1 }, 19, 0.4);   // the lunge is the power's logic
+      if (charges) p.ctl.charge({ x: 0, z: -1 }, 19, id === 'pewter_charge' ? 0.4 : 0.25);   // the lunge is the power's logic
       return has;
-    }, id);
+    }, [id, !!SKILLS[id].charges]);
     if (!has) continue;
     const frames = [], seen = new Set();
     const every = Math.round(SKILLS[id].dur * 60 / 8);

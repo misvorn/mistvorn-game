@@ -14,3 +14,9 @@ Cada habilidad activa tiene gesto (o anotado que reutiliza), y las pasivas dicen
 
 ## Notas
 - 2026-12-09 — Lucho — Creada por Lucho para Fabri, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar con un disparo a mano y enganchar al integrar; la lógica es la tarea L indicada. Contrato: `skill_id → clip, tramo, cuadro del golpe`; sin entrada, postura neutra. Si un gesto viejo sirve, se reutiliza y se anota (no se hacen gestos ficticios).
+- 2026-12-10 — Fabri — Hecha, falta que Fabri la pruebe. Nuevos: `tin_read`, `copper_cloud`, `copper_mirror`,
+  `copper_step`, `bronze_heartbeat` y `copper_vanish_end` (la salida de la invisibilidad: no es un casteo, la lógica la
+  pide con `player.skill('copper_vanish_end', hacia)` si termina sola; si la corta un ataque, la salida es el ataque).
+  `tin_trail` es el Cazar viejo y `bronze_probe` el Foco; `copper_vanish`, `copper_decoy` y `bronze_pulse` quedan. Sin
+  gesto: `bronze_warning` y `bronze_reserves` (pasivas). Para L80-L82: `tin_read` se pide al esquivar justo (dura 0,8 s);
+  `copper_step` con `ctl.charge`, igual que el paso de peltre.
