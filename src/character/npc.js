@@ -27,7 +27,7 @@ const HEAVY_PUSH = 4;
 const UP = new THREE.Vector3(0, 1, 0);
 /** L29: lo emocional (npc.gd): a qué distancia pega el domado o enfurecido, cuánto, y cada cuánto. */
 export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY: 0.9, RIOTED_SPEED: 1.3, RIOTED_HURT: 1.25,
-  DISHEARTEN_HIT: 0.6, DISHEARTEN_SPEED: 0.6, TOUCH: 2, TAME_FOLLOW: 3, TAME_FOE: 14, SURRENDER_HEALTH: 0.3, ATTACK_LEN: 0.6, IMPACT_AT: 0.4 };
+  DISHEARTEN_HIT: 0.6, DISHEARTEN_SPEED: 0.6, TOUCH: 2, TAME_FOLLOW: 3, TAME_FOE: 14, SURRENDER_HEALTH: 0.3, YIELD_HEALTH: 0.25, ATTACK_LEN: 0.6, IMPACT_AT: 0.4 };
 /** L36: el Sosiego del jugador (latón, brass_powers.gd): cuánto se achica la distancia a la que te ven (concealment) y
  *  cuánto más tarda en pegarte quien está cerca (attack_delay_scale). Lo llena brass-skills.js. L37: el cobre suma el
  *  Fantasma (concealment 0) y lo que multiplica tu golpe (strike_bonus: a traición, desde las sombras). */
@@ -129,7 +129,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   // L35: Avaricia (va a la moneda), la Tormenta (pelea contra `rageFoe`) y a quién le da experiencia lo que mate
   let greedUntil = -1, rageUntil = -1, rageFoe = null, xpTo = null, xpShare = 0, xpUntil = -1;
   const greedPoint = new THREE.Vector3();
-  let luredUntil = -1, controlUntil = -1;   // (L83: Discordia, el cinc que lo controla)
+  let luredUntil = -1, controlUntil = -1, slowUntil = -1, slowK = 1;   // (L84: la Zona de sosiego lo hace lento)   // (L83: Discordia, el cinc que lo controla)
     // L81: el Señuelo de cobre lo manda hacia `luredPoint` (no es avaricia)
   const luredPoint = new THREE.Vector3();
 
@@ -272,7 +272,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       npc.down = false; corpseT = 0; npc.health = npc.maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; disarmedUntil = -1;
       reaction = null;
       riotedUntil = soothedUntil = disheartenUntil = panicUntil = tameUntil = lostUntil = cloudUntil = -1; tamedBy = null;
-      greedUntil = rageUntil = xpUntil = luredUntil = controlUntil = -1; rageFoe = xpTo = null;
+      greedUntil = rageUntil = xpUntil = luredUntil = controlUntil = slowUntil = -1; rageFoe = xpTo = null;
       npc.surrendered = false; emotionAttack = null;
     },
 
@@ -353,7 +353,10 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       return true;
     },
     /** L81 (Paso de humo): limpia lo que le hicieron las emociones y el cobre (enardecido, aplacado, desalentado, huyendo, distraído). */
-    clearMoods() { riotedUntil = soothedUntil = disheartenUntil = panicUntil = luredUntil = -1; },
+    clearMoods() { riotedUntil = soothedUntil = disheartenUntil = panicUntil = luredUntil = slowUntil = -1; },
+    /** L84 (Zona de sosiego): se mueve a `factor` de su velocidad `time` s. */
+    slow(factor, time) { slowK = factor; slowUntil = npc.time + time; },
+    get slowed() { return npc.time < slowUntil; },
     /** L35 (rage_at): pelea contra `foe` `time` s (la Tormenta). */
     rage(foe, time) { rageFoe = foe; rageUntil = npc.time + time; emotionReplan = 0; },
     get raging() { return npc.time < rageUntil && !!rageFoe && !rageFoe.down; },
@@ -371,7 +374,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     surrender() { npc.surrendered = true; npc.untame(); npc.markCombat(); },
     /** L36 (yield_to): con poca vida se rinde, suelta el arma y su botín y te da `share` de su experiencia sin caer. */
     yieldTo(share) {
-      if (!npc.feelsEmotions || npc.health > npc.maxHealth * EMOTION.SURRENDER_HEALTH) return false;
+      if (!npc.feelsEmotions || npc.health > npc.maxHealth * EMOTION.YIELD_HEALTH) return false;
       npc.surrender(); npc.disarm(1e6);
       if (!looted) { looted = true; onDefeat?.(npc, lootCoins, share); }
       return true;
@@ -430,7 +433,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
         }
       } else {
         const step = accel * dt;
-        const k = npc.disheartened ? EMOTION.DISHEARTEN_SPEED : 1;   // (_speed_scale)
+        const k = (npc.disheartened ? EMOTION.DISHEARTEN_SPEED : 1) * (npc.time < slowUntil ? slowK : 1);   // (_speed_scale)
         velocity.x += THREE.MathUtils.clamp(desired.x * k - velocity.x, -step, step);
         velocity.z += THREE.MathUtils.clamp(desired.z * k - velocity.z, -step, step);
       }

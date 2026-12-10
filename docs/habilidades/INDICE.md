@@ -21,7 +21,7 @@ de `HeroClips.SKILLS` que usaba esa habilidad.
 | `tin_mark` | Marca del cazador | estaño | activa | 12 | `hunter_mark` | — | activa |
 | `tin_extreme` | Sentidos extremos | estaño | activa | 20 | `extreme_senses` | — | activa |
 | `zinc_contagion` | Contagio | cinc | activa | 16 | — | no | hecho (plan v2, L83; era pasiva) |
-| `brass_calm` | Calma | latón | activa | 1 | `brass_calm` | — | activa |
+| `brass_calm` | Aplacar | latón | activa | 1 | `brass_calm` | — | activa |
 | `brass_dishearten` | Desaliento | latón | activa | 4 | `brass_dishearten` | — | activa |
 | `brass_yield` | Rendición | latón | activa | 12 | `brass_yield` | — | activa |
 | `copper_vanish` | Desvanecerse | cobre | activa | 1 | `burn_focus` | — | activa |
@@ -48,8 +48,8 @@ de `HeroClips.SKILLS` que usaba esa habilidad.
 | `zinc_rally` | Arenga | cinc | activa | — | — | no | hecho (plan v2, L83) |
 | `zinc_discord` | Discordia | cinc | activa | — | — | no | hecho (plan v2, L83) |
 | `zinc_burst` | Estallido | cinc | activa | — | — | no | hecho (plan v2, L83) |
-| `brass_field` | Zona de sosiego | latón | activa | — | — | no | próximamente (plan v2, L84) |
-| `brass_relief` | Alivio | latón | activa | — | — | no | próximamente (plan v2, L84) |
+| `brass_field` | Zona de sosiego | latón | activa | — | — | no | hecho (plan v2, L84) |
+| `brass_relief` | Alivio | latón | activa | — | — | no | hecho (plan v2, L84) |
 | `copper_cloud` | Nube de cobre | cobre | activa | — | — | no | hecho (plan v2, L81) |
 | `copper_mirror` | Espejo mental | cobre | activa | — | — | no | hecho (plan v2, L81) |
 | `copper_step` | Paso de humo | cobre | activa | — | — | no | hecho (plan v2, L81) |
