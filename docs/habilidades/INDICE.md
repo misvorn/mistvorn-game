@@ -50,9 +50,9 @@ de `HeroClips.SKILLS` que usaba esa habilidad.
 | `zinc_burst` | Estallido | cinc | activa | — | — | no | próximamente (plan v2, L83) |
 | `brass_field` | Zona de sosiego | latón | activa | — | — | no | próximamente (plan v2, L84) |
 | `brass_relief` | Alivio | latón | activa | — | — | no | próximamente (plan v2, L84) |
-| `copper_cloud` | Nube de cobre | cobre | activa | — | — | no | próximamente (plan v2, L81) |
-| `copper_mirror` | Espejo mental | cobre | activa | — | — | no | próximamente (plan v2, L81) |
-| `copper_step` | Paso de humo | cobre | activa | — | — | no | próximamente (plan v2, L81) |
+| `copper_cloud` | Nube de cobre | cobre | activa | — | — | no | hecho (plan v2, L81) |
+| `copper_mirror` | Espejo mental | cobre | activa | — | — | no | hecho (plan v2, L81) |
+| `copper_step` | Paso de humo | cobre | activa | — | — | no | hecho (plan v2, L81) |
 | `bronze_probe` | Sondeo | bronce | activa | — | — | no | próximamente (plan v2, L82) |
 | `bronze_warning` | Sentir el golpe | bronce | pasiva | — | — | no | próximamente (plan v2, L82) |
 | `bronze_reserves` | Leer reservas | bronce | pasiva | — | — | no | próximamente (plan v2, L82) |

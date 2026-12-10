@@ -353,7 +353,7 @@ if (vfx && steelSkills) vfx.others({ pewter: pewterSkills, tin: tinSkills, melee
 const brassSkills = steelSkills ? createBrassSkills({ player, camera, slots,
   targets: () => people.filter((p) => p.applyEmotion) }) : null;
 // L37: Desvanecerse y Señuelo de cobre
-const copperSkills = steelSkills ? createCopperSkills({ player, slots,
+const copperSkills = steelSkills ? createCopperSkills({ player, slots, allomancy: metals, melee, vitals, party, scene,
   targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
 // L38: el Pulso de bronce
 const bronzeSkills = steelSkills ? createBronzeSkills({ player, scene, senses, slots, allomancy: metals,
@@ -389,6 +389,7 @@ if (player && vitals && flags.has('soldados')) {
 const allomancers = [];
 // lo que te hacen el cinc y el latón de un Encendedor o un Aplacador (player.gd apply_emotion): 2 s que se renuevan
 const feel = { rioted: -1, soothed: -1 };
+copperSkills?.cleanse.push(() => { feel.rioted = feel.soothed = -1; });   // L81: el Paso de humo
 let foe = null;
 /** Un alomántico enemigo (L30) de tipo `kind` en `at` [x, z]; L53: también lo pone el panel de prueba. */
 function spawnAllomancer(kind, at, level = levelFlag) {
@@ -397,8 +398,10 @@ function spawnAllomancer(kind, at, level = levelFlag) {
       position: () => player.ctl.position, velocity: player.ctl.velocity, chest: (out) => coins.chest(out), down: () => vitals.dead, facing: () => player.look.y,
       hit: melee.takeHit, burning: () => metals.burningMetals(), carriesMetal: () => coins.held > 0,
       push: (accel) => player.ctl.allomantic(accel),
-      emotion(metal) {
-        if (vitals.dead || metals.isBurning('copper')) return false;
+      emotion(metal, strength, from) {
+        if (vitals.dead) return false;
+        if (copperSkills?.mirror) { copperSkills.reflect(metal, from); return false; }   // L81: el Espejo mental las devuelve
+        if (metals.isBurning('copper')) return false;
         feel[metal === 'zinc' ? 'rioted' : 'soothed'] = clock.time + 2;
         return true;
       },
@@ -653,7 +656,7 @@ function frame(real) {
     ironSkills?.update(clock.dt);
     pewterSkills?.update(clock.dt);
     tinSkills?.update(clock.dt);
-    copperSkills?.update();
+    copperSkills?.update(clock.dt);
     bronzeSkills?.update();
     emotions?.update();
     if (allomancers.length) {   // L30: el latón de un Aplacador no te deja avivar; el cinc de un Encendedor, enardecido
@@ -712,7 +715,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { tinSkills, ironSkills, npcEvents: NPC_EVENTS, announceIncoming, party, hitPunch, charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
+if (flags.has('debug')) window.game = { copperSkills, tinSkills, ironSkills, npcEvents: NPC_EVENTS, announceIncoming, party, hitPunch, charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

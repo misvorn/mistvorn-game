@@ -312,7 +312,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     if (d > A.EMOTION_RANGE || !lineOfSight()) return;
     set(metal, d < 8 ? FLARE : BURN);
     announceIncoming(npc, foe.position(), { metal, tipo: 'emocion' });   // L75
-    foe.emotion(metal, metals.strength(metal));
+    foe.emotion(metal, metals.strength(metal), npc);
   }
   function mistborn() {
     const d = toFoe().length();

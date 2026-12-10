@@ -21,7 +21,7 @@ const RISE_TIME = 1.6;
 /** F27: faster than this (m/s) he runs to close in, spear carried upright; slower, on guard facing his foe. */
 const STRAFE_MAX = 2.8;
 /** F29 (7): the states that show in his body (reactions.js MOODS), the first that holds wins. */
-const MOOD_ORDER = ['surrendered', 'tamed', 'panicked', 'disarmed', 'lost', 'raging', 'rioted', 'greedy', 'disheartened', 'soothed'];
+const MOOD_ORDER = ['surrendered', 'tamed', 'panicked', 'disarmed', 'lost', 'raging', 'rioted', 'greedy', 'lured', 'disheartened', 'soothed'];
 /** F29: from this push (m/s) a blow is heavy: a finisher (4 × 1.1, about 2 m) or a blow with pewter, not a plain jab (1 to 1.8). */
 const HEAVY_PUSH = 4;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -87,7 +87,7 @@ export function setDifficulty(npc, level = 'medio') {
 /** El cartel provisional de cada estado (hasta los efectos de Gabi), del más al menos importante. */
 const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado', '#7fd17f'], ['panicked', 'Huyendo', '#f0c040'],
   ['lost', 'Te perdió', '#9aa8c0'], ['rioted', 'Enardecido', '#e85a3a'], ['soothed', 'Aplacado', '#5aa0e8'],
-  ['disheartened', 'Desalentado', '#8a7ac8'], ['greedy', 'Avaricia', '#e0c050'], ['raging', 'Furia', '#e85a3a'], ['disarmed', 'Desarmado', '#b0b0b0']];
+  ['disheartened', 'Desalentado', '#8a7ac8'], ['greedy', 'Avaricia', '#e0c050'], ['lured', 'Distraído', '#d98a4a'], ['raging', 'Furia', '#e85a3a'], ['disarmed', 'Desarmado', '#b0b0b0']];
 
 export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 1.8, color = 0x9a8f80, think = null,
   registry = null, metal = null, mass = 75, maxHealth = 60, knockoutTime = 8, walkSpeed = 1.5, runSpeed = 5,
@@ -129,6 +129,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   // L35: Avaricia (va a la moneda), la Tormenta (pelea contra `rageFoe`) y a quién le da experiencia lo que mate
   let greedUntil = -1, rageUntil = -1, rageFoe = null, xpTo = null, xpShare = 0, xpUntil = -1;
   const greedPoint = new THREE.Vector3();
+  let luredUntil = -1;   // L81: el Señuelo de cobre lo manda hacia `luredPoint` (no es avaricia)
+  const luredPoint = new THREE.Vector3();
 
   /** El piso bajo (x, z) cerca de `y`: el terreno o lo que haya encima (techos, escalones). */
   function floorAt(x, z, y) {
@@ -269,7 +271,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       npc.down = false; corpseT = 0; npc.health = npc.maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; disarmedUntil = -1;
       reaction = null;
       riotedUntil = soothedUntil = disheartenUntil = panicUntil = tameUntil = lostUntil = cloudUntil = -1; tamedBy = null;
-      greedUntil = rageUntil = xpUntil = -1; rageFoe = xpTo = null;
+      greedUntil = rageUntil = xpUntil = luredUntil = -1; rageFoe = xpTo = null;
       npc.surrendered = false; emotionAttack = null;
     },
 
@@ -323,7 +325,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     /** Te sigue a `who` ({ position }) y pelea por él `time` s (los fuertes, menos: el que lo llama lo decide). */
     tame(time, who) {
       if (!npc.feelsEmotions) return false;
-      tameUntil = npc.time + time; tamedBy = who; panicUntil = greedUntil = -1; emotionReplan = 0;
+      tameUntil = npc.time + time; tamedBy = who; panicUntil = greedUntil = luredUntil = -1; emotionReplan = 0;
       npc.shareXp(who, 1, time);
       return true;
     },
@@ -335,12 +337,15 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       return true;
     },
     get greedy() { return npc.time < greedUntil; },
-    /** L37 (lure_to, el Señuelo de cobre): va hacia `point` `time` s, como a una moneda, aunque queme cobre. */
+    get lured() { return npc.time < luredUntil; },
+    /** L37 (lure_to, el Señuelo de cobre; L81: estado propio, "Distraído"): va hacia `point` `time` s, aunque queme cobre; con time 0 lo suelta. */
     lure(point, time) {
       if (npc.down || npc.surrendered || npc.tamed) return false;
-      greedUntil = npc.time + time; greedPoint.copy(point); emotionReplan = 0;
+      luredUntil = npc.time + time; luredPoint.copy(point); emotionReplan = 0;
       return true;
     },
+    /** L81 (Paso de humo): limpia lo que le hicieron las emociones y el cobre (enardecido, aplacado, desalentado, huyendo, distraído). */
+    clearMoods() { riotedUntil = soothedUntil = disheartenUntil = panicUntil = luredUntil = -1; },
     /** L35 (rage_at): pelea contra `foe` `time` s (la Tormenta). */
     rage(foe, time) { rageFoe = foe; rageUntil = npc.time + time; emotionReplan = 0; },
     get raging() { return npc.time < rageUntil && !!rageFoe && !rageFoe.down; },
@@ -497,6 +502,12 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
         const gap = to.length() - EMOTION.TAME_FOLLOW;
         emotionMove(gap > 0 ? to.normalize().multiplyScalar(Math.min(npc.runSpeed, gap / 1.2)) : to.set(0, 0, 0));
       }
+      return true;
+    }
+    if (npc.lured) {
+      const to = o.subVectors(luredPoint, position).setY(0);
+      npc.facePoint = luredPoint;
+      emotionMove(to.length() > 1 ? to.normalize().multiplyScalar(npc.runSpeed) : to.set(0, 0, 0));
       return true;
     }
     if (npc.greedy) {
