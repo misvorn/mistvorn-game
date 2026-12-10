@@ -25,6 +25,7 @@
     "skin": "node tools/skin-check.mjs",
     "route": "node tools/route-check.mjs",
     "stats": "node tools/stats-check.mjs",
+    "recon": "node tools/recon-check.mjs",
     "roofs": "node tools/roof-check.mjs",
     "houses": "node tools/house-check.mjs",
     "bake-clips": "node tools/bake-clips.mjs",

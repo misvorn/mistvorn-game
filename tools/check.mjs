@@ -30,6 +30,7 @@ import { netCheck } from './net-check.mjs';
 import { skinCheck } from './skin-check.mjs';
 import { routeCheck } from './route-check.mjs';
 import { statsCheck } from './stats-check.mjs';
+import { reconCheck } from './recon-check.mjs';
 import { breachCheck } from './breach-check.mjs';
 import { roofCheck } from './roof-check.mjs';
 import { progressCheck } from './progress-check.mjs';
@@ -60,7 +61,7 @@ const CHECKS = [
   ['jump', 'salto que perdona', jumpCheck], ['houses', 'casas', houseCheck], ['city', 'ciudad', cityCheck],
   ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['halls', 'salones de baile', hallsCheck], ['region', 'afueras', regionCheck], ['life', 'vida y ambiente', lifeCheck], ['terris', 'Terris bloqueada', terrisCheck], ['buildings', 'edificios', buildingsCheck],
   ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['rooms', 'salas de práctica', roomsCheck], ['sfx', 'sonidos', sfxCheck],
-  ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck], ['stats', 'stats y pozo de stat', statsCheck],
+  ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck], ['stats', 'stats y pozo de stat', statsCheck], ['recon', 'reconocido, resistencia e ítems', reconCheck],
   ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],
   ['progreso', 'progresión', progressCheck], ['soldado', 'soldado de prueba', soldierCheck], ['grupo', 'combate en grupo', crowdCheck], ['koloss', 'koloss', kolossCheck], ['inteligencia', 'enemigos inteligentes', aiCheck], ['encuentro', 'encuentro de referencia', encounterCheck], ['navmesh', 'navmesh de los NPC', navCheck], ['defensa', 'defensa del jugador', defenseCheck],
   ['golpe', 'cuerpo a cuerpo', meleeCheck], ['acero', 'habilidades de acero', steelSkillsCheck],
