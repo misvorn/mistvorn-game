@@ -1,0 +1,26 @@
+---
+id: FG3
+dueño: Gabi
+tipo: vfx
+prioridad: media
+estado: no hecho
+relacionadas: [F34, FG2, LG6, G16, G17, G18, G19]
+---
+## Qué hay que hacer
+Revisar y hacer definitivo lo visual que F34 dejó **provisional** (rama `F34-calidad`, sin mergear).
+
+- **Bruma de partículas** (`src/allomancy/smoke.js`, con three.quarks, MIT): jirones con textura propia (`smoke.png`, generada por nosotros)
+  en lugar de las bolas con ruido. Sigue tu criterio: bruma y ondas de aire. Tres piezas: `puff`, `ring` y `streaks`. Cuesta menos de 1 ms por
+  cuadro con una nube, un señuelo y un pozo a la vez.
+- **Efectos de L77 a L82**, que no tenían: Garra, Arrebatar, Pozo, Paso, Frenesí, Posponer, Contragolpe, los tres de latón, los cinco de cobre
+  y los tres de bronce. Usan los nombres y colores de tus ramas `G16` a `G19`, que no están mergeadas y son para las habilidades viejas: al
+  traerlas, va a haber conflicto en `vfx.js` (`aimed`, `pulse`, `decoy`, `OTHER_EVENTS`).
+- **Luz y niebla** (`weather.js`, `paint.js`): la niebla era más clara que el cielo y Vin, una silueta negra. Se cambiaron los colores de
+  niebla, sol y ambiente, y Vin tiene un borde de luz (`rimLight`). Las montañas y el volcán se funden en la niebla.
+- **Enemigos delante de la cámara:** se deshacen en puntos (`nearFade`).
+
+## Cuándo está hecha
+Gabi aprobó o rehízo cada punto, y dejó de decir "provisional" en `vfx.js`.
+
+## Notas
+- 2026-12-10 — Fabri — Creada.

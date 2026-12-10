@@ -71,9 +71,10 @@ function auraMist(time, color) {
         float flame = 1.0 - smoothstep(0.0, reach, body);
         float core = 1.0 - smoothstep(0.0, 0.05 * uReach, body);   // el filo claro, pegado a ella
         // casi todo es aire: un velo apenas, y hebras finas y brillantes que suben
-        float s = vnoise(vec3(p.x * 5.5, p.y * 1.1 - uTime * 2.0, uTime * 0.35));
-        float strand = pow(1.0 - abs(2.0 * s - 1.0), 14.0) * smoothstep(0.0, 0.35, flame);
-        float a = max(max(flame * flame * 0.16 * n, strand * 0.72), core * 0.45 * n) * smoothstep(0.0, 0.7, p.y + 0.25 * n);
+        // F34: tongues stretched upwards; before, the outline of the noise was drawn and it read as handwriting
+        float s = vnoise(vec3(p.x * 9.0, p.y * 0.55 - uTime * 1.9, uTime * 0.4)) * 0.65 + vnoise(vec3(p.x * 19.0, p.y * 0.9 - uTime * 2.8, 5.0)) * 0.35;
+        float strand = smoothstep(0.5, 0.82, s) * smoothstep(0.0, 0.6, flame);
+        float a = max(max(flame * flame * 0.3 * n, strand * 0.62), core * 0.45 * n) * smoothstep(0.0, 0.7, p.y + 0.25 * n);
         gl_FragColor = vec4(mix(uColor, vec3(1.0), max(strand, core)), min(a, 1.0) * uDensity);
         #include <colorspace_fragment>
       }`,
@@ -113,6 +114,44 @@ function markSign(time, color, alert = false) {
       }`,
     transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
   });
+}
+
+const WISP = `float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`;
+const VUV = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const CURTAIN = new THREE.CylinderGeometry(1, 1, 1, 72, 1, true).translate(0, 0.5, 0), DISC = new THREE.PlaneGeometry(2, 2);
+/** F34: a wall of mist standing on a circle, dense on the floor and frayed above: the edge of an area, or a wave that runs (sweep). */
+function curtainMist(time, color) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: VUV,
+    uniforms: { uTime: time, uDensity: { value: 0 }, uColor: { value: new THREE.Color().setRGB(...color, THREE.SRGBColorSpace) }, uRound: { value: 12 } },
+    fragmentShader: `uniform float uTime, uDensity, uRound; uniform vec3 uColor; varying vec2 vUv; ${WISP}
+      void main() {
+        float u = vUv.x * uRound, seam = smoothstep(0.0, 0.04, vUv.x) * smoothstep(1.0, 0.96, vUv.x);
+        float n = noise(vec2(u + uTime * 0.8, vUv.y * 2.0 - uTime * 0.9)) * 0.6 + noise(vec2(u * 2.7 + uTime * 1.3, vUv.y * 4.0 - uTime * 1.6)) * 0.4;
+        float top = 0.4 + 0.6 * n, body = smoothstep(top, top * 0.15, vUv.y);
+        float a = (body * smoothstep(0.3, 0.75, n) * smoothstep(0.0, 0.5, vUv.y) * 0.95) * uDensity * mix(0.6, 1.0, seam);
+        gl_FragColor = vec4(uColor * (0.75 + 0.6 * n), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+}
+/** F34: a whirl that swallows: dark arms that turn inwards, seen from the front. */
+function whirlMist(time) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: VUV, uniforms: { uTime: time, uDensity: { value: 0 } },
+    fragmentShader: `uniform float uTime, uDensity; varying vec2 vUv; ${WISP}
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0; float r = length(p), turn = uTime * 2.2 + 2.6 * log(max(r, 0.05));
+        vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * p / max(r, 0.05);   // (a point of the circle: no seam)
+        float n = noise(q * 2.2 + 7.0) * 0.6 + noise(q * 5.0 + vec2(0.0, r * 6.0 + uTime * 3.0)) * 0.4;
+        float arms = smoothstep(0.4, 0.75, n) * smoothstep(1.0, 0.35, r), core = smoothstep(0.24, 0.05, r);
+        float ring = smoothstep(0.1, 0.0, abs(r - 0.25)) * 0.7;
+        gl_FragColor = vec4(mix(vec3(0.035, 0.04, 0.055), vec3(0.6, 0.66, 0.78), ring * (0.4 + 0.6 * n)), max(max(arms * 0.8, core * 0.95), ring) * uDensity);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
 }
 
 /** Lo que hace cada habilidad en cada evento. ctx = { s (1 o avivando), target, from, to, ... } */
@@ -300,6 +339,9 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     /** G14/G15: peltre, estaño y el cuerpo a cuerpo; de la ranura, solo a quién pega cada poder (impact). */
     others({ iron = null, pewter = null, tin = null, brass = null, copper = null, bronze = null, melee = null, slots = null }) {
       Object.assign(fx, { iron, pewter, tin, brass, copper, bronze, melee });
+      fx.hits = {};
+      slots?.on('cast:hit', ({ skill_id }) => { fx.hits[skill_id] = fx.time.value; });
+      slots?.on('cast:start', ({ skill_id }) => gather(fx, skill_id));
       slots?.on('impact', ({ skill_id, target }) => { if (VFX[skill_id]?.impact && /^(pewter|tin)_/.test(skill_id) && skill_id !== 'pewter_riposte') emit(skill_id, 'impact', { target }); });
     },
   };
@@ -414,7 +456,7 @@ function blast(fx, { s }) {
     m.scale.set(1, 1, 0.45).multiplyScalar(0.25 + 1.3 * ease(k));
     m.material.uniforms.uAmp.value = 0.07 * s * (1 - k);
   });
-  fx.smoke.streaks({ at, dir, color: MIST.steel, count: 34, speed: 30, spread: 0.3, life: 0.26, length: 1.6, width: 0.035 });
+  fx.smoke.streaks({ at, dir, color: MIST.steel, count: 46, speed: 34, spread: 0.36, life: 0.3, length: 2, width: 0.05 });
   fx.smoke.puff({ at, color: STEEL_GREY, size: 0.42, density: 0.8 * s, life: 0.6, drift: dir.clone().multiplyScalar(13), spread: 0.34, count: 26 });   // the jet
   fx.smoke.puff({ at, color: STEEL_GREY, size: 0.7, density: 0.4 * s, life: 1.5, drift: dir.clone().multiplyScalar(5), spread: 0.5, count: 14 });   // what hangs in the air
   fx.smoke.ring({ at: lift(fx.player.position, 0.12), radius: 2.2, color: ASH, size: 0.45, density: 0.6, life: 0.9, count: 26 });
@@ -442,7 +484,13 @@ function coinHit(fx, { s, coin }) {
 /** Escudo: las monedas se levantan en un remolino de bruma, y mientras giran el aire se dobla apenas a su alrededor. */
 function shieldUp(fx, { s, steel }) {
   const r = steel.SHIELD_RADIUS;
-  mist(fx, fx.chestAt().clone(), r * 2.2, 0.3 * s, 1.1, [0, 1.5, 0], 0, 0.6);
+  fx.smoke.ring({ at: lift(fx.player.position, 0.1), radius: r * 1.6, color: STEEL_GREY, size: 0.4, density: 0.5, life: 0.7, count: 16 });
+  let turn = 0;
+  every(fx, 0.05, () => fx.skills.shield > 0, () => {   // (the mist the coins drag along)
+    turn += 0.9;
+    const out = new THREE.Vector3(Math.cos(turn), 0, Math.sin(turn));
+    fx.smoke.puff({ at: fx.chestAt().clone().addScaledVector(out, r).add(new THREE.Vector3(0, within() * 0.4, 0)), color: STEEL_GREY, size: 0.14, density: 0.4, life: 0.5, drift: new THREE.Vector3(-out.z, 0, out.x).multiplyScalar(2.5), spread: 0.05, count: 1 });
+  });
   wave(fx, fx.chestAt().clone(), r * 1.2, 0.02 * s, 0.35);
   let fade = 0;
   fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.006)), true, steel.SHIELD_DURATION + 0.5, (k, m, t) => {
@@ -471,6 +519,7 @@ function field(fx, { s, steel }) {
     m.scale.setScalar(R * (1 + 0.02 * Math.sin(t * 2.4)));
     m.material.uniforms.uAmp.value = 0.01 * s * fade;
   }, 0.3);
+  edge(fx, fx.player, R, STEEL_GREY, () => fx.skills.fieldOn);
   after(fx, 0.4, () => every(fx, 0.06, () => fx.skills.fieldOn, () => {   // the mist turns along the edge: where it ends is where it protects
     const a = Math.random() * Math.PI * 2, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
     fx.smoke.puff({ at: lift(fx.player.position, 0.35 + 1.5 * Math.random() ** 2).addScaledVector(out, R * 0.95), color: STEEL_GREY, size: 0.42, density: 0.45, life: 1.1, drift: new THREE.Vector3(-out.z, 0.1, out.x).multiplyScalar(2.6), spread: 0.1, count: 1 });
@@ -555,7 +604,41 @@ function cloud(fx, at, size, color, density, life, count, speed) {
 function ground(fx, feet, radius, color, density, life) {
   const at = lift(feet, 0.25);
   wave(fx, at, radius, 0.035, life, 0, 0.15);
+  sweep(fx, feet, radius, color, Math.min(density * 1.6, 1), life);
   fx.smoke.ring({ at, radius, color, size: Math.min(radius * 0.1 + 0.4, 1.1), density, life: life * 1.5, count: THREE.MathUtils.clamp(Math.round(radius * 5), 12, 34) });
+}
+/** F34: the front of a wave that runs along the floor until `radius`. */
+function sweep(fx, feet, radius, color, density, life, height = 0.7) {
+  fx.spawn(new THREE.Mesh(CURTAIN, curtainMist(fx.time, color)), false, life, (k, m) => {
+    const r = 0.3 + (radius - 0.3) * ease(k);
+    m.position.copy(feet); m.position.y += 0.04;
+    m.scale.set(r, height * (0.5 + 0.5 * k), r);
+    m.material.uniforms.uRound.value = 10 + radius * 1.5;
+    m.material.uniforms.uDensity.value = density * (1 - k) ** 1.2;
+  });
+}
+/** F34: the edge of an area around someone while alive(). */
+function edge(fx, holder, radius, color, alive, height = 1.5, density = 0.75) {
+  let level = 0, last = 0;
+  fx.spawn(new THREE.Mesh(CURTAIN, curtainMist(fx.time, color)), false, Infinity, (k, m, t) => {
+    const on = alive(), dt = t - last; last = t;
+    level = THREE.MathUtils.clamp(level + dt * (on ? 2.5 : -2), 0, 1);
+    m.position.copy(holder.position); m.position.y += 0.03;
+    m.scale.set(radius, height, radius);
+    m.rotation.y = t * 0.25;
+    m.material.uniforms.uRound.value = 10 + radius * 2;
+    m.material.uniforms.uDensity.value = density * level;
+    return on || level > 0;
+  });
+}
+/** F34: what takes a moment to come out is seen coming: the metal's mist gathers in her until it is released. */
+function gather(fx, id) {
+  const color = id.startsWith('steel') ? STEEL_GREY : METALS[id.split('_')[0]]?.color, from = fx.hits[id];
+  let n = 0;
+  if (color && !(fx.time.value - from < 0.08)) after(fx, 0.08, () => every(fx, 0.03, () => n++ < 22 && fx.hits[id] === from, () => {
+    const a = Math.random() * Math.PI * 2, out = new THREE.Vector3(Math.cos(a), within() * 0.6, Math.sin(a)), r = 1.1 + 0.5 * Math.random();
+    fx.smoke.puff({ at: fx.chestAt().clone().addScaledVector(out, r), color, size: 0.17, density: 0.6, life: 0.4, drift: out.multiplyScalar(-r * 3.6), spread: 0.05, count: 1 });
+  }));
 }
 /** Un golpe: onda chica y un poco de bruma donde pegó (AirFx.impact), a `y` m de los pies de `target`. */
 function blow(fx, target, y, color, size = 1) {
@@ -747,8 +830,13 @@ function yank(fx, { s, npc }) {
   shove(fx, { s: 1.6 * s, target: { position: lift(npc.position, 1.2) } }, -1);
   const back = fx.chestAt().clone().sub(npc.position).normalize();
   fx.smoke.streaks({ at: lift(npc.position, 1.2), dir: back, color: MIST.iron, count: 16, speed: 18, spread: 0.25, life: 0.35, length: 1.4 });
+  const w = fx.iron.weaponList.find((x) => x.owner === npc), held = () => (w ? fx.iron.weaponList.includes(w) && !w.flying : fx.iron.drags(npc));
+  const it = () => (w ? w.pos : lift(npc.position, 1.2));
   let n = 0;
-  every(fx, 0.05, () => n++ < 9, () => fx.smoke.puff({ at: lift(npc.position, 0.9), color: STEEL_GREY, size: 0.35, density: 0.4, life: 0.8, drift: back.clone().multiplyScalar(-1), count: 1 }));
+  // the line that pulls, for as long as it pulls (the weapon's goes out when it reaches her)
+  every(fx, 0.16, () => held() && n++ < (w ? 4 : 12), () => fx.thread(it, () => fx.chestAt(), MIST.iron, 0.14, 2 * s));
+  if (w) every(fx, 0.025, () => held() && n < 5, () => fx.smoke.puff({ at: w.pos.clone(), color: WELL_DARK, size: 0.2, density: 0.8, life: 0.6, count: 1 }));
+  else every(fx, 0.05, held, () => fx.smoke.puff({ at: lift(npc.position, 0.9), color: STEEL_GREY, size: 0.35, density: 0.4, life: 0.8, drift: back.clone().multiplyScalar(-1), count: 1 }));
 }
 const WELL_DARK = [0.26, 0.28, 0.34];
 /** Gravity well: the mist around falls in, turning, and the air bends in the middle like through a lens. */
@@ -759,6 +847,16 @@ function well(fx, { s }) {
     m.position.copy(at);
     m.scale.setScalar((1.5 + 0.12 * Math.sin(t * 6)) * Math.min(t * 4, 1));
     return !!on();
+  });
+  let level = 0, last = 0;
+  fx.spawn(new THREE.Mesh(DISC, whirlMist(fx.time)), false, Infinity, (k, m, t) => {
+    const dt = t - last; last = t;
+    level = THREE.MathUtils.clamp(level + dt * (on() ? 3 : -3), 0, 1);
+    m.position.copy(at); m.position.y += 0.9;
+    m.quaternion.copy(fx.camera.quaternion);
+    m.scale.setScalar(2.6 * (0.4 + 0.6 * ease(level)));
+    m.material.uniforms.uDensity.value = level;
+    return !!on() || level > 0;
   });
   every(fx, 0.03, on, () => {
     const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 4, out = new THREE.Vector3(Math.cos(a), 0.15 + within() * 0.3, Math.sin(a));
@@ -810,7 +908,7 @@ function copperCloud(fx) {
 }
 /** Vanish: she comes apart in copper mist and what is left of her barely shows until it breaks. */
 function vanish(fx) {
-  const p = fx.player, color = METALS.copper.color;
+  const p = fx.player, color = COPPER_MIST;
   let gone = 0, last = 0;
   cloud(fx, fx.chestAt().clone(), 1, color, 0.6, 1.3, 7, 0.8);
   waveIn(fx, fx.chestAt().clone(), 2.2, 0.04, 0.4);
@@ -849,7 +947,7 @@ function decoyBlast(fx, { at }) {
 }
 /** Smoke step: she shoots off in copper smoke, and what is behind her stays on the ground as long as it helps. */
 function smokeStep(fx) {
-  const color = METALS.copper.color, p = fx.player;
+  const color = COPPER_MIST, p = fx.player;
   cloud(fx, fx.chestAt().clone(), 0.9, color, 0.6, 0.9, 5, 1);
   let n = 0;
   every(fx, 0.03, () => n++ < 10, () => fx.smoke.puff({ at: lift(p.position, 0.3 + Math.random()), color, size: 0.45, density: 0.6, life: 1, count: 2, speed: 0.4 }));

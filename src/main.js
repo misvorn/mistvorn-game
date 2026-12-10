@@ -614,7 +614,7 @@ const hitPunch = player ? createHitPunch({ scene, clock, player, events: NPC_EVE
 sfx.attach();
 if (flags.has('sonidos')) createAudition();   // F12: un botón por sonido, para escucharlos sueltos
 const heard = { push: null, pull: null, rope: null }, thrownAt = new WeakMap();   // F12: the grip last heard and when each coin left her hand
-const steps = player ? createFootsteps({ player, people: () => people, play: (...a) => sfx.play(...a), ear: camera, surface: (p) => (terrain.paved(p.x, p.z) || p.y > terrain.heightAt(p.x, p.z) + 0.2 ? 'stone' : 'dirt') }) : null;   // F34
+const steps = player ? createFootsteps({ player, people: () => people, play: (...a) => sfx.play(...a), ear: camera, surface: (p) => (terrain.paved?.(p.x, p.z) || p.y > terrain.heightAt(p.x, p.z) + 0.2 ? 'stone' : 'dirt') }) : null;   // F34
 function hearPowers() {
   steps?.update();
   let i = coins.events.length;

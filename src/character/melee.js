@@ -109,6 +109,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
   const popups = [];
   function popup(at, text, color) {
     if (!scene) return;
+    for (const p of popups) if (p.text === text) p.t = Math.max(p.t, 1.2);   // (F34: the same word again takes the place of the last one, not a pile)
     const c = document.createElement('canvas');
     c.width = 256; c.height = 64;
     const g = c.getContext('2d');
@@ -117,7 +118,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     g.fillStyle = color; g.fillText(text, 128, 32);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
     s.scale.set(1.4, 0.35, 1); s.renderOrder = 20; s.position.copy(at); scene.add(s);
-    popups.push({ s, t: 0 });
+    popups.push({ s, text, t: 0 });
   }
 
   const melee = {

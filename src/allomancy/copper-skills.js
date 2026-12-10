@@ -92,7 +92,7 @@ export function createCopperSkills({ player, slots, allomancy = null, melee = nu
   slots.handle('copper_decoy', { press: () => {
     if (decoy) explode();
     const dir = new THREE.Vector3(-Math.sin(player.look.y), 0, -Math.cos(player.look.y));
-    const pos = ctl.position.clone().addScaledVector(dir, 2);
+    const pos = ctl.position.clone().addScaledVector(dir, 1.8).add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(1.5));   // (F34: adelante y a un lado: justo adelante te lo tapabas vos)
     const time = C.DECOY_TIME * scale('copper_decoy');
     decoy = { pos, until: now() + time, hits: 0, hitAt: new Map() };
     const count = near(pos, C.DECOY_RADIUS).filter((n) => n.lure(pos, time)).length;

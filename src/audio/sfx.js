@@ -141,7 +141,7 @@ export function coinRecipe(kind, { speed = 0, light = false, land = false, ricoc
     for (const [m, d] of [[1, -15], [2.76, -19], [5.4, -24]]) tone(0, 0.22, 820 * p * m, 812 * p * m, d + w, 0.001, 0.05);
   } else if (kind === 'alarm') {   // LF3: cada uno con su voz (el tono cambia un poco)
     if (horn) rec('horn', 0, -13);
-    else rec('guardshout', 0, 0);
+    else rec('guardshout', 0, -4);   // (F34: a 0 tapaba todo lo demás)
   } else if (kind === 'shotgun') {   // LF5: mandan las monedas y el acero; del tiro queda el empujón en el pecho
     rec('shotgun', 0, -3, 0.8, 0.45, 420);
     tone(0, 0.35, 90 * v(), 34, -6, 0.004, 0.09);

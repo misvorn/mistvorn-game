@@ -185,7 +185,9 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
     };
     ring = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.042, 0.042, 0.01, 12), metal, 24);
     ring.count = 0; ring.frustumCulled = false; scene.add(ring);
-    haze = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.ShaderMaterial({
+    // F34: the haze is the trail each coin drags, not a ball around it (it read as a soap bubble)
+    const trail = new THREE.SphereGeometry(0.1, 10, 12).scale(0.32, 0.32, 3).translate(0, 0, -0.27); trail.computeVertexNormals();
+    haze = new THREE.InstancedMesh(trail, new THREE.ShaderMaterial({
       uniforms: { uTime: hazeTime },
       vertexShader: `varying vec3 vN, vV, vP;
         void main() {
@@ -197,13 +199,13 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
         void main() {
           float face = pow(abs(dot(normalize(vN), normalize(vV))), 2.0);
           float n = 0.6 + 0.4 * sin(vP.x * 3.0 + uTime * 2.3) * sin(vP.y * 3.7 - uTime * 1.7) * sin(vP.z * 2.9 + uTime);
-          gl_FragColor = vec4(0.45, 0.65, 1.0, 0.13 * face * n);
+          gl_FragColor = vec4(0.5, 0.66, 0.95, 0.5 * face * n * smoothstep(-5.7, 0.3, vP.z));
         }`,
       transparent: true, depthWrite: false,
     }), 24);
     haze.count = 0; haze.frustumCulled = false; scene.add(haze);
   }
-  const dummy = new THREE.Object3D(), tilt = new THREE.Euler();
+  const dummy = new THREE.Object3D(), tilt = new THREE.Euler(), along = new THREE.Vector3();
   function draw() {
     if (!ring) return;
     const c = coins.chest(new THREE.Vector3());
@@ -215,9 +217,13 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
       dummy.rotation.set(spin * 9, spin * 7, 0);
       dummy.updateMatrix();
       ring.setMatrixAt(i, dummy.matrix);
+      along.set(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(orbit === 1 ? -1 : 1).applyEuler(tilt);
+      dummy.lookAt(along.add(dummy.position));
+      dummy.updateMatrix();
+      haze.setMatrixAt(i, dummy.matrix);
     }
     ring.count = n; ring.instanceMatrix.needsUpdate = true;
-    haze.instanceMatrix.copyArray(ring.instanceMatrix.array); haze.count = n; haze.instanceMatrix.needsUpdate = true;
+    haze.count = n; haze.instanceMatrix.needsUpdate = true;
     hazeTime.value = spin;
   }
   return api;

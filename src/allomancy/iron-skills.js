@@ -222,6 +222,9 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     events, IRON,
     get dragging() { return drags.length; },
     get weapons() { return weapons.length; },
+    /** Lo que dibuja vfx.js: las armas arrebatadas ({ pos, born }) y a quién arrastra la Garra. */
+    get weaponList() { return weapons; },
+    drags: (npc) => drags.some((d) => d.npc === npc),
     get swinging() { return !!swing; },
     get wellOn() { return !!well; },
     get well() { return well; },   // ({ point }: lo dibuja vfx.js)
