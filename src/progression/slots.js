@@ -17,27 +17,23 @@ import { OFF, BURN } from '../allomancy/metals.js';
 /** Recarga (s) de cada activa, de Godot (skill_tree.gd *_COOLDOWN y los `cooldowns` de cada metal). Las que no están,
  *  sin recarga propia (el Empuje y el Tirón se sostienen; la moneda lleva la suya en coins.js). */
 export const COOLDOWNS = {
-  steel_spear: 6, steel_magnetic_field: 14,
-  iron_drag: 6, iron_hook: 4, iron_disarm: 12, iron_mass_yank: 25,
-  pewter_charge: 7, pewter_slam: 12, pewter_fury: 45, pewter_last_stand: 60,
-  tin_focus: 15, tin_mark: 25, tin_clear_mind: 30, tin_extreme: 40,
-  zinc_fury: 16, zinc_panic: 20, zinc_greed: 18, zinc_tame: 45, zinc_storm: 60,
-  brass_calm: 18, brass_dishearten: 18, brass_yield: 25, brass_crowd: 30, brass_peace: 60,
-  copper_vanish: 20, copper_decoy: 18, copper_shared: 30, copper_ghost: 60,
-  bronze_pulse: 12, bronze_hunt: 40, bronze_counter: 40,
+  steel_magnetic_field: 14,
+  pewter_charge: 7,
+  tin_mark: 25, tin_extreme: 40,
+  brass_calm: 18, brass_dishearten: 18, brass_yield: 25,
+  copper_vanish: 20, copper_decoy: 18,
+  bronze_pulse: 12,
   atium_shadows: 20, atium_guided: 15, atium_eternal: 90,
 };
 /** L46: reserva de su metal (de 100) que gasta cada activa al salir: 5 las chicas, 10 las medianas, 20 las definitivas.
  *  Las sostenidas (Empuje, Tirón, moneda, Imán) gastan quemando, no acá; el Escudo gasta monedas. Sin reserva no sale. */
 export const COSTS = {
-  steel_coin_burst: 5, steel_magnetic_field: 10, steel_spear: 10,
-  iron_drag: 5, iron_hook: 5, iron_disarm: 10, iron_mass_yank: 20,
-  pewter_charge: 5, pewter_slam: 10, pewter_fury: 20,
-  tin_focus: 5, tin_mark: 5, tin_clear_mind: 10, tin_extreme: 20,
-  zinc_fury: 5, zinc_panic: 10, zinc_greed: 10, zinc_tame: 20, zinc_storm: 20,
-  brass_calm: 5, brass_dishearten: 5, brass_yield: 10, brass_crowd: 10, brass_peace: 20,
-  copper_vanish: 5, copper_decoy: 10, copper_shared: 10, copper_ghost: 20,
-  bronze_pulse: 5, bronze_hunt: 10, bronze_counter: 20,
+  steel_magnetic_field: 10,
+  pewter_charge: 5,
+  tin_mark: 5, tin_extreme: 20,
+  brass_calm: 5, brass_dishearten: 5, brass_yield: 10,
+  copper_vanish: 5, copper_decoy: 10,
+  bronze_pulse: 5,
 };
 /** La moneda de combate no va en ranura: tiene su propia tecla (progress.coinKey). */
 const COIN = 'steel_combat_coin';

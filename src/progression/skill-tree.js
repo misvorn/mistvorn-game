@@ -1,5 +1,5 @@
 // Catálogo del árbol de habilidades, migrado de Godot tal como estaba (scripts/progression/skill_tree.gd, rama
-// `godot`). Cada metal tiene seis poderes en ramas; de las ramas salen los
+// `godot`). Cada metal tiene poderes en ramas (L71 retiró 32; L72 deja 5 por metal, las nuevas bloqueadas); de las ramas salen los
 // requisitos (todos los padres con un punto o más). El atium está pausado (PLANIFICACION, sección 4): se
 // ven en el árbol, con candado, y no se les pueden poner puntos.
 //   import { SKILLS, LAYOUTS, find, parents, requirementsMet, ... } from './skill-tree.js';
@@ -27,30 +27,46 @@ export const SHOWN_METALS = ['steel', 'iron', 'pewter', 'tin', 'zinc', 'brass', 
 const S = (id, metal, legacy, kind, name) => ({ id, metal, legacy, kind, name, tree: 'allomancy' });
 const A = ACTIVE, P = PASSIVE;
 const ALLOMANCY = [
-  S('steel_light_push', 'steel', 1, A, 'Empuje básico'), S('steel_combat_coin', 'steel', 2, A, 'Moneda de combate'),
-  S('steel_coin_burst', 'steel', 3, A, 'Ráfaga de monedas'), S('steel_coin_shield', 'steel', 8, A, 'Escudo de monedas'),
-  S('steel_magnetic_field', 'steel', 12, A, 'Campo magnético'), S('steel_spear', 'steel', 20, A, 'Lanza de acero'),
-  S('iron_pull', 'iron', 1, A, 'Tirón básico'), S('iron_drag', 'iron', 4, A, 'Arrastre'),
-  S('iron_coin_magnet', 'iron', 2, A, 'Imán de monedas'), S('iron_hook', 'iron', 8, A, 'Gancho'),
-  S('iron_disarm', 'iron', 12, A, 'Desarme'), S('iron_mass_yank', 'iron', 20, A, 'Atracción masiva'),
-  S('pewter_endurance', 'pewter', 1, P, 'Resistencia'), S('pewter_charge', 'pewter', 4, A, 'Embestida'),
-  S('pewter_strike', 'pewter', 8, P, 'Golpe reforzado'), S('pewter_slam', 'pewter', 12, A, 'Martillazo'),
-  S('pewter_last_stand', 'pewter', 16, P, 'Último aliento'), S('pewter_fury', 'pewter', 20, A, 'Furia'),
-  S('tin_senses', 'tin', 1, P, 'Sentidos agudos'), S('tin_focus', 'tin', 4, A, 'Foco'),
-  S('tin_ear', 'tin', 8, P, 'Oído agudo'), S('tin_mark', 'tin', 12, A, 'Marca del cazador'),
-  S('tin_clear_mind', 'tin', 16, A, 'Mente despejada'), S('tin_extreme', 'tin', 20, A, 'Sentidos extremos'),
-  S('zinc_fury', 'zinc', 1, A, 'Ira'), S('zinc_panic', 'zinc', 4, A, 'Pánico'),
-  S('zinc_greed', 'zinc', 8, A, 'Avaricia'), S('zinc_tame', 'zinc', 12, A, 'Domar'),
-  S('zinc_contagion', 'zinc', 16, P, 'Contagio emocional'), S('zinc_storm', 'zinc', 20, A, 'Tormenta de emociones'),
-  S('brass_calm', 'brass', 1, A, 'Calma'), S('brass_dishearten', 'brass', 4, A, 'Desaliento'),
-  S('brass_quiet', 'brass', 8, P, 'Sosiego'), S('brass_yield', 'brass', 12, A, 'Rendición'),
-  S('brass_crowd', 'brass', 16, A, 'Sosegar multitud'), S('brass_peace', 'brass', 20, A, 'Paz absoluta'),
-  S('copper_vanish', 'copper', 1, A, 'Desvanecerse'), S('copper_decoy', 'copper', 4, A, 'Señuelo'),
-  S('copper_ambush', 'copper', 8, P, 'Golpe a traición'), S('copper_shared', 'copper', 12, A, 'Nube compartida'),
-  S('copper_closed_mind', 'copper', 16, P, 'Mente cerrada'), S('copper_ghost', 'copper', 20, A, 'Fantasma'),
-  S('bronze_pulse', 'bronze', 1, A, 'Pulso'), S('bronze_foresee', 'bronze', 4, P, 'Anticipar'),
-  S('bronze_rhythm', 'bronze', 8, P, 'Ritmo'), S('bronze_hunt', 'bronze', 12, A, 'Cazar'),
-  S('bronze_resonance', 'bronze', 16, P, 'Resonancia'), S('bronze_counter', 'bronze', 20, A, 'Contrapulso'),
+  S('steel_light_push', 'steel', 1, A, 'Empuje básico'),
+  S('steel_combat_coin', 'steel', 2, A, 'Moneda de combate'),
+  S('steel_shotgun', 'steel', 3, A, 'Escopetazo de monedas'),
+  S('steel_coin_shield', 'steel', 8, A, 'Escudo de monedas'),
+  S('steel_magnetic_field', 'steel', 12, A, 'Campo magnético'),
+  S('iron_pull', 'iron', 1, A, 'Tirón básico'),
+  S('iron_swing', 'iron', 4, A, 'Columpio'),
+  S('iron_claw', 'iron', 8, A, 'Garra'),
+  S('iron_snatch', 'iron', 12, A, 'Arrebatar'),
+  S('iron_well', 'iron', 20, A, 'Pozo gravitatorio'),
+  S('pewter_dash', 'pewter', 1, A, 'Paso de peltre'),
+  S('pewter_charge', 'pewter', 4, A, 'Embestida'),
+  S('pewter_riposte', 'pewter', 8, A, 'Contragolpe'),
+  S('pewter_postpone', 'pewter', 16, A, 'Postergar'),
+  S('pewter_frenzy', 'pewter', 20, A, 'Frenesí'),
+  S('tin_senses', 'tin', 1, P, 'Sentidos agudos'),
+  S('tin_read', 'tin', 8, P, 'Lectura de combate'),
+  S('tin_mark', 'tin', 12, A, 'Marca del cazador'),
+  S('tin_trail', 'tin', 16, A, 'Rastro'),
+  S('tin_extreme', 'tin', 20, A, 'Sentidos extremos'),
+  S('zinc_provoke', 'zinc', 1, A, 'Provocar'),
+  S('zinc_rally', 'zinc', 8, A, 'Arenga'),
+  S('zinc_discord', 'zinc', 12, A, 'Discordia'),
+  S('zinc_contagion', 'zinc', 16, A, 'Contagio'),
+  S('zinc_burst', 'zinc', 20, A, 'Estallido'),
+  S('brass_calm', 'brass', 1, A, 'Calma'),
+  S('brass_dishearten', 'brass', 4, A, 'Desaliento'),
+  S('brass_field', 'brass', 8, A, 'Zona de sosiego'),
+  S('brass_yield', 'brass', 12, A, 'Rendición'),
+  S('brass_relief', 'brass', 16, A, 'Alivio'),
+  S('copper_vanish', 'copper', 1, A, 'Desvanecerse'),
+  S('copper_decoy', 'copper', 4, A, 'Señuelo'),
+  S('copper_cloud', 'copper', 8, A, 'Nube de cobre'),
+  S('copper_mirror', 'copper', 12, A, 'Espejo mental'),
+  S('copper_step', 'copper', 16, A, 'Paso de humo'),
+  S('bronze_pulse', 'bronze', 1, A, 'Pulso'),
+  S('bronze_probe', 'bronze', 4, A, 'Sondeo'),
+  S('bronze_warning', 'bronze', 8, P, 'Sentir el golpe'),
+  S('bronze_reserves', 'bronze', 12, P, 'Leer reservas'),
+  S('bronze_heartbeat', 'bronze', 16, A, 'Latido compartido'),
   S('atium_shadows', 'atium', 1, A, 'Sombras del futuro'), S('atium_perfect', 'atium', 4, P, 'Esquiva perfecta'),
   S('atium_disarm', 'atium', 8, P, 'Desarme'), S('atium_guided', 'atium', 12, A, 'Monedas guiadas'),
   S('atium_read', 'atium', 16, P, 'Leer la pelea'), S('atium_eternal', 'atium', 20, A, 'Momento eterno'),
@@ -58,43 +74,75 @@ const ALLOMANCY = [
 
 // Ramas de la alomancia, en el orden de la tabla y de F1 a F8 (L25): [poder, posición respecto de la raíz (x, y), padres]. Los padres van antes que los hijos.
 const ALLOMANCY_LAYOUT = {
-  // Acero: un brazo de ataque a distancia con monedas (arriba) y otro de defensa (abajo).
-  steel: [['steel_light_push', [75, -60], ['root']], ['steel_combat_coin', [140, -175], ['steel_light_push']],
-    ['steel_coin_burst', [290, -235], ['steel_combat_coin']], ['steel_spear', [345, -95], ['steel_coin_burst']],
-    ['steel_coin_shield', [75, 145], ['root']], ['steel_magnetic_field', [255, 220], ['steel_coin_shield']]],
-  // Hierro: arriba, sobre los enemigos; en medio, sobre las monedas; abajo, para moverte vos.
-  iron: [['iron_pull', [75, -65], ['root']], ['iron_drag', [170, -185], ['iron_pull']],
-    ['iron_disarm', [335, -240], ['iron_drag']], ['iron_mass_yank', [350, -115], ['iron_drag']],
-    ['iron_coin_magnet', [255, 10], ['iron_pull']], ['iron_hook', [80, 150], ['root']]],
-  // Peltre: la defensa arriba y la ofensa abajo, que acaba en Furia.
-  pewter: [['pewter_endurance', [75, -100], ['root']], ['pewter_last_stand', [250, -195], ['pewter_endurance']],
-    ['pewter_strike', [110, 95], ['root']], ['pewter_charge', [190, 215], ['pewter_strike']],
-    ['pewter_slam', [345, 130], ['pewter_strike']], ['pewter_fury', [355, 255], ['pewter_charge', 'pewter_slam']]],
-  // Estaño: el oído llega a los sentidos extremos; el foco lleva a marcar; abajo, la cabeza fría.
-  tin: [['tin_senses', [75, -65], ['root']], ['tin_ear', [185, -190], ['tin_senses']],
-    ['tin_extreme', [340, -240], ['tin_ear']], ['tin_focus', [255, -10], ['tin_senses']],
-    ['tin_mark', [345, 105], ['tin_focus']], ['tin_clear_mind', [80, 150], ['root']]],
-  // Cinc: arriba la ira; abajo, llevar a la gente. Las dos ramas se juntan en la Tormenta.
-  zinc: [['zinc_fury', [75, -65], ['root']], ['zinc_contagion', [190, -190], ['zinc_fury']],
-    ['zinc_panic', [80, 150], ['root']], ['zinc_greed', [200, 220], ['zinc_panic']],
-    ['zinc_tame', [345, 130], ['zinc_greed']], ['zinc_storm', [355, -60], ['zinc_contagion', 'zinc_tame']]],
-  // Latón: arriba, apagar a uno; abajo, pasar desapercibido y calmar a muchos.
-  brass: [['brass_calm', [75, -65], ['root']], ['brass_dishearten', [190, -190], ['brass_calm']],
-    ['brass_yield', [345, -130], ['brass_dishearten']], ['brass_quiet', [80, 150], ['root']],
-    ['brass_crowd', [230, 200], ['brass_quiet']], ['brass_peace', [380, 40], ['brass_yield', 'brass_crowd']]],
-  // Cobre: arriba, desaparecer; abajo, proteger (a los tuyos y tu mente).
-  copper: [['copper_vanish', [75, 0], ['root']], ['copper_decoy', [170, -150], ['copper_vanish']],
-    ['copper_ambush', [320, -220], ['copper_decoy']], ['copper_shared', [170, 150], ['copper_vanish']],
-    ['copper_closed_mind', [320, 220], ['copper_shared']], ['copper_ghost', [400, 0], ['copper_ambush', 'copper_closed_mind']]],
-  // Bronce: arriba, leer al que tenés enfrente; abajo, encontrar a los que se esconden.
-  bronze: [['bronze_pulse', [75, 0], ['root']], ['bronze_foresee', [170, -150], ['bronze_pulse']],
-    ['bronze_rhythm', [320, -220], ['bronze_foresee']], ['bronze_hunt', [170, 150], ['bronze_pulse']],
-    ['bronze_resonance', [320, 220], ['bronze_hunt']], ['bronze_counter', [400, 0], ['bronze_rhythm', 'bronze_resonance']]],
+  // L72: las 40 del plan v2 (docs/habilidades/PLAN_V2.md), de a 5 por metal; a mano: x es la distancia a la raíz y y el lado; paralelas o abanico, sin cruces ni textos pisados (unos 215 entre nodos del mismo nivel).
+  steel: [
+    ['steel_light_push', [75, -108], ['root']],
+    ['steel_combat_coin', [205, -108], ['steel_light_push']],
+    ['steel_shotgun', [335, -108], ['steel_combat_coin']],
+    ['steel_coin_shield', [75, 108], ['root']],
+    ['steel_magnetic_field', [205, 108], ['steel_coin_shield']],
+  ],
+  iron: [
+    ['iron_pull', [75, 0], ['root']],
+    ['iron_swing', [205, -108], ['iron_pull']],
+    ['iron_claw', [205, 108], ['iron_pull']],
+    ['iron_snatch', [335, 108], ['iron_claw']],
+    ['iron_well', [335, -108], ['iron_swing']],
+  ],
+  pewter: [
+    ['pewter_dash', [75, -108], ['root']],
+    ['pewter_charge', [75, 108], ['root']],
+    ['pewter_riposte', [205, -108], ['pewter_dash']],
+    ['pewter_postpone', [335, -108], ['pewter_riposte']],
+    ['pewter_frenzy', [205, 108], ['pewter_charge']],
+  ],
+  tin: [
+    ['tin_senses', [75, 0], ['root']],
+    ['tin_read', [205, -215], ['tin_senses']],
+    ['tin_mark', [205, 0], ['tin_senses']],
+    ['tin_trail', [335, 0], ['tin_mark']],
+    ['tin_extreme', [205, 215], ['tin_senses']],
+  ],
+  zinc: [
+    ['zinc_provoke', [75, -108], ['root']],
+    ['zinc_rally', [75, 108], ['root']],
+    ['zinc_discord', [205, -215], ['zinc_provoke']],
+    ['zinc_contagion', [205, 0], ['zinc_provoke']],
+    ['zinc_burst', [335, -215], ['zinc_discord']],
+  ],
+  brass: [
+    ['brass_calm', [75, -108], ['root']],
+    ['brass_dishearten', [205, -108], ['brass_calm']],
+    ['brass_field', [205, 108], ['brass_calm']],
+    ['brass_yield', [335, -108], ['brass_dishearten']],
+    ['brass_relief', [75, 108], ['root']],
+  ],
+  copper: [
+    ['copper_vanish', [75, -108], ['root']],
+    ['copper_decoy', [205, -215], ['copper_vanish']],
+    ['copper_cloud', [75, 108], ['root']],
+    ['copper_mirror', [205, 215], ['copper_cloud']],
+    ['copper_step', [205, 0], ['copper_vanish']],
+  ],
+  bronze: [
+    ['bronze_pulse', [75, 0], ['root']],
+    ['bronze_probe', [205, -108], ['bronze_pulse']],
+    ['bronze_warning', [205, 108], ['bronze_pulse']],
+    ['bronze_reserves', [335, 108], ['bronze_warning']],
+    ['bronze_heartbeat', [335, -108], ['bronze_probe']],
+  ],
   // Atium: arriba, pelear viendo el futuro; abajo, verlo de lejos.
   atium: [['atium_shadows', [75, 0], ['root']], ['atium_perfect', [170, -150], ['atium_shadows']],
     ['atium_disarm', [320, -220], ['atium_perfect']], ['atium_guided', [170, 150], ['atium_shadows']],
     ['atium_read', [320, 220], ['atium_guided']], ['atium_eternal', [400, 0], ['atium_disarm', 'atium_read']]],
 };
+
+/** L72: las 25 que todavía no tienen lógica (24 nuevas y Contagio): salen en el árbol, bloqueadas ("próximamente"), y no
+ *  se les ponen puntos ni van en ranura. Cada tarea que implementa una la saca de acá. */
+export const SOON = new Set(['steel_shotgun', 'iron_swing', 'iron_claw', 'iron_snatch', 'iron_well', 'pewter_dash', 'pewter_riposte',
+  'pewter_postpone', 'pewter_frenzy', 'tin_read', 'tin_trail', 'zinc_provoke', 'zinc_rally', 'zinc_discord', 'zinc_contagion', 'zinc_burst',
+  'brass_field', 'brass_relief', 'copper_cloud', 'copper_mirror', 'copper_step', 'bronze_probe', 'bronze_warning', 'bronze_reserves',
+  'bronze_heartbeat']);
 
 export const SKILLS = ALLOMANCY;
 /** Ramas por árbol y metal: [id, [x, y], padres]. Es dato del árbol: de acá salen los requisitos. */
@@ -109,8 +157,10 @@ export const find = (id) => byId.get(id) ?? null;
 export const skillsOf = (metal, tree = null) => SKILLS.filter((s) => s.metal === metal && (!tree || s.tree === tree));
 export const maxLevel = (id) => find(id)?.max ?? DEFAULT_MAX;
 export const skillCost = (id) => (find(id)?.metal === 'atium' ? ATIUM_COST : 1);
-/** Pausado (atium): se ve con candado y no admite puntos. */
-export const isPaused = (id) => { const s = find(id); return !s || s.metal === 'atium'; };
+/** Próximamente (sin lógica todavía, ver SOON): se ve con candado y no admite puntos. */
+export const isSoon = (id) => SOON.has(id);
+/** Pausado (atium) o próximamente: se ve con candado y no admite puntos. */
+export const isPaused = (id) => { const s = find(id); return !s || s.metal === 'atium' || SOON.has(id); };
 /** Padres del poder en su rama (vacío = nace de la raíz). */
 export const parents = (id) => parentsOf.get(id) ?? [];
 export const children = (id) => SKILLS.filter((s) => parents(s.id).includes(id)).map((s) => s.id);

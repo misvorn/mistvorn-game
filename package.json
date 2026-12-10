@@ -49,12 +49,10 @@
     "defensa": "node tools/defense-check.mjs",
     "golpe": "node tools/melee-check.mjs",
     "acero": "node tools/steel-skills-check.mjs",
-    "hierro": "node tools/iron-skills-check.mjs",
     "peltre": "node tools/pewter-skills-check.mjs",
     "estaño": "node tools/tin-skills-check.mjs",
     "estados": "node tools/npc-states-check.mjs",
     "alomantico": "node tools/allomancer-check.mjs",
-    "cinc": "node tools/zinc-skills-check.mjs",
     "laton": "node tools/brass-skills-check.mjs",
     "cobre": "node tools/copper-skills-check.mjs",
     "bronce": "node tools/bronze-skills-check.mjs"

@@ -1,7 +1,6 @@
-// Las habilidades de latón (L36): en el juego sin pantalla, con tres soldados (?soldados=3), aprendidas y en ranuras.
-// Calma (provocado y a tiro, no te pega; recarga), Desaliento, Sosiego (con latón te notan a la mitad y te pegan menos
-// seguido), Rendición (solo con poca vida: se rinde, desarmado, y te da la mitad de su experiencia), Sosegar multitud
-// (los de delante) y Paz absoluta (todos alrededor).
+// Las habilidades de latón (L36, L71): en el juego sin pantalla, con tres soldados (?soldados=3), aprendidas y en ranuras.
+// Calma (provocado y a tiro, no te pega; recarga), Desaliento y Rendición (solo con poca vida: se rinde, desarmado, y te
+// da la mitad de su experiencia). Sosiego, Sosegar multitud y Paz absoluta se retiraron (L71).
 // Uso: node tools/brass-skills-check.mjs (después de npm run build). Escribe out/laton/laton.json.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +15,7 @@ export async function brassSkillsCheck() {
       const { player: p, terrain, progress, slots, soldiers, metals, melee, camera } = window.game, res = {}, DT = 1 / 60;
       const [A, B, C] = soldiers, V = camera.position.constructor;
       const step = (n = 1) => window.lab.step(DT, n);
-      const keys = { brass_calm: 'Digit1', brass_dishearten: 'Digit2', brass_yield: 'Digit3', brass_crowd: 'Digit4', brass_peace: 'Digit5' };
+      const keys = { brass_calm: 'Digit1', brass_dishearten: 'Digit2', brass_yield: 'Digit3' };
       Object.keys(keys).forEach((id, i) => { progress.skills[id] = 1; progress.assignToSlot(id, i); });
       const tap = async (id) => { const ok = slots.press(keys[id]); await step(2); slots.release(keys[id]); return ok; };
       const hurts = (from) => melee.events.filter((e) => e.type === 'hurt' && e.attacker === from).length;
@@ -47,20 +46,7 @@ export async function brassSkillsCheck() {
       await put(8, ...far);
       res.desaliento = { usa: await tap('brass_dishearten'), a: A.disheartened };
 
-      // 3: Sosiego: sin él, A a 10 m te nota; con latón y la pasiva, no (7 m); y a 5 m sus golpes tardan ×1/0,75
-      await put(10, ...far);
-      await step(60 * 2);
-      res.sosiego = { sin: A.mode() };
-      progress.skills.brass_quiet = 1;
-      await put(10, ...far);
-      metals.setState('brass', 1); await step(60 * 2);
-      res.sosiego.con = A.mode();
-      const golpes = async (burn) => { await put(2, ...far); provoke(A); if (burn) metals.setState('brass', 1); await step(60 * 7.5); return hurts(A); };
-      res.sosiego.golpesCon = await golpes(true);
-      progress.skills.brass_quiet = 0;
-      res.sosiego.golpesSin = await golpes(false);
-
-      // 4: Rendición: con toda la vida, no; con el 15 %, se rinde, desarmado, y te da la mitad de su experiencia (90, más 2 por usar la habilidad)
+      // 3: Rendición: con toda la vida, no; con el 15 %, se rinde, desarmado, y te da la mitad de su experiencia (90, más 2 por usar la habilidad)
       await step(60 * 13);
       await put(8, ...far);
       res.rendicion = { llena: await tap('brass_yield') };
@@ -72,23 +58,13 @@ export async function brassSkillsCheck() {
       progress.addXp = addXp;
       Object.assign(res.rendicion, { rendido: A.surrendered, desarmado: A.disarmed, experiencia: xp, enPie: !A.down });
 
-      // 5: Sosegar multitud: A y B delante, C detrás
-      await put(6, [3, 82], [0, 96]);
-      res.multitud = { usa: await tap('brass_crowd'), a: A.soothed, b: B.soothed, c: C.soothed };
-
-      // 6: Paz absoluta: los tres alrededor (C detrás) se calman; uno a 20 m, no
-      await put(6, [3, 96], [0, 70]);
-      res.paz = { usa: await tap('brass_peace'), a: A.soothed, b: B.soothed, lejos: C.soothed };
       return res;
     });
-    const c = r.calma, s = r.sosiego, y = r.rendicion, m = r.multitud, pz = r.paz;
+    const c = r.calma, y = r.rendicion;
     t(`Calma: provocado no te pega y recarga (${JSON.stringify(c)})`, c.usa && c.a && c.golpes === 0 && !c.recarga);
     t(`Desaliento (${JSON.stringify(r.desaliento)})`, r.desaliento.usa && r.desaliento.a);
-    t(`Sosiego: con latón te notan a la mitad y te pegan menos seguido (${JSON.stringify(s)})`, s.sin === 'chase' && s.con !== 'chase' && s.golpesCon < s.golpesSin);
     t(`Rendición: solo con poca vida; se rinde, desarmado, y te da 90 (${JSON.stringify(y)})`,
       !y.llena && y.usa && y.rendido && y.desarmado && y.experiencia >= 90 && y.experiencia <= 92 && y.enPie);
-    t(`Sosegar multitud: los de delante, no el de atrás (${JSON.stringify(m)})`, m.usa && m.a && m.b && !m.c);
-    t(`Paz absoluta: todos a 15 m (${JSON.stringify(pz)})`, pz.usa && pz.a && pz.b && !pz.lejos);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
   writeFileSync(new URL('laton.json', outDir('laton')), JSON.stringify({ fails, r }, null, 1));

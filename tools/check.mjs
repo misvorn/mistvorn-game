@@ -43,12 +43,10 @@ import { navCheck } from './nav-check.mjs';
 import { defenseCheck } from './defense-check.mjs';
 import { meleeCheck } from './melee-check.mjs';
 import { steelSkillsCheck } from './steel-skills-check.mjs';
-import { ironSkillsCheck } from './iron-skills-check.mjs';
 import { pewterSkillsCheck } from './pewter-skills-check.mjs';
 import { tinSkillsCheck } from './tin-skills-check.mjs';
 import { npcStatesCheck } from './npc-states-check.mjs';
 import { allomancerCheck } from './allomancer-check.mjs';
-import { zincSkillsCheck } from './zinc-skills-check.mjs';
 import { brassSkillsCheck } from './brass-skills-check.mjs';
 import { copperSkillsCheck } from './copper-skills-check.mjs';
 import { bronzeSkillsCheck } from './bronze-skills-check.mjs';
@@ -65,9 +63,9 @@ const CHECKS = [
   ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],
   ['progreso', 'progresión', progressCheck], ['soldado', 'soldado de prueba', soldierCheck], ['grupo', 'combate en grupo', crowdCheck], ['koloss', 'koloss', kolossCheck], ['inteligencia', 'enemigos inteligentes', aiCheck], ['encuentro', 'encuentro de referencia', encounterCheck], ['navmesh', 'navmesh de los NPC', navCheck], ['defensa', 'defensa del jugador', defenseCheck],
   ['golpe', 'cuerpo a cuerpo', meleeCheck], ['acero', 'habilidades de acero', steelSkillsCheck],
-  ['hierro', 'habilidades de hierro', ironSkillsCheck], ['peltre', 'habilidades de peltre', pewterSkillsCheck],
+  ['peltre', 'habilidades de peltre', pewterSkillsCheck],
   ['estaño', 'habilidades de estaño', tinSkillsCheck], ['estados', 'estados de los NPC', npcStatesCheck],
-  ['alomantico', 'alomántico enemigo', allomancerCheck], ['cinc', 'habilidades de cinc', zincSkillsCheck],
+  ['alomantico', 'alomántico enemigo', allomancerCheck],
   ['latón', 'habilidades de latón', brassSkillsCheck], ['cobre', 'habilidades de cobre', copperSkillsCheck],
   ['bronce', 'habilidades de bronce', bronzeSkillsCheck],
 ];

@@ -10,7 +10,7 @@
 // tiene los botones "Poner en".
 // Vista de árbol (botón "Árbol", la que abre por defecto, como en Godot): skill-tree-view.js (L18).
 //   const win = createSkillWindow({ progress, slots, canvas });   win.toggle()
-import { LAYOUTS, find, skillsOf, maxLevel, skillCost, parents, isPaused, isAssignable, FIXED_KEY, ACTIVE, SHOWN_METALS } from '../progression/skill-tree.js';
+import { LAYOUTS, find, skillsOf, maxLevel, skillCost, parents, isPaused, isSoon, isAssignable, FIXED_KEY, ACTIVE, SHOWN_METALS } from '../progression/skill-tree.js';
 import { keyName, xpForNext, SLOT_COUNT, MAX_LEVEL } from '../progression/progression.js';
 import { describe } from '../progression/skill-text.js';
 import { METALS } from '../allomancy/metals.js';
@@ -25,7 +25,7 @@ const TAGLINE = {
 const LABEL = { atium: 'Atium' };
 const COIN = 'steel_combat_coin', BASIC = [10, 11];
 /** Pasivas que ya hacen algo en la web (las activas lo dicen las ranuras: slots.has). */
-const PASSIVE_LOGIC = ['pewter_endurance', 'pewter_strike', 'pewter_last_stand', 'tin_ear', 'zinc_contagion', 'brass_quiet', 'copper_ambush', 'copper_closed_mind', 'bronze_foresee', 'bronze_rhythm', 'bronze_resonance'];
+const PASSIVE_LOGIC = ['tin_senses'];
 const colorOf = (m) => METALS[m]?.color ?? [0.8, 0.8, 0.88];
 const labelOf = (m) => METALS[m]?.label ?? LABEL[m] ?? m;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -132,6 +132,7 @@ export function createSkillWindow({ progress, slots, canvas }) {
 
   /** Por qué no se puede poner un punto ('' = se puede). */
   function raiseReason(id) {
+    if (isSoon(id)) return 'Próximamente: todavía no tiene lógica';
     if (isPaused(id)) return 'Pausada: el atium no se juega por ahora';
     if (progress.skillLevel(id) >= maxLevel(id)) return 'Nivel máximo';
     const missing = parents(id).filter((p) => progress.skillLevel(p) < 1).map((p) => find(p).name);
@@ -178,7 +179,7 @@ export function createSkillWindow({ progress, slots, canvas }) {
     r.className = `sk-row${sel ? ' sel' : ''}${learned ? '' : ' off'}`; r.dataset.id = id;
     r.style.setProperty('--sel', css(col, 0.14));
     const unlock = describe(id, progress.skills).unlock.replace(/\.$/, '');
-    const state = isPaused(id) ? '<span class="sk-need">Pausada</span>'
+    const state = isSoon(id) ? '<span class="sk-need">Próximamente</span>' : isPaused(id) ? '<span class="sk-need">Pausada</span>'
       : unlock ? `<span class="sk-need">${esc(unlock)}</span>`
         : learned ? '<span class="sk-good">Aprendida</span>' : '<span class="sk-dim">Sin puntos</span>';
     const kind = s.kind === ACTIVE ? '<span class="sk-chip" style="--c:#5c8cc7">Activa</span>' : '<span class="sk-chip" style="--c:#d973cc">Pasiva</span>';
@@ -208,7 +209,8 @@ export function createSkillWindow({ progress, slots, canvas }) {
     for (const p of parts.body.split('\n').filter(Boolean)) text.insertAdjacentHTML('beforeend', `<div>${esc(p)}</div>`);
     if (parts.now) text.insertAdjacentHTML('beforeend', `<div class="sk-good">${esc(parts.now).replace(/\n/g, '<br>')}</div>`);
     if (parts.unlock) text.insertAdjacentHTML('beforeend', `<div class="sk-need">${esc(parts.unlock)}</div>`);
-    if (isPaused(selected)) text.insertAdjacentHTML('beforeend', '<div class="sk-need">Pausada: el atium no se juega por ahora.</div>');
+    if (isSoon(selected)) text.insertAdjacentHTML('beforeend', '<div class="sk-need">Próximamente: sale con su tarea de lógica; todavía no se puede aprender ni equipar.</div>');
+    else if (isPaused(selected)) text.insertAdjacentHTML('beforeend', '<div class="sk-need">Pausada: el atium no se juega por ahora.</div>');
     else if (!hasLogic(selected)) text.insertAdjacentHTML('beforeend', '<div class="sk-nolog">Sin lógica todavía: se puede aprender y poner en una ranura, pero en la web todavía no hace nada.</div>');
     d.appendChild(text);
     if (FIXED_KEY.includes(selected)) {
@@ -323,7 +325,7 @@ export function createSkillWindow({ progress, slots, canvas }) {
     if (!s) return say('Pasá el ratón por una habilidad y pulsá Ctrl + tecla', 'sk-need');
     if (FIXED_KEY.includes(skill)) say(`${s.name} tiene su propia tecla: doble clic en la tecla RMB de abajo`, 'sk-need');
     else if (progress.skillLevel(skill) < 1) say(`${s.name} todavía no tiene puntos: subila con +`, 'sk-need');
-    else if (!isAssignable(skill)) say(`${s.name} ${isPaused(skill) ? 'está pausada' : 'es pasiva: funciona sola y no va en una ranura'}`, 'sk-need');
+    else if (!isAssignable(skill)) say(`${s.name} ${isSoon(skill) ? 'sale próximamente' : isPaused(skill) ? 'está pausada' : 'es pasiva: funciona sola y no va en una ranura'}`, 'sk-need');
     else { progress.assignToSlot(skill, slot); selected = skill; say(`${s.name} → ranura ${keyName(code)}`, 'sk-good'); }
   }
 
