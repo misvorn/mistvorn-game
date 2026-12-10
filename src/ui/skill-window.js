@@ -25,7 +25,7 @@ const TAGLINE = {
 const LABEL = { atium: 'Atium' };
 const COIN = 'steel_combat_coin', BASIC = [10, 11];
 /** Pasivas que ya hacen algo en la web (las activas lo dicen las ranuras: slots.has). */
-const PASSIVE_LOGIC = ['tin_senses'];
+const PASSIVE_LOGIC = ['tin_senses', 'tin_read', 'bronze_warning', 'bronze_reserves'];
 const colorOf = (m) => METALS[m]?.color ?? [0.8, 0.8, 0.88];
 const labelOf = (m) => METALS[m]?.label ?? LABEL[m] ?? m;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

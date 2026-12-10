@@ -9,7 +9,7 @@ lógica: L77
 gesto: LF5
 vfx: LG4
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Arrebatar (`iron_snatch`)
 
@@ -26,4 +26,5 @@ Le sacás el arma metálica de la mano; con un empuje de acero se la devolvés.
 ## Tareas
 
 - Lógica: L77. Gesto: LF5. VFX: LG4. Integración: la crea quien cierre la tercera parte.
-- Estado: próximamente (bloqueada en el árbol hasta que L77 la implemente; ahí se saca de `SOON` en `skill-tree.js`).
+- Estado: hecho (L77 la implementó y la sacó de `SOON`).
+- Lógica: `src/allomancy/iron-skills.js`.

@@ -9,7 +9,7 @@ lógica: L81
 gesto: LF8
 vfx: LG8
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Nube de cobre (`copper_cloud`)
 
@@ -26,4 +26,4 @@ Humo de 10 s, varias a la vez, gasta cobre mientras exista, recarga 8 s. Vos la 
 ## Tareas
 
 - Lógica: L81. Gesto: LF8. VFX: LG8. Integración: la crea quien cierre la tercera parte.
-- Estado: próximamente (bloqueada en el árbol hasta que L81 la implemente; ahí se saca de `SOON` en `skill-tree.js`).
+- Estado: hecho (L81; `src/allomancy/copper-skills.js`).

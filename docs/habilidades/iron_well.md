@@ -9,7 +9,7 @@ lógica: L78
 gesto: LF5
 vfx: LG4
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Pozo gravitatorio (`iron_well`)
 
@@ -26,4 +26,4 @@ Un punto que, unos segundos, junta hacia él el metal suelto y a los enemigos co
 ## Tareas
 
 - Lógica: L78. Gesto: LF5. VFX: LG4. Integración: la crea quien cierre la tercera parte.
-- Estado: próximamente (bloqueada en el árbol hasta que L78 la implemente; ahí se saca de `SOON` en `skill-tree.js`).
+- Estado: hecho (L78 la implementó y la sacó de `SOON`; `src/allomancy/iron-skills.js`).
