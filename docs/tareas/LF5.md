@@ -14,3 +14,9 @@ Cada una con su gesto (o anotado que reutiliza uno), pegando donde la lógica em
 
 ## Notas
 - 2026-12-09 — Lucho — Creada por Lucho para Fabri, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar con un disparo a mano y enganchar al integrar; la lógica es la tarea L indicada. Contrato: `skill_id → clip, tramo, cuadro del golpe`; sin entrada, postura neutra. Si un gesto viejo sirve, se reutiliza y se anota (no se hacen gestos ficticios).
+- 2026-12-10 — Fabri — Hechos los cinco, falta que Fabri los pruebe (panel º, pestaña Gestos). Nuevos: `steel_shotgun`,
+  `iron_claw`, `iron_well`. `iron_swing` sale del Gancho viejo: solo el momento de agarrarse (el balanceo y la soltada ya los
+  hace el cuerpo con `ctl.swinging`). `iron_snatch` es el Desarme; la devolución con acero reutiliza el gesto de empujar
+  (`player.gesture('push', …)`) y el NPC, la postura `disarmed` (F29). Para L76, L77 y L78: los de hierro salen solos con
+  `cast:start`; el de acero lo pide la lógica con `player.skill('steel_shotgun', hacia, segundosHastaElGolpe)`, como los
+  otros de acero.

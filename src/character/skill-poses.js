@@ -36,16 +36,27 @@ export const SKILL_POSES = {
       Rh: OPEN, Lh: OPEN, lean: -0.24, head: [0, -0.25], hips: [0, -0.18, 0.03], shake: 0 },
     { at: 0.8, R: [-0.54, 1.38, 0.16], L: [0.54, 1.38, 0.16], lean: -0.18 },
   ] },
+  // Escopetazo: both hands dip to the pouches, cross at her chest, loaded, and burst open together in a step: a fan of
+  // coins from ten fingers. The shove comes back at her: arms and chest kicked up and back.
+  steel_shotgun: { dur: 1, hit: 0.36, keys: [
+    { at: 0.14, R: ['hips', -0.15, 0.02, 0.12], L: ['hips', 0.15, 0.02, 0.12], Rh: CUP, Lh: CUP, lean: 0.25, head: [0, 0.12], hips: [0, -0.14, -0.04] },
+    { at: 0.27, R: [0.1, 1.2, 0.27], L: [-0.1, 1.3, 0.3], Re: [-0.5, 1.0, 0.25], Le: [0.5, 1.0, 0.25], Rd: [0.7, 0.4, 0.5], Ld: [-0.7, 0.4, 0.5], Rp: [0, -0.3, -1], Lp: [0, -0.3, -1],
+      Rh: FIST, Lh: FIST, lean: 0.34, hips: [0, -0.2, -0.1], Rf: [-0.2, 0.12, -0.2], Lf: [0.16, 0.12, 0.16] },
+    { at: 0.37, R: [-0.32, 1.28, 0.54], L: [0.32, 1.28, 0.54], Re: [-0.55, 1.0, 0.1], Le: [0.55, 1.0, 0.1], Rd: [-0.4, 0.05, 1], Ld: [0.4, 0.05, 1], Rp: [0, -1, 0.3], Lp: [0, -1, 0.3],
+      Rh: FLUNG, Lh: FLUNG, lean: 0.14, head: [0, -0.05], hips: [0, -0.2, 0.14], Lf: [0.16, 0.12, 0.44] },
+    { at: 0.48, R: [-0.5, 1.5, 0.26], L: [0.5, 1.5, 0.26], Rd: [-0.5, 0.6, 0.6], Ld: [0.5, 0.6, 0.6], lean: -0.24, head: [0, 0.1], hips: [0, -0.14, -0.06], shake: 0.018 },
+    { at: 0.6, shake: 0 },
+    { at: 0.8, R: [-0.36, 1.08, 0.2], L: [0.36, 1.08, 0.2], lean: 0.04, head: [0, 0], hips: [0, -0.08, 0.04] },
+  ] },
   // --- iron -------------------------------------------------------------------------------------------------------
-  // Columpio (the old hook, LF4): she flicks the coin up to where she wants to be, takes the line in both hands and yanks herself to it.
-  iron_swing: { dur: 1.2, hit: 0.22, lands: 0.18, keys: [
-    { at: 0.1, R: ['hips', -0.16, 0.02, 0.1], Rh: TWO, head: [0, -0.3], hips: [0, -0.12, 0] },
-    { at: 0.22, R: [-0.14, 1.78, 0.42], Re: [-0.5, 1.2, 0.2], Rd: [0, 0.8, 0.7], Rh: FLUNG, head: [0, -0.55], lean: -0.1, L: [0.3, 1.0, -0.1] },
-    { at: 0.38, R: [-0.08, 1.7, 0.4], L: [0.06, 1.55, 0.34], Rd: [0, 0.8, 0.7], Ld: [0, 0.8, 0.7], Rh: FIST, Lh: FIST, hips: [0, -0.28, -0.05], lean: 0.2 },
-    { at: 0.55, R: [-0.2, 1.1, 0.06], L: [0.14, 1.04, 0.08], Re: [-0.45, 1.0, -0.5], Le: [0.45, 1.0, -0.5], lean: -0.1, head: [0, -0.4], hips: [0, 0.14, 0.06],
-      Rf: [-0.12, 0.52, -0.26], Lf: [0.12, 0.36, -0.1] },
-    { at: 0.68, hips: [0, 0.1, 0.04], Rf: [-0.12, 0.4, -0.22], Lf: [0.12, 0.26, -0.06] },
-    { at: 0.82, hips: [0, -0.16, 0], lean: 0.2, Rf: [-0.14, 0.12, -0.06], Lf: [0.16, 0.12, 0.06] },
+  // Columpio: her hand goes up after the anchor, catches the line, the other joins it and she hangs her weight on it.
+  // The swing itself is the body's own (ctl.swinging): this is only taking hold.
+  iron_swing: { dur: 1, hit: 0.22, lands: 0.16, keys: [
+    { at: 0.1, R: [-0.28, 1.2, 0.12], Rh: CLAW, head: [0, -0.35], hips: [0, -0.14, 0], lean: 0.1 },
+    { at: 0.22, R: [-0.12, 1.84, 0.34], Re: [-0.5, 1.3, 0.2], Rd: [0, 1, 0.5], Rp: [0, 0, 1], Rh: OPEN, L: [0.28, 1.06, 0.06], head: [0, -0.55], lean: -0.1, hips: [0, 0.02, 0] },
+    { at: 0.32, Rh: FIST, L: [0.06, 1.66, 0.34], Le: [0.5, 1.2, 0.2], Ld: [0, 1, 0.4], Lh: OPEN },
+    { at: 0.42, Lh: FIST, R: [-0.06, 1.72, 0.32], L: [0.05, 1.52, 0.3], hips: [0, -0.2, -0.04], lean: -0.16 },
+    { at: 0.82, R: [-0.06, 1.66, 0.3], L: [0.05, 1.46, 0.28], head: [0, -0.4], hips: [0, -0.14, 0] },
   ] },
   // Arrebatar (the old disarm): she catches his weapon with one hand, gets the other on it too, tugs, wrenches it round like a wheel and
   // hurls it away to her side; her eyes follow it to the floor.
@@ -59,6 +70,29 @@ export const SKILL_POSES = {
     { at: 0.68, R: [0.34, 1.16, 0.34], L: [0.66, 1.3, 0.16], Le: [0.5, 0.95, 0.2], Ld: [1, 0.2, 0], Lp: [0, -1, 0], Lh: FLUNG, Rh: FLUNG, turn: 0.55, tilt: -0.22,
       lean: 0.18, head: [0.6, 0], hips: [0.12, -0.12, 0] },
     { at: 0.86, L: [0.58, 0.92, 0.18], R: [-0.14, 0.98, 0.18], turn: 0.4, tilt: -0.08, head: [0.55, 0.55], lean: 0.22 },
+  ] },
+  // Garra: the open hand shoots out at him, closes on his metal and rips him in past her hip, the whole torso turning
+  // behind it; the other fist is already there to meet him.
+  iron_claw: { dur: 1.15, hit: 0.24, lands: 0.22, keys: [
+    { at: 0.1, R: [-0.3, 1.12, -0.04], Rh: CLAW, turn: -0.3, L: [0.2, 1.2, 0.22], Lh: FIST, hips: [0, -0.1, -0.04] },
+    { at: 0.22, R: [-0.06, 1.38, 0.64], Re: [-0.6, 1.1, 0.1], Rd: [0, 0.1, 1], Rp: [0, -1, 0.3], Rh: OPEN, L: [0.3, 1.08, -0.14], turn: 0.45, lean: 0.24, hips: [0, -0.14, 0.12],
+      Rf: [-0.18, 0.12, -0.24], Lf: [0.14, 0.12, 0.28] },
+    { at: 0.29, Rh: CLAW, R: [-0.06, 1.34, 0.58], shake: 0.018 },
+    { at: 0.46, R: [-0.3, 1.0, -0.1], Re: [-0.5, 1.05, -0.6], Rd: [0.2, 0, 1], Rp: [1, 0, 0], Rh: FIST, turn: -0.5, lean: -0.16, hips: [0, -0.2, -0.16], shake: 0 },
+    { at: 0.6, L: [0.02, 1.32, 0.6], Le: [0.6, 1.1, 0.1], Ld: [0, 0, 1], Lp: [0, -1, 0], Lh: FIST, turn: -0.75, lean: 0.24, head: [0.4, 0], hips: [0.02, -0.18, 0.14] },
+    { at: 0.68, shake: 0.02 },
+    { at: 0.84, L: [0.16, 1.16, 0.34], R: [-0.28, 1.04, 0.04], turn: -0.25, lean: 0.08, head: [0.1, 0], hips: [0, -0.1, 0.04], shake: 0 },
+  ] },
+  // Pozo gravitatorio: she marks the spot with a raised palm and drives it into the ground on one knee; the fingers hook
+  // in and hold, shaking, while everything gathers there, and then the hand shuts on it.
+  iron_well: { dur: 1.7, hit: 0.26, lands: 0.32, keys: [
+    { at: 0.12, R: [-0.2, 1.8, 0.28], Re: [-0.65, 1.4, 0.05], Rd: [0, 1, 0.2], Rp: [0, 0, 1], Rh: OPEN, L: [0.3, 1.02, 0.1], Lh: CLAW, lean: -0.12, head: [0, -0.1] },
+    { at: 0.26, R: [-0.1, 0.24, 0.58], Re: [-0.65, 0.8, 0.3], Rd: [0, 0, 1], Rp: [0, -1, 0], L: [0.44, 0.98, -0.16], Le: [0.6, 1.1, -0.5], lean: 0.75, head: [0, -0.35],
+      hips: [0, -0.48, 0.04], Rf: [-0.18, 0.16, -0.42], Lf: [0.2, 0.12, 0.28] },
+    { at: 0.34, Rh: CLAW, shake: 0.02 },
+    { at: 0.62, R: [-0.08, 0.36, 0.54], L: [0.46, 1.16, -0.02], shake: 0.032 },
+    { at: 0.72, R: [-0.08, 0.3, 0.5], Rh: FIST, shake: 0 },
+    { at: 0.88, R: [-0.16, 0.72, 0.36], L: [0.3, 0.96, 0.06], Lh: REST, lean: 0.3, head: [0, -0.1], hips: [0, -0.24, 0.02] },
   ] },
   // --- pewter -----------------------------------------------------------------------------------------------------
   // Embestida: she drops her shoulder behind her forearm and runs them through, then bursts up with the shoulder and
