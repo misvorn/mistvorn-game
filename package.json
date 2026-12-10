@@ -29,6 +29,7 @@
     "numeros": "node tools/skillstats-check.mjs",
     "party": "node tools/party-check.mjs",
     "aviso": "node tools/incoming-check.mjs",
+    "hierro": "node tools/iron-skills-check.mjs",
     "roofs": "node tools/roof-check.mjs",
     "houses": "node tools/house-check.mjs",
     "bake-clips": "node tools/bake-clips.mjs",

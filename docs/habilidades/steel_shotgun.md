@@ -9,7 +9,7 @@ lógica: L76
 gesto: LF5
 vfx: LG4
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Escopetazo de monedas (`steel_shotgun`)
 
