@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { COIN_SFX, POWER_SFX, SAMPLES, sampleChoice, sampleKey, coinRecipe, coinSlot, ringFor, gate, retrigger, windFor, WIND } from '../src/audio/sfx.js';
+import { castPhase } from '../src/audio/cast-sounds.js';
 
 /** Duración (s) y canales de un Ogg Vorbis: el granule de la última página sobre la frecuencia del encabezado. */
 function oggInfo(file) {
@@ -128,6 +129,17 @@ export async function sfxCheck() {
   t('rebote grabado (ricRec): la grabación en lugar del sintetizado', (() => {
     const L = coinRecipe('stone', { speed: 60, ricochet: true, ricRec: true }, rnd);
     return L.some((l) => l.sample === 'ricochet') && !L.some((l) => !l.sample && !l.noise);
+  })());
+  const metals = ['steel', 'iron', 'pewter', 'tin', 'zinc', 'brass', 'copper', 'bronze'], phases = ['start', 'hit', 'end', 'impact'];
+  const casts = metals.flatMap((metal) => phases.map((phase) => [metal, phase, coinRecipe('cast', { metal, phase }, () => 0.5)]));
+  t('LF9: los 8 metales suenan en cada momento, ninguno igual a otro, cortos (< 1 s) y por debajo del golpe del puño', casts.every(([, , L]) => L.length && L.every((l) => l.t + l.len < 1 && l.db < -9))
+    && new Set(metals.map((m) => JSON.stringify(coinRecipe('cast', { metal: m, phase: 'hit' }, () => 0.5)))).size === 8);
+  t('LF9: sin tonos chillones (ninguno sintetizado pasa de 2 kHz)', casts.every(([, , L]) => L.every((l) => l.sample || l.noise || Math.max(l.f, l.f2) < 2000)));
+  t('LF9: el que sale al tocarlo suena una vez; el que tarda, al empezar y al salir; el sostenido, también al terminar', (() => {
+    const s = {}, at = (e, id, x) => castPhase(s, e, id, x);
+    const tap = [at('cast:hit', 'tin_mark', 10), at('cast:start', 'tin_mark', 10), at('cast:end', 'tin_mark', 10)];
+    const slow = [at('cast:start', 'zinc_discord', 20), at('cast:hit', 'zinc_discord', 23), at('cast:end', 'zinc_discord', 23)];
+    return tap.join() === 'hit,,' && slow.join() === 'start,hit,end' && at('cast:hit', 'steel_combat_coin', 30) === null && at('impact', 'pewter_charge', 30) === null && at('impact', 'iron_claw', 30) === 'impact';
   })());
   const a1 = coinRecipe('fire', {}, rnd)[0].f, a2 = coinRecipe('fire', {}, rnd)[0].f;
   t('cada disparo un poco distinto', a1 !== a2);

@@ -34,6 +34,8 @@ const GAME = [
     later(1.6, () => sfx.play('release'));
   }],
   ['Balanceo: 3 enganches seguidos', () => { for (let i = 0; i < 3; i++) later(i * 0.25, () => sfx.play('latch')); }],
+  ...[['steel', 'Acero'], ['iron', 'Hierro'], ['pewter', 'Peltre'], ['tin', 'Estaño'], ['zinc', 'Cinc'], ['brass', 'Latón'], ['copper', 'Cobre'], ['bronze', 'Bronce']]
+    .map(([metal, name]) => [`Habilidad de ${name}: empieza, sale y termina`, () => ['start', 'hit', 'end'].forEach((phase, i) => later(i * 0.8, () => sfx.play('cast', null, { metal, phase })))]),
   ['Empujar', () => sfx.play('steel_push')],
   ['Tirar (hierro)', () => sfx.play('iron_pull')],
   ['Disparo ×10 en 1 s', () => { for (let i = 0; i < 10; i++) later(i * 0.1, () => sfx.play('coin_fire')); }],

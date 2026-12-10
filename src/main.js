@@ -52,6 +52,7 @@ import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createVfx } from './allomancy/vfx.js';
 import { sfx } from './audio/sfx.js';
+import { createCastSounds } from './audio/cast-sounds.js';
 import { createAudition } from './audio/audition.js';
 import { createSlots } from './progression/slots.js';
 import { guardBrowserKeys } from './ui/browser-keys.js';
@@ -530,6 +531,7 @@ const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 const statsWindow = player ? createStatsWindow({ progress, stats: charStats, slots, canvas: renderer.domElement }) : null;   // L69: stats (J)
 // L47: el panel de prueba del personaje (º), solo probando
+const castSounds = player ? createCastSounds({ slots, sfx }) : null;   // LF9: cada habilidad suena según su metal
 // LF5-LF8: los gestos a mano (pestaña Gestos), para verlos sin esperar la lógica de cada habilidad
 const gestureTest = player && {
   metals: METAL_IDS.map((m) => [METALS[m].label, Object.keys(SKILL_POSES).filter((id) => id.startsWith(`${m}_`))
@@ -537,6 +539,7 @@ const gestureTest = player && {
   play(id, front) {
     const to = new THREE.Vector3(Math.sin(player.look.y), 0, Math.cos(player.look.y)).multiplyScalar(front ? 1 : -1);
     if (SKILL_POSES[id].charges) player.ctl.charge(to, 19, id === 'pewter_charge' ? 0.4 : 0.25);   // (el envión es de la lógica)
+    castSounds.demo(id, SKILL_POSES[id].lands ?? SKILL_POSES[id].hit * SKILL_POSES[id].dur);
     player.skill(id, player.position.clone().addScaledVector(to, 5).setY(player.position.y + 1.3));
   },
   poses: [['guardiaRota', 'Guardia rota'], ['controlado', 'Controlado'], ['dormido', 'Dormido']],
