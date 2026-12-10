@@ -338,13 +338,13 @@ const tinSkills = steelSkills && senses ? createTinSkills({ camera, slots, sense
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 if (vfx && steelSkills) vfx.others({ pewter: pewterSkills, tin: tinSkills, melee, slots });   // G14/G15: sus ondas y bruma
 // L36: Calma, Desaliento y Rendición de latón
-const brassSkills = steelSkills ? createBrassSkills({ player, camera, slots, progress,
+const brassSkills = steelSkills ? createBrassSkills({ player, camera, slots,
   targets: () => people.filter((p) => p.applyEmotion) }) : null;
 // L37: Desvanecerse y Señuelo de cobre
-const copperSkills = steelSkills ? createCopperSkills({ player, slots, progress,
+const copperSkills = steelSkills ? createCopperSkills({ player, slots,
   targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
 // L38: el Pulso de bronce
-const bronzeSkills = steelSkills ? createBronzeSkills({ player, scene, senses, slots, progress, allomancy: metals,
+const bronzeSkills = steelSkills ? createBronzeSkills({ player, scene, senses, slots, allomancy: metals,
   targets: () => people, now: () => clock.time }) : null;
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;

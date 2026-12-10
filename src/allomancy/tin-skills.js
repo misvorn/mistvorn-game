@@ -9,6 +9,7 @@
 //   const tinSkills = createTinSkills({ camera, slots, senses, targets, now });
 //   cada cuadro: tinSkills.update()
 import * as THREE from 'three';
+import { skillStat } from '../progression/skill-stats.js';
 
 export const TIN = {
   MARK_TIME: 15, MARK_BONUS: 1.25, MARK_RANGE: 80, MARK_CONE: THREE.MathUtils.degToRad(9),
@@ -39,8 +40,9 @@ export function createTinSkills({ camera, slots, senses, targets = () => [], now
   senses.tin.extreme = extreme;
   senses.tin.marked = markedNpc;
 
+  const power = (id) => skillStat(id, 'power', slots.levelOf(id));   // L73: dura más con el nivel
   const timed = (id, time, start) => ({
-    burn: time,   // (_timed_skill: el estaño arde mientras dura)
+    get burn() { return time * power(id); },   // (_timed_skill: el estaño arde mientras dura)
     press: () => {
       if (start() === false) return false;
       events.push({ type: id });
@@ -52,10 +54,10 @@ export function createTinSkills({ camera, slots, senses, targets = () => [], now
     const npc = aimNpc();
     if (!npc) return false;
     unmark();
-    marked = npc; markUntil = now() + T.MARK_TIME; npc.playerHurt = T.MARK_BONUS;
+    marked = npc; markUntil = now() + T.MARK_TIME * power('tin_mark'); npc.playerHurt = T.MARK_BONUS;
     slots.emit('impact', 'tin_mark', { target: npc, damage: 0 });
   }));
-  slots.handle('tin_extreme', timed('tin_extreme', T.EXTREME_TIME, () => { extremeUntil = now() + T.EXTREME_TIME; }));
+  slots.handle('tin_extreme', timed('tin_extreme', T.EXTREME_TIME, () => { extremeUntil = now() + T.EXTREME_TIME * power('tin_extreme'); }));
 
   return {
     events, TIN,

@@ -14,27 +14,8 @@
 //   cada cuadro: slots.update()
 import { find } from './skill-tree.js';
 import { OFF, BURN } from '../allomancy/metals.js';
-/** Recarga (s) de cada activa, de Godot (skill_tree.gd *_COOLDOWN y los `cooldowns` de cada metal). Las que no están,
- *  sin recarga propia (el Empuje y el Tirón se sostienen; la moneda lleva la suya en coins.js). */
-export const COOLDOWNS = {
-  steel_magnetic_field: 14,
-  pewter_charge: 7,
-  tin_mark: 25, tin_extreme: 40,
-  brass_calm: 18, brass_dishearten: 18, brass_yield: 25,
-  copper_vanish: 20, copper_decoy: 18,
-  bronze_pulse: 12,
-  atium_shadows: 20, atium_guided: 15, atium_eternal: 90,
-};
-/** L46: reserva de su metal (de 100) que gasta cada activa al salir: 5 las chicas, 10 las medianas, 20 las definitivas.
- *  Las sostenidas (Empuje, Tirón, moneda, Imán) gastan quemando, no acá; el Escudo gasta monedas. Sin reserva no sale. */
-export const COSTS = {
-  steel_magnetic_field: 10,
-  pewter_charge: 5,
-  tin_mark: 5, tin_extreme: 20,
-  brass_calm: 5, brass_dishearten: 5, brass_yield: 10,
-  copper_vanish: 5, copper_decoy: 10,
-  bronze_pulse: 5,
-};
+import { skillStat } from './skill-stats.js';
+// Recarga y costo de cada activa: ver skill-stats.js (L73), por nivel.
 /** La moneda de combate no va en ranura: tiene su propia tecla (progress.coinKey). */
 const COIN = 'steel_combat_coin';
 /** Cuánto queda encendido el metal que encendió una habilidad de un toque (s; SKILL_TAP_BURN_MS de Godot). */
@@ -42,7 +23,11 @@ export const TAP_BURN = 1.2;
 
 export function createSlots({ progress, allomancy, canvas = null, now }) {
   const handlers = {}, listeners = { 'cast:start': [], 'cast:end': [], 'cast:hit': [], impact: [] };
-  const readyAt = {};
+  const readyAt = {}, cdLen = {};   // (cdLen: lo que duró la última recarga, para la fracción del HUD)
+  const levelOf = (id) => progress.effectiveLevel?.(id) ?? progress.skillLevel(id);
+  const costOf = (id) => skillStat(id, 'cost', levelOf(id));
+  const cooldownOf = (id) => skillStat(id, 'cooldown', levelOf(id));
+  const startCooldown = (id) => { const c = cooldownOf(id); if (c && !api.noCooldown) { cdLen[id] = c; readyAt[id] = now() + c; } };
   /** Metales que encendió una habilidad (no el jugador) → cuándo apagarlos (Infinity: mientras se sostenga). */
   const started = {};
   const lit = allomancy.lit ?? new Set();   // (L40: los que encendió una habilidad; si los encendiste vos, no se tocan)
@@ -56,8 +41,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
   /** L50: si se podría encender (aprendido, con reserva) sin encenderlo. */
   const canBurn = (m) => allomancy.isBurning(m) || (allomancy.isLearned(m) && allomancy.reserve[m] > 0);
   /** L46: si alcanza la reserva para su costo, y cobrarlo. */
-  const affords = (id, m) => (allomancy.reserve?.[m] ?? Infinity) >= (COSTS[id] ?? 0);
-  const pay = (id, m) => { if (COSTS[id] && allomancy.reserve) allomancy.reserve[m] = Math.max(allomancy.reserve[m] - COSTS[id], 0); };
+  const affords = (id, m) => (allomancy.reserve?.[m] ?? Infinity) >= costOf(id);
+  const pay = (id, m) => { const c = costOf(id); if (c && allomancy.reserve) allomancy.reserve[m] = Math.max(allomancy.reserve[m] - c, 0); };
   const burnOff = (m) => {
     delete started[m];
     if (!lit.has(m)) return;
@@ -87,10 +72,12 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     /** Lo que falta de recarga (1 = recién usada, 0 = lista), para el HUD. */
     cooldown(id) {
       if (handlers[id]?.cooldown) return handlers[id].cooldown();
-      return COOLDOWNS[id] ? Math.min(Math.max((readyAt[id] ?? 0) - now(), 0) / COOLDOWNS[id], 1) : 0;
+      return cdLen[id] ? Math.min(Math.max((readyAt[id] ?? 0) - now(), 0) / cdLen[id], 1) : 0;
     },
+    /** L73: costo de reserva y recarga (s) con el nivel de ahora, para el HUD. */
+    costOf, cooldownOf, levelOf,
     /** L45: los segundos que le faltan a la recarga (0 si está lista o no tiene), para el número de la barra. */
-    secondsLeft: (id) => (COOLDOWNS[id] && !handlers[id]?.cooldown ? Math.max((readyAt[id] ?? 0) - now(), 0) : 0),
+    secondsLeft: (id) => (cdLen[id] && !handlers[id]?.cooldown ? Math.max((readyAt[id] ?? 0) - now(), 0) : 0),
     /** Usa la habilidad de esa tecla. Devuelve si se usó. */
     press(code) {
       if (held.has(code) || api.blocked || api.downed()) return false;
@@ -106,7 +93,7 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
         return false;
       }
       if (!h.aimed) pay(id, metal);
-      if (COOLDOWNS[id] && !h.aimed && !api.noCooldown) readyAt[id] = now() + COOLDOWNS[id];   // (L42: las que se apuntan, al soltar)
+      if (!h.aimed) startCooldown(id);   // (L42: las que se apuntan, al soltar)
       emit('cast:start', id);
       if (h.release) held.set(code, { id, used: true });
       else {
@@ -124,7 +111,7 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
         if (was.used && affords(was.id, metal) && (h.light === false || burnOn(metal))) {
           pay(was.id, metal);
           h.release();
-          if (COOLDOWNS[was.id] && !api.noCooldown) readyAt[was.id] = now() + COOLDOWNS[was.id];
+          startCooldown(was.id);
           if (lit.has(metal)) started[metal] = now() + TAP_BURN;
         }
       } else {

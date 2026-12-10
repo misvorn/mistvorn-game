@@ -7,20 +7,21 @@
 // L71: Anticipar, Ritmo, Cazar, Resonancia y Contrapulso se retiraron (plan v2); el Pulso se rediseña en L82 (reconoce tipo,
 // metales y nivel) junto con Sondeo, Sentir el golpe, Leer reservas y Latido compartido.
 // Sin avisos en pantalla ("Pulso: 3 alománticos"). El gesto lo pone F20 con cast:start; los efectos, G19.
-//   const bronzeSkills = createBronzeSkills({ player, scene, senses, slots, progress, allomancy, targets, now });
+//   const bronzeSkills = createBronzeSkills({ player, scene, senses, slots, allomancy, targets, now });
 //   cada cuadro: bronzeSkills.update()
 import * as THREE from 'three';
 import { METALS } from './metals.js';
+import { skillStat } from '../progression/skill-stats.js';
 import { bronzeRange, emitsPulses } from './senses.js';
 
 export const BRONZE = {
-  PER_LEVEL: 0.15, PULSE_TIME: 6, PULSE_RANGE: 80,
+  PULSE_TIME: 6, PULSE_RANGE: 80,
 };
 
-export function createBronzeSkills({ player, scene, senses, slots, progress, allomancy, targets = () => [], now }) {
+export function createBronzeSkills({ player, scene, senses, slots, allomancy, targets = () => [], now }) {
   const B = BRONZE, events = [], labels = new Map();
   let pulseUntil = -1;
-  const scale = (id) => 1 + B.PER_LEVEL * Math.max(progress.skillLevel(id) - 1, 0);
+  const scale = (id) => skillStat(id, 'power', slots.levelOf(id));
   const body = () => player.ctl.position;
   /** Los alománticos vivos a `radius` m. */
   const allomancers = (radius) => targets().filter((n) => n.allomancy && !n.down && n.position.distanceTo(body()) <= radius);

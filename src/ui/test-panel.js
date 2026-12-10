@@ -9,6 +9,7 @@
 //   const panel = createTestPanel({ vitals, coins, metals, progress, slots, enemies });   cada cuadro: panel.update()
 import { METALS, METAL_IDS } from '../allomancy/metals.js';
 import { casteoContra, resistChance } from '../allomancy/resistance.js';
+import { find, maxLevel } from '../progression/skill-tree.js';
 
 const CSS = `
 .tp{position:fixed;top:56px;left:12px;z-index:25;display:none;width:340px;max-height:calc(100vh - 80px);overflow:auto;
@@ -162,6 +163,12 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
   const levelInfo = document.createElement('div'); levelInfo.className = 'tp-info'; pg.appendChild(levelInfo);
   buttons(pg, [['+100 exp', () => progress.addXp(100)], ['+1 nivel', () => progress.levelUp(1)], ['+10 niveles', () => progress.levelUp(10)],
     ['Todo al máximo', () => progress.fillAll()]]);
+  // L73: el nivel de las habilidades que ya tenés (cambia costo, recarga, daño y duración) y lo que sale de cada ranura
+  section(pg, 'Nivel de tus habilidades (L73)');
+  buttons(pg, [1, 2, 3, 4, 5].map((n) => [`Todas al ${n}`, () => { for (const id of Object.keys(progress.skills)) if (progress.skills[id] > 0) progress.skills[id] = Math.min(n, maxLevel(id)); }]));
+  buttons(pg, [['Bono de equipo +2 a todas', () => { for (const id of Object.keys(progress.skills)) if (progress.skills[id] > 0) progress.bonus[id] = 2; }],
+    ['Sin bono', () => { progress.bonus = {}; }]]);
+  const skillInfo = document.createElement('div'); skillInfo.className = 'tp-info'; skillInfo.style.cssText = 'flex-direction:column;align-items:flex-start;gap:3px'; pg.appendChild(skillInfo);
 
   // --- Enemigos ---
   let paintAmount = null, foes = null, list = null, near = null, amount = get('panelPruebaCantidad', 1), level = get('panelPruebaNivel', 'medio');
@@ -211,6 +218,8 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
     }
     fixed.checked = vitals.fixed;
     levelInfo.innerHTML = `<span>Nivel <b>${progress.level}</b></span><span>puntos libres: ${progress.pointsFree()}</span>`;
+    const eq = progress.slots.filter(Boolean).map((id) => `<span>${find(id).name} (nivel ${progress.effectiveLevel(id)}): costo <b>${+slots.costOf(id).toFixed(1)}</b> · recarga <b>${+slots.cooldownOf(id).toFixed(1)} s</b></span>`);
+    skillInfo.innerHTML = eq.join('') || '<span>Sin habilidades en las ranuras.</span>';
     paintAmount?.();
   }
   function toggle(open = !root.classList.contains('open')) {

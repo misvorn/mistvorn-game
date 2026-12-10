@@ -1,6 +1,6 @@
 // La lista de metales a la izquierda de la pantalla, en HTML (de MetalList, hud.gd; L19: el símbolo de cada metal como en
 // metal_list.gd y el peltre tachado durante su resaca): un círculo por metal con su
-// reserva en el anillo y su tecla al lado (F1 a F8: 8 metales, el atium está pausado). Discreta: lo apagado se ve tenue, lo que quema se ilumina y lo
+// reserva en un borde de 3/4 de vuelta (de las 12 a las 9) y el porcentaje a las 10:30 y su tecla al lado (F1 a F8: 8 metales, el atium está pausado). Discreta: lo apagado se ve tenue, lo que quema se ilumina y lo
 // avivado late. Responde a cada cosa: al encender salta un poco, al avivar late más fuerte, si no se puede (sin
 // aprender o sin reserva) tiembla en rojo, y cuando una reserva se acaba destella. Con menos del 15 % el anillo titila.
 // Clic en un círculo enciende o apaga; doble clic y mantener aviva (igual que las teclas). El mouse está libre con
@@ -9,28 +9,33 @@
 import { METALS, METAL_IDS, metalCss } from '../allomancy/metals.js';
 import { pen, metalGlyph, lightened } from './glyphs.js';
 
-const SLOT = 38, GAP = 9, LOW = 0.15, EVERY = 1 / 15;   // px, px, fracción de reserva, s entre repintados del anillo
+const SLOT = 48, GAP = 11, LOW = 0.15, EVERY = 1 / 15;   // px, px, fracción de reserva, s entre repintados del anillo
 
 const CSS = `
 .ml{position:fixed;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:${GAP}px;
-  z-index:5;font:600 13px system-ui,sans-serif;user-select:none;pointer-events:none}
-.ml-s{display:flex;align-items:center;gap:7px;opacity:.62;transition:opacity .15s}
+  z-index:5;font:600 16px system-ui,sans-serif;user-select:none;pointer-events:none}
+.ml-s{display:flex;align-items:center;gap:9px;opacity:.62;transition:opacity .15s}
 .ml.free .ml-s,.ml-s.on{opacity:1}
 .ml-c{position:relative;width:${SLOT}px;height:${SLOT}px;border-radius:50%;pointer-events:auto;cursor:pointer;
-  background:var(--ring);box-shadow:0 0 0 1.8px #8b8f99 inset,0 0 0 0 transparent;transition:box-shadow .12s}
-.ml-c::after{content:'';position:absolute;inset:4px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(0,0,0,.35);transition:box-shadow .12s}
+.ml-c::after{content:'';position:absolute;inset:5px;border-radius:50%;display:grid;place-items:center;
   background:radial-gradient(circle at 35% 30%,var(--hi),var(--lo));color:var(--glyph);letter-spacing:.5px}
-.ml-s.on .ml-c{box-shadow:0 0 0 1.8px var(--tint) inset,0 0 10px 2px var(--glow)}
+.ml-s.on .ml-c{box-shadow:0 0 10px 2px var(--glow)}
 .ml-s.flare .ml-c{animation:ml-beat .35s ease-in-out infinite alternate}
 .ml-s.low.on .ml-c{animation:ml-low .5s steps(2) infinite}
 .ml-s.flare.low .ml-c{animation:ml-beat .35s ease-in-out infinite alternate,ml-low .5s steps(2) infinite}
-.ml-g{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
-.ml-k{color:#fff;opacity:.4;font:11px ui-monospace,Consolas,monospace;text-shadow:0 1px 2px #000}
+.ml-g,.ml-r{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.ml-r{z-index:2}
+.ml-p{position:absolute;left:7px;top:0;transform:translateX(-50%);z-index:3;color:#fff;font:700 12.5px ui-monospace,Consolas,monospace;
+  letter-spacing:-.3px;text-shadow:0 0 2px #000,0 1px 2px #000,0 0 4px #000;pointer-events:none}
+.ml-s.dead .ml-p{opacity:.55}
+.ml-s.locked .ml-p{display:none}
+.ml-k{color:#fff;opacity:.4;font:14px ui-monospace,Consolas,monospace;text-shadow:0 1px 2px #000}
 .ml-s.on .ml-k{opacity:.85}
-.ml-lock{position:absolute;right:-3px;bottom:-3px;width:14px;height:14px;border-radius:50%;background:rgba(0,0,0,.8);
-  display:none;place-items:center;font-size:9px;z-index:1}
+.ml-lock{position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.8);
+  display:none;place-items:center;font-size:11px;z-index:1}
 .ml-s.locked .ml-lock{display:grid}
-@keyframes ml-beat{from{box-shadow:0 0 0 2px #fff inset,0 0 8px 2px var(--glow)}to{box-shadow:0 0 0 2px #fff inset,0 0 20px 7px var(--glow)}}
+@keyframes ml-beat{from{box-shadow:0 0 8px 2px var(--glow)}to{box-shadow:0 0 20px 7px var(--glow)}}
 @keyframes ml-low{50%{background:conic-gradient(rgba(255,70,50,.9) 0 100%)}}
 `;
 
@@ -46,7 +51,7 @@ export function createMetalList(allomancy, keys, { canvas = null } = {}) {
     const s = document.createElement('div');
     s.className = 'ml-s';
     s.dataset.metal = m;
-    s.innerHTML = `<div class="ml-c" title="${info.label}"><canvas class="ml-g"></canvas><div class="ml-lock">🔒</div></div>`
+    s.innerHTML = `<div class="ml-c" title="${info.label}"><canvas class="ml-g"></canvas><canvas class="ml-r"></canvas><span class="ml-p"></span><div class="ml-lock">🔒</div></div>`
       + `<span class="ml-k">${info.key}</span>`;
     const c = s.firstChild;
     c.style.setProperty('--tint', metalCss(m, 0.2));
@@ -57,7 +62,7 @@ export function createMetalList(allomancy, keys, { canvas = null } = {}) {
     c.addEventListener('mouseleave', () => keys.up(info.key));
     c.addEventListener('click', (e) => e.stopPropagation());
     root.appendChild(s);
-    slots[m] = { s, c, g: c.firstChild, frac: -1, key: '' };
+    slots[m] = { s, c, g: c.firstChild, r: c.children[1], p: c.children[2], frac: -1, key: '' };
   }
   document.body.appendChild(root);
 
@@ -88,9 +93,22 @@ export function createMetalList(allomancy, keys, { canvas = null } = {}) {
       sl.c.style.setProperty('--lo', k ? metalCss(k, -0.9) : '#111');
       glyph(sl.g, m, flaring ? [1, 1, 1] : lightened(dead ? [0.5, 0.5, 0.52] : METALS[m].color, burning ? 0.3 : 0.12), burning ? 2 : 1.7, blocked);
     }
-    const ring = dead ? 'rgba(140,140,145,.5)' : metalCss(m, burning ? 0.15 : 0);
-    sl.c.style.setProperty('--ring', `conic-gradient(${ring} 0 ${f * 100}%, rgba(0,0,0,.55) ${f * 100}% 100%)`);
+    arc(sl.r, f, dead ? 'rgba(140,140,145,.6)' : metalCss(m, burning ? 0.15 : 0));
+    sl.p.textContent = Math.round(f * 100);   // L73: el porcentaje de la reserva, en el hueco del arco
     sl.key = key; sl.frac = f;
+  }
+
+  // L73 (Lucho): la reserva es un borde de 3/4 de vuelta (de las 12 a las 9 como un reloj; el número va a las 10:30; sin borde en el resto); el borde entero es el 100 %
+  const SWEEP = Math.PI * 1.5, START = -Math.PI / 2;   // de las 12 a las 9, como un reloj; el resto no tiene borde (el número, a las 10:30)
+  function arc(cv, f, color) {
+    const dpr = devicePixelRatio || 1, r = SLOT / 2 - 2.8;
+    cv.width = cv.height = SLOT * dpr;
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineCap = 'round'; ctx.lineWidth = 4.2;
+    const stroke = (to, col) => { ctx.beginPath(); ctx.arc(SLOT / 2, SLOT / 2, r, START, to); ctx.strokeStyle = col; ctx.stroke(); };
+    stroke(START + SWEEP, 'rgba(0,0,0,.62)');
+    if (f > 0) stroke(START + SWEEP * Math.min(f, 1), color);
   }
 
   // el símbolo del metal (MetalGlyph) y, si está bloqueado, una raya roja
