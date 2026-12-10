@@ -7,6 +7,7 @@
 // No toca la lógica: mira los agarres de steel-iron.js y los eventos de coins.js.
 import * as THREE from 'three';
 import { createMistThread, MIST } from './mist.js';
+import { createSmoke } from './smoke.js';
 
 const SPHERE = new THREE.SphereGeometry(1, 32, 16), SIGN = new THREE.PlaneGeometry(2, 2), AURA = new THREE.PlaneGeometry(3, 3.4).translate(0, 1.65, 0);
 const ease = (t) => 1 - (1 - t) ** 3;
@@ -208,8 +209,11 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   const chest = () => fx.chest.copy(player.position).setY(player.position.y + (steel?.STEEL.CHEST ?? 1.2));
   fx.chest = new THREE.Vector3();
 
+  fx.smoke = createSmoke(scene);
+
   function update(dt) {
     time.value += dt;
+    fx.smoke.update(dt);
     // un agarre nuevo es el golpe del poder (steel-iron.js grab)
     if (steel) for (const [name, skill] of [['push', 'steel_light_push'], ['pull', 'iron_pull']]) {
       const t = steel.grips[name].target;
@@ -341,21 +345,15 @@ function shove(fx, { s, target }, sign) {
     m.material.uniforms.uAmp.value = 0.015 * s * (1 - k);
   });
   // la bruma que la onda corre de lugar en la punta
-  const wind = dir.clone().multiplyScalar(3 * sign).toArray();
-  fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, [0.62, 0.66, 0.74], wind)), false, 0.9, (k, m) => {
-    m.position.copy(to).addScaledVector(dir, sign * 0.6 * ease(k));
-    m.scale.setScalar((0.3 + 0.9 * ease(k)) * soft);
-    m.material.uniforms.uDensity.value = 0.55 * s * THREE.MathUtils.smoothstep(k, 0, 0.1) * (1 - k) ** 2;
-  }, sign > 0 ? travel * 0.85 : 0);
+  after(fx, sign > 0 ? travel * 0.85 : 0, () => {
+    fx.smoke.puff({ at: to, color: [0.62, 0.66, 0.74], size: 0.4 * soft, density: 0.5 * s, life: 0.9, drift: dir.clone().multiplyScalar(3 * sign), count: 4 });
+    fx.smoke.streaks({ at: to, dir: dir.clone().multiplyScalar(sign), color, count: 6, speed: 7 * s, spread: 0.7 });
+  });
 }
 
 /** Donde pega una moneda tirada: la bruma que se levanta del lugar (G20: sin la onda expansiva, molestaba). */
 function ping(fx, { s, at, normal, delay = 0 }) {
-  fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, [0.78, 0.8, 0.86], normal.clone().multiplyScalar(1.5).toArray())), false, 0.8, (k, m) => {
-    m.position.copy(at).addScaledVector(normal, 0.1 + 0.25 * ease(k));
-    m.scale.setScalar(0.12 + 0.4 * ease(k));
-    m.material.uniforms.uDensity.value = 0.7 * s * THREE.MathUtils.smoothstep(k, 0, 0.12) * (1 - k) ** 2;
-  }, delay);
+  after(fx, delay, () => fx.smoke.puff({ at: at.clone().addScaledVector(normal, 0.08), color: [0.78, 0.8, 0.86], size: 0.2, density: 0.55 * s, life: 0.8, drift: normal.clone().multiplyScalar(1.4), count: 3 }));
 }
 
 /** Lo genérico para un poder sin entrada: un pulso de aire en el pecho. */
@@ -382,12 +380,11 @@ function wave(fx, at, radius, amp, life, delay = 0, squash = 1) {
 }
 /** Bruma corrida por el poder: un copo que crece y se va con `wind`. */
 function mist(fx, at, size, density, life, wind, delay = 0, flat = 1, color = STEEL_GREY) {
-  fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, color, wind)), false, life, (k, m) => {
-    m.position.copy(at);
-    m.scale.set(1, flat, 1).multiplyScalar(size * (0.35 + 0.65 * ease(k)));
-    m.material.uniforms.uDensity.value = density * THREE.MathUtils.smoothstep(k, 0, 0.12) * (1 - k) ** 2;
-  }, delay);
+  if (flat < 0.5) { after(fx, delay, () => fx.smoke.ring({ at, radius: size * 0.6, color, size: Math.min(0.35 + size * 0.12, 1.3), density, life, count: Math.min(10 + Math.round(size * 2), 34) })); return; }
+  after(fx, delay, () => fx.smoke.puff({ at, color, size: size * 0.6, density, life, drift: new THREE.Vector3(...wind), count: 4 }));
 }
+/** Now, or `delay` s later. */
+function after(fx, delay, f) { if (delay > 0) fx.run(() => { f(); return false; }, delay); else f(); }
 
 /** Ráfaga: el abanico sale del pecho como una onda ancha y chata hacia la mira, y empuja la bruma de adelante. */
 function burst(fx, { s, count = 1 }) {
@@ -412,11 +409,10 @@ function blast(fx, { s }) {
     m.scale.set(1, 1, 0.45).multiplyScalar(0.25 + 1.3 * ease(k));
     m.material.uniforms.uAmp.value = 0.07 * s * (1 - k);
   });
-  for (let i = 0; i < 7; i++) {
-    const out = dir.clone().add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).multiplyScalar(0.5)).normalize();
-    puff(fx, at.clone().addScaledVector(out, 0.2 * i), 0.5 + 0.16 * i, STEEL_GREY, 0.7 * s, 0.6 + 0.08 * i, out.multiplyScalar(5 - 0.4 * i));
-  }
-  cloud(fx, lift(fx.player.position, 0.15), 0.9, STEEL_GREY, 0.35, 0.7, 3, 2);
+  fx.smoke.streaks({ at, dir, color: MIST.steel, count: 34, speed: 30, spread: 0.3, life: 0.26, length: 1.6, width: 0.035 });
+  fx.smoke.puff({ at, color: STEEL_GREY, size: 0.42, density: 0.8 * s, life: 0.6, drift: dir.clone().multiplyScalar(13), spread: 0.34, count: 26 });   // the jet
+  fx.smoke.puff({ at, color: STEEL_GREY, size: 0.7, density: 0.4 * s, life: 1.5, drift: dir.clone().multiplyScalar(5), spread: 0.5, count: 14 });   // what hangs in the air
+  fx.smoke.ring({ at: lift(fx.player.position, 0.12), radius: 2.2, color: ASH, size: 0.45, density: 0.6, life: 0.9, count: 26 });
 }
 /** LF5: a quemarropa: el aire revienta en el pecho del que sale volando. */
 function blasted(fx, { target }) { blow(fx, target, 1.2, STEEL_GREY, 1.7); }
@@ -528,7 +524,7 @@ function nova(fx, { s, steel }) {
 
 // --- G14/G15: peltre y estaño como los tenía Godot (air_fx.gd: wave, mist, cloud, ground, impact, shell, trail) ---------
 // Los colores de Godot (AirFx.PEWTER, ASH, TIN); la densidad de cada jirón sale de su alfa allá (× 2,5 acá).
-const PEWTER_RED = [0.85, 0.36, 0.2], ASH = [0.42, 0.38, 0.35], TIN_GOLD = [0.9, 0.84, 0.66];
+const PEWTER_RED = [0.6, 0.17, 0.08], ASH = [0.42, 0.38, 0.35], TIN_GOLD = [0.9, 0.84, 0.66];
 const MARK_GOLD = [0.98, 0.78, 0.36], TIN_SILVER = [0.86, 0.91, 0.97];
 const lift = (v, y) => v.clone().setY(v.y + y);
 
@@ -542,13 +538,8 @@ function waveIn(fx, at, radius, amp, life) {
 }
 /** Un jirón que crece, se corre `drift` m/s y se deshace (AirFx.mist). */
 function puff(fx, at, size, color, density, life, drift = null, delay = 0) {
-  const from = at.clone();
-  fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, color, drift ? drift.toArray() : [0, 0.4, 0])), false, life, (k, m, t) => {
-    m.position.copy(from);
-    if (drift) m.position.addScaledVector(drift, life * ease(k) * 0.7);
-    m.scale.setScalar(size * (0.55 + 0.45 * ease(k)));
-    m.material.uniforms.uDensity.value = density * THREE.MathUtils.smoothstep(k, 0, 0.12) * (1 - k) ** 1.5;
-  }, delay);
+  const from = at.clone(), go = drift?.clone() ?? null;
+  after(fx, delay, () => fx.smoke.puff({ at: from, color, size: size * 0.7, density, life, drift: go, count: 2 }));
 }
 /** Varios jirones que salen de un punto (AirFx.cloud). */
 function cloud(fx, at, size, color, density, life, count, speed) {
@@ -561,11 +552,7 @@ function cloud(fx, at, size, color, density, life, count, speed) {
 function ground(fx, feet, radius, color, density, life) {
   const at = lift(feet, 0.25);
   wave(fx, at, radius, 0.035, life, 0, 0.15);
-  const n = THREE.MathUtils.clamp(Math.round(radius * 1.5), 4, 9);
-  for (let i = 0; i < n; i++) {
-    const a = (Math.PI * 2 * i) / n + Math.random() * 0.4, out = new THREE.Vector3(Math.cos(a), 0.05, Math.sin(a));
-    puff(fx, at.clone().addScaledVector(out, radius * 0.15), Math.min(radius * 0.25 + 0.5, 1.8), color, density, life * 1.5, out.multiplyScalar(radius * 0.8));
-  }
+  fx.smoke.ring({ at, radius, color, size: Math.min(radius * 0.1 + 0.4, 1.1), density, life: life * 1.5, count: THREE.MathUtils.clamp(Math.round(radius * 5), 12, 34) });
 }
 /** Un golpe: onda chica y un poco de bruma donde pegó (AirFx.impact), a `y` m de los pies de `target`. */
 function blow(fx, target, y, color, size = 1) {
@@ -577,24 +564,18 @@ function blow(fx, target, y, color, size = 1) {
 /** Bruma que gira alrededor de alguien mientras alive() (AirFx.shell): el cuerpo se sigue viendo entre los jirones. */
 function shell(fx, holder, color, radius, alive, { density = 0.5, count = 5, height = 1 } = {}) {
   let level = 0, ending = false, spin = Math.random() * 6, last = 0;
-  const puffs = [];
-  for (let i = 0; i < count; i++) {
-    const m = new THREE.Mesh(SPHERE, mistPuff(fx.time, color, [0, 0.5, 0]));
-    m.userData.size = radius * (0.6 + 0.25 * Math.random());
-    puffs.push(m);
-    fx.spawn(m, false, Infinity, () => !(ending && level <= 0));
-  }
+  let wait = 0;
   fx.run((k, _, t) => {
     const dt = t - last; last = t;
     ending ||= !alive() || !holder.position;
     level = ending ? Math.max(level - dt * 1.2, 0) : Math.min(level + dt * 2.5, 1);
     spin += dt * 0.7;
-    puffs.forEach((m, i) => {
-      const a = spin + (Math.PI * 2 * i) / count;
-      m.position.set(Math.cos(a) * radius, Math.sin(spin * 1.3 + i * 2.1) * radius * 0.45 + height, Math.sin(a) * radius).add(holder.position);
-      m.scale.setScalar(m.userData.size);
-      m.material.uniforms.uDensity.value = density * level;
-    });
+    if (!ending && (wait -= dt) <= 0) {
+      wait = 0.5 / count;
+      const a = spin * 3 + Math.random() * 2.5, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      fx.smoke.puff({ at: holder.position.clone().addScaledVector(out, radius * 0.45).setY(holder.position.y + height * (0.2 + 1.1 * Math.random())), color, size: radius * 0.3, density: density * 0.8,
+        life: 0.8, drift: new THREE.Vector3(-out.z * 0.7, 0.8, out.x * 0.7), count: 1 });
+    }
     return !(ending && level <= 0);
   });
 }

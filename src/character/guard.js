@@ -22,6 +22,7 @@
 //   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, hostile,
 //                               player: { position(), down(), hit(impulso, daño, atacante) → resultado, invulnerable?(), facing?() → yaw } })
 import * as THREE from 'three';
+import { nearFade } from '../paint.js';
 import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED, announceIncoming } from './npc.js';
 import { crowdFor } from './crowd.js';
 
@@ -211,9 +212,9 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   // F28: the spear in his hands: in both while a pose holds it (man.grip), else carried in the right hand, upright
   const spear = new THREE.Group(), spearDir = new THREE.Vector3(), facing = new THREE.Vector3();
   {
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, SPEAR.LENGTH, 6), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 }));
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, SPEAR.LENGTH, 6), nearFade(new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 })));
     shaft.position.y = SPEAR.LENGTH / 2;
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.035, SPEAR.HEAD, 6), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.8, roughness: 0.35 }));
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.035, SPEAR.HEAD, 6), nearFade(new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.8, roughness: 0.35 })));
     head.position.y = SPEAR.LENGTH + SPEAR.HEAD / 2;
     spear.add(shaft, head);
     spear.traverse((o) => { o.castShadow = true; });

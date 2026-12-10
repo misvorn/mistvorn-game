@@ -24,6 +24,7 @@
 import { createRagdoll } from './ragdoll.js';
 import { REACTIONS, MOODS, ATTACK_POSES, REST, poseAt, weightAt } from './reactions.js';
 import * as THREE from 'three';
+import { nearFade } from '../paint.js';
 import { JOINTS, CLIPS, POSE_SIZE, addSample } from './clips.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -48,7 +49,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
   const BALLS = [['head', HEAD / h], ['handL', 0.024], ['handR', 0.024], ['kneeL', 0.026], ['kneeR', 0.026], ['elbowL', 0.022],
     ['elbowR', 0.022], ['shoulderL', 0.026], ['shoulderR', 0.026], ['hipL', 0.028], ['hipR', 0.028], ['ankleL', 0.022],
     ['ankleR', 0.022], ['pelvis', 0.036], ['chest', 0.034], ['neck', 0.022]];
-  const material = new THREE.MeshLambertMaterial({ color });
+  const material = nearFade(new THREE.MeshLambertMaterial({ color }));
   const sticks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8), material, SEGMENTS.length);
   const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), material, BALLS.length);
   const object = new THREE.Group().add(sticks, balls);

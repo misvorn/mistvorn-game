@@ -52,6 +52,7 @@ import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createVfx } from './allomancy/vfx.js';
 import { sfx } from './audio/sfx.js';
+import { createFootsteps } from './audio/footsteps.js';
 import { createCastSounds } from './audio/cast-sounds.js';
 import { createAudition } from './audio/audition.js';
 import { createSlots } from './progression/slots.js';
@@ -612,7 +613,9 @@ const hitPunch = player ? createHitPunch({ scene, clock, player, events: NPC_EVE
 sfx.attach();
 if (flags.has('sonidos')) createAudition();   // F12: un botón por sonido, para escucharlos sueltos
 const heard = { push: null, pull: null, rope: null }, thrownAt = new WeakMap();   // F12: the grip last heard and when each coin left her hand
+const steps = player ? createFootsteps({ player, people: () => people, play: (...a) => sfx.play(...a), ear: camera, surface: (p) => (terrain.paved(p.x, p.z) || p.y > terrain.heightAt(p.x, p.z) + 0.2 ? 'stone' : 'dirt') }) : null;   // F34
 function hearPowers() {
+  steps?.update();
   let i = coins.events.length;
   while (i > 0 && !coins.events[i - 1].snd) i--;
   const volley = coins.events.slice(i).filter((e) => e.type === 'launch').length > 2;   // (el escudo que revienta: cada una más liviana)

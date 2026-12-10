@@ -70,9 +70,12 @@ export function createTerris({ scene, heightAt, region = null }) {
 
   // las siluetas de fondo (se ven desde lejos, a unos 1000 m al norte; se esconden cuando ya estás cerca de la pared real)
   const far = new THREE.Mesh(ridgeGeometry(-1400, 1400, 70, -1000, -1040, (x) => ridge(x * 0.7 + 400) * 0.42, -40, -1020), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
+  { const c = far.geometry.attributes.color; for (let i = 0; i < c.array.length; i++) c.array[i] = 0.5 + 0.5 * c.array[i]; }
   far.frustumCulled = false; scene.add(far);
   return {
     meshes, wall: wallMesh, far, post: { x: G, z: Z }, ridge,
-    update(camera) { far.position.set(camera.position.x, 0, camera.position.z); far.visible = camera.position.z > -560; },
+    update(camera) {
+      if (scene.fog) far.material.color.copy(scene.fog.color).multiplyScalar(1.5);   // (F34: through the haze, whatever the hour: they were the whitest thing on screen)
+      far.position.set(camera.position.x, 0, camera.position.z); far.visible = camera.position.z > -560; },
   };
 }

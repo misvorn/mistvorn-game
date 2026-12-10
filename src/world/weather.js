@@ -40,7 +40,8 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     const s = day
       ? [srgb(0.17, 0.16, 0.17), srgb(0.5, 0.31, 0.27), srgb(0.13, 0.12, 0.12), srgb(0.19, 0.17, 0.17), srgb(0.7, 0.4, 0.32), 0.74, 0, srgb(0.75, 0.16, 0.07), 0.06]
       : [srgb(0.02, 0.025, 0.045), srgb(0.15, 0.14, 0.16), srgb(0.02, 0.02, 0.03), srgb(0.045, 0.045, 0.055), srgb(0.32, 0.37, 0.5), 0.55, 0.55, srgb(0.82, 0.88, 1), 0.012];
-    let fogLight = day ? srgb(0.47, 0.43, 0.42) : srgb(0.26, 0.28, 0.35), sunEnergy = day ? 1.7 : 0.55, ambientEnergy = day ? 1.1 : 0.5;
+    // (F34: the haze is darker than the sky over it; lighter, the far city looked like cut-out paper and every glow was lost in it)
+    let fogLight = day ? srgb(0.33, 0.265, 0.25) : srgb(0.1, 0.11, 0.15), sunEnergy = day ? 2.5 : 0.8, ambientEnergy = day ? 0.95 : 0.6;
     if (rainy) {
       const dark = day ? 0.35 : 0;
       s[0].lerp(srgb(0.12, 0.13, 0.15).multiplyScalar(1 + dark), 0.6);
@@ -81,6 +82,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     // la bruma: nubes negras (de día, pardas y más ralas)
     paint.mist.value = state.mist ? (day ? 0.04 : 0.11) * (noFog ? 1 : fogMult) * (rainy || ashy ? 1.25 : 1) : 0;
     paint.mistColor.value.copy(day ? srgb(0.05, 0.035, 0.03) : srgb(0.015, 0.015, 0.02));
+    paint.rim.value.copy(day ? srgb(1, 0.72, 0.5) : srgb(0.55, 0.68, 1)).multiplyScalar((day ? 0.26 : 0.3) * (rainy || ashy ? 0.7 : 1));
     paint.ash.value = ashy ? 1 : 0;
     Object.assign(base, { fog: scene.fog.density, mist: paint.mist.value, exposure: renderer.toneMappingExposure });
     ash.points.visible = ashy;

@@ -2,7 +2,7 @@
 // (window.lab.step), así el video sale fluido aunque la compu sea lenta. Los sonidos se anotan con su momento y después se
 // tocan en tiempo real, con el oyente donde estaba, y se graban de la salida del juego. (El ambiente de L67 no se graba.)
 //   npm run build && node tools/grabar.mjs steel_shotgun tin_extreme combate …   una por habilidad o por escena (ESCENAS)
-//   TAG=b: sufijo de los archivos (para comparar variantes)   Q=high: calidad de dibujo   SEG=3: s por habilidad
+//   TAG=b: sufijo de los archivos (para comparar variantes)   Q=high: calidad de dibujo   SEG=3: s por habilidad   FROM=9 EVERY=2: los cuadros (a 30/s) de la tira
 // Deja en out/grabar/: <nombre>.mp4, <nombre>.png (tira de cuadros) y <nombre>-audio.png (espectrograma); imprime el volumen.
 // Necesita ffmpeg en el PATH.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -12,10 +12,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openLab, outDir } from './lab.mjs';
 
-const W = 960, H = 540, FPS = 30, TAG = process.env.TAG ? `-${process.env.TAG}` : '', dir = fileURLToPath(outDir('grabar'));
+const W = 960, H = 540, FPS = 30, FROM = Number(process.env.FROM ?? 9), EVERY = Number(process.env.EVERY ?? 2), TAG = process.env.TAG ? `-${process.env.TAG}` : '', dir = fileURLToPath(outDir('grabar'));
 /** Lo que no es una habilidad: corre en la página con film (step, keys, put, tap) a mano. */
 const ESCENAS = {
-  combate: { foes: [[0, -2.2], [-2, -4], [2, -4]], run: async (f) => { for (let i = 0; i < 5; i++) { f.game.melee.press?.(); await f.step(6); f.game.melee.release?.(); await f.step(22); } await f.step(40); } },
+  combate: { foes: [[0, -1.8], [-2, -4], [2, -4]], run: async (f) => { for (let i = 0; i < 5; i++) { f.game.melee.attack(); await f.step(28); } await f.step(40); } },
+  guardia: { foes: [[0, -5], [-40, -40], [40, -40]], awake: true, run: async (f) => { f.game.melee.block(true); f.game.soldiers[0].takeHit?.({ x: 0, y: 0, z: 0 }, 1, 'player', 'coin'); await f.step(240); } },
   correr: { foes: [[0, -40], [4, -40], [-4, -40]], run: async (f) => {
     await f.step(20); f.drive({ y: 1 }); await f.step(70); f.drive({ y: 1, sprint: true }); await f.step(80); f.drive({ y: 1, sprint: true, jump: true }); await f.step(6);
     f.drive({ y: 1, sprint: true }); await f.step(60); f.drive({ x: 1 }); await f.step(50); f.drive({}); await f.step(50); } },
@@ -43,7 +44,7 @@ try {
     await page.keyboard.press('F9');   // (el contexto de audio nace con un gesto)
     await page.waitForTimeout(2500);     // (y baja sus grabaciones)
     const scene = ESCENAS[name] ?? null;
-    const got = await page.evaluate(async ({ name, foes, burn, run, seg, W, H, every }) => {
+    const got = await page.evaluate(async ({ name, foes, awake, burn, run, seg, W, H, every }) => {
       const g = window.game, { player: p, terrain, soldiers, camera, metals, progress, slots, sfx } = g, X = 0, Z = 60;
       const gl = document.querySelector('canvas'), copy = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = copy.getContext('2d');
       const frames = [], heard = [], ears = [], base = { play: sfx.play, update: sfx.update };
@@ -62,7 +63,7 @@ try {
       };
       const drive = (d) => { p.drive = { x: 0, y: 0, jump: false, walk: false, crouch: false, roll: false, ...d }; };
       p.ctl.position.set(X, terrain.heightAt(X, Z), Z); p.ctl.velocity.set(0, 0, 0); drive({});
-      soldiers.forEach((s, i) => { const [x, z] = foes[i]; s.revive(); s.position.set(X + x, terrain.heightAt(X + x, Z + z), Z + z); s.velocity.set(0, 0, 0); s.stun(60); });
+      soldiers.forEach((s, i) => { const [x, z] = foes[i]; s.revive(); s.position.set(X + x, terrain.heightAt(X + x, Z + z), Z + z); s.velocity.set(0, 0, 0); if (!awake) s.stun(60); });
       g.coins.collect?.(); g.coins.held = 60;
       const skill = !run;
       if (skill) { progress.skills[name] = 3; progress.assignToSlot(name, 0); }
@@ -91,13 +92,14 @@ try {
       await new Promise((r) => { rec.onstop = r; rec.stop(); });
       const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
       return { used, frames: frames.map(b64), audio: b64(new Uint8Array(await new Blob(parts).arrayBuffer())), heard: heard.map(([f, id, , o]) => `${(f / 60).toFixed(2)} ${id}${o?.skill ? `:${o.skill}/${o.phase}` : ''}`) };
-    }, { name, foes: scene?.foes ?? [[0, -6], [-2.5, -8], [2.5, -8]], burn: scene?.burn ?? null, run: scene ? String(scene.run) : null, seg: Number(process.env.SEG ?? 3), W, H, every: 60 / FPS });
+    }, { name, foes: scene?.foes ?? [[0, -6], [-2.5, -8], [2.5, -8]], awake: !!scene?.awake, burn: scene?.burn ?? null, run: scene ? String(scene.run) : null, seg: Number(process.env.SEG ?? 3), W, H, every: 60 / FPS });
     const tmp = mkdtempSync(join(tmpdir(), 'grabar-')), out = (x) => join(dir, `${name}${TAG}${x}`);
     got.frames.forEach((f, i) => writeFileSync(join(tmp, `${String(i).padStart(5, '0')}.jpg`), Buffer.from(f, 'base64')));
     writeFileSync(join(tmp, 'a.webm'), Buffer.from(got.audio, 'base64'));
     ff('-framerate', String(FPS), '-i', join(tmp, '%05d.jpg'), '-ss', '0.3', '-i', join(tmp, 'a.webm'), '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', out('.mp4'));
-    const pick = Math.ceil(got.frames.length / 20);
-    ff('-i', out('.mp4'), '-vf', `select=not(mod(n\\,${pick})),scale=480:-1,tile=4x5`, '-frames:v', '1', '-fps_mode', 'vfr', out('.png'));
+    // (una habilidad: los cuadros seguidos desde que sale; una escena: repartidos por todo el video)
+    const pick = scene ? `not(mod(n,${Math.ceil(got.frames.length / 12)}))` : `gte(n,${FROM})*not(mod(n-${FROM},${EVERY}))`;
+    ff('-i', out('.mp4'), '-vf', `select='${pick}',crop=iw*0.6:ih*0.75:iw*0.2:ih*0.2,scale=512:-1,tile=4x3`, '-frames:v', '1', '-fps_mode', 'vfr', out('.png'));
     ff('-i', out('.mp4'), '-lavfi', 'showspectrumpic=s=900x320:scale=log:stop=12000', out('-audio.png'));
     const loud = spawnSync('ffmpeg', ['-hide_banner', '-i', out('.mp4'), '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
     console.log(`${name}${TAG}: ${got.used ? '' : 'NO SE USÓ (sin lógica, sin nivel o en recarga); '}${(got.frames.length / FPS).toFixed(1)} s, ${/I:\s+(-?[\d.]+ LUFS)/.exec(loud.split('Summary').pop())?.[1]}, pico ${/Peak:\s+(-?[\d.inf]+ dBFS)/.exec(loud.split('Summary').pop())?.[1]}; suena: ${got.heard.join(', ') || 'nada'}`);

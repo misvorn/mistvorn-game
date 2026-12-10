@@ -64,7 +64,8 @@
   "dependencies": {
     "navcat": "^0.4.1",
     "three": "0.187.0",
-    "three-mesh-bvh": "^0.10.0"
+    "three-mesh-bvh": "^0.10.0",
+    "three.quarks": "^0.18.0"
   },
   "devDependencies": {
     "playwright-core": "^1.65.2",

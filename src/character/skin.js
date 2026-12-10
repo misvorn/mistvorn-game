@@ -7,6 +7,7 @@
 // Fingers are posed by hands.js.
 // shortcut: forearm twist and dash after-images still follow the rest pose / the stickman; fix when art asks.
 import * as THREE from 'three';
+import { rimLight } from '../paint.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import url from './vin.glb?url';
 import cloakUrl from './mistcloak.glb?url';
@@ -72,7 +73,7 @@ export function createSkin({ scene, man, height, on = false }) {
     const bones = [];
     model.traverse((o) => {
       if (o.isBone) bones.push(o);
-      if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; }
+      if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; rimLight(o.material); }
     });
     const byName = Object.fromEntries(bones.map((b) => [b.name, b]));
     const need = [...Object.values(REST), ...Object.keys(TORSO), 'Head', 'HeadTop_End'];
@@ -134,6 +135,7 @@ export function createSkin({ scene, man, height, on = false }) {
         body.parent.add(o);
         o.bind(new THREE.Skeleton(o.skeleton.bones.map((b) => byName[b.name]), o.skeleton.boneInverses), o.bindMatrix);
         cloak.useFabric(o.material.map);
+        rimLight(o.material, 0.5);
         cloak.collar.push(o);
       }
       show();
