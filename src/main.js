@@ -59,7 +59,8 @@ import { createProgression, SKILL_USE_XP } from './progression/progression.js';
 import { createSave } from './progression/save.js';
 import { createStats as createCharStats, PLAYER_BASE } from './character/stats.js';
 import { createStatsWindow } from './ui/stats-window.js';
-import { burnScale, reserveScale, SKILLS, isPaused, isAssignable } from './progression/skill-tree.js';
+import { burnScale, reserveScale, SKILLS, isPaused, isAssignable, find as findSkill } from './progression/skill-tree.js';
+import { SKILL_POSES } from './character/skill-poses.js';
 import { createMetalPieces } from './world/metal-pieces.js';
 import { createBreach } from './world/breach.js';
 import { createMetalProps, createSwingCourse, BARRIO_FAROLES } from './world/metal-props.js';
@@ -504,8 +505,10 @@ function putState(npc, estado, segundos = 30) {
   const put = { enardecido: () => npc.riot(segundos), aplacado: () => npc.soothe(segundos), desalentado: () => npc.dishearten(segundos),
     huyendo: () => npc.panic(segundos, player.ctl.position), domado: () => npc.tame(segundos, { position: player.ctl.position }),
     perdido: () => { npc.riot(segundos); npc.loseTrack(segundos); },   // (enardecido: sin perderte, te vendría a pegar)
-    desarmado: () => npc.disarm(segundos), rendido: () => npc.surrender() }[estado];
-  return put ? (put(), npc.state) : 'estados: enardecido, aplacado, desalentado, huyendo, domado, perdido, desarmado, rendido';
+    desarmado: () => npc.disarm(segundos), rendido: () => npc.surrender(),
+    // (LF6, LF7: todavía sin lógica: quieto y con la pose)
+    dormido: () => npc.stun(segundos, null, 'asleep'), controlado: () => npc.stun(segundos, null, 'controlled'), guardiaRota: () => npc.stun(Math.min(segundos, 2), null, 'guardBroken') }[estado];
+  return put ? (put(), npc.state) : 'estados: enardecido, aplacado, desalentado, huyendo, domado, perdido, desarmado, rendido, dormido, controlado, guardiaRota';
 }
 if (flags.get('estado') && soldiers[0]) putState(soldiers[0], flags.get('estado'), 600);
 if (vitals) {
@@ -527,8 +530,20 @@ const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 const statsWindow = player ? createStatsWindow({ progress, stats: charStats, slots, canvas: renderer.domElement }) : null;   // L69: stats (J)
 // L47: el panel de prueba del personaje (º), solo probando
+// LF5-LF8: los gestos a mano (pestaña Gestos), para verlos sin esperar la lógica de cada habilidad
+const gestureTest = player && {
+  metals: METAL_IDS.map((m) => [METALS[m].label, Object.keys(SKILL_POSES).filter((id) => id.startsWith(`${m}_`))
+    .map((id) => [id, `${findSkill(id.replace(/_end$/, '')).name}${id.endsWith('_end') ? ' (al terminar)' : ''}`])]).filter(([, l]) => l.length),
+  play(id, front) {
+    const to = new THREE.Vector3(Math.sin(player.look.y), 0, Math.cos(player.look.y)).multiplyScalar(front ? 1 : -1);
+    if (SKILL_POSES[id].charges) player.ctl.charge(to, 19, id === 'pewter_charge' ? 0.4 : 0.25);   // (el envión es de la lógica)
+    player.skill(id, player.position.clone().addScaledVector(to, 5).setY(player.position.y + 1.3));
+  },
+  poses: [['guardiaRota', 'Guardia rota'], ['controlado', 'Controlado'], ['dormido', 'Dormido']],
+  pose: (estado) => { const npc = enemies?.nearest(); if (npc) putState(npc, estado, 6); },
+};
 const testPanel = player && vitals ? createTestPanel(   // (º, también en el juego normal: Lucho, 2026-12-09)
-  { vitals, coins, metals, progress, slots, enemies, party }) : null;
+  { vitals, coins, metals, progress, slots, enemies, party, gestures: gestureTest }) : null;
 // L20: frascos (T bebe uno) y el inventario (I), por ahora solo con frascos y oro
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
 const inventory = vials ? createInventoryWindow({ vials, coins, slots, skin: player?.skin, canvas: renderer.domElement }) : null;

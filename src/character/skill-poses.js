@@ -228,6 +228,30 @@ export const SKILL_POSES = {
     { at: 0.68, R: [-0.4, 1.0, 0.44], L: [0.4, 1.0, 0.44], Rd: [-0.2, 1, 0.3], Ld: [0.2, 1, 0.3], Rp: [0, 0, 1], Lp: [0, 0, 1], shake: 0, lean: 0.12, head: [0, 0] },
     { at: 0.86, R: [-0.38, 0.96, 0.36], L: [0.38, 0.96, 0.36] },
   ] },
+  // Discordia: three seconds holding him: the arm out with the fingers hooked into his will, the other hand at her temple;
+  // the strain climbs, she winds him round a finger, and at the end wrenches the hand over: he is hers.
+  zinc_discord: { dur: 3.5, hit: 0.86, keys: [
+    { at: 0.07, R: [-0.1, 1.4, 0.6], Re: [-0.55, 1.1, 0.15], Rd: [0, 0.3, 1], Rp: [0, -1, 0.2], Rh: CLAW, L: ['head', 0.12, 0.05, 0.07], Le: [0.65, 1.2, 0.3], Ld: [-0.4, 1, 0], Lp: [-1, 0, 0], Lh: TWO, head: [0, 0.14], lean: 0.12, turn: 0.15,
+      hips: [0, -0.1, 0.04], Rf: [-0.18, 0.12, -0.2], Lf: [0.16, 0.12, 0.22] },
+    { at: 0.25, R: [-0.04, 1.44, 0.6], shake: 0.006 },
+    { at: 0.42, R: [-0.14, 1.46, 0.59], head: [0.06, 0.18], hips: [0, -0.13, 0.04], shake: 0.011 },
+    { at: 0.58, R: [-0.15, 1.36, 0.6], lean: 0.18, shake: 0.016 },
+    { at: 0.74, R: [-0.04, 1.36, 0.6], head: [0, 0.24], lean: 0.24, hips: [0, -0.18, 0.06], shake: 0.024 },
+    { at: 0.82, R: [-0.1, 1.46, 0.54], Rd: [0.1, 0.8, 0.8], shake: 0.03 },
+    { at: 0.86, R: [-0.26, 1.16, 0.42], Rd: [-0.2, 0.2, 1], Rp: [0, 1, 0], Rh: FIST, L: [0.34, 1.06, 0.1], Lh: OPEN, lean: -0.1, turn: -0.3, head: [0.28, -0.12], hips: [0, -0.1, -0.06], shake: 0.012 },
+    { at: 0.93, shake: 0, R: [-0.28, 1.1, 0.36] },
+  ] },
+  // Arenga: a fist to her chest for her own, then up to the sky with a step forward, and she looks round at them: "with me!"
+  zinc_rally: { dur: 1.7, hit: 0.44, keys: [
+    { at: 0.15, R: ['chest', 0.06, 0.02, 0.1], Re: [-0.6, 1.05, 0.2], Rh: FIST, L: [0.3, 0.94, 0.04], Lh: FIST, head: [0, 0.25], lean: 0.12, hips: [0, -0.12, -0.02] },
+    { at: 0.3, R: [-0.3, 1.1, 0.02], lean: 0.2, hips: [0, -0.2, -0.04], turn: -0.25, head: [0.2, 0] },
+    { at: 0.44, R: [-0.2, 1.94, 0.14], Re: [-0.45, 1.6, 0], Rd: [0, 1, 0.1], Rp: [0, 0, 1], L: [0.5, 1.12, 0.16], Le: [0.45, 0.95, -0.2], Ld: [0.7, 0.2, 0.6], Lp: [0, 1, 0.2], Lh: OPEN, turn: 0.1, lean: -0.16, head: [0, -0.35],
+      hips: [0, 0.01, 0.12], Rf: [-0.16, 0.16, -0.14], Lf: [0.17, 0.12, 0.3] },
+    { at: 0.52, shake: 0.014 },
+    { at: 0.64, head: [0.7, -0.1], R: [-0.2, 1.86, 0.16], shake: 0 },
+    { at: 0.74, R: [-0.2, 1.95, 0.14], head: [0.65, -0.1] },
+    { at: 0.88, R: [-0.26, 1.3, 0.26], head: [0.15, 0], lean: 0 },
+  ] },
   // --- brass --------------------------------------------------------------------------------------------------------
   // Calma: both palms to him at chest height, and she lets them sink slowly, breathing with him: "easy… easy".
   brass_calm: { dur: 2, hit: 0.5, keys: [

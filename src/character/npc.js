@@ -21,7 +21,7 @@ const RISE_TIME = 1.6;
 /** F27: faster than this (m/s) he runs to close in, spear carried upright; slower, on guard facing his foe. */
 const STRAFE_MAX = 2.8;
 /** F29 (7): the states that show in his body (reactions.js MOODS), the first that holds wins. */
-const MOOD_ORDER = ['surrendered', 'tamed', 'panicked', 'disarmed', 'lost', 'raging', 'rioted', 'greedy', 'disheartened', 'soothed'];
+const MOOD_ORDER = ['asleep', 'controlled', 'surrendered', 'tamed', 'panicked', 'disarmed', 'lost', 'raging', 'rioted', 'greedy', 'disheartened', 'soothed'];
 /** F29: from this push (m/s) a blow is heavy: a finisher (4 × 1.1, about 2 m) or a blow with pewter, not a plain jab (1 to 1.8). */
 const HEAVY_PUSH = 4;
 const UP = new THREE.Vector3(0, 1, 0);

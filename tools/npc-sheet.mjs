@@ -16,8 +16,9 @@ const SCENES = {
   parry: { parry: true, every: 6, count: 15, front: true },
   parrySide: { parry: true, every: 6, count: 15 },
   critSide: { push: [-6, 0], damage: 16, crit: true, every: 4, count: 15, front: true },
-  ...Object.fromEntries(['enardecido', 'aplacado', 'desalentado', 'huyendo', 'domado', 'perdido', 'desarmado', 'rendido']
-    .map((m) => [m, { mood: m, every: 12, count: 10, front: m !== 'rendido' }])),
+  ...Object.fromEntries(['enardecido', 'aplacado', 'desalentado', 'huyendo', 'domado', 'perdido', 'desarmado', 'rendido', 'dormido', 'controlado']
+    .map((m) => [m, { mood: m, every: 12, count: 10, front: m !== 'rendido' && m !== 'dormido' }])),
+  guardiaRota: { mood: 'guardiaRota', every: 8, count: 15, front: true },
   koFront: { push: [0, -6], damage: 999, every: 8, count: 15 },
   koBack: { push: [0, 6], damage: 999, every: 8, count: 15 },
   ...Object.fromEntries(['thrust', 'sweep', 'lunge', 'backstep'].map((k) => [`atk-${k}`, { strike: k, every: 5, count: 20 }])),

@@ -111,9 +111,9 @@ export const REACTIONS = {
   // he staggers open like that (the window to hit him), then sags over his knees and gathers himself (dur: the stun)
   guardBroken: { dur: 1.5, keys: [
     { t: 0 },
-    { t: 0.07, pelvis: [-0.06, -0.03, 0], trunk: [-0.42, 0, 0], head: [-0.5, 0, 0], armL: [1.5, 1.35, 0.2], armR: [1.7, 1.3, 0.15] },
-    { t: 0.35, pelvis: [-0.08, -0.06, 0.02], trunk: [-0.34, 0.12, 0.1], head: [-0.25, 0.15, 0], armL: [1.2, 1.45, 0.35], armR: [1.35, 1.4, 0.3] },
-    { t: 0.7, pelvis: [-0.04, -0.09, 0], trunk: [0.12, -0.05, -0.1], head: [0.3, 0, 0], armL: [0.5, 0.9, 0.3], armR: [0.55, 0.85, 0.3] },
+    { t: 0.07, pelvis: [-0.06, -0.03, 0], trunk: [-0.42, 0, 0], head: [-0.5, 0, 0], armL: [0.1, 1.95, 0.25], armR: [0.1, 2.15, 0.2] },
+    { t: 0.35, pelvis: [-0.08, -0.06, 0.02], trunk: [-0.34, 0.12, 0.1], head: [-0.25, 0.15, 0], armL: [-0.1, 1.6, 0.4], armR: [-0.1, 1.8, 0.35] },
+    { t: 0.7, pelvis: [-0.04, -0.09, 0], trunk: [0.12, -0.05, -0.1], head: [0.3, 0, 0], armL: [0.2, 0.9, 0.4], armR: [0.2, 1.0, 0.4] },
     { t: 1.05, pelvis: [0, -0.11, 0], trunk: [0.5, 0, 0], head: [0.4, 0, 0], armL: [0.5, 0.12, 0.35], armR: [0.5, 0.12, 0.35] },
     { t: 1.5, pelvis: [0, -0.1, 0], trunk: [0.46, 0, 0], head: [0.1, 0, 0], armL: [0.5, 0.12, 0.35], armR: [0.5, 0.12, 0.35] },
   ], loop: (time, t) => ({ trunk: [0, 0.05 * Math.sin(time * 5) * Math.min(t * 2, 1), 0] }) },
@@ -152,6 +152,19 @@ export const MOODS = {
     loop: (time) => ({ trunk: [0, 0, sway(time, 1.6, 0.35)], head: [sway(time, 2.2, 0.12), 0, sway(time, 1.6, 0.8)] }) },
   // tamed (zinc and brass): following you at ease, bowed head, hands loose together in front
   tamed: { dur: Infinity, fade: 0.5, keys: [{ t: 0, trunk: [0.08, 0, 0], head: [0.3, 0.1, 0], armL: [0.35, -0.25, 1.1], armR: [0.35, -0.25, 1.1] }] },
+  // LF7: controlled (zinc's Discordia): a puppet: hung stiff from the shoulders, elbows lifted as if by strings, head
+  // fallen to one side, and now and then a tug runs through him
+  controlled: { dur: Infinity, fade: 0.35, keys: [{ t: 0, pelvis: [0.01, 0, 0], trunk: [-0.06, 0.05, 0], head: [0.22, 0.42, 0.1], armL: [0.25, 0.62, 0.75], armR: [0.2, 0.55, 0.95] }],
+    loop: (time) => {
+      const u = time % 1.7, tug = u < 0.35 ? Math.sin(u / 0.35 * Math.PI) : 0, side = Math.floor(time / 1.7) % 2 ? 1 : -1;
+      return { pelvis: [0, 0.008 * tug, 0], trunk: [-0.1 * tug, 0.08 * tug * side, sway(time, 1.1, 0.05)], head: [-0.2 * tug, -0.3 * tug, 0.35 * tug * side],
+        armL: [0.35 * tug * (side > 0), 0.2 * tug, 0], armR: [0.35 * tug * (side < 0), 0.2 * tug, 0] };
+    } },
+  // LF7: asleep (brass's Calma, its bar full): down on his knees and sunk back on his heels, folded over, head on his
+  // chest, arms dead in his lap; he breathes slow and deep
+  asleep: { dur: Infinity, fade: 0.7, keys: [{ t: 0 }, { t: 0.5, trunk: [0.2, 0.06, 0], head: [0.5, 0.1, 0], pelvis: [0, -0.06, 0] },
+    { t: 1.2, pelvis: [-0.07, -0.25, 0], trunk: [0.48, 0.12, 0], head: [0.75, 0.28, 0], armL: [0.3, 0.06, 0.25], armR: [0.22, 0.1, 0.2], kneel: [1] }],
+    loop: (time) => ({ pelvis: [0, sway(time, 1.1, 0.004), 0], trunk: [sway(time, 1.1, 0.045), sway(time, 0.55, 0.03), 0], head: [sway(time, 1.1, 0.05), 0, 0] }) },
   // greedy (zinc): leaning after the coin, both hands reaching for it
   greedy: { dur: Infinity, fade: 0.3, keys: [{ t: 0, pelvis: [0.03, -0.03, 0], trunk: [0.35, 0, 0], head: [-0.2, 0, 0], armL: [1.25, 0.2, 0.25], armR: [1.3, 0.15, 0.25] }],
     loop: (time) => ({ armL: [sway(time, 6, 0.1), 0, sway(time, 6, 0.2)], armR: [sway(time, 6, -0.1), 0, sway(time, 6, -0.2)] }) },
