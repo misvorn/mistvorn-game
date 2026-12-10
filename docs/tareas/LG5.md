@@ -32,3 +32,8 @@ Cada una con su efecto, legible y sin tapar la pantalla. Gabi lo prueba.
 - 2026-12-10 — Gabi — Primera parte mergeada en develop (`67fac2a`): Embestida, contorno del peltre (Furia, avivar,
   quemar), chispazos de poderes y golpes y burbuja de estaño. Checks `peltre estaño golpe acero anim skin coins steel` OK.
   La tarea sigue abierta: faltan `pewter_dash`, `pewter_riposte`, `pewter_postpone` y el contador de `pewter_frenzy`.
+- 2026-12-10 — Gabi — Paso de peltre: la silueta naranja del cuerpo, quieta donde arrancó, 0,2 s (`aura.ghost`: la
+  pose de ese cuadro horneada, encima de todo). Frenesí: ya no prende el contorno; lleva bruma de peltre en las manos que
+  va de 10 % a 70 % de nitidez con 6 golpes seguidos (+10 % por golpe, sigue a `frenzyStacks`), y cada golpe hace la
+  silueta naranja, más grande y fuerte con cada golpe seguido, con su chispazo. Postergar no se ve con `?test`: ahí la
+  vida es fija y no entra daño; para probarlo, sin `?test` y con `?hostiles`.

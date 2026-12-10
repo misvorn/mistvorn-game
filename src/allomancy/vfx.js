@@ -93,6 +93,7 @@ export const VFX = {
   steel_shield_nova: { 'cast:hit': nova },
   // G14/LG5: peltre (pewter-skills.js); el contorno de Frenesí, avivar y quemar lo pone aura.js
   pewter_charge: { 'cast:start': charge, impact: chargeHit },
+  pewter_dash: { 'cast:hit': dash },
   // G15: las de estaño (tin-skills.js) que siguen, como en Godot (player.gd start_mark, start_extreme)
   tin_mark: { 'cast:hit': mark },
   tin_extreme: { 'cast:hit': extreme },
@@ -100,6 +101,7 @@ export const VFX = {
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
   charge: ['pewter_charge', 'cast:start'],
+  dash: ['pewter_dash', 'cast:hit'],
 };
 /** Qué efecto va con cada evento de steelSkills.events. */
 const STEEL_EVENTS = {
@@ -112,8 +114,9 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   const live = [];
   const time = { value: 0 };
   const threads = [];
-  // LG5: el contorno del peltre: quemando un 30 %, avivando un 50 % y en Frenesí entero
-  const aura = createAura(player, () => (fx.pewter?.frenzyStacks > 0 ? 1 : allomancy?.isFlaring('pewter') ? 0.5 : allomancy?.isBurning('pewter') ? 0.3 : 0)), crash = createCrash({ scene });   // LG5
+  // LG5: el contorno del peltre: quemando un 30 % y avivando un 50 %
+  // (el Frenesí no lo prende: lleva la bruma en las manos, frenzyMist)
+  const aura = createAura(player, () => (allomancy?.isFlaring('pewter') ? 0.5 : allomancy?.isBurning('pewter') ? 0.3 : 0), scene), crash = createCrash({ scene });   // LG5
   const fx = { time, spawn, thread, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, melee: null };
 
   /** Agrega una malla por `life` s (en el aire si `inAir`); tick(k 0→1, mesh) la anima. Se saca sola al terminar. */
@@ -149,6 +152,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     const front = () => fx.chestAt().clone().add(new THREE.Vector3(-Math.sin(player.look.y), 0, -Math.cos(player.look.y)).multiplyScalar(0.6));
     if (e.type === 'hit' && e.npc?.position) {
       const at = lift(e.npc.position, 1.2);
+      if (fx.frenzyOn && !e.guarded) return frenzyHit(fx, at);
       if (e.guarded) crash.glint(spawn, at, BLOCK_GLINT, 0.6, 3);
       else crash.glint(spawn, at, HIT_GLINT, e.crit ? 1.4 : e.finisher ? 1.1 : 0.75, e.crit ? 8 : e.finisher ? 6 : 4);
     } else if (e.type === 'parry') crash.glint(spawn, front(), [1, 1, 1], 1.5, 9);
@@ -223,7 +227,11 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       }
     }
     // G14: el peltre (sus eventos y, por su ranura, a quién pega); los golpes de cuerpo a cuerpo, su chispazo (LG5)
-    fresh(fx.pewter?.events, (e) => { const to = PEWTER_EVENTS[e.type]; if (to) emit(to[0], to[1], e); });
+    fresh(fx.pewter?.events, (e) => {
+      if (e.type === 'frenzy') frenzyMist(fx);
+      else if (e.type === 'frenzyEnd') fx.frenzyOn = false;
+      const to = PEWTER_EVENTS[e.type]; if (to) emit(to[0], to[1], e);
+    });
     fresh(fx.tin?.events, (e) => { if (VFX[e.type]) emit(e.type, 'cast:hit', e); });
     fresh(fx.melee?.events, action);
     let waves = false;
@@ -561,6 +569,43 @@ function slamInto(fx, at, normal, size, along = null) {
   wave(fx, at, 1.8 * size, 0.045, 0.35);
   cloud(fx, at.clone().addScaledVector(normal, 0.3), 1.1 * size, ASH, 0.6, 1.3, 5, 1.2);
   jolt(fx, along);
+}
+/** LG5: Paso de peltre: la silueta naranja queda donde arrancó, 0,2 s, y un poco de ceniza a los pies. */
+function dash(fx) {
+  fx.aura.ghost({ life: 0.2, opacity: 0.75 });
+  puff(fx, lift(fx.player.position, 0.2), 1.1, ASH, 0.35, 0.6);
+}
+/** LG5: Frenesí: la bruma del peltre en las manos (y lo que tengan), del 10 % al 70 % de nitidez en 6 golpes seguidos. */
+function frenzyMist(fx) {
+  fx.frenzyOn = true;
+  const p = fx.player, hands = [new THREE.Vector3(), new THREE.Vector3()], puffs = [];
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Mesh(SPHERE, mistPuff(fx.time, PEWTER_GLINT, [0, 1.2, 0]));
+    puffs.push(m);
+    fx.spawn(m, false, Infinity, () => fx.frenzyOn || level > 0);
+  }
+  let level = 0, last = 0;
+  fx.run((k, _, t) => {
+    const dt = t - last; last = t;
+    const goal = fx.frenzyOn ? Math.min(0.1 + 0.1 * (fx.pewter?.frenzyStacks ?? 0), 0.7) : 0;
+    level = goal > level ? Math.min(level + dt * 3, goal) : Math.max(level - dt * 1.5, goal);
+    if (p.skin?.on && p.skin.ready) { hands[0].copy(p.skin.bone('LeftHand') ?? p.position); hands[1].copy(p.skin.bone('RightHand') ?? p.position); }
+    else if (p.man?.joints) { hands[0].copy(p.man.joints.handL); hands[1].copy(p.man.joints.handR); }
+    const sharp = (level - 0.1) / 0.6;   // 0 brumosa y suelta, 1 nítida y pegada a la mano
+    puffs.forEach((m, i) => {
+      const wob = Math.sin(t * 7 + i * 2.3) * 0.05;
+      m.position.copy(hands[i % 2]).addScaledVector(UP, (i < 2 ? 0 : 0.12) + wob);
+      m.scale.setScalar((i < 2 ? 0.3 : 0.22) * (1.25 - 0.45 * sharp));
+      m.material.uniforms.uDensity.value = level * (i < 2 ? 1.3 : 0.9);
+    });
+    return fx.frenzyOn || level > 0;
+  });
+}
+/** LG5: cada golpe del Frenesí: la silueta naranja, más grande y más fuerte con cada golpe seguido, y su chispazo. */
+function frenzyHit(fx, at) {
+  const n = fx.pewter?.frenzyStacks ?? 1;
+  fx.aura.ghost({ life: 0.2, opacity: 0.45 + 0.08 * n, scale: 1 + 0.035 * n });
+  fx.crash.glint(fx.spawn, at, PEWTER_GLINT, 0.9 + 0.18 * n, 4 + n);
 }
 /** El freno del golpe de F30 (hit-feel.js): la animación se congela un instante, el tiempo no; y la cámara acusa. */
 function jolt(fx, along = null) {
