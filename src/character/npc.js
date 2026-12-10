@@ -27,7 +27,7 @@ const HEAVY_PUSH = 4;
 const UP = new THREE.Vector3(0, 1, 0);
 /** L29: lo emocional (npc.gd): a qué distancia pega el domado o enfurecido, cuánto, y cada cuánto. */
 export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY: 0.9, RIOTED_SPEED: 1.3, RIOTED_HURT: 1.25,
-  DISHEARTEN_HIT: 0.6, DISHEARTEN_SPEED: 0.6, TOUCH: 2, TAME_FOLLOW: 3, TAME_FOE: 14, SURRENDER_HEALTH: 0.3, ATTACK_LEN: 0.6, IMPACT_AT: 0.4 };
+  DISHEARTEN_HIT: 0.6, DISHEARTEN_SPEED: 0.6, TOUCH: 2, TAME_FOLLOW: 3, TAME_FOE: 14, SURRENDER_HEALTH: 0.3, YIELD_HEALTH: 0.25, ATTACK_LEN: 0.6, IMPACT_AT: 0.4 };
 /** L36: el Sosiego del jugador (latón, brass_powers.gd): cuánto se achica la distancia a la que te ven (concealment) y
  *  cuánto más tarda en pegarte quien está cerca (attack_delay_scale). Lo llena brass-skills.js. L37: el cobre suma el
  *  Fantasma (concealment 0) y lo que multiplica tu golpe (strike_bonus: a traición, desde las sombras). */
@@ -87,7 +87,7 @@ export function setDifficulty(npc, level = 'medio') {
 /** El cartel provisional de cada estado (hasta los efectos de Gabi), del más al menos importante. */
 const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado', '#7fd17f'], ['panicked', 'Huyendo', '#f0c040'],
   ['lost', 'Te perdió', '#9aa8c0'], ['rioted', 'Enardecido', '#e85a3a'], ['soothed', 'Aplacado', '#5aa0e8'],
-  ['disheartened', 'Desalentado', '#8a7ac8'], ['greedy', 'Avaricia', '#e0c050'], ['lured', 'Distraído', '#d98a4a'], ['raging', 'Furia', '#e85a3a'], ['disarmed', 'Desarmado', '#b0b0b0']];
+  ['disheartened', 'Desalentado', '#8a7ac8'], ['greedy', 'Avaricia', '#e0c050'], ['lured', 'Distraído', '#d98a4a'], ['controlled', 'Controlado', '#c04aa8'], ['raging', 'Furia', '#e85a3a'], ['disarmed', 'Desarmado', '#b0b0b0']];
 
 export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 1.8, color = 0x9a8f80, think = null,
   registry = null, metal = null, mass = 75, maxHealth = 60, knockoutTime = 8, walkSpeed = 1.5, runSpeed = 5,
@@ -129,7 +129,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   // L35: Avaricia (va a la moneda), la Tormenta (pelea contra `rageFoe`) y a quién le da experiencia lo que mate
   let greedUntil = -1, rageUntil = -1, rageFoe = null, xpTo = null, xpShare = 0, xpUntil = -1;
   const greedPoint = new THREE.Vector3();
-  let luredUntil = -1;   // L81: el Señuelo de cobre lo manda hacia `luredPoint` (no es avaricia)
+  let luredUntil = -1, controlUntil = -1, slowUntil = -1, slowK = 1;   // (L84: la Zona de sosiego lo hace lento)   // (L83: Discordia, el cinc que lo controla)
+    // L81: el Señuelo de cobre lo manda hacia `luredPoint` (no es avaricia)
   const luredPoint = new THREE.Vector3();
 
   /** El piso bajo (x, z) cerca de `y`: el terreno o lo que haya encima (techos, escalones). */
@@ -274,7 +275,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       npc.down = false; corpseT = 0; npc.health = npc.maxHealth; riseT = Infinity; downUntil = -1; stunUntil = -1; looted = false; disarmedUntil = -1;
       reaction = null;
       riotedUntil = soothedUntil = disheartenUntil = panicUntil = tameUntil = lostUntil = cloudUntil = -1; tamedBy = null;
-      greedUntil = rageUntil = xpUntil = luredUntil = -1; rageFoe = xpTo = null;
+      greedUntil = rageUntil = xpUntil = luredUntil = controlUntil = slowUntil = -1; rageFoe = xpTo = null;
       npc.surrendered = false; emotionAttack = null;
     },
 
@@ -341,6 +342,13 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     },
     get greedy() { return npc.time < greedUntil; },
     get lured() { return npc.time < luredUntil; },
+    get controlled() { return npc.time < controlUntil && !npc.down; },
+    /** L83 (Discordia): `time` s peleando contra el enemigo que tenga más cerca; si no hay otro, se queda quieto. */
+    control(time) {
+      if (npc.down || npc.surrendered || npc.tamed || !npc.feelsEmotions) return false;
+      controlUntil = npc.time + time; panicUntil = greedUntil = luredUntil = rageUntil = -1; emotionReplan = 0;
+      return true;
+    },
     /** L37 (lure_to, el Señuelo de cobre; L81: estado propio, "Distraído"): va hacia `point` `time` s, aunque queme cobre; con time 0 lo suelta. */
     lure(point, time) {
       if (npc.down || npc.surrendered || npc.tamed) return false;
@@ -348,7 +356,10 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       return true;
     },
     /** L81 (Paso de humo): limpia lo que le hicieron las emociones y el cobre (enardecido, aplacado, desalentado, huyendo, distraído). */
-    clearMoods() { riotedUntil = soothedUntil = disheartenUntil = panicUntil = luredUntil = -1; },
+    clearMoods() { riotedUntil = soothedUntil = disheartenUntil = panicUntil = luredUntil = slowUntil = -1; },
+    /** L84 (Zona de sosiego): se mueve a `factor` de su velocidad `time` s. */
+    slow(factor, time) { slowK = factor; slowUntil = npc.time + time; },
+    get slowed() { return npc.time < slowUntil; },
     /** L35 (rage_at): pelea contra `foe` `time` s (la Tormenta). */
     rage(foe, time) { rageFoe = foe; rageUntil = npc.time + time; emotionReplan = 0; },
     get raging() { return npc.time < rageUntil && !!rageFoe && !rageFoe.down; },
@@ -366,7 +377,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     surrender() { npc.surrendered = true; npc.untame(); npc.markCombat(); },
     /** L36 (yield_to): con poca vida se rinde, suelta el arma y su botín y te da `share` de su experiencia sin caer. */
     yieldTo(share) {
-      if (!npc.feelsEmotions || npc.health > npc.maxHealth * EMOTION.SURRENDER_HEALTH) return false;
+      if (!npc.feelsEmotions || npc.health > npc.maxHealth * EMOTION.YIELD_HEALTH) return false;
       npc.surrender(); npc.disarm(1e6);
       if (!looted) { looted = true; onDefeat?.(npc, lootCoins, share); }
       return true;
@@ -425,7 +436,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
         }
       } else {
         const step = accel * dt;
-        const k = npc.disheartened ? EMOTION.DISHEARTEN_SPEED : 1;   // (_speed_scale)
+        const k = (npc.disheartened ? EMOTION.DISHEARTEN_SPEED : 1) * (npc.time < slowUntil ? slowK : 1);   // (_speed_scale)
         velocity.x += THREE.MathUtils.clamp(desired.x * k - velocity.x, -step, step);
         velocity.z += THREE.MathUtils.clamp(desired.z * k - velocity.z, -step, step);
       }
@@ -493,6 +504,16 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       const away = o.subVectors(position, panicFrom).setY(0);
       emotionMove(away.lengthSq() > 0.01 ? away.normalize().multiplyScalar(npc.runSpeed) : o.copy(npc.heading).multiplyScalar(npc.runSpeed));
       npc.facePoint = null;
+      return true;
+    }
+    if (npc.controlled) {
+      let foe = null, best = EMOTION.TAME_FOE;
+      for (const other of NPCS) {
+        if (other === npc || other.down || other.surrendered || other.tamed) continue;
+        const d = other.position.distanceTo(position);
+        if (d < best) { foe = other; best = d; }
+      }
+      if (foe) emotionFight(foe); else { emotionMove(o.set(0, 0, 0)); npc.facePoint = null; }
       return true;
     }
     if (npc.tamed) {

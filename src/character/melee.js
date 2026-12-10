@@ -66,7 +66,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       if (to.lengthSq() < 1e-6) to.copy(forward);
       to.normalize();
       const behind = npc.heading && npc.heading.dot(to) > 0.4;   // te da la espalda: mira hacia donde lo empujás
-      const crit = Math.random() < M.CRIT_CHANCE + melee.critBonus() || npc.stunned || behind;
+      const crit = Math.random() < M.CRIT_CHANCE + melee.critBonus() || npc.stunned || npc.soothed || behind;   // (L84: al dormido por el latón, el primer golpe le pega más)
       npc.takeHit(to.clone().multiplyScalar(knockback * (crit ? M.CRIT_KNOCK : 1)), damage * (crit ? M.CRIT_MULT : 1), 'player', 'melee');
       const guarded = npc.attack?.kind === 'block';   // (FL4: on his guard he takes it on the spear; F32: read after, a block starts in takeHit)
       if (crit) {

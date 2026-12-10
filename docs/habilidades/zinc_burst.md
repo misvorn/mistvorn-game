@@ -9,7 +9,7 @@ lógica: L83
 gesto: LF7
 vfx: LG7
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Estallido (`zinc_burst`)
 
@@ -26,4 +26,4 @@ Con 3 cargas de cinc (solo cinc) en un enemigo, explota en área.
 ## Tareas
 
 - Lógica: L83. Gesto: LF7. VFX: LG7. Integración: la crea quien cierre la tercera parte.
-- Estado: próximamente (bloqueada en el árbol hasta que L83 la implemente; ahí se saca de `SOON` en `skill-tree.js`).
+- Estado: hecho (L83; `src/allomancy/zinc-skills.js`).

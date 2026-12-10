@@ -52,7 +52,7 @@ const ALLOMANCY = [
   S('zinc_discord', 'zinc', 12, A, 'Discordia'),
   S('zinc_contagion', 'zinc', 16, A, 'Contagio'),
   S('zinc_burst', 'zinc', 20, A, 'Estallido'),
-  S('brass_calm', 'brass', 1, A, 'Calma'),
+  S('brass_calm', 'brass', 1, A, 'Aplacar'),
   S('brass_dishearten', 'brass', 4, A, 'Desaliento'),
   S('brass_field', 'brass', 8, A, 'Zona de sosiego'),
   S('brass_yield', 'brass', 12, A, 'Rendición'),
@@ -139,8 +139,7 @@ const ALLOMANCY_LAYOUT = {
 
 /** L72: las 25 que todavía no tienen lógica (24 nuevas y Contagio): salen en el árbol, bloqueadas ("próximamente"), y no
  *  se les ponen puntos ni van en ranura. Cada tarea que implementa una la saca de acá. */
-export const SOON = new Set(['zinc_provoke', 'zinc_rally', 'zinc_discord', 'zinc_contagion', 'zinc_burst',
-  'brass_field', 'brass_relief']);
+export const SOON = new Set();
 
 export const SKILLS = ALLOMANCY;
 /** Ramas por árbol y metal: [id, [x, y], padres]. Es dato del árbol: de acá salen los requisitos. */

@@ -1,6 +1,6 @@
 ---
 id: brass_calm
-nombre: Calma
+nombre: Aplacar
 metal: latón
 tipo: activa
 alcance: activa (a confirmar)
@@ -10,7 +10,7 @@ gesto: F18
 vfx:
 integración:
 ---
-# Calma (`brass_calm`)
+# Aplacar (`brass_calm`)
 
 ## Qué hacía en Godot
 
