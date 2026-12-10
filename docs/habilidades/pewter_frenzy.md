@@ -9,7 +9,7 @@ lógica: L79
 gesto: LF6
 vfx: LG5
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Frenesí (`pewter_frenzy`)
 
@@ -26,4 +26,4 @@ Cada golpe seguido suma velocidad de ataque.
 ## Tareas
 
 - Lógica: L79. Gesto: LF6. VFX: LG5. Integración: la crea quien cierre la tercera parte.
-- Estado: próximamente (bloqueada en el árbol hasta que L79 la implemente; ahí se saca de `SOON` en `skill-tree.js`).
+- Estado: hecho (L79 la implementó y la sacó de `SOON`; `src/allomancy/pewter-skills.js`).

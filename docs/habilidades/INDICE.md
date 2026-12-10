@@ -38,10 +38,10 @@ de `HeroClips.SKILLS` que usaba esa habilidad.
 | `iron_claw` | Garra | hierro | activa | — | — | no | hecho (plan v2, L77) |
 | `iron_snatch` | Arrebatar | hierro | activa | — | — | no | hecho (plan v2, L77) |
 | `iron_well` | Pozo gravitatorio | hierro | activa | — | — | no | hecho (plan v2, L78) |
-| `pewter_dash` | Paso de peltre | peltre | activa | — | — | no | próximamente (plan v2, L79) |
-| `pewter_riposte` | Contragolpe | peltre | activa | — | — | no | próximamente (plan v2, L79) |
-| `pewter_postpone` | Postergar | peltre | activa | — | — | no | próximamente (plan v2, L79) |
-| `pewter_frenzy` | Frenesí | peltre | activa | — | — | no | próximamente (plan v2, L79) |
+| `pewter_dash` | Paso de peltre | peltre | activa | — | — | no | hecho (plan v2, L79) |
+| `pewter_riposte` | Contragolpe | peltre | activa | — | — | no | hecho (plan v2, L79) |
+| `pewter_postpone` | Postergar | peltre | activa | — | — | no | hecho (plan v2, L79) |
+| `pewter_frenzy` | Frenesí | peltre | activa | — | — | no | hecho (plan v2, L79) |
 | `tin_read` | Lectura de combate | estaño | pasiva | — | — | no | próximamente (plan v2, L80) |
 | `tin_trail` | Rastro | estaño | activa | — | — | no | próximamente (plan v2, L80) |
 | `zinc_provoke` | Provocar | cinc | activa | — | — | no | próximamente (plan v2, L83) |

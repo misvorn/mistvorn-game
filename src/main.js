@@ -343,8 +343,8 @@ if (vfx && steelSkills) vfx.steelSkills = steelSkills;   // G12: sus ondas y bru
 const ironSkills = steelSkills ? createIronSkills({ player, camera, coins, allomancy: metals, slots, registry, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 // L33: Embestida de peltre (L71: las demás de peltre y las de hierro y cinc se retiraron; vuelven con L77-L79 y L83)
-const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metals, slots, vitals,
-  targets: () => people.filter((p) => p.takeHit) }) : null;
+const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metals, slots, vitals, melee,
+  targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 // L34: Marca del cazador y Sentidos extremos de estaño
 const tinSkills = steelSkills && senses ? createTinSkills({ camera, slots, senses,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
@@ -373,7 +373,7 @@ const levelFlag = DIFFICULTY[flags.get('dificultad')] ? flags.get('dificultad') 
 function spawnSoldier(at, level = levelFlag, hostile = flags.has('hostiles')) {
   const s = createGuard({ scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
     hostile,   // FL4: pelean sin que los provoques (para los encuentros, L52)
-    player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.iframes, dodge: () => player.ctl.iframes,
+    player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.iframes || !!pewterSkills?.dashing, dodge: () => player.ctl.iframes ?? (pewterSkills?.dashing ? { perfect: false } : null),
       facing: () => player.look.y } });   // (FL3: hacia dónde mirás, para repartir el anillo de espera)
   soldiers.push(s); people.push(s);   // (se mueven con la gente, y el estaño los ve)
   coins?.bodies.push(s);
@@ -421,7 +421,7 @@ if (player && vitals && coins && flags.has('alomanticos')) {
 const kolosses = [];
 function spawnKoloss(at, size = undefined, level = levelFlag) {
   const k = createKoloss({ size, scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
-    player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.iframes, dodge: () => player.ctl.iframes,
+    player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.iframes || !!pewterSkills?.dashing, dodge: () => player.ctl.iframes ?? (pewterSkills?.dashing ? { perfect: false } : null),
       facing: () => player.look.y } });
   kolosses.push(k); people.push(k);
   coins?.bodies.push(k);
