@@ -10,11 +10,11 @@ import { createMistThread, MIST } from './mist.js';
 import { createAura } from './aura.js';
 import { createCrash } from './crash.js';
 import { METALS } from './metals.js';
-/** LG5: los básicos (empujar, tirar, la moneda) salen muy seguido: sin chispazo. */
 /** Los chispazos de las acciones sin metal: golpe, golpe frenado y golpe recibido. */
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
 const BUBBLE = new Set(['tin']);
+/** LG5: los básicos (empujar, tirar, la moneda) salen muy seguido: sin chispazo. */
 const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin']);
 /** Las que ponen su propio chispazo grande donde pegan (crash.glint en su efecto). */
 const OWN_GLINT = new Set(['pewter_charge']);
@@ -87,41 +87,33 @@ export const VFX = {
   // la moneda básica sale sin ondas de aire (G12: Gabi no quería el chasquido ni la estela); donde pega, bruma
   steel_combat_coin: { 'cast:start': () => {}, impact: ping },
   // G12: las de acero de L31 (steel-skills.js); sus eventos (steelSkills.events) y sus monedas (coins.events launch/hitBody)
-  steel_coin_burst: { 'cast:hit': burst, impact: coinHit },
+  steel_shotgun: { 'cast:hit': burst, impact: coinHit },   // (LG3: era la Ráfaga, steel_coin_burst)
   steel_coin_shield: { 'cast:hit': shieldUp, 'cast:end': shieldDown },
   steel_magnetic_field: { 'cast:hit': field, impact: deflect },
-  steel_spear: { 'cast:hit': spear, impact: spearHit },
   steel_shield_nova: { 'cast:hit': nova },
-  // G14: las de peltre de L33 (pewter-skills.js), como en Godot (player.gd start_charge, _slam_hit, start_fury, take_damage)
+  // G14/LG5: peltre (pewter-skills.js); el contorno de Frenesí, avivar y quemar lo pone aura.js
   pewter_charge: { 'cast:start': charge, impact: chargeHit },
-  pewter_strike: { impact: (fx, c) => blow(fx, c.target, 1.2, PEWTER_RED, c.size) },
-  pewter_slam: { 'cast:hit': slam, impact: (fx, c) => { blow(fx, c.target, 1, ASH, 1.1); c.target?.hitstop?.(CRASH.STOP); } },
-  pewter_fury: { 'cast:hit': fury },
-  pewter_last_stand: { 'cast:hit': lastStand },
-  // G15: las de estaño de L34 (tin-skills.js), como en Godot (player.gd start_focus, start_mark, start_clear_mind, start_extreme)
-  tin_focus: { 'cast:hit': focus },
+  // G15: las de estaño (tin-skills.js) que siguen, como en Godot (player.gd start_mark, start_extreme)
   tin_mark: { 'cast:hit': mark },
-  tin_clear_mind: { 'cast:hit': clearMind },
   tin_extreme: { 'cast:hit': extreme },
 };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
-  charge: ['pewter_charge', 'cast:start'], slam: ['pewter_slam', 'cast:hit'], fury: ['pewter_fury', 'cast:hit'],
-  lastStand: ['pewter_last_stand', 'cast:hit'],
+  charge: ['pewter_charge', 'cast:start'],
 };
 /** Qué efecto va con cada evento de steelSkills.events. */
 const STEEL_EVENTS = {
-  burst: ['steel_coin_burst', 'cast:hit'], shieldUp: ['steel_coin_shield', 'cast:hit'], shieldDown: ['steel_coin_shield', 'cast:end'],
+  shotgun: ['steel_shotgun', 'cast:hit'], shieldUp: ['steel_coin_shield', 'cast:hit'], shieldDown: ['steel_coin_shield', 'cast:end'],
   shieldOver: ['steel_coin_shield', 'cast:end'], field: ['steel_magnetic_field', 'cast:hit'], deflect: ['steel_magnetic_field', 'impact'],
-  spear: ['steel_spear', 'cast:hit'], nova: ['steel_shield_nova', 'cast:hit'],
+  nova: ['steel_shield_nova', 'cast:hit'],
 };
 
 export function createVfx({ scene, air = null, camera, player, allomancy, steel, coins }) {
   const live = [];
   const time = { value: 0 };
   const threads = [];
-  // LG5: el contorno del peltre: quemando un 30 %, avivando un 50 % y con la Furia entero
-  const aura = createAura(player, () => (fx.pewter?.furious ? 1 : allomancy?.isFlaring('pewter') ? 0.5 : allomancy?.isBurning('pewter') ? 0.3 : 0)), crash = createCrash({ scene });   // LG5
+  // LG5: el contorno del peltre: quemando un 30 %, avivando un 50 % y en Frenesí entero
+  const aura = createAura(player, () => (fx.pewter?.frenzyStacks > 0 ? 1 : allomancy?.isFlaring('pewter') ? 0.5 : allomancy?.isBurning('pewter') ? 0.3 : 0)), crash = createCrash({ scene });   // LG5
   const fx = { time, spawn, thread, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, melee: null };
 
   /** Agrega una malla por `life` s (en el aire si `inAir`); tick(k 0→1, mesh) la anima. Se saca sola al terminar. */
@@ -226,20 +218,14 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       for (const e of coins.events) {
         if (e.fx2) continue;
         e.fx2 = true;
-        if (e.type === 'launch' && e.coin.power > 1) spearTrail(fx, e.coin, Math.max(allomancy?.strength('steel') ?? 1, 1));
-        else if (e.type === 'launch' && !e.coin.owner && trails++ < 12) coinTrail(fx, e.coin);   // (el reventón tira 40: solo algunas)
-        else if (e.type === 'hitBody' && e.coin.power > 1) emit('steel_spear', 'impact', { coin: e.coin, target: e.body });
-        else if (e.type === 'hitBody' && e.coin.onHit) emit('steel_coin_burst', 'impact', { coin: e.coin, target: e.body });
+        if (e.type === 'launch' && !e.coin.owner && trails++ < 12) coinTrail(fx, e.coin);   // (el reventón tira 40: solo algunas)
+        else if (e.type === 'hitBody' && e.coin.onHit) emit('steel_shotgun', 'impact', { coin: e.coin, target: e.body });
       }
     }
-    // G14: el peltre (sus eventos, a quién pega por su ranura y el Golpe reforzado en los golpes de cuerpo a cuerpo)
+    // G14: el peltre (sus eventos y, por su ranura, a quién pega); los golpes de cuerpo a cuerpo, su chispazo (LG5)
     fresh(fx.pewter?.events, (e) => { const to = PEWTER_EVENTS[e.type]; if (to) emit(to[0], to[1], e); });
     fresh(fx.tin?.events, (e) => { if (VFX[e.type]) emit(e.type, 'cast:hit', e); });
-    fresh(fx.melee?.events, (e) => {
-      const p = e.type === 'hit' ? fx.melee.pewter?.() ?? 0 : 0;
-      if (p > 0) emit('pewter_strike', 'impact', { target: e.npc, size: 1 + p * 0.5 + (e.finisher ? 0.5 : 0) });   // (con su chispazo de peltre)
-      else action(e);
-    });
+    fresh(fx.melee?.events, action);
     let waves = false;
     for (let i = live.length - 1; i >= 0; i--) {
       const e = live[i];
@@ -345,7 +331,7 @@ function flash(fx, { s }) {
   });
 }
 
-// --- G12: Ráfaga, Escudo, Campo magnético, Lanza de acero y el reventón del escudo -----------------------------------
+// --- G12: Metralla, Escudo, Campo magnético y el reventón del escudo -----------------------------------
 const STEEL_GREY = [0.66, 0.7, 0.78];
 const look = (fx) => fx.camera.getWorldDirection(new THREE.Vector3());
 
@@ -366,7 +352,7 @@ function mist(fx, at, size, density, life, wind, delay = 0, flat = 1, color = ST
   }, delay);
 }
 
-/** Ráfaga: el abanico sale del pecho como una onda ancha y chata hacia la mira, y empuja la bruma de adelante. */
+/** Metralla (era la Ráfaga): el abanico sale del pecho como una onda ancha y chata hacia la mira, y empuja la bruma de adelante. */
 function burst(fx, { s, count = 1 }) {
   const dir = look(fx), at = fx.chestAt().clone().addScaledVector(dir, 0.5);
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
@@ -379,7 +365,7 @@ function burst(fx, { s, count = 1 }) {
   });
   mist(fx, at.clone().addScaledVector(dir, 0.8), 0.9 + 0.3 * wide, 0.4 * s, 0.9, dir.clone().multiplyScalar(4).toArray());
 }
-/** Cada moneda que sale disparada (Ráfaga, reventón): aire doblado detrás mientras vuela. */
+/** Cada moneda que sale disparada (Metralla, reventón): aire doblado detrás mientras vuela. */
 function coinTrail(fx, coin) {
   const dir = coin.vel.clone().normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
   let fade = 1;
@@ -391,7 +377,7 @@ function coinTrail(fx, coin) {
     m.material.uniforms.uAmp.value = 0.01 * fade * (1 - k);
   });
 }
-/** Una moneda de la Ráfaga (o del reventón) le pega a alguien: la bruma se levanta de donde pegó. */
+/** Una moneda de la Metralla (o del reventón) le pega a alguien: la bruma se levanta de donde pegó. */
 function coinHit(fx, { s, coin }) {
   const back = coin.vel.clone().normalize().negate();
   mist(fx, coin.pos.clone(), 0.45, 0.55 * s, 0.7, back.multiplyScalar(1.5).toArray());
@@ -439,40 +425,6 @@ function field(fx, { s, steel }) {
 /** El campo devuelve una moneda: un golpe de aire donde la da vuelta. */
 function deflect(fx, { s, coin }) {
   wave(fx, coin.pos.clone(), 0.45, 0.025 * s, 0.25);
-}
-
-/** Lanza: un anillo de aire en la boca del tiro y un retroceso en el pecho; la estela la pone spearTrail. */
-function spear(fx, { s }) {
-  const dir = look(fx), at = fx.chestAt().clone().addScaledVector(dir, 0.7);
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.045 * s)), true, 0.3, (k, m) => {
-    m.position.copy(at).addScaledVector(dir, 0.5 * ease(k));
-    m.quaternion.copy(q);
-    m.scale.set(1, 1, 0.25).multiplyScalar(0.15 + 0.7 * ease(k));
-    m.material.uniforms.uAmp.value = 0.045 * s * (1 - k);
-  });
-  wave(fx, fx.chestAt().clone().addScaledVector(dir, -0.3), 0.6, 0.015 * s, 0.3);
-  mist(fx, at, 0.8, 0.35 * s, 0.8, dir.clone().multiplyScalar(5).toArray());
-}
-/** La moneda de la lanza en vuelo: la hebra de acero la sigue y el aire se abre detrás, largo y fuerte. */
-function spearTrail(fx, coin, s) {
-  const from = coin.pos.clone(), dir = coin.vel.clone().normalize();
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-  fx.thread(() => from, () => coin.pos, MIST.steel, 0.3, s);
-  let fade = 1;
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.03 * s)), true, 1.2, (k, m) => {
-    if (coin.state !== 'flying') fade = Math.max(0, fade - 0.2);
-    m.position.copy(coin.pos).addScaledVector(dir, -1);
-    m.quaternion.copy(q);
-    m.scale.set(0.14, 0.14, 1.3);
-    m.material.uniforms.uAmp.value = 0.03 * s * fade;
-  });
-}
-/** La lanza atraviesa a alguien: onda fuerte y la bruma sale para adelante. */
-function spearHit(fx, { s, coin }) {
-  const dir = coin.vel.clone().normalize();
-  wave(fx, coin.pos.clone(), 0.9, 0.05 * s, 0.35);
-  mist(fx, coin.pos.clone().addScaledVector(dir, 0.3), 0.8, 0.6 * s, 0.9, dir.multiplyScalar(4).toArray());
 }
 
 /** Reventón del escudo: una onda grande hasta donde llega el golpe (8 m) y un anillo de bruma barrido del piso. */
@@ -616,29 +568,6 @@ function jolt(fx, along = null) {
   fx.player.kick?.(...CRASH.KICK, along);
   fx.player.punch?.(...CRASH.PUNCH);
 }
-/** Martillazo: dos ondas por el piso, una de ceniza más ancha y una rojiza hasta donde pega. */
-function slam(fx, { s }) {
-  const R = fx.pewter?.PEWTER.SLAM_RADIUS ?? 6, feet = fx.player.position;
-  ground(fx, feet, R * 1.3, ASH, 0.5, 0.8);
-  ground(fx, feet, R, PEWTER_RED, 0.4 * Math.min(s, 1.5), 0.5);
-  const front = new THREE.Vector3(-Math.sin(fx.player.look.y), 0, -Math.cos(fx.player.look.y));
-  slamInto(fx, lift(feet, 0.2).addScaledVector(front, 0.9), UP, 1.5);
-}
-/** Furia: una onda roja desde el pecho y el contorno rojizo alrededor del cuerpo mientras dura (LG5). */
-function fury(fx, { s }) {
-  wave(fx, fx.chestAt().clone(), 4.5, 0.05 * Math.min(s, 1.5), 0.6);
-}
-/** Último aliento: lo mismo, más fuerte de entrada, mientras sos intocable. */
-function lastStand(fx) {
-  wave(fx, fx.chestAt().clone(), 5, 0.05, 0.7);
-  shell(fx, fx.player, PEWTER_RED, 1.5, () => fx.pewter.lastStand, { count: 5, density: 0.32 });
-}
-
-/** Foco: el aire se cierra sobre la cabeza y un poco de bruma dorada queda alrededor mientras dura. */
-function focus(fx) {
-  waveIn(fx, lift(fx.chestAt(), 0.4), 1.8, 0.03, 0.45);
-  shell(fx, fx.player, TIN_GOLD, 0.8, () => fx.tin.focused, { count: 3, density: 0.3, height: 1.5 });
-}
 /** Marca del cazador: el aire se cierra sobre el marcado y la bruma dorada lo envuelve mientras dure la marca. */
 function mark(fx) {
   const npc = fx.tin.marked;
@@ -646,11 +575,6 @@ function mark(fx) {
   waveIn(fx, lift(npc.position, 1.2), 2, 0.03, 0.5);
   fx.crash.bubble(fx.spawn, lift(npc.position, 1.2), TIN_GOLD, 1.6);   // LG5: la burbuja sobre el marcado
   shell(fx, npc, TIN_GOLD, 1.1, () => fx.tin.marked === npc, { count: 4, density: 0.35, height: 1.1 });
-}
-/** Mente despejada: una onda que se abre desde la cabeza y la bruma que se va para afuera, como sacudiéndose algo. */
-function clearMind(fx) {
-  wave(fx, lift(fx.chestAt(), 0.4), 3.5, 0.04, 0.6);
-  cloud(fx, fx.chestAt().clone(), 1.2, TIN_GOLD, 0.4, 1, 4, 2.5);
 }
 /** Sentidos extremos: el aire se cierra sobre vos desde lejos y la bruma dorada queda girando mientras dura. */
 function extreme(fx) {

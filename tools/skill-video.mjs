@@ -71,21 +71,17 @@ try {
   const run = (f, arg) => page.evaluate(f, arg);
 
   if (which === 'peltre') {
-    await run(() => { const { learn, burn } = window.film; learn(['pewter_charge', 'pewter_slam', 'pewter_fury']); window.game.progress.skills.pewter_strike = 3; window.game.progress.skills.pewter_last_stand = 3; burn('pewter'); });
+    await run(() => { const { learn, burn } = window.film; learn(['pewter_charge', 'pewter_frenzy']); burn('pewter'); });
     await say('Embestida'); await run(() => window.film.put([[0, -7], [-3, -9], [3, -9]]));
     await run(async () => { await window.film.tap(0); await window.film.step(12); }); await shot('embestida'); await run(() => window.film.step(70));
-    await say('Golpe reforzado'); await run(() => window.film.put([[0, -1.3], [-3, -6], [3, -6]]));
+    await say('Golpes'); await run(() => window.film.put([[0, -1.3], [-3, -6], [3, -6]]));
     await run(async () => { const { melee } = window.game; for (let i = 0; i < 3; i++) { melee.attack(); await window.film.step(i === 1 ? 10 : 28); } }); await shot('golpe'); await run(() => window.film.step(40));
-    await say('Martillazo'); await run(() => window.film.put([[0, -3], [-3, -1], [3, -2]]));
-    await run(async () => { await window.film.tap(1); await window.film.step(26); }); await shot('martillazo'); await run(() => window.film.step(90));
-    await say('Último aliento'); await run(() => window.film.put([[0, -6], [-3, -8], [3, -8]]));
-    await run(async () => { const { vitals } = window.game; vitals.health = 30; vitals.hurt(40); await window.film.step(40); }); await shot('aliento'); await run(() => window.film.step(150));
-    await say('Furia'); await run(() => window.film.put([[0, -5], [-3, -7], [3, -7]]));
-    await run(async () => { await window.film.tap(2); await window.film.step(60); }); await shot('furia'); await run(() => window.film.step(200));
+    await say('Frenesí'); await run(() => window.film.put([[0, -5], [-3, -7], [3, -7]]));
+    await run(async () => { await window.film.tap(1); await window.film.step(60); }); await shot('frenesi'); await run(() => window.film.step(200));
   } else if (which === 'estano') {
-    await run(() => { const { learn, burn } = window.film; learn(['tin_focus', 'tin_mark', 'tin_clear_mind', 'tin_extreme']); window.game.progress.skills.tin_ear = 3; burn('tin'); });
-    const names = ['Foco', 'Marca del cazador', 'Mente despejada', 'Sentidos extremos'], files = ['foco', 'marca', 'mente', 'sentidos'];
-    for (let i = 0; i < 4; i++) {
+    await run(() => { const { learn, burn } = window.film; learn(['tin_mark', 'tin_extreme', 'tin_trail']); window.game.progress.skills.tin_read = 3; burn('tin'); });
+    const names = ['Marca del cazador', 'Sentidos extremos', 'Rastro'], files = ['marca', 'sentidos', 'rastro'];
+    for (let i = 0; i < 3; i++) {
       await say(names[i]); await run(() => window.film.put([[0, -9], [-3, -12], [3, -12]]));
       await run(async (k) => { await window.film.tap(k); await window.film.step(30); }, i); await shot(files[i]); await run(() => window.film.step(150));
     }

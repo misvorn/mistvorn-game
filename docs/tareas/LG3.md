@@ -14,3 +14,10 @@ Sin referencias a ids retirados en tus archivos y `npm run check -- steel` (y lo
 
 ## Notas
 - 2026-12-09 — Lucho — Creada por Lucho para Gabi, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar disparando el efecto a mano y engancharlo al integrar. Contrato: `skill_id → efecto por evento` (`cast:start`, `cast:hit`, `cast:end`, `impact`); sin entrada, destello genérico. Colores por metal: los de `metals.js`.
+- 2026-12-10 — Gabi — Hecha en la rama `LG3-limpiar-vfx`. `vfx.js`: fuera Lanza (`spear`, `spearTrail`, `spearHit`),
+  Martillazo, Furia, Último aliento, Golpe reforzado, Foco y Mente despejada; la Ráfaga pasa a `steel_shotgun` (Metralla,
+  evento `shotgun`, mismo abanico y bruma); el contorno de la Furia (`aura.js`) lo toma `pewter_frenzy`
+  (`frenzyStacks > 0`), y el golpe contra el piso queda en `slamInto` para reciclar. `glyphs.js`: íconos renombrados
+  según "Adapta" (Metralla, Columpio, Garra, Arrebatar, Pozo, Frenesí, Lectura, Rastro) y borrados los que no se
+  reciclan; los definitivos son LG10. `steel-vfx-sheet.mjs` y `skill-video.mjs` al día. G16-G19 cerradas como
+  reemplazadas. Quedan ids retirados solo en archivos de Fabri (`skill-poses.js`, `skin-check.mjs`): son de LF4.
