@@ -16,7 +16,7 @@ export const SKILL_STATS = {
   steel_magnetic_field: { cost: 10, cooldown: 14 },
   steel_shotgun: { cost: 10, cooldown: 6, damage: 1 },   // provisional (L76)
   // hierro (el Tirón se sostiene)
-  iron_claw: { cost: 5, cooldown: 4 }, iron_swing: { cost: 5, cooldown: 3 }, iron_snatch: { cost: 10, cooldown: 12 }, iron_well: { cost: 20, cooldown: 25 },   // provisional (L77, L78)
+  iron_claw: { cost: 5, cooldown: 4 }, iron_swing: { cost: 5, cooldown: 3 }, iron_snatch: { cost: 10, cooldown: 12, damage: 1 }, iron_well: { cost: 20, cooldown: 25 },   // provisional (L77, L78)
   // peltre
   pewter_charge: { cost: 5, cooldown: 7, damage: 1 },
   pewter_dash: { cost: 5, cooldown: 4 }, pewter_riposte: { cost: 10, cooldown: 8 }, pewter_postpone: { cost: 20, cooldown: 60 }, pewter_frenzy: { cost: 20, cooldown: 45 },   // provisional (L79)

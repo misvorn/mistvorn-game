@@ -64,7 +64,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       if (to.lengthSq() < 1e-6) to.copy(forward);
       to.normalize();
       const behind = npc.heading && npc.heading.dot(to) > 0.4;   // te da la espalda: mira hacia donde lo empujás
-      const crit = Math.random() < M.CRIT_CHANCE + melee.critBonus() || npc.stunned || behind;
+      const crit = Math.random() < M.CRIT_CHANCE + melee.critBonus() || npc.stunned || npc.soothed || behind;   // (L84: al dormido por el latón, el primer golpe le pega más)
       npc.takeHit(to.clone().multiplyScalar(knockback * (crit ? M.CRIT_KNOCK : 1)), damage * (crit ? M.CRIT_MULT : 1), 'player', 'melee');
       const guarded = npc.attack?.kind === 'block';   // (FL4: on his guard he takes it on the spear; F32: read after, a block starts in takeHit)
       if (crit) {
@@ -72,6 +72,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
         popup(npc.position.clone().setY(npc.position.y + npc.height + 0.5), '¡Crítico!', '#ffd95a');
       }
       events.push({ type: 'hit', npc, damage: damage * (crit ? M.CRIT_MULT : 1), crit, finisher, guarded });
+      melee.onHit?.(npc);   // L79: Frenesí cuenta los golpes seguidos
       // F30: the weight of it: both bodies hold an instant, the camera kicks the way the blow goes, a finisher punches the FOV
       const kind = guarded ? 'guarded' : crit ? 'crit' : finisher ? 'finisher' : 'light';
       player.hitstop?.(HIT_FEEL.STOP[kind]); npc.hitstop?.(HIT_FEEL.STOP[kind]);
@@ -120,6 +121,10 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     /** L33: la fuerza del peltre para el golpe (Golpe reforzado; 0 sin él) y lo que multiplica la Furia. */
     pewter: () => 0,
     fury: () => 1,
+    /** L79: velocidad de ataque extra (Frenesí; 1 = normal), si hay una ventana de contragolpe abierta (Contragolpe) y qué hacer al hacer parry o pegar. */
+    haste: () => 1,
+    riposting: () => false,
+    onParry: null, onHit: null,
     /** L34: más probabilidad de crítico (el Foco, +0,25) y la Mente despejada (casi no te empujan; la guardia no se rompe). */
     critBonus: () => 0,
     steady: () => false,
@@ -136,7 +141,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       if (!vitals.spend('attack')) return false;
       combo = comboWindow > 0 ? (combo + 1) % M.COMBO.length : 0;
       const [base, dmgMult, knockMult] = M.COMBO[combo];
-      const pw = melee.pewter(), duration = base / (1 + 0.5 * pw);   // con peltre, más rápido
+      const pw = melee.pewter(), duration = base / (1 + 0.5 * pw) / melee.haste();   // con peltre, más rápido
       const finisher = combo === M.COMBO.length - 1;
       const impact = duration * M.IMPACT_AT;
       cd = Math.max(impact + 0.1, duration * 0.6);   // encadenar se puede pasado el impacto, sin esperar la recuperación
@@ -166,11 +171,12 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       const kind = attacker?.attack?.kind;
       const facing = attacker && !ranged && !M.UNBLOCKABLE.includes(kind) && (to.subVectors(attacker.position, ctl.position).setY(0).length() < 0.1 || aim(fwd).angleTo(to) <= M.BLOCK_ARC);
       if (facing) {
-        if (time - blockPressedAt <= M.PARRY_WINDOW) {
+        if (time - blockPressedAt <= M.PARRY_WINDOW || melee.riposting()) {
           blockPressedAt = -Infinity;   // un parry por pulsación
           attacker.stun?.(M.PARRY_STUN, ctl.position);
           popup(ctl.position.clone().setY(ctl.position.y + 2.4), '¡Parry!', '#ffd966');
           events.push({ type: 'parry', attacker });
+          melee.onParry?.(attacker);   // L79: el Contragolpe contraataca
           player.guard?.('parry');   // (F32: her deflection)
           player.hitstop?.(HIT_FEEL.STOP.parry); attacker.hitstop?.(HIT_FEEL.STOP.parry); player.kick?.(...HIT_FEEL.KICK.guarded);
           return 'parry';

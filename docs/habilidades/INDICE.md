@@ -20,8 +20,8 @@ de `HeroClips.SKILLS` que usaba esa habilidad.
 | `tin_senses` | Sentidos agudos | estaño | pasiva | 1 | — | sí | activa |
 | `tin_mark` | Marca del cazador | estaño | activa | 12 | `hunter_mark` | — | activa |
 | `tin_extreme` | Sentidos extremos | estaño | activa | 20 | `extreme_senses` | — | activa |
-| `zinc_contagion` | Contagio | cinc | activa | 16 | — | no | próximamente (plan v2, L83; era pasiva) |
-| `brass_calm` | Calma | latón | activa | 1 | `brass_calm` | — | activa |
+| `zinc_contagion` | Contagio | cinc | activa | 16 | — | no | hecho (plan v2, L83; era pasiva) |
+| `brass_calm` | Aplacar | latón | activa | 1 | `brass_calm` | — | activa |
 | `brass_dishearten` | Desaliento | latón | activa | 4 | `brass_dishearten` | — | activa |
 | `brass_yield` | Rendición | latón | activa | 12 | `brass_yield` | — | activa |
 | `copper_vanish` | Desvanecerse | cobre | activa | 1 | `burn_focus` | — | activa |
@@ -33,30 +33,30 @@ de `HeroClips.SKILLS` que usaba esa habilidad.
 | `atium_guided` | Monedas guiadas | atium | activa | 12 | `coin_wave` | — | pausada |
 | `atium_read` | Leer la pelea | atium | pasiva | 16 | — | — | pausada |
 | `atium_eternal` | Momento eterno | atium | activa | 20 | `burn_focus` | — | pausada |
-| `steel_shotgun` | Escopetazo de monedas | acero | activa | — | — | no | próximamente (plan v2, L76) |
-| `iron_swing` | Columpio | hierro | activa | — | — | no | próximamente (plan v2, L78) |
-| `iron_claw` | Garra | hierro | activa | — | — | no | próximamente (plan v2, L77) |
-| `iron_snatch` | Arrebatar | hierro | activa | — | — | no | próximamente (plan v2, L77) |
-| `iron_well` | Pozo gravitatorio | hierro | activa | — | — | no | próximamente (plan v2, L78) |
-| `pewter_dash` | Paso de peltre | peltre | activa | — | — | no | próximamente (plan v2, L79) |
-| `pewter_riposte` | Contragolpe | peltre | activa | — | — | no | próximamente (plan v2, L79) |
-| `pewter_postpone` | Postergar | peltre | activa | — | — | no | próximamente (plan v2, L79) |
-| `pewter_frenzy` | Frenesí | peltre | activa | — | — | no | próximamente (plan v2, L79) |
-| `tin_read` | Lectura de combate | estaño | pasiva | — | — | no | próximamente (plan v2, L80) |
-| `tin_trail` | Rastro | estaño | activa | — | — | no | próximamente (plan v2, L80) |
-| `zinc_provoke` | Provocar | cinc | activa | — | — | no | próximamente (plan v2, L83) |
-| `zinc_rally` | Arenga | cinc | activa | — | — | no | próximamente (plan v2, L83) |
-| `zinc_discord` | Discordia | cinc | activa | — | — | no | próximamente (plan v2, L83) |
-| `zinc_burst` | Estallido | cinc | activa | — | — | no | próximamente (plan v2, L83) |
-| `brass_field` | Zona de sosiego | latón | activa | — | — | no | próximamente (plan v2, L84) |
-| `brass_relief` | Alivio | latón | activa | — | — | no | próximamente (plan v2, L84) |
-| `copper_cloud` | Nube de cobre | cobre | activa | — | — | no | próximamente (plan v2, L81) |
-| `copper_mirror` | Espejo mental | cobre | activa | — | — | no | próximamente (plan v2, L81) |
-| `copper_step` | Paso de humo | cobre | activa | — | — | no | próximamente (plan v2, L81) |
-| `bronze_probe` | Sondeo | bronce | activa | — | — | no | próximamente (plan v2, L82) |
-| `bronze_warning` | Sentir el golpe | bronce | pasiva | — | — | no | próximamente (plan v2, L82) |
-| `bronze_reserves` | Leer reservas | bronce | pasiva | — | — | no | próximamente (plan v2, L82) |
-| `bronze_heartbeat` | Latido compartido | bronce | activa | — | — | no | próximamente (plan v2, L82) |
+| `steel_shotgun` | Metralla de acero | acero | activa | — | — | no | hecho (plan v2, L76) |
+| `iron_swing` | Ancla de vuelo | hierro | activa | — | — | no | hecho (plan v2, L78) |
+| `iron_claw` | Garra | hierro | activa | — | — | no | hecho (plan v2, L77) |
+| `iron_snatch` | Arrebatar | hierro | activa | — | — | no | hecho (plan v2, L77) |
+| `iron_well` | Pozo gravitatorio | hierro | activa | — | — | no | hecho (plan v2, L78) |
+| `pewter_dash` | Paso de peltre | peltre | activa | — | — | no | hecho (plan v2, L79) |
+| `pewter_riposte` | Contragolpe | peltre | activa | — | — | no | hecho (plan v2, L79) |
+| `pewter_postpone` | Postergar | peltre | activa | — | — | no | hecho (plan v2, L79) |
+| `pewter_frenzy` | Frenesí | peltre | activa | — | — | no | hecho (plan v2, L79) |
+| `tin_read` | Lectura de combate | estaño | pasiva | — | — | no | hecho (plan v2, L80) |
+| `tin_trail` | Rastro | estaño | activa | — | — | no | hecho (plan v2, L80) |
+| `zinc_provoke` | Provocar | cinc | activa | — | — | no | hecho (plan v2, L83) |
+| `zinc_rally` | Arenga | cinc | activa | — | — | no | hecho (plan v2, L83) |
+| `zinc_discord` | Discordia | cinc | activa | — | — | no | hecho (plan v2, L83) |
+| `zinc_burst` | Estallido | cinc | activa | — | — | no | hecho (plan v2, L83) |
+| `brass_field` | Zona de sosiego | latón | activa | — | — | no | hecho (plan v2, L84) |
+| `brass_relief` | Alivio | latón | activa | — | — | no | hecho (plan v2, L84) |
+| `copper_cloud` | Nube de cobre | cobre | activa | — | — | no | hecho (plan v2, L81) |
+| `copper_mirror` | Espejo mental | cobre | activa | — | — | no | hecho (plan v2, L81) |
+| `copper_step` | Paso de humo | cobre | activa | — | — | no | hecho (plan v2, L81) |
+| `bronze_probe` | Sondeo | bronce | activa | — | — | no | hecho (plan v2, L82) |
+| `bronze_warning` | Sentir el golpe | bronce | pasiva | — | — | no | hecho (plan v2, L82) |
+| `bronze_reserves` | Leer reservas | bronce | pasiva | — | — | no | hecho (plan v2, L82) |
+| `bronze_heartbeat` | Latido compartido | bronce | activa | — | — | no | hecho (plan v2, L82) |
 
 ## Huecos y decisiones pendientes
 

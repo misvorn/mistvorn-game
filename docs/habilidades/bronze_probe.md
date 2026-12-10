@@ -9,7 +9,7 @@ lógica: L82
 gesto: LF8
 vfx: LG9
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Sondeo (`bronze_probe`)
 
@@ -26,4 +26,4 @@ Reconoce a un solo enemigo y le baja 30 % la resistencia alomántica 60 s.
 ## Tareas
 
 - Lógica: L82. Gesto: LF8. VFX: LG9. Integración: la crea quien cierre la tercera parte.
-- Estado: próximamente (bloqueada en el árbol hasta que L82 la implemente; ahí se saca de `SOON` en `skill-tree.js`).
+- Estado: hecho (L82; `src/allomancy/bronze-skills.js`).

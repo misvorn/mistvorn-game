@@ -5,7 +5,9 @@
 // - Campo magnético (se apunta): 5 s a 3,5 m, las monedas de los enemigos que se acercan vuelven a quien las tiró.
 // - Campo con el Escudo puesto: el escudo revienta (sus monedas y 40 más en todas direcciones) con una onda
 //   magnética que hiere y empuja alrededor (8 m).
-// L71: la Ráfaga y la Lanza se retiraron (plan v2, docs/habilidades/PLAN_V2.md); el Escopetazo (L76) las reemplaza.
+// - Metralla (L76): 5 monedas en un abanico angosto, de corto alcance (8 m; después caen y se recogen), con un empujón corto.
+//   Se apunta y sale al soltar la tecla. Daño y alcance suben con el nivel (skill-stats.js).
+// L71: la Ráfaga y la Lanza se retiraron (plan v2, docs/habilidades/PLAN_V2.md); la Metralla (L76) las reemplaza.
 // El poder sale cuando el gesto llega a su golpe (el cuadro de impacto del clip de Godot, proporcional a su tramo).
 // Las ondas y la bruma de cada una las pone G12 (vfx.js, con `events`); acá quedan las monedas del escudo girando.
 //   const steelSkills = createSteelSkills({ player, camera, coins, allomancy, progress, slots, melee, targets, scene, now });
@@ -13,6 +15,7 @@
 import * as THREE from 'three';
 import { equivLevel } from '../progression/skill-tree.js';
 import { shieldCount, shieldBlockChance } from '../progression/skill-text.js';
+import { skillStat } from '../progression/skill-stats.js';
 
 export const STEEL = {
   COIN_HAND_SPEED: 13, COIN_STEEL_SPEED: 14,
@@ -20,7 +23,8 @@ export const STEEL = {
   FIELD_RADIUS: 3.5, FIELD_DURATION: 5, ARMS_OPEN_TIME: 0.18,
   NOVA_EXTRA_COINS: 40, NOVA_RADIUS: 8, NOVA_DAMAGE: 25, NOVA_FORCE: 14,
   /** Cuándo sale cada poder (s desde que empieza el gesto): (golpe − desde) / (hasta − desde) × duración del clip. */
-  IMPACT: { shield: 0.45, field: 0.67 },
+  SHOTGUN_COINS: 5, SHOTGUN_SPREAD: 0.08, SHOTGUN_RANGE: 8, SHOTGUN_KNOCK: 7,   // (rad entre una y otra; m; empujón)
+  IMPACT: { shield: 0.45, field: 0.67, shotgun: 0.3 },
 };
 
 export function createSteelSkills({ player, camera, coins, allomancy, progress, slots, melee = null, targets = () => [], scene = null, now }) {
@@ -38,6 +42,29 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
     pending.push({ at: now() + delay, fire: () => { fire(); slots.emit('cast:hit', id); } });
   }
   const hit = (id) => (body, damage) => slots.emit('impact', id, { target: body, damage });
+  // --- Metralla ---
+  /** Desde dónde y hacia dónde salen (_coin_origin): del punto de la línea de la cámara más cercano al pecho, por esa línea. */
+  function shot() {
+    const chest = coins.chest(new THREE.Vector3()), look = camera.getWorldDirection(new THREE.Vector3());
+    const start = camera.position.clone().addScaledVector(look, Math.max(chest.sub(camera.position).dot(look), 0.5));
+    return { start, dir: look };
+  }
+  function fireShotgun() {
+    const n = Math.min(S.SHOTGUN_COINS, coins.held);
+    if (n <= 0) return;
+    const { start, dir: base } = shot();
+    const right = new THREE.Vector3().crossVectors(base, up);
+    if (right.length() > 0.05) right.normalize(); else right.set(Math.cos(player.look.y), 0, -Math.sin(player.look.y));
+    const lvl = slots.levelOf('steel_shotgun'), sp = speed();
+    const damageMult = skillStat('steel_shotgun', 'damage', lvl), range = S.SHOTGUN_RANGE * skillStat('steel_shotgun', 'power', lvl);
+    for (let i = 0; i < n; i++) {   // la del medio va al centro del puntero
+      const yaw = (i - (n - 1) / 2) * S.SHOTGUN_SPREAD;
+      const dir = base.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(right, Math.sin(yaw)).normalize();
+      coins.launch(start.clone().addScaledVector(dir, 0.5), dir.multiplyScalar(sp), { range, damageMult, knock: S.SHOTGUN_KNOCK, onHit: hit('steel_shotgun') });
+    }
+    events.push({ type: 'shotgun', count: n });
+  }
+
   // --- Escudo y su reventón ---
   function dismissShield() { coins.held += shield; shield = 0; }
   function nova(id) {
@@ -118,6 +145,11 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
       fieldUntil = now() + S.FIELD_DURATION + S.ARMS_OPEN_TIME;
       cast('steel_magnetic_field', S.IMPACT.field, () => { events.push({ type: 'field' }); if (shield > 0) nova('steel_magnetic_field'); });
     },
+  });
+  slots.handle('steel_shotgun', {
+    aimed: true,
+    press: () => coins.held >= S.SHOTGUN_COINS,
+    release: () => cast('steel_shotgun', S.IMPACT.shotgun, fireShotgun),
   });
   if (melee) melee.deflect = api.deflect;
 

@@ -9,7 +9,7 @@ lógica: L84
 gesto: LF7
 vfx: LG7
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Alivio (`brass_relief`)
 
@@ -26,4 +26,4 @@ Limpia las emociones y los debuffs de emoción en vos y en el grupo.
 ## Tareas
 
 - Lógica: L84. Gesto: LF7. VFX: LG7. Integración: la crea quien cierre la tercera parte.
-- Estado: próximamente (bloqueada en el árbol hasta que L84 la implemente; ahí se saca de `SOON` en `skill-tree.js`).
+- Estado: hecho (L84; `src/allomancy/brass-skills.js`).

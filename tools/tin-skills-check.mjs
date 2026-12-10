@@ -12,13 +12,13 @@ export async function tinSkillsCheck() {
   try {
     const page = await lab.open('?q=low&capture&debug&soldados=2');
     r = await page.evaluate(async () => {
-      const { player: p, terrain, progress, slots, tinSkills: K, soldiers, melee, metals, senses, camera } = window.game, res = {}, DT = 1 / 60;
+      const { player: p, terrain, progress, slots, tinSkills: K, soldiers, melee, metals, senses, camera, npcEvents } = window.game, res = {}, DT = 1 / 60;
       const [A, B] = soldiers;
       const step = (n = 1) => window.lab.step(DT, n);
       const random = Math.random;
       Math.random = () => 0.5;
       for (const s of soldiers) s.onHit = null;
-      const keys = { tin_mark: 'Digit1', tin_extreme: 'Digit2' };
+      const keys = { tin_mark: 'Digit1', tin_extreme: 'Digit2', tin_trail: 'Digit3' };
       Object.keys(keys).forEach((id, i) => { progress.skills[id] = 1; progress.assignToSlot(id, i); });
       const tap = async (id, hold = 2) => { const ok = slots.press(keys[id]); await step(hold); slots.release(keys[id]); return ok; };
       const modes = () => senses.seen.map((s) => (s.person === A ? 'A' : s.person === B ? 'B' : '?') + ':' + s.mode).sort();
@@ -55,8 +55,42 @@ export async function tinSkillsCheck() {
       await step(20);
       res.extremos.visto = modes();
       Math.random = random;
+      slots.noCooldown = true;
+      // 3: Lectura de combate: con el estaño encendido y aprendida, el ataque se marca; esquivar justo da haste; sin estaño, nada
+      progress.skills.tin_read = 1;
+      await put(6, 10);
+      const att = { npc: A, kind: 'thrust', windup: 0.5, active: 0.2, recover: 0.3 };
+      npcEvents.emit('attack:start', att); npcEvents.emit('attack:dodge', { npc: A, kind: 'thrust', perfect: true });
+      res.lectura = { sinEstaño: K.warnings === 0 && !K.hasteOn };
+      metals.setState('tin', 1);
+      await step(5);
+      npcEvents.emit('attack:start', att);
+      res.lectura.marca = K.warnings === 1 && K.events.some((e) => e.type === 'read');
+      npcEvents.emit('attack:dodge', { npc: A, kind: 'thrust', perfect: false });
+      res.lectura.noPerfecta = !K.hasteOn;
+      npcEvents.emit('attack:dodge', { npc: A, kind: 'thrust', perfect: true });
+      await step(3);
+      res.lectura.haste = K.hasteOn && senses.haste > 1.2 && p.ctl.boost.speed >= 1.2;
+      await step(60);
+      res.lectura.marcaSeVa = K.warnings === 0;
+      await step(60 * 5);
+      res.lectura.hasteSeVa = !K.hasteOn && senses.haste === 1;
+      // 4: Rastro: de los 3 más cerca que patrullan (no te vieron), su pasado y su futuro; el que pelea no sale
+      await put(45, 52);
+      for (const s of soldiers) s.stun(0);
+      await step(60 * 4);   // (que junten historial)
+      res.rastro = { usa: await tap('tin_trail') };
+      await step(3);
+      const pts = K.trailPoints;
+      res.rastro.puntos = pts.length; res.rastro.pasado = A.trail.length; res.rastro.futuro = A.futureRoute(10).length;
+      res.rastro.activo = K.tracing;
+      await step(60 * 9);
+      res.rastro.seApaga = !K.tracing;
       return res;
     });
+    const l = r.lectura, ra = r.rastro;
+    t(`lectura de combate: marca el ataque solo con estaño, haste al esquivar justo (${JSON.stringify(l)})`, l.sinEstaño && l.marca && l.noPerfecta && l.haste && l.marcaSeVa && l.hasteSeVa);
+    t(`rastro: halo de pasado y futuro de los que patrullan, y se apaga (${JSON.stringify(ra)})`, ra.usa && ra.activo && ra.puntos >= 8 && ra.pasado >= 3 && ra.futuro === 10 && ra.seApaga);
     const m = r.marca;
     t(`marca: A a 50 m, visto, ×1,25 (10) y se va a los 15 s (${JSON.stringify(m)})`,
       m.usa && m.marcado && JSON.stringify(m.visto) === '["A:mark"]' && Math.abs(m.daño - 10) < 0.05 && m.seVa);

@@ -29,11 +29,11 @@ const A = ACTIVE, P = PASSIVE;
 const ALLOMANCY = [
   S('steel_light_push', 'steel', 1, A, 'Empuje básico'),
   S('steel_combat_coin', 'steel', 2, A, 'Moneda de combate'),
-  S('steel_shotgun', 'steel', 3, A, 'Escopetazo de monedas'),
+  S('steel_shotgun', 'steel', 3, A, 'Metralla de acero'),
   S('steel_coin_shield', 'steel', 8, A, 'Escudo de monedas'),
   S('steel_magnetic_field', 'steel', 12, A, 'Campo magnético'),
   S('iron_pull', 'iron', 1, A, 'Tirón básico'),
-  S('iron_swing', 'iron', 4, A, 'Columpio'),
+  S('iron_swing', 'iron', 4, A, 'Ancla de vuelo'),
   S('iron_claw', 'iron', 8, A, 'Garra'),
   S('iron_snatch', 'iron', 12, A, 'Arrebatar'),
   S('iron_well', 'iron', 20, A, 'Pozo gravitatorio'),
@@ -52,7 +52,7 @@ const ALLOMANCY = [
   S('zinc_discord', 'zinc', 12, A, 'Discordia'),
   S('zinc_contagion', 'zinc', 16, A, 'Contagio'),
   S('zinc_burst', 'zinc', 20, A, 'Estallido'),
-  S('brass_calm', 'brass', 1, A, 'Calma'),
+  S('brass_calm', 'brass', 1, A, 'Aplacar'),
   S('brass_dishearten', 'brass', 4, A, 'Desaliento'),
   S('brass_field', 'brass', 8, A, 'Zona de sosiego'),
   S('brass_yield', 'brass', 12, A, 'Rendición'),
@@ -139,10 +139,7 @@ const ALLOMANCY_LAYOUT = {
 
 /** L72: las 25 que todavía no tienen lógica (24 nuevas y Contagio): salen en el árbol, bloqueadas ("próximamente"), y no
  *  se les ponen puntos ni van en ranura. Cada tarea que implementa una la saca de acá. */
-export const SOON = new Set(['steel_shotgun', 'iron_swing', 'iron_claw', 'iron_snatch', 'iron_well', 'pewter_dash', 'pewter_riposte',
-  'pewter_postpone', 'pewter_frenzy', 'tin_read', 'tin_trail', 'zinc_provoke', 'zinc_rally', 'zinc_discord', 'zinc_contagion', 'zinc_burst',
-  'brass_field', 'brass_relief', 'copper_cloud', 'copper_mirror', 'copper_step', 'bronze_probe', 'bronze_warning', 'bronze_reserves',
-  'bronze_heartbeat']);
+export const SOON = new Set();
 
 export const SKILLS = ALLOMANCY;
 /** Ramas por árbol y metal: [id, [x, y], padres]. Es dato del árbol: de acá salen los requisitos. */

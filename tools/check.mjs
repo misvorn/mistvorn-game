@@ -34,6 +34,7 @@ import { reconCheck } from './recon-check.mjs';
 import { skillStatsCheck } from './skillstats-check.mjs';
 import { partyCheck } from './party-check.mjs';
 import { incomingCheck } from './incoming-check.mjs';
+import { ironSkillsCheck } from './iron-skills-check.mjs';
 import { breachCheck } from './breach-check.mjs';
 import { roofCheck } from './roof-check.mjs';
 import { progressCheck } from './progress-check.mjs';
@@ -52,6 +53,7 @@ import { npcStatesCheck } from './npc-states-check.mjs';
 import { allomancerCheck } from './allomancer-check.mjs';
 import { brassSkillsCheck } from './brass-skills-check.mjs';
 import { copperSkillsCheck } from './copper-skills-check.mjs';
+import { zincSkillsCheck } from './zinc-skills-check.mjs';
 import { bronzeSkillsCheck } from './bronze-skills-check.mjs';
 
 const CHECKS = [
@@ -62,14 +64,14 @@ const CHECKS = [
   ['jump', 'salto que perdona', jumpCheck], ['houses', 'casas', houseCheck], ['city', 'ciudad', cityCheck],
   ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['halls', 'salones de baile', hallsCheck], ['region', 'afueras', regionCheck], ['life', 'vida y ambiente', lifeCheck], ['terris', 'Terris bloqueada', terrisCheck], ['buildings', 'edificios', buildingsCheck],
   ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['rooms', 'salas de práctica', roomsCheck], ['sfx', 'sonidos', sfxCheck],
-  ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck], ['stats', 'stats y pozo de stat', statsCheck], ['recon', 'reconocido, resistencia e ítems', reconCheck], ['numeros', 'costo, recarga y daño por nivel', skillStatsCheck], ['party', 'grupo y aliados', partyCheck], ['aviso', 'aviso de ataque entrante', incomingCheck],
+  ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck], ['stats', 'stats y pozo de stat', statsCheck], ['recon', 'reconocido, resistencia e ítems', reconCheck], ['numeros', 'costo, recarga y daño por nivel', skillStatsCheck], ['party', 'grupo y aliados', partyCheck], ['aviso', 'aviso de ataque entrante', incomingCheck], ['hierro', 'habilidades de hierro', ironSkillsCheck],
   ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],
   ['progreso', 'progresión', progressCheck], ['soldado', 'soldado de prueba', soldierCheck], ['grupo', 'combate en grupo', crowdCheck], ['koloss', 'koloss', kolossCheck], ['inteligencia', 'enemigos inteligentes', aiCheck], ['encuentro', 'encuentro de referencia', encounterCheck], ['navmesh', 'navmesh de los NPC', navCheck], ['defensa', 'defensa del jugador', defenseCheck],
   ['golpe', 'cuerpo a cuerpo', meleeCheck], ['acero', 'habilidades de acero', steelSkillsCheck],
   ['peltre', 'habilidades de peltre', pewterSkillsCheck],
   ['estaño', 'habilidades de estaño', tinSkillsCheck], ['estados', 'estados de los NPC', npcStatesCheck],
   ['alomantico', 'alomántico enemigo', allomancerCheck],
-  ['latón', 'habilidades de latón', brassSkillsCheck], ['cobre', 'habilidades de cobre', copperSkillsCheck],
+  ['latón', 'habilidades de latón', brassSkillsCheck], ['cobre', 'habilidades de cobre', copperSkillsCheck], ['cinc', 'habilidades de cinc', zincSkillsCheck],
   ['bronce', 'habilidades de bronce', bronzeSkillsCheck],
 ];
 

@@ -9,7 +9,7 @@ lógica: L81
 gesto: LF8
 vfx: LG8
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Paso de humo (`copper_step`)
 
@@ -26,4 +26,4 @@ Un dash que deja una estela de cobre 5 s; adentro vos y el grupo limpian debuffs
 ## Tareas
 
 - Lógica: L81. Gesto: LF8. VFX: LG8. Integración: la crea quien cierre la tercera parte.
-- Estado: próximamente (bloqueada en el árbol hasta que L81 la implemente; ahí se saca de `SOON` en `skill-tree.js`).
+- Estado: hecho (L81; `src/allomancy/copper-skills.js`).
