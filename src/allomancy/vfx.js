@@ -52,24 +52,6 @@ function shellAir(amp) {
   });
 }
 
-/** Un copo de bruma: ruido 3D que se mueve con `wind`, denso de frente y nada en el borde (no es una bola ni un sprite). */
-function mistPuff(time, color, wind) {
-  return new THREE.ShaderMaterial({
-    uniforms: { uTime: time, uDensity: { value: 0 }, uColor: { value: new THREE.Color().setRGB(...color, THREE.SRGBColorSpace) },
-      uWind: { value: new THREE.Vector3(...wind) } },
-    vertexShader: VERT,
-    fragmentShader: NOISE + /* glsl */`
-      uniform float uTime, uDensity; uniform vec3 uColor, uWind; varying vec3 vN, vV, vWorld;
-      void main() {
-        vec3 p = vWorld * 2.6 - uWind * uTime;
-        float n = vnoise(p) * 0.6 + vnoise(p * 2.3 + 5.1) * 0.4;
-        float face = pow(abs(dot(normalize(vN), normalize(vV))), 1.5);
-        gl_FragColor = vec4(uColor, smoothstep(0.35, 0.8, n) * face * uDensity);
-        #include <colorspace_fragment>
-      }`,
-    transparent: true, depthWrite: false,
-  });
-}
 
 /** LF8: el aura de los Sentidos extremos: un plano de frente a la cámara, detrás de ella, donde
  *  la bruma nace pegada a su silueta y sube en lenguas. vP en metros, con el piso en y = 0. */
@@ -160,7 +142,7 @@ export const VFX = {
   // F34 (provisional, FG3): the ones of L77-L82, with the names and the colours of Gabi's G16-G19
   iron_claw: { 'cast:hit': yank }, iron_snatch: { 'cast:hit': yank }, iron_well: { 'cast:hit': well },
   pewter_dash: { 'cast:hit': dash }, pewter_frenzy: { 'cast:hit': frenzy },
-  pewter_postpone: { 'cast:hit': (fx) => { waveIn(fx, fx.chestAt().clone(), 2.6, 0.045, 0.5); shell(fx, fx.player, PEWTER_RED, 0.9, () => fx.pewter.postponing, { count: 3, density: 0.3 }); } },
+  pewter_postpone: { 'cast:hit': (fx) => { waveIn(fx, fx.chestAt().clone(), 2.2, 0.025, 0.5); shell(fx, fx.player, PEWTER_RED, 0.9, () => fx.pewter.postponing, { count: 3, density: 0.3 }); } },
   pewter_riposte: { impact: (fx, c) => { blow(fx, c.npc, 1.2, PEWTER_RED, 1.6); fx.smoke.streaks({ at: lift(c.npc.position, 1.2), dir: look(fx), color: PEWTER_RED, count: 18, speed: 13, spread: 0.8 }); } },
   brass_calm: { 'cast:hit': (fx, c) => aimed(fx, c.target, METALS.brass.color) },
   brass_dishearten: { 'cast:hit': (fx, c) => aimed(fx, c.target, METALS.brass.color) },
@@ -482,19 +464,17 @@ function field(fx, { s, steel }) {
   const feet = fx.player.position.clone().setY(fx.player.position.y + 0.15);
   mist(fx, feet, R * 2, 0.35 * s, 1.4, [0, 0.6, 0], 0.1, 0.18);
   // mientras dura: el borde del campo dobla el aire y la bruma del piso gira despacio adentro (que se lea en combate)
-  let fade = 0, low = 0;
+  let fade = 0;
   fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.01)), true, steel.FIELD_DURATION + 0.6, (k, m, t) => {
     fade = fx.skills.fieldOn ? Math.min(fade + 0.04, 1) : Math.max(fade - 0.06, 0);
     m.position.copy(fx.chestAt());
     m.scale.setScalar(R * (1 + 0.02 * Math.sin(t * 2.4)));
     m.material.uniforms.uAmp.value = 0.01 * s * fade;
   }, 0.3);
-  fx.spawn(new THREE.Mesh(SPHERE, mistPuff(fx.time, STEEL_GREY, [0.4, 0.3, -0.4])), false, steel.FIELD_DURATION + 0.6, (k, m) => {
-    low = fx.skills.fieldOn ? Math.min(low + 0.03, 1) : Math.max(low - 0.05, 0);
-    m.position.copy(fx.player.position).setY(fx.player.position.y + 0.25);
-    m.scale.set(R, 0.3, R);
-    m.material.uniforms.uDensity.value = 0.22 * s * low;
-  }, 0.4);
+  after(fx, 0.4, () => every(fx, 0.06, () => fx.skills.fieldOn, () => {   // the mist turns along the edge: where it ends is where it protects
+    const a = Math.random() * Math.PI * 2, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    fx.smoke.puff({ at: lift(fx.player.position, 0.35 + 1.5 * Math.random() ** 2).addScaledVector(out, R * 0.95), color: STEEL_GREY, size: 0.42, density: 0.45, life: 1.1, drift: new THREE.Vector3(-out.z, 0.1, out.x).multiplyScalar(2.6), spread: 0.1, count: 1 });
+  }));
 }
 /** El campo devuelve una moneda: un golpe de aire donde la da vuelta. */
 function deflect(fx, { s, coin }) {
@@ -752,7 +732,7 @@ function aimed(fx, target, color) {
   const at = lift(target.position, 1.2);
   fx.thread(() => fx.chestAt(), () => at, color, 0.2, 1.2);
   waveIn(fx, at, 2, 0.03, 0.5);
-  cloud(fx, at, 0.9, color, 0.5, 1.2, 5, 0.5);
+  cloud(fx, at, 1.3, color, 0.75, 1.5, 7, 0.6);
 }
 /** Every `wait` s while alive(): step(). */
 function every(fx, wait, alive, step) {
@@ -808,7 +788,7 @@ function frenzy(fx) {
     const n = fx.pewter.frenzyStacks;
     if (t < then) return;
     then = t + 0.2 / (1 + n);
-    fx.smoke.puff({ at: lift(p.position, 0.3 + Math.random()).add(new THREE.Vector3(within() * 0.35, 0, within() * 0.35)), color: PEWTER_RED, size: 0.22 + 0.04 * n, density: 0.4, life: 0.6, drift: new THREE.Vector3(0, 1 + 0.4 * n, 0), count: 1 });
+    fx.smoke.puff({ at: lift(p.position, 0.3 + Math.random()).add(new THREE.Vector3(within(), 0, within()).normalize().multiplyScalar(0.5)), color: PEWTER_RED, size: 0.2 + 0.04 * n, density: 0.4, life: 0.6, drift: new THREE.Vector3(0, 1 + 0.4 * n, 0), count: 1 });
   });
 }
 const COPPER_MIST = [0.52, 0.36, 0.28];   // (a bank of METALS.copper looked like fire)
@@ -890,7 +870,7 @@ function probe(fx, { s, npc }) {
   fx.thread(() => fx.chestAt(), at, METALS.bronze.color, 0.25, 1.4 * s);
   fx.thread(at, () => fx.chestAt(), METALS.bronze.color, 0.3, 1.4 * s, 0.3);
   waveIn(fx, at(), 1.6, 0.035, 0.5);
-  cloud(fx, at(), 0.8, METALS.bronze.color, 0.45, 1, 4, 0.5);
+  cloud(fx, at(), 1.2, METALS.bronze.color, 0.7, 1.3, 6, 0.6);
 }
 /** Shared heartbeat: two beats, the second stronger. */
 function heartbeat(fx) {

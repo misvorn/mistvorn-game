@@ -40,7 +40,7 @@ export function createSmoke(scene) {
     batch.addSystem(ps);
     return ps;
   }
-  const tmp = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), lifted = new THREE.Vector3();
   const wisps = (color, density, size, life, count) => ({
     material: wisp, uTileCount: 2, vTileCount: 2, startTileIndex: new IntervalValue(0, 4),
     startRotation: new IntervalValue(0, Math.PI * 2), startSize: new IntervalValue(size * 1.1, size * 2), startLife: new IntervalValue(life * 0.65, life * 1.15),
@@ -55,8 +55,10 @@ export function createSmoke(scene) {
       system(at, dir, { ...wisps(color, density, size, life, count), shape: new ConeEmitter({ radius: size * 0.22, angle: spread }), startSpeed: new IntervalValue(v * 0.55, v * 1.25) });
     },
     ring({ at, radius, color, size = 0.8, density = 0.5, life = 0.9, count = 18 }) {
-      const v = radius / life * 1.9;
-      system(at, UP, { ...wisps(color, density, size, life, count), shape: new CircleEmitter({ radius: radius * 0.14, thickness: 0.5 }), startSpeed: new IntervalValue(v * 0.75, v * 1.15) });
+      // half lies flat on the floor; the other half stands, small and lifted: a big standing one shows the floor cutting it
+      const v = radius / life * 1.9, small = Math.min(size, 0.42), shape = () => new CircleEmitter({ radius: radius * 0.14, thickness: 0.5 }), startSpeed = new IntervalValue(v * 0.75, v * 1.15);
+      system(at, UP, { ...wisps(color, density, size, life, Math.ceil(count * 0.7)), renderMode: RenderMode.HorizontalBillBoard, shape: shape(), startSpeed });
+      system(lifted.copy(at).setY(at.y + small * 0.6), UP, { ...wisps(color, density, small, life, count), shape: shape(), startSpeed });
     },
     streaks({ at, dir, color, spread = 0.35, speed = 12, count = 14, life = 0.28, length = 0.9, width = 0.03 }) {
       tint.setRGB(...color, THREE.SRGBColorSpace);
