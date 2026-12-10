@@ -139,8 +139,7 @@ const ALLOMANCY_LAYOUT = {
 
 /** L72: las 25 que todavía no tienen lógica (24 nuevas y Contagio): salen en el árbol, bloqueadas ("próximamente"), y no
  *  se les ponen puntos ni van en ranura. Cada tarea que implementa una la saca de acá. */
-export const SOON = new Set(['zinc_provoke', 'zinc_rally', 'zinc_discord', 'zinc_contagion', 'zinc_burst',
-  'brass_field', 'brass_relief']);
+export const SOON = new Set(['brass_field', 'brass_relief']);
 
 export const SKILLS = ALLOMANCY;
 /** Ramas por árbol y metal: [id, [x, y], padres]. Es dato del árbol: de acá salen los requisitos. */

@@ -59,6 +59,7 @@
     "alomantico": "node tools/allomancer-check.mjs",
     "laton": "node tools/brass-skills-check.mjs",
     "cobre": "node tools/copper-skills-check.mjs",
+    "cinc": "node tools/zinc-skills-check.mjs",
     "bronce": "node tools/bronze-skills-check.mjs"
   },
   "dependencies": {

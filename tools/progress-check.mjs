@@ -69,7 +69,7 @@ function rules() {
   t('nivel 4: un punto libre', p.level === 4 && p.pointsFree() === 1);
   t('sin el padre no se sube (Campo necesita Escudo: no; Escudo nace de la raíz: sí)', !p.canRaise('steel_magnetic_field') && p.canRaise('steel_coin_shield'));
   t('pausados no admiten puntos', !p.canRaise('atium_shadows'));
-  t('L72: las próximamente no admiten puntos ni ranura (7 en total)', !p.canRaise('zinc_provoke') && !p.assignSkill('zinc_provoke') && isSoon('zinc_provoke') && !isSoon('steel_shotgun') && !isSoon('iron_pull') && SKILLS.filter((x) => isSoon(x.id)).length === 7);
+  t('L72: las próximamente no admiten puntos ni ranura (2 en total)', !p.canRaise('brass_field') && !p.assignSkill('brass_field') && isSoon('brass_field') && !isSoon('steel_shotgun') && !isSoon('iron_pull') && SKILLS.filter((x) => isSoon(x.id)).length === 2);
   p.raise('steel_coin_shield');
   t('subir gasta el punto', p.skillLevel('steel_coin_shield') === 1 && p.pointsFree() === 0);
   t('no se baja un padre con hijos con puntos', p.lowerBlocker('steel_light_push') === 'steel_combat_coin' && !p.lower('steel_light_push'));
@@ -86,7 +86,7 @@ function rules() {
   st.setItem('mistvorn.progreso', JSON.stringify({ v: 1, level: 1, xp: 0, skills: { steel_light_push: 5, steel_magnetic_field: 5 } }));
   t('un guardado imposible vuelve al inicio recomendado', createProgression({ storage: st }).pointsSpent() === 3);
   p.fillAll();
-  t('todo al máximo: nivel 100, de las 33 con lógica a 5 (165 puntos) entran 100 (el tope de puntos) y es válido; las 7 próximamente no admiten puntos', p.level === 100 && p.pointsSpent() === 100 && p.isValid());
+  t('todo al máximo: nivel 100, de las 38 con lógica a 5 (190 puntos) entran 100 (el tope de puntos) y es válido; las 2 próximamente no admiten puntos', p.level === 100 && p.pointsSpent() === 100 && p.isValid());
   return fails;
 }
 
