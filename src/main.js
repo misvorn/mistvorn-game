@@ -356,7 +356,7 @@ const brassSkills = steelSkills ? createBrassSkills({ player, camera, slots,
 const copperSkills = steelSkills ? createCopperSkills({ player, slots, allomancy: metals, melee, vitals, party, scene,
   targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
 // L38: el Pulso de bronce
-const bronzeSkills = steelSkills ? createBronzeSkills({ player, scene, senses, slots, allomancy: metals,
+const bronzeSkills = steelSkills ? createBronzeSkills({ player, camera, scene, senses, slots, allomancy: metals, progress, party,
   targets: () => people, now: () => clock.time }) : null;
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;

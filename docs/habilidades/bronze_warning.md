@@ -9,7 +9,7 @@ lógica: L82
 gesto: LF8
 vfx: LG9
 integración:
-estado: próximamente
+estado: hecho
 ---
 # Sentir el golpe (`bronze_warning`)
 
@@ -26,4 +26,4 @@ Una flecha en pantalla marca desde dónde te atacan si viene de más de 20 m; co
 ## Tareas
 
 - Lógica: L82. Gesto: LF8. VFX: LG9. Integración: la crea quien cierre la tercera parte.
-- Estado: próximamente (bloqueada en el árbol hasta que L82 la implemente; ahí se saca de `SOON` en `skill-tree.js`).
+- Estado: hecho (L82; `src/allomancy/bronze-skills.js`).

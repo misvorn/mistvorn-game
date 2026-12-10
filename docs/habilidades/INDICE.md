@@ -53,10 +53,10 @@ de `HeroClips.SKILLS` que usaba esa habilidad.
 | `copper_cloud` | Nube de cobre | cobre | activa | — | — | no | hecho (plan v2, L81) |
 | `copper_mirror` | Espejo mental | cobre | activa | — | — | no | hecho (plan v2, L81) |
 | `copper_step` | Paso de humo | cobre | activa | — | — | no | hecho (plan v2, L81) |
-| `bronze_probe` | Sondeo | bronce | activa | — | — | no | próximamente (plan v2, L82) |
-| `bronze_warning` | Sentir el golpe | bronce | pasiva | — | — | no | próximamente (plan v2, L82) |
-| `bronze_reserves` | Leer reservas | bronce | pasiva | — | — | no | próximamente (plan v2, L82) |
-| `bronze_heartbeat` | Latido compartido | bronce | activa | — | — | no | próximamente (plan v2, L82) |
+| `bronze_probe` | Sondeo | bronce | activa | — | — | no | hecho (plan v2, L82) |
+| `bronze_warning` | Sentir el golpe | bronce | pasiva | — | — | no | hecho (plan v2, L82) |
+| `bronze_reserves` | Leer reservas | bronce | pasiva | — | — | no | hecho (plan v2, L82) |
+| `bronze_heartbeat` | Latido compartido | bronce | activa | — | — | no | hecho (plan v2, L82) |
 
 ## Huecos y decisiones pendientes
 
