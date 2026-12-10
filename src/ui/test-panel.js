@@ -50,7 +50,7 @@ const CSS = `
 .tp-checks{display:grid;gap:5px;margin-top:8px}
 `;
 
-export function createTestPanel({ vitals, coins, metals, progress, slots, enemies = null }) {
+export function createTestPanel({ vitals, coins, metals, progress, slots, enemies = null, party = null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -171,7 +171,7 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
   const skillInfo = document.createElement('div'); skillInfo.className = 'tp-info'; skillInfo.style.cssText = 'flex-direction:column;align-items:flex-start;gap:3px'; pg.appendChild(skillInfo);
 
   // --- Enemigos ---
-  let paintAmount = null, foes = null, list = null, near = null, amount = get('panelPruebaCantidad', 1), level = get('panelPruebaNivel', 'medio');
+  let partyInfo = null, paintAmount = null, foes = null, list = null, near = null, amount = get('panelPruebaCantidad', 1), level = get('panelPruebaNivel', 'medio');
   if (enemies) {
     const en = pages.enemigos;
     section(en, 'Dificultad (qué tan bueno es jugando)');
@@ -187,6 +187,10 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
     buttons(en, [['Reconocer (30 s)', () => enemies.nearest()?.recognize(30, 'jugador')],
       ['Sondear (−30 % resistencia, 60 s)', () => { const n = enemies.nearest(); n?.recognize(30, 'jugador'); n?.cutResistance(0.3, 60); }]]);
     near = document.createElement('div'); near.className = 'tp-info'; near.style.cssText = 'flex-direction:column;align-items:flex-start;gap:3px'; en.appendChild(near);
+    section(en, 'Grupo (L74)');
+    buttons(en, [['Hacer aliado al más cercano (60 s)', () => { const n = enemies.nearest(); n?.tame(60, { position: party.members()[0].position }); }],
+      ['Soltar aliados', () => { for (const m of party?.members() ?? []) if (m.kind === 'ally') m.ref.untame(); }]]);
+    partyInfo = document.createElement('div'); partyInfo.className = 'tp-info'; partyInfo.style.cssText = 'flex-direction:column;align-items:flex-start;gap:3px'; en.appendChild(partyInfo);
     section(en, 'En el mundo');
     foes = document.createElement('div'); foes.className = 'tp-info'; en.appendChild(foes);
     list = document.createElement('div'); list.className = 'tp-list'; en.appendChild(list);
@@ -220,6 +224,10 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
     levelInfo.innerHTML = `<span>Nivel <b>${progress.level}</b></span><span>puntos libres: ${progress.pointsFree()}</span>`;
     const eq = progress.slots.filter(Boolean).map((id) => `<span>${find(id).name} (nivel ${progress.effectiveLevel(id)}): costo <b>${+slots.costOf(id).toFixed(1)}</b> · recarga <b>${+slots.cooldownOf(id).toFixed(1)} s</b></span>`);
     skillInfo.innerHTML = eq.join('') || '<span>Sin habilidades en las ranuras.</span>';
+    if (partyInfo && party) {
+      const ms = party.members();
+      partyInfo.innerHTML = `<span>Miembros del grupo: <b>${ms.length}</b> (${ms.map((m) => ({ player: 'vos', mate: 'compañero', ally: 'aliado' })[m.kind]).join(', ')})</span>`;
+    }
     paintAmount?.();
   }
   function toggle(open = !root.classList.contains('open')) {
