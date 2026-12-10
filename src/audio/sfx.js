@@ -3,20 +3,23 @@
 // no dejan antes) y ahí se bajan las grabaciones. Todo pasa por un compresor: apilar sonidos nunca sube de golpe.
 // Las monedas son un ataque (el disparo del acero): grabaciones reales (CC0, public/audio/LICENCIAS.md) sobre capas
 // sintetizadas. De cada categoría hay varias grabaciones; la que suena se elige en ?sonidos (localStorage).
-//   coin_fire    sale disparada: chasquido y "fiu" sintetizados + la moneda grabada ({ power } > 1: la Lanza; { light }: la Ráfaga)
+//   coin_fire    sale disparada: chasquido y "fiu" sintetizados + la moneda grabada ({ light }: muchas juntas)
 //   coin_stone   contra piedra o piso: el golpe grabado y a veces un rebote ({ speed }; { land } lenta: un toque bajo)
 //   coin_metal   contra metal: el golpe grabado
-//   coin_hit     contra un cuerpo: el golpe de la moneda + un impacto que confirma el golpe ({ strong }: la Lanza)
+//   coin_hit     contra un cuerpo: el golpe de la moneda + un impacto que confirma el golpe
 //   latch / release   el balanceo engancha un ancla (lazo + metal) / la suelta; sfx.wind(velocidad) el viento mientras cuelga
 //   punch / swing   el puño (cuerpo a cuerpo): el golpe grabado ({ crit, finisher }: más pesado; { guarded }: apagado) / el aire
 //   steel_push / iron_pull   empujar / tirar: un "thum" grave que baja / un "uum" que sube, suaves y con antispam
 //   blow / pop   F32: un golpe que no es el puño ni una moneda (peltre, acero): el puño más grave ({ weight } 0 a 1) / el
 //                que muere revienta: un chasquido seco, un golpe grave y un soplo (sintetizados)
 //   clang        F32: un golpe contra una guardia (la del soldado o la tuya): metal contra metal, corto ({ parry }: más fuerte)
-//   alarm        LF3: el grito de un soldado que te vio, o ({ high: true }) el silbido de un Ojo o un Buscador
+//   alarm        LF3: el grito de guerra de un soldado que te vio (con { horn }, un cuerno detrás); { high }: un Ojo o un
+//                Buscador: el silbido y el grito
+//   shotgun      LF5: el Escopetazo: un tiro de escopeta grabado, el golpe grave y las monedas que salen
 //   cast         LF9: una habilidad, según su metal y el momento ({ metal, phase: start|hit|end|impact, delay }); cast-sounds.js
 // Las funciones puras (coinRecipe, coinSlot, ringFor, gate) las prueba tools/sfx-check.mjs sin navegador.
 import * as THREE from 'three';
+import { NOTES, castNotes } from './notes.js';
 
 const KEY = 'volumenSfx';
 /** Volumen de efectos: 0 a 1 (Escape → Opciones). */
@@ -45,17 +48,16 @@ export const SAMPLES = {
     pesado: 'puñetazo pesado y grave', ropa: 'golpe sordo sobre ropa' } },
   swing: { def: 'aire1', opts: { ninguno: 'sin sonido al tirar el golpe', aire1: 'el puño cortando el aire', aire2: 'el puño cortando el aire, otro',
     aire3: 'el puño cortando el aire, otro más' } },
-  spearfire: { def: 'bolkmar', opts: { sint: 'solo el zumbido sintetizado', bolkmar: 'zumbido grave grabado, rápido', palo: 'un palo pesado cortando el aire' } },
-  spearhit: { def: 'espada', opts: { espada: 'espada que corta el aire y pega', tajo: 'tajo de espada, con el aire que llega',
-    flechamadera: 'flecha que se clava en madera', flechablanco: 'flecha que se clava en un blanco', estocada: 'estocada de espada' } },
-  spill: { def: 'flathill1', opts: { flathill1: 'monedas que caen sobre piedra', flathill2: 'monedas que caen sobre piedra, otra',
-    flathill3: 'monedas que caen y rebotan', clairinski: 'monedas que se desparraman', norman: 'monedas desparramadas, más graves' } },
   lasso: { def: 'cuerda', opts: { cuerda: 'una cuerda que se tira de golpe', cuerda2: 'una cuerda que se tira, más corta', latigo: 'un látigo que corta el aire',
     soga: 'una soga que zumba, grave' } },
   swingmetal: { def: 'anillas', opts: { anillas: 'anillas que corren por una barra', cadena: 'una cadena que se tensa', cadena2: 'una cadena que golpea, corta',
     roce: 'una cadena que roza' } },
-  guardshout: { def: 'eyoh', opts: { eyoh: 'un hombre que grita fuerte, con eco', hey: 'varios que gritan "hey"', grupo: 'varios que gritan "hey", más corto' } },
+  guardshout: { def: 'guerra2', opts: { guerra2: 'grito de guerra de varios, a pulmón', guerra1: 'grito de guerra de varios, corto', guerra3: 'grito de guerra de varios, largo',
+    rugido: 'un rugido ronco', eyoh: 'un hombre que grita fuerte, con eco' } },
+  horn: { def: 'batalla', opts: { batalla: 'cuerno de batalla', guerra: 'cuerno de guerra, fuerte', grave: 'cuerno grave y lejano', ninguno: 'solo el grito' } },
   whistle: { def: 'owlstorm', opts: { owlstorm: 'silbido agudo que llama', skiggz: 'silbido más grave', kirmm: 'silbido corto y fuerte' } },
+  shotgun: { def: 'seco', opts: { seco: 'escopeta, fuerte y limpia', calibre20: 'escopeta calibre 20', campo: 'escopeta al aire libre, con eco',
+    remington: 'Remington 870', cercano: 'escopetazo de cerca, muy lleno' } },
   ricochet: { def: 'sint', opts: { sint: 'el "piiu" sintetizado', morgan: 'rebote de bala grabado', paul: 'rebote de bala grabado, corto' } },
 };
 const CHOICE = 'mistvorn.sfx.', OLD = { punch: 'body' };   // (el puño era "cuerpo": lo elegido ahí sigue valiendo)
@@ -85,9 +87,9 @@ export const COIN_SFX = {
  *  tau: caída) y grabadas { sample: categoría, t, len, db, rate } (rate: velocidad de reproducción, o sea el tono).
  *  kind: fire | stone | metal | hit | ricochet | punch | swing | latch | release. Cada vez un poco distinto (tono y volumen al azar) para que no canse.
  *  ring (fire): dB de la moneda grabada (ringFor) o null sin ella. ricRec: el rebote es la grabación (si no, el sintetizado).
- *  Una capa grabada con lp: pasa por un pasabajos de esa frecuencia (Hz); con cut: se corta ahí (s). spear: la Lanza que pega. */
-export function coinRecipe(kind, { speed = 0, power = 1, light = false, land = false, strong = false, ricochet, ring = 0, ricRec = false,
-  crit = false, finisher = false, guarded = false, spear = false, weight = 0, parry = false, metal = 'steel', phase = 'hit', delay = 0, high = false } = {}, rnd = Math.random) {
+ *  Una capa grabada con lp: pasa por un pasabajos de esa frecuencia (Hz); con cut: se corta ahí (s). */
+export function coinRecipe(kind, { speed = 0, light = false, land = false, ricochet, ring = 0, ricRec = false,
+  crit = false, finisher = false, guarded = false, weight = 0, parry = false, metal = 'steel', skill = null, phase = 'hit', delay = 0, high = false, horn = false } = {}, rnd = Math.random) {
   const k = Math.min(Math.max(speed / COIN_SFX.FAST, 0), 1), v = () => 1 + (rnd() - 0.5) * 0.14, L = [];
   const nz = (t, len, f, f2, Q, db, a, tau, type = 'bandpass') => L.push({ noise: true, t, len, f, f2, Q, db, a, tau, type });
   const tone = (t, len, f, f2, db, a, tau, type = 'sine') => L.push({ noise: false, t, len, f, f2, db, a, tau, type });
@@ -99,16 +101,7 @@ export function coinRecipe(kind, { speed = 0, power = 1, light = false, land = f
     tone(0.01, len, f, f * 0.58, base - 8, 0.004, len / 3.5);
     nz(0.01, len, f, f * 0.58, 6, base - 16, 0.004, len / 3.5);
   };
-  if (kind === 'fire' && power > 1) {   // la Lanza: rápida, firme y pesada (varias monedas juntas)
-    const p = v();
-    nz(0, 0.035, 2200 * p, 2200 * p, 0.7, -9, 0.0005, 0.007);                    // el crack, denso
-    nz(0, 0.06, 320 * p, 320 * p, 0.8, -10, 0.001, 0.02, 'lowpass');            // el golpe del aire
-    tone(0, 0.1, 130 * p, 50 * p, -8, 0.0015, 0.03);                              // el peso
-    const zip = 0.11 * v();                                                       // el zumbido: corto y grave, no flota
-    nz(0.003, zip, 2800 * p, 500 * p, 3, -15, 0.006, zip / 3);
-    rec('spearfire', 0, -9);                                                      // el zumbido grabado (si se eligió)
-    if (ring != null) [0.82, 0.92, 1.03].forEach((r, i) => rec('fire', 0.004 + 0.007 * i, -16 + ring, r, 0.15));   // monedas apretadas: un brillo breve
-  } else if (kind === 'fire') {
+  if (kind === 'fire') {
     const w = light ? -6 : 0, p = v();
     nz(0, 0.04, 3000 * p, 3000 * p, 0.8, -14 + w, 0.0008, 0.006);       // el chasquido
     if (!light) nz(0, 0.05, 900 * p, 900 * p, 1, -18, 0.001, 0.012);         // su cuerpo
@@ -118,12 +111,6 @@ export function coinRecipe(kind, { speed = 0, power = 1, light = false, land = f
     if (ring != null) rec('fire', 0, -13 + ring);                           // la moneda
   } else if (kind === 'stone' && land && speed < 8) {   // una que cae o se apoya despacio: un toque bajo y más agudo
     rec('stone', 0, -30, 1.15);
-  } else if ((kind === 'stone' || kind === 'metal') && spear) {   // la Lanza contra algo: filo y velocidad (no un mazazo), la superficie y las monedas
-    rec('spearhit', 0, -6);                                         // el impacto grabado: espada o flecha que se clava
-    nz(0, 0.05, 5500, 4200, 2, -18, 0.0005, 0.008);                // el filo: un "shing" brillante y cortísimo
-    nz(0, 0.05, 260, 260, 0.8, -20, 0.001, 0.01, 'lowpass');       // el cuerpo: firme, apretado (< 60 ms, sin retumbe)
-    rec(kind, 0, -16);
-    rec('spill', 0.01, -12, 1.08, 0.4);                             // las monedas, un poco más rápidas y apretadas
   } else if (kind === 'stone') {
     const base = -20 + 8 * k;
     rec('stone', 0, base);
@@ -149,10 +136,16 @@ export function coinRecipe(kind, { speed = 0, power = 1, light = false, land = f
     nz(0, 0.02, 4500 * p, 4500 * p, 1.5, -14 + w, 0.0005, 0.004, 'highpass');
     for (const [m, d] of [[1, -15], [2.76, -19], [5.4, -24]]) tone(0, 0.22, 820 * p * m, 812 * p * m, d + w, 0.001, 0.05);
   } else if (kind === 'alarm') {   // LF3: cada uno con su voz (el tono cambia un poco)
-    rec(high ? 'whistle' : 'guardshout', 0, high ? -6 : -3);
-  } else if (kind === 'cast') {   // LF9: cada metal, su familia; nada queda sonando
-    CAST[metal]?.(phase, { nz, tone, rec, v });
-    if (delay) for (const l of L) l.t += delay;
+    if (high) rec('whistle', 0, -6);
+    rec('guardshout', high ? 0.4 : 0, high ? -5 : 0, high ? 1.12 : 1);
+    if (horn) rec('horn', 0.35, -6);
+  } else if (kind === 'shotgun') {   // LF5: el tiro manda; debajo el empujón en el pecho, encima las cinco monedas que zumban
+    rec('shotgun', 0, 4);
+    tone(0, 0.3, 95 * v(), 32, -5, 0.001, 0.08);
+    nz(0, 0.05, 1800, 900, 0.7, -7, 0.0005, 0.012);
+    for (const t of [0.015, 0.03, 0.05]) rec('fire', t, -15, 0.9 + 0.3 * rnd(), 0.35);
+  } else if (kind === 'cast') {   // LF9: cada metal, su instrumento; cada habilidad, su motivo (notes.js)
+    for (const l of castNotes({ metal, skill, phase })) L.push({ ...l, t: l.t + delay });
   } else if (kind === 'swing') {
     rec('swing', 0, -18);
   } else if (kind === 'latch') {   // el balanceo engancha: un lazo que zumba y termina en un enganche de metal suave (como un látigo, pero metálico)
@@ -161,77 +154,13 @@ export function coinRecipe(kind, { speed = 0, power = 1, light = false, land = f
   } else if (kind === 'release') {   // suelta: el metal que se desliza, bajito, y un "fwip"
     rec('swingmetal', 0, -32, 1.1, 0.25);
     nz(0, 0.09, 2600, 700, 2.5, -30, 0.004, 0.025);
-  } else {   // hit: la moneda que pega (seca) y el impacto que confirma el golpe; la Lanza más fuerte, que se clava, con sus monedas
-    const base = -8 + 5 * k + (strong ? 3 : 0);
+  } else {   // hit: la moneda que pega (seca) y el impacto que confirma el golpe
+    const base = -8 + 5 * k;
     rec('coinbody', 0, base - 7);
     rec('confirm', 0.004, base);
-    if (strong) { rec('spearhit', 0, base - 5); rec('spill', 0.01, base - 12, 1.08, 0.4); }
   }
   return L;
 }
-
-/** LF9: lo que suena cada metal al empezar (start), salir (hit), terminar (end) y llegarle a alguien (impact). */
-const CAST = {
-  // acero: aprieta el aire hacia afuera: un golpe grave que baja y un brillo de metal que se abre
-  steel(phase, { nz, tone, v }) {
-    const p = v();
-    if (phase === 'start') { tone(0, 0.2, 90 * p, 150 * p, -24, 0.1, 0.04); nz(0, 0.2, 1200, 2600, 2.5, -30, 0.1, 0.04); }
-    else if (phase === 'end') { tone(0, 0.3, 120 * p, 60, -24, 0.01, 0.08); nz(0, 0.25, 2400, 700, 2, -32, 0.01, 0.07); }
-    else { tone(0, 0.28, 150 * p, 48, -13, 0.004, 0.07); nz(0, 0.22, 1400 * p, 4200, 1.6, -23, 0.008, 0.06); tone(0, 0.3, 620 * p, 612 * p, -28, 0.002, 0.08); }
-  },
-  // hierro: el tirón: algo que viene hacia vos, creciendo, y una cadena que se tensa
-  iron(phase, { nz, tone, rec, v }) {
-    const p = v();
-    if (phase === 'start') { tone(0, 0.22, 48 * p, 92 * p, -19, 0.18, 0.02); nz(0, 0.22, 300, 1300, 1, -27, 0.18, 0.02); }
-    else if (phase === 'end') { rec('swingmetal', 0, -30, 0.9, 0.3); tone(0, 0.2, 80 * p, 50, -24, 0.01, 0.06); }
-    else if (phase === 'impact') { rec('swingmetal', 0, -22, 0.95, 0.35); tone(0, 0.16, 110 * p, 55, -16, 0.003, 0.045); }
-    else { tone(0, 0.24, 55 * p, 120 * p, -14, 0.12, 0.04); rec('swingmetal', 0.06, -22, 0.85, 0.4); nz(0, 0.2, 400, 1600, 1, -24, 0.12, 0.03); }
-  },
-  // peltre: el cuerpo: aire que entra por la nariz y un latido de bombo
-  pewter(phase, { nz, tone, v }) {
-    const p = v();
-    if (phase === 'start') nz(0, 0.2, 500 * p, 1100, 0.8, -24, 0.12, 0.03);
-    else if (phase === 'end') { nz(0, 0.5, 900 * p, 320, 0.7, -22, 0.06, 0.14); tone(0.02, 0.2, 70 * p, 42, -20, 0.005, 0.06); }
-    else { tone(0, 0.26, 105 * p, 40, -10, 0.003, 0.065); nz(0, 0.14, 420 * p, 180, 0.8, -15, 0.002, 0.035, 'lowpass'); }
-  },
-  // estaño: los sentidos que se abren: un hilo de aire agudo y un cristal bajito
-  tin(phase, { nz, tone, v }) {
-    const p = v();
-    if (phase === 'end') { tone(0, 0.35, 1500 * p, 900 * p, -32, 0.02, 0.1); return; }
-    nz(0, 0.4, 2200, 5200, 3, -31, 0.14, 0.08);
-    if (phase !== 'start') for (const [m, d] of [[1, -24], [1.5, -29]]) tone(0.02, 0.5, 1180 * p * m, 1176 * p * m, d, 0.01, 0.13);
-  },
-  // cinc: enciende: una nota áspera que sube temblando y chisporrotea
-  zinc(phase, { nz, tone, v }) {
-    const p = v();
-    if (phase === 'end') { tone(0, 0.3, 330 * p, 150 * p, -27, 0.01, 0.08, 'triangle'); return; }
-    if (phase === 'start') { tone(0, 0.35, 170 * p, 300 * p, -24, 0.2, 0.06, 'triangle'); tone(0, 0.35, 178 * p, 318 * p, -26, 0.2, 0.06, 'triangle'); return; }
-    tone(0, 0.32, 210 * p, 440 * p, -18, 0.02, 0.09, 'triangle'); tone(0, 0.32, 222 * p, 468 * p, -20, 0.02, 0.09, 'triangle');
-    for (const t of [0, 0.05, 0.11]) nz(t, 0.04, 3200 * v(), 1800, 2, -25, 0.001, 0.01);
-  },
-  // latón: calma: un acorde tibio que baja, como un cuenco apenas rozado
-  brass(phase, { nz, tone, v }) {
-    const p = v();
-    if (phase === 'start') { tone(0, 0.45, 392 * p, 330 * p, -27, 0.2, 0.09); return; }
-    for (const [m, d] of [[1, -20], [1.26, -24], [1.5, -25]]) tone(0, 0.9, 262 * p * m, 247 * p * m, phase === 'hit' ? d : d - 5, 0.05, 0.24);
-    if (phase === 'hit') nz(0, 0.5, 700, 260, 0.7, -29, 0.1, 0.12, 'lowpass');
-  },
-  // cobre: apaga: un soplo de humo que se cierra
-  copper(phase, { nz, tone, v }) {
-    const p = v();
-    if (phase === 'start') { nz(0, 0.25, 260 * p, 620, 0.8, -26, 0.15, 0.04, 'lowpass'); return; }
-    const out = phase === 'end';   // (el humo que se abre al salir; si no, que se cierra)
-    nz(0, 0.6, (out ? 320 : 1300) * p, out ? 1200 : 220, 0.7, -17, 0.03, 0.16, 'lowpass');
-    tone(0, 0.3, 98 * p, 62, -21, 0.02, 0.09);
-  },
-  // bronce: el pulso: dos golpes hondos, con un bronce lejano encima
-  bronze(phase, { tone, v }) {
-    const p = v(), one = (t, d) => { tone(t, 0.22, 82 * p, 46, d, 0.006, 0.055); };
-    if (phase === 'start') { one(0, -20); return; }
-    one(0, -13); if (phase === 'hit') one(0.19, -17);
-    for (const [m, d] of [[1, -27], [2.4, -32]]) tone(0, 0.8, 196 * p * m, 195 * p * m, d, 0.01, 0.2);
-  },
-};
 
 /** F12: lugar para una moneda más: el momento en que empieza (escalonada si llegan juntas) o null si ya suenan VOICES. */
 export function coinSlot(s, now, len, rnd = Math.random, voices = COIN_SFX.VOICES) {
@@ -282,24 +211,41 @@ export function gate(b, now) {
   return b.fat;
 }
 
-let ctx = null, bus = null, coinBus = null, sampleBus = null, out = null, noise = null;
+let ctx = null, bus = null, coinBus = null, sampleBus = null, noteBus = null, out = null, noise = null;
 /** Las grabaciones ya decodificadas: 'categoría/nombre' → AudioBuffer (se bajan todas tras el primer gesto). */
 export const sampleBuffers = {};
 const ringState = { last: -9, fat: 0, burstAt: -9, burst: 0 };
 // (los disparos no le quitan lugar a los golpes; las monedas en cuerpos, de a HIT_VOICES; el puño, aparte)
 const coinState = { ends: [], last: -1 }, fireState = { ends: [], last: -1 }, meleeState = { ends: [], last: -1 };
-const popState = { ends: [], last: -1, voices: 3 }, clangState = { ends: [], last: -1, voices: 3 }, castState = { ends: [], last: -1, voices: 5 }, alarmState = { ends: [], last: -1, voices: 2 };   // (F32: bursts and clashes at once)
+const popState = { ends: [], last: -1, voices: 3 }, clangState = { ends: [], last: -1, voices: 3 }, castState = { ends: [], last: -1, voices: 5 }, alarmState = { ends: [], last: -1, voices: 2 }, shotState = { ends: [], last: -1, voices: 2 };
+/** LF3: s: el cuerno suena con la primera alarma; con las siguientes, recién pasado este rato. */
+const HORN_EVERY = 10;
+let hornAt = -Infinity;   // (F32: bursts and clashes at once)
 const hitState = { ends: [], last: -1, voices: COIN_SFX.HIT_VOICES }, swingState = { ends: [], last: -1 }, latchGate = { last: -9 };
 let wind = null;   // el viento del balanceo: { g: GainNode, f: BiquadFilterNode }, nace la primera vez
 const banks = { steel_push: { ends: [], last: -9, fat: 0 }, iron_pull: { ends: [], last: -9, fat: 0 } };
 const v = new THREE.Vector3(), fwd = new THREE.Vector3();
 
 function loadSamples() {
+  const load = (key, url) => fetch(`${import.meta.env.BASE_URL}audio/${url}.ogg`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
+    .then((buf) => { sampleBuffers[key] = buf; }, (e) => console.warn('sfx: no se pudo cargar', url, e));
   for (const [cat, { opts }] of Object.entries(SAMPLES)) for (const name of Object.keys(opts)) {
-    if (name === 'sint' || name === 'ninguno' || name === 'apagada') continue;
-    fetch(`${import.meta.env.BASE_URL}audio/coins/${cat}/${name}.ogg`).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
-      .then((buf) => { sampleBuffers[`${cat}/${name}`] = buf; }, (e) => console.warn('sfx: no se pudo cargar', cat, name, e));
+    if (name !== 'sint' && name !== 'ninguno' && name !== 'apagada') load(`${cat}/${name}`, `coins/${cat}/${name}`);
   }
+  for (const n of Object.keys(NOTES)) load(`notes/${n}`, `notes/${n}`);
+}
+/** LF9: la sala donde suenan las notas: ruido que se apaga en `len` s, más opaco hacia el final. */
+function roomBuffer(len = 2.2) {
+  const b = ctx.createBuffer(2, ctx.sampleRate * len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c);
+    for (let i = 0, y = 0; i < d.length; i++) {
+      const k = i / d.length;
+      y += (Math.random() * 2 - 1 - y) * (0.6 - 0.5 * k);
+      d[i] = y * (1 - k) ** 3;
+    }
+  }
+  return b;
 }
 
 /** A dónde va una voz: un panner en `pos` o `to` en 2D. */
@@ -333,6 +279,11 @@ function coin(kind, pos, o, state) {
   const scale = 1 - 0.05 * state.ends.length, to = dest(pos, coinBus);   // (muchas juntas: cada una un poco más baja)
   for (const l of L) {
     const t = t0 + l.t;
+    if (l.note) {   // (LF9)
+      const buf = sampleBuffers[`notes/${l.note}`];
+      if (buf) playBuf(buf, t, db(l.db), l.rate, dest(pos, noteBus), 0, l.cut);
+      continue;
+    }
     if (l.sample) {   // (si todavía no se bajó, esa capa no suena)
       const buf = sampleBuffers[sampleKey(l.sample)], d = dull(l.sample);
       if (buf) playBuf(buf, t, db(l.db) * scale, l.rate, dest(pos, sampleBus), d ? COIN_SFX.DULL : l.lp, d ? COIN_SFX.DULL_LEN : l.cut);
@@ -387,6 +338,9 @@ export const sfx = {
       bus = gain(comp, 1);
       coinBus = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: COIN_SFX.LOWPASS, Q: 0.5 }); coinBus.connect(bus);
       sampleBus = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: COIN_SFX.SAMPLE_LOWPASS, Q: 0.5 }); sampleBus.connect(bus);
+      noteBus = gain(bus, 1);
+      const room = new ConvolverNode(ctx, { buffer: roomBuffer() });
+      noteBus.connect(room); room.connect(gain(bus, 0.5));
       noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -404,7 +358,7 @@ export const sfx = {
     l.forwardX.value = fwd.x; l.forwardY.value = fwd.y; l.forwardZ.value = fwd.z;
     l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0;
   },
-  /** name: coin_fire | coin_stone | coin_metal | coin_hit | coin_ricochet | punch | swing | blow | pop | clang | alarm | cast | latch | release | steel_push | iron_pull; o: lo de coinRecipe (speed en m/s). */
+  /** name: coin_fire | coin_stone | coin_metal | coin_hit | coin_ricochet | punch | swing | blow | pop | clang | alarm | shotgun | cast | latch | release | steel_push | iron_pull; o: lo de coinRecipe (speed en m/s). */
   play(name, pos = null, o = {}) {
     const vol = sfxSettings.volume;
     if (!ctx || ctx.state !== 'running' || vol <= 0) return;
@@ -413,7 +367,11 @@ export const sfx = {
     else if (name === 'punch' || name === 'swing' || name === 'blow') coin(name, pos, o, meleeState);
     else if (name === 'pop') coin(name, pos, o, popState);
     else if (name === 'clang') coin(name, pos, o, clangState);
-    else if (name === 'alarm') coin(name, pos, o, alarmState);
+    else if (name === 'alarm') {
+      const horn = !o.high && ctx.currentTime - hornAt > HORN_EVERY;
+      if (horn) hornAt = ctx.currentTime;
+      coin(name, pos, { horn, ...o }, alarmState);
+    } else if (name === 'shotgun') coin(name, pos, o, shotState);
     else if (name === 'cast') coin(name, pos, o, castState);
     else if (name === 'latch' || name === 'release') { if (name === 'release' || retrigger(latchGate, ctx.currentTime)) coin(name, pos, o, swingState); else return; }
     else if (banks[name]) { const fat = gate(banks[name], ctx.currentTime); if (fat != null) power(name, fat); }

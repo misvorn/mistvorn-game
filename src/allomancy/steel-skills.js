@@ -23,8 +23,12 @@ export const STEEL = {
   FIELD_RADIUS: 3.5, FIELD_DURATION: 5, ARMS_OPEN_TIME: 0.18,
   NOVA_EXTRA_COINS: 40, NOVA_RADIUS: 8, NOVA_DAMAGE: 25, NOVA_FORCE: 14,
   /** Cuándo sale cada poder (s desde que empieza el gesto): (golpe − desde) / (hasta − desde) × duración del clip. */
-  SHOTGUN_COINS: 5, SHOTGUN_SPREAD: 0.08, SHOTGUN_RANGE: 8, SHOTGUN_KNOCK: 7,   // (rad entre una y otra; m; empujón)
-  IMPACT: { shield: 0.45, field: 0.67, shotgun: 0.3 },
+  SHOTGUN_COINS: 5,
+  /** LF5: el Escopetazo como una escopeta (a ajustar jugando). SPEED: m/s, más lo del acero; SPREAD: rad del cono; RANGE: m; FADE:
+   *  [m, parte]: hasta ahí pega entero y al final del alcance, esa parte; BLAST monedas en el mismo a menos de CLOSE m lo
+   *  levantan (THROW m/s) y lo aturden STUN s; RECOIL: m/s hacia atrás, parada y en el aire; KICK [m, s] y PUNCH [grados, s]: la cámara. */
+  SHOTGUN: { SPEED: 40, SPREAD: 0.05, RANGE: 9, KNOCK: 3, FADE: [2.5, 0.4], BLAST: 3, CLOSE: 4, THROW: 6, STUN: 0.9, RECOIL: [2.5, 5], KICK: [0.1, 0.24], PUNCH: [6, 0.2] },
+  IMPACT: { shield: 0.45, field: 0.67, shotgun: 0.18 },
 };
 
 export function createSteelSkills({ player, camera, coins, allomancy, progress, slots, melee = null, targets = () => [], scene = null, now }) {
@@ -52,16 +56,32 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
   function fireShotgun() {
     const n = Math.min(S.SHOTGUN_COINS, coins.held);
     if (n <= 0) return;
-    const { start, dir: base } = shot();
+    const { start, dir: base } = shot(), G = S.SHOTGUN;
     const right = new THREE.Vector3().crossVectors(base, up);
     if (right.length() > 0.05) right.normalize(); else right.set(Math.cos(player.look.y), 0, -Math.sin(player.look.y));
-    const lvl = slots.levelOf('steel_shotgun'), sp = speed();
-    const damageMult = skillStat('steel_shotgun', 'damage', lvl), range = S.SHOTGUN_RANGE * skillStat('steel_shotgun', 'power', lvl);
-    for (let i = 0; i < n; i++) {   // la del medio va al centro del puntero
-      const yaw = (i - (n - 1) / 2) * S.SHOTGUN_SPREAD;
-      const dir = base.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(right, Math.sin(yaw)).normalize();
-      coins.launch(start.clone().addScaledVector(dir, 0.5), dir.multiplyScalar(sp), { range, damageMult, knock: S.SHOTGUN_KNOCK, onHit: hit('steel_shotgun') });
+    const rise = new THREE.Vector3().crossVectors(right, base), turn = Math.random() * Math.PI * 2;
+    const lvl = slots.levelOf('steel_shotgun'), sp = G.SPEED + S.COIN_STEEL_SPEED * allomancy.strength('steel');
+    const damageMult = skillStat('steel_shotgun', 'damage', lvl), range = G.RANGE * skillStat('steel_shotgun', 'power', lvl);
+    const took = new Map(), emit = hit('steel_shotgun');
+    const onHit = (body, damage) => {
+      emit(body, damage);
+      const k = (took.get(body) ?? 0) + 1;
+      took.set(body, k);
+      if (k === G.BLAST && !body.down && body.position.distanceTo(ctl.position) < G.CLOSE) {   // a quemarropa, lo levanta del piso
+        body.applyImpulse?.(base.clone().setY(0).normalize().multiplyScalar(G.THROW).setY(G.THROW * 0.35));
+        body.stun?.(G.STUN, ctl.position);
+        events.push({ type: 'blast', target: body });
+      }
+    };
+    for (let i = 0; i < n; i++) {   // una al centro del puntero y las demás en ronda: se abren con la distancia, como los perdigones
+      const a = turn + (Math.PI * 2 * i) / (n - 1), open = i ? G.SPREAD * (0.75 + 0.35 * Math.random()) : 0;
+      const dir = base.clone().addScaledVector(right, Math.cos(a) * open).addScaledVector(rise, Math.sin(a) * open).normalize();
+      coins.launch(start.clone().addScaledVector(dir, 0.5), dir.multiplyScalar(sp), { range, damageMult, knock: G.KNOCK, fade: G.FADE, pellet: true, onHit });
     }
+    // el retroceso: la empuja hacia atrás (en el aire, más), patea la cámara y la abre de golpe
+    ctl.velocity.addScaledVector(base, -(ctl.onFloor ? G.RECOIL[0] : G.RECOIL[1]));
+    player.kick?.(...G.KICK, base.clone().negate());
+    player.punch?.(...G.PUNCH);
     events.push({ type: 'shotgun', count: n });
   }
 

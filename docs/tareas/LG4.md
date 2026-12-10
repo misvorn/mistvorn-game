@@ -14,3 +14,4 @@ Cada una con su efecto (o anotado que reutiliza), legible en combate. Gabi lo pr
 
 ## Notas
 - 2026-12-09 — Lucho — Creada por Lucho para Gabi, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar disparando el efecto a mano y engancharlo al integrar. Contrato: `skill_id → efecto por evento` (`cast:start`, `cast:hit`, `cast:end`, `impact`); sin entrada, destello genérico. Colores por metal: los de `metals.js`.
+- 2026-12-10 — Fabri — Hay un efecto provisional del Escopetazo en `vfx.js` (`blast`, `blasted`): cono de bruma, golpe de aire y polvo. Cambialo o dejalo, como prefieras (LF5).

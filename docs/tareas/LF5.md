@@ -4,7 +4,7 @@ dueño: Fabri
 tipo: gesto
 prioridad: media
 estado: no hecho
-relacionadas: [L76, L77, L78, LF4, LG4]
+relacionadas: [L76, L77, L78, LF4, LG4, FL6]
 ---
 ## Qué hay que hacer
 Gestos de acero y hierro nuevos: `steel_shotgun` (Escopetazo: abanico de monedas con las dos manos, empujón corto), `iron_claw` (Garra: tirón con la mano abierta y recibir al NPC), `iron_swing` (Columpio: colgado de un ancla, balanceo y soltada), `iron_snatch` (Arrebatar: arrancar el arma y el empuje de devolución) e `iron_well` (Pozo gravitatorio: mano al piso o al punto marcado). Reutilizá los de las retiradas donde sirvan (`steel_spear`, `iron_hook`, `iron_drag`, `iron_disarm`, `iron_mass_yank`).
@@ -22,3 +22,7 @@ Cada una con su gesto (o anotado que reutiliza uno), pegando donde la lógica em
   otros de acero.
 - 2026-12-10 — Fabri — L76 ya está en develop: el Escopetazo usa este gesto solo (pide el golpe a los 0,3 s) y suena: el golpe
   del acero con las cinco monedas encima (LF9).
+- 2026-12-10 — Fabri — Probado el Escopetazo: pidió que fuera una escopeta de verdad. Ahora es un cono que a quemarropa entra entero
+  y hace volar al enemigo, con retroceso, patada de cámara y un tiro de escopeta grabado (cinco para elegir en `?sonidos`). Cambia la
+  mecánica de L76: Lucho la revisa en FL6. El efecto del tiro es provisional (LG4). Garra, Columpio, Arrebatar y Pozo se ven en el panel º
+  (Gestos) hasta que estén L77 y L78.

@@ -20,3 +20,8 @@ Cada habilidad activa tiene gesto (o anotado que reutiliza), y las pasivas dicen
   `tin_trail` es el Cazar viejo y `bronze_probe` el Foco; `copper_vanish`, `copper_decoy` y `bronze_pulse` quedan. Sin
   gesto: `bronze_warning` y `bronze_reserves` (pasivas). Para L80-L82: `tin_read` se pide al esquivar justo (dura 0,8 s);
   `copper_step` con `ctl.charge`, igual que el paso de peltre.
+- 2026-12-10 — Fabri — Marca del cazador y Sentidos extremos rehechos a su pedido. La marca, como el Track de Bounty Hunter: se la
+  lanza con dos dedos, queda un ojo de bruma sobre la presa (se ve a través de las paredes) y deja un rastro de bruma por donde
+  pasa. Los Sentidos extremos, como el Ultra Instinto: se queda quieta, revienta en bruma de plata y le queda un aura que sube
+  mientras duran. Son gesto y efecto (`vfx.js`, `mark` y `extreme`); el efecto es provisional hasta que Gabi lo vea (LG6). La mecánica no cambió:
+  no esquiva sola.

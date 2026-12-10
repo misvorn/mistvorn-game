@@ -1,4 +1,4 @@
-// LF9: cada habilidad suena según su metal, a partir de los eventos del contrato 19 (slots.js): un sonido al empezar
+// LF9: cada habilidad suena con el instrumento de su metal y su propio motivo (notes.js), a partir de los eventos del contrato 19 (slots.js): un sonido al empezar
 // (cast:start), al salir el poder (cast:hit), al terminar una sostenida (cast:end) y al pegarle a alguien (impact). Sirve
 // para cualquier habilidad que emita los eventos: no hay que anotarlas una por una.
 //   const castSounds = createCastSounds({ slots, sfx });   castSounds.demo('iron_claw', 0.22): lo mismo a mano (el panel º)
@@ -6,6 +6,8 @@ import { find } from '../progression/skill-tree.js';
 
 /** Las que ya suenan solas: las monedas, empujar y tirar, y el enganche del balanceo (main.js, hearPowers). */
 const OWN = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing']);
+/** LF5: las que tienen un sonido propio en vez de notas. */
+const SHOT = { steel_shotgun: 'shotgun' };
 /** El daño de estos metales ya suena como golpe (F32, `blow`): su impact no suma otro. */
 const BLOWS = new Set(['steel', 'pewter']);
 /** s: un cast:start pegado a su cast:hit (los poderes de un toque) no suena; un cast:end antes de HELD, tampoco. */
@@ -26,15 +28,17 @@ export function createCastSounds({ slots, sfx, now = () => performance.now() / 1
   const seen = {};
   for (const event of ['cast:start', 'cast:hit', 'cast:end', 'impact']) slots.on(event, ({ skill_id, target }) => {
     const phase = castPhase(seen, event, skill_id, now());
-    if (phase) sfx.play('cast', phase === 'impact' ? target?.position ?? null : null, { metal: find(skill_id).metal, phase });
+    if (phase === 'hit' && SHOT[skill_id]) sfx.play(SHOT[skill_id]);
+    else if (phase && !SHOT[skill_id]) sfx.play('cast', phase === 'impact' ? target?.position ?? null : null, { metal: find(skill_id).metal, skill: skill_id, phase });
   });
   return {
     demo(id, lands) {
-      const metal = find(id.replace(/_end$/, ''))?.metal;
+      const skill = id.replace(/_end$/, ''), metal = find(skill)?.metal;
       if (!metal) return;
-      if (id.endsWith('_end')) { sfx.play('cast', null, { metal, phase: 'end' }); return; }
-      if (lands > CAST_TIMES.TOGETHER) sfx.play('cast', null, { metal, phase: 'start' });
-      sfx.play('cast', null, { metal, phase: 'hit', delay: lands });
+      if (SHOT[id]) { setTimeout(() => sfx.play(SHOT[id]), lands * 1000); return; }
+      if (id.endsWith('_end')) { sfx.play('cast', null, { metal, skill, phase: 'end' }); return; }
+      if (lands > CAST_TIMES.TOGETHER) sfx.play('cast', null, { metal, skill, phase: 'start' });
+      sfx.play('cast', null, { metal, skill, phase: 'hit', delay: lands });
     },
   };
 }

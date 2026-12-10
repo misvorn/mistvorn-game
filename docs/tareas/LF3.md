@@ -23,3 +23,6 @@ vos. Fabri lo aprueba jugando.
 - 2026-12-10 — Fabri — Hecha, falta que Fabri la pruebe. El soldado grita y el Ojo y el Buscador silban (grabaciones CC0, en
   `public/audio/LICENCIAS.md`; se elige cuál en `?sonidos`). El que da la alarma se lleva la mano a la boca (`shout`,
   `npc.react`), salvo que esté atacando o recibiendo un golpe.
+- 2026-12-10 — Fabri — Más agresiva y realista, a su pedido: gritos de guerra de varios hombres en vez del "hey", y un cuerno de batalla detrás
+  con la primera alarma (a lo sumo uno cada 10 s). El Ojo y el Buscador silban y después gritan. En `?sonidos` se elige entre
+  cinco gritos, tres cuernos (o ninguno) y tres silbidos.

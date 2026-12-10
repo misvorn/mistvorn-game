@@ -18,3 +18,7 @@ Cada familia suena y no se pisa con el ambiente. Fabri lo prueba.
   (`src/audio/cast-sounds.js`), sacado de los eventos: las habilidades nuevas van a sonar solas cuando L76-L84 los emitan. Se
   puede hacer ahora porque el sonido es por familia y no por habilidad. Sin sonido propio: las monedas, empujar, tirar y el enganche del Columpio, que ya lo tienen, y el golpe de acero y peltre (F32). Nada queda
   en loop. Se escuchan en el panel º (Gestos) y en `?sonidos`.
+- 2026-12-10 — Fabri — Los sonidos sintetizados no gustaron: ahora cada metal es un instrumento grabado (VSCO 2, CC0) y cada habilidad un
+  motivo corto propio, todo en la misma escala (`src/audio/notes.js`): acero campanitas, hierro chelos pellizcados, peltre
+  timbales, estaño arpa, cinc violines temblando, latón cornos, cobre marimba y bronce campana. Se sacó todo el sonido de la Lanza
+  (recetas, grabaciones y `?sonidos`).

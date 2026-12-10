@@ -154,6 +154,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         if (coin.passed?.has(b) || coin.owner === b || (b.isPlayer && !coin.owner)) continue;   // (las tuyas no te pegan)
         const strong = coin.power > 1;   // la lanza (coin.gd hit_power)
         let damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 0.25, 3, COIN.MAX_DAMAGE);   // (L43: antes ×1,1 hasta 25)
+        if (coin.fade && coin.range) damage *= 1 - (1 - coin.fade[1]) * THREE.MathUtils.clamp((coin.flown - coin.fade[0]) / (coin.range - coin.fade[0]), 0, 1);   // (LF5: el Escopetazo pierde con la distancia)
         damage *= coin.damageMult ?? 1;   // (L76: el Escopetazo, por nivel)
         if (coin.owner?.power != null) damage *= COIN.ENEMY_DAMAGE * coin.owner.power;   // (L54: las de un enemigo pegan menos que las tuyas, y según su dificultad)
         b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : coin.knock || speed * 0.06), damage, coin.owner ?? 'player', strong ? 'spear' : 'coin', hitAt.clone());   // (F32: 'spear', the Lance: it already sounds as coin_hit; hitAt: where it went in)
@@ -197,11 +198,11 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     scatter(pos, vel) { const coin = spawn(pos, vel, 'falling'); world.held++; coin.left = true; return coin; },
     coins, events, castWorld, terrainHit, COIN, chest, aim,
     /** L31: dispara una del monedero derecho, sin caer (ver arriba). Null sin monedas. */
-    launch(pos, vel, { pierce = 0, power = 1, life = 0, onHit = null, owner = null, range = 0, damageMult = 1, knock = 0 } = {}) {
+    launch(pos, vel, { pierce = 0, power = 1, life = 0, onHit = null, owner = null, range = 0, damageMult = 1, knock = 0, fade = null, pellet = false } = {}) {
       if (!owner && api.held <= 0) return null;
       const coin = spawn(pos, vel, 'flying');
       if (owner) { world.held++; coin.left = true; }   // (L30: la de un enemigo sale de su bolsa, no de la tuya)
-      Object.assign(coin, { straight: true, pierce, power, life, onHit, owner, range, damageMult, knock });
+      Object.assign(coin, { straight: true, pierce, power, life, onHit, owner, range, damageMult, knock, fade, pellet });
       events.push({ type: 'launch', coin });
       return coin;
     },

@@ -44,7 +44,7 @@ export const SKILL_POSES = {
       Rh: FIST, Lh: FIST, lean: 0.34, hips: [0, -0.2, -0.1], Rf: [-0.2, 0.12, -0.2], Lf: [0.16, 0.12, 0.16] },
     { at: 0.37, R: [-0.32, 1.28, 0.54], L: [0.32, 1.28, 0.54], Re: [-0.55, 1.0, 0.1], Le: [0.55, 1.0, 0.1], Rd: [-0.4, 0.05, 1], Ld: [0.4, 0.05, 1], Rp: [0, -1, 0.3], Lp: [0, -1, 0.3],
       Rh: FLUNG, Lh: FLUNG, lean: 0.14, head: [0, -0.05], hips: [0, -0.2, 0.14], Lf: [0.16, 0.12, 0.44] },
-    { at: 0.48, R: [-0.5, 1.5, 0.26], L: [0.5, 1.5, 0.26], Rd: [-0.5, 0.6, 0.6], Ld: [0.5, 0.6, 0.6], lean: -0.24, head: [0, 0.1], hips: [0, -0.14, -0.06], shake: 0.018 },
+    { at: 0.48, R: [-0.5, 1.5, 0.26], L: [0.5, 1.5, 0.26], Rd: [-0.5, 0.6, 0.6], Ld: [0.5, 0.6, 0.6], lean: -0.36, head: [0, 0.18], hips: [0, -0.12, -0.14], shake: 0.03 },
     { at: 0.6, shake: 0 },
     { at: 0.8, R: [-0.36, 1.08, 0.2], L: [0.36, 1.08, 0.2], lean: 0.04, head: [0, 0], hips: [0, -0.08, 0.04] },
   ] },
@@ -154,26 +154,27 @@ export const SKILL_POSES = {
     { at: 0.86, hips: [0, -0.14, 0], lean: 0.24, R: [-0.26, 0.86, 0.14], Rh: REST, L: ['chest', -0.04, -0.18, 0.12], head: [0, 0.1], Rf: [-0.16, 0.12, -0.14], Lf: [0.16, 0.12, 0.12] },
   ] },
   // --- tin ----------------------------------------------------------------------------------------------------------
-  // Marca del cazador: side on like a stalker, two fingers from her own eyes to the prey, then drawn slowly across her
-  // throat.
-  tin_mark: { dur: 1.9, hit: 0.42, lands: 0.35, keys: [
-    { at: 0.18, R: ['head', -0.05, 0.08, 0.14], Re: [-0.6, 1.1, 0.3], Rd: [0.3, 0.5, -0.4], Rh: TWO, L: [0.24, 0.95, 0.12], Lh: CLAW, hips: [0, -0.12, 0], lean: 0.24, turn: -0.45,
-      head: [0.4, -0.15], Rf: [-0.18, 0.12, -0.26], Lf: [0.16, 0.12, 0.24] },
-    { at: 0.28, R: ['head', -0.05, 0.08, 0.14] },
-    { at: 0.42, R: [-0.08, 1.3, 0.62], Rd: [0, 0, 1], Rp: [0, -1, 0], Re: [-0.6, 1.1, 0.1], head: [0.1, 0], turn: -0.1 },
-    { at: 0.55, R: [-0.08, 1.3, 0.62] },
-    { at: 0.66, R: ['head', 0.14, -0.07, 0.12], Rd: [1, 0, 0.1], Rp: [0, -1, 0], Re: [-0.7, 1.4, 0.2], head: [0, 0.05], turn: 0 },
-    { at: 0.8, R: ['head', -0.2, -0.08, 0.1], Rd: [0.4, -0.1, 0.6], head: [-0.12, 0.14], tilt: 0.1 },
-    { at: 0.9, R: ['head', -0.24, -0.12, 0.1] },
+  // Marca del cazador: she gathers the mist by her ear, coiled over the back foot, eyes already on the prey, and whips
+  // it at him off two fingers with the whole body; the arm stays out, pointing, and the hand shuts on him: yours.
+  tin_mark: { dur: 1.35, hit: 0.3, lands: 0.3, keys: [
+    { at: 0.16, R: ['head', -0.22, 0.02, -0.04], Re: [-0.8, 1.3, -0.2], Rd: [0.2, 0.7, -0.6], Rh: TWO, L: [0.2, 1.22, 0.42], Ld: [0, 0.3, 1], Lh: OPEN, turn: -0.7, lean: -0.08,
+      head: [0.6, 0.02], hips: [-0.04, -0.12, -0.08], Rf: [-0.18, 0.12, -0.28], Lf: [0.14, 0.12, 0.2] },
+    { at: 0.3, R: [0.04, 1.4, 0.62], Re: [-0.6, 1.1, 0.2], Rd: [0.1, 0, 1], Rp: [0, -1, 0], Rh: TWO, L: [0.3, 1.0, -0.22], Lh: FIST, turn: 0.5, lean: 0.26, head: [-0.35, 0],
+      hips: [0.03, -0.16, 0.12], Lf: [0.14, 0.12, 0.34] },
+    { at: 0.52, R: [0.02, 1.42, 0.62], lean: 0.2 },
+    { at: 0.66, R: [-0.02, 1.36, 0.54], Rp: [0, 1, 0], Rh: FIST, head: [-0.3, 0.1] },
+    { at: 0.84, R: [-0.04, 1.3, 0.44], Rh: FIST, turn: 0.2, lean: 0.06, head: [-0.1, 0.12], L: [0.28, 0.98, 0] },
   ] },
-  // Sentidos extremos: a hand cupped behind one ear, then behind the other, then a visor over her eyes to scan far off.
-  tin_extreme: { dur: 2.1, hit: 0.14, lands: 0.18, keys: [
-    { at: 0.14, L: ['head', 0.13, 0.05, 0], Le: [0.7, 1.2, 0.4], Ld: [0, 1, 0], Lp: [-0.2, 0, 1], Lh: CUP, head: [-0.55, 0.05], tilt: -0.1, hips: [0, -0.07, 0], R: [-0.3, 0.95, 0.1], Rh: REST },
-    { at: 0.3, head: [-0.65, 0.1] },
-    { at: 0.46, R: ['head', -0.13, 0.05, 0], Re: [-0.7, 1.2, 0.4], Rd: [0, 1, 0], Rp: [0.2, 0, 1], Rh: CUP, L: [0.3, 0.95, 0.1], Lh: REST, head: [0.6, 0.08], tilt: 0.1 },
-    { at: 0.6, R: ['head', -0.13, 0.05, 0], head: [0.65, 0.1] },
-    { at: 0.72, R: ['head', -0.04, 0.16, 0.13], Rd: [1, 0, 0.1], Rp: [0, -1, 0], Re: [-0.7, 1.5, 0.3], Rh: OPEN, head: [0.45, -0.05], turn: 0.4, tilt: 0, lean: 0.12 },
-    { at: 0.9, head: [-0.45, -0.05], turn: -0.4 },
+  // Sentidos extremos: everything goes quiet first: arms hanging, head down, one breath. The mist bursts out of her and she
+  // comes up with it, then settles side-on, loose, one open hand low in front: no guard, because she will not need one.
+  tin_extreme: { dur: 2.3, hit: 0.12, lands: 0.18, keys: [
+    { at: 0.1, R: [-0.23, 0.94, 0.04], L: [0.23, 0.94, 0.04], Rh: REST, Lh: REST, head: [0, 0.5], lean: 0.12, hips: [0, -0.06, 0] },
+    { at: 0.27, R: [-0.22, 0.93, 0.05], L: [0.22, 0.93, 0.05], head: [0, 0.58], lean: 0.17, hips: [0, -0.09, 0], shake: 0.006 },
+    { at: 0.35, R: [-0.46, 1.04, -0.1], L: [0.46, 1.04, -0.1], Rd: [-0.4, -0.8, 0], Ld: [0.4, -0.8, 0], Rh: OPEN, Lh: OPEN, head: [0, -0.3], lean: -0.14, hips: [0, 0.02, 0.02], shake: 0.016 },
+    { at: 0.48, shake: 0 },
+    { at: 0.66, R: [-0.24, 0.98, 0.12], Rd: [0, -0.9, 0.4], Rh: REST, L: [0.16, 1.12, 0.42], Le: [0.6, 1.0, 0.1], Ld: [-0.1, 0.1, 1], Lp: [0, -0.6, -0.6], Lh: REST, turn: -0.65, head: [0.6, 0.06],
+      lean: 0.02, hips: [0, -0.08, 0], Rf: [-0.16, 0.12, -0.22], Lf: [0.12, 0.12, 0.2] },
+    { at: 0.92, L: [0.17, 1.09, 0.41], head: [0.6, 0.02], hips: [0, -0.09, 0] },
   ] },
   // Rastro (bronze's old hunt): she wafts the air to her nose, to one side and to the other, catches the scent, and drops into the chase
   // pointing it out.

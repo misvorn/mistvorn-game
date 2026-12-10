@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { COIN_SFX, POWER_SFX, SAMPLES, sampleChoice, sampleKey, coinRecipe, coinSlot, ringFor, gate, retrigger, windFor, WIND } from '../src/audio/sfx.js';
+import { NOTES, MOTIFS } from '../src/audio/notes.js';
 import { castPhase } from '../src/audio/cast-sounds.js';
 
 /** Duración (s) y canales de un Ogg Vorbis: el granule de la última página sobre la frecuencia del encabezado. */
@@ -27,10 +28,11 @@ export async function sfxCheck() {
   t('grabaciones: ninguna suelta sin usar', onDisk.every((f) => files.includes(f)));
   t('grabaciones: cada una en LICENCIAS.md con su id de freesound y CC0',
     files.every((f) => lic.some((l) => l.includes(`coins/${f}`) && /freesound\.org\/people\/[^/]+\/sounds\/\d+/.test(l) && /\| CC0 \|$/.test(l))));
+  const LONG = /^(guardshout|whistle|horn|shotgun)/;   // (LF3, LF5: no son de moneda)
   const info = files.filter((f) => existsSync(`${dir}/${f}`)).map((f) => [f, oggInfo(`${dir}/${f}`)]);
-  const long = info.filter(([f, i]) => i.dur < 0.05 || i.dur > (/^(guardshout|whistle)/.test(f) ? 1.2 : f.startsWith('fire') || f.startsWith('punch') ? 0.6 : 0.55));
+  const long = info.filter(([f, i]) => i.dur < 0.05 || i.dur > (LONG.test(f) ? 2.7 : f.startsWith('fire') || f.startsWith('punch') ? 0.6 : 0.55));
   t(`grabaciones: mono, 44,1 kHz, de 0,05 a 0,6 s (disparo y puño) o 0,55 s${long.length ? ' — ' + long.map(([f, i]) => `${f} ${i.dur.toFixed(2)}`) : ''}`,
-    info.every(([, i]) => i.channels === 1 && i.rate === 44100) && !long.length && Math.max(...info.filter(([f]) => !/^(guardshout|whistle)/.test(f)).map(([, i]) => i.dur)) <= COIN_SFX.SAMPLE_LEN);
+    info.every(([, i]) => i.channels === 1 && i.rate === 44100) && !long.length && Math.max(...info.filter(([f]) => !LONG.test(f)).map(([, i]) => i.dur)) <= COIN_SFX.SAMPLE_LEN);
   t('grabaciones: al menos 3 por categoría y la de fábrica existe',
     Object.values(SAMPLES).every((s) => Object.keys(s.opts).length >= 3 && s.def in s.opts));
   const store = {};
@@ -47,15 +49,15 @@ export async function sfxCheck() {
   t('elegir: la moneda en cuerpo "apagada" es la de piedra elegida; "ninguno" no suena', dull === 'stone/mpt' && none === null);
 
   // --- las recetas ---
-  const kinds = [['fire', {}], ['fire', { power: 2 }], ['fire', { light: true }], ['stone', { speed: 60, ricochet: true }],
-    ['stone', { speed: 3, land: true }], ['metal', { speed: 60 }], ['hit', { speed: 60, strong: true }], ['ricochet', {}],
-    ['stone', { speed: 60, spear: true }], ['metal', { speed: 60, spear: true }], ['latch', {}], ['release', {}]];
+  const kinds = [['fire', {}], ['fire', { light: true }], ['stone', { speed: 60, ricochet: true }],
+    ['stone', { speed: 3, land: true }], ['metal', { speed: 60 }], ['hit', { speed: 60 }], ['ricochet', {}],
+    ['latch', {}], ['release', {}]];
   const many = kinds.flatMap(([k, o]) => Array.from({ length: 50 }, () => coinRecipe(k, o, rnd)));
   const synth = many.flat().filter((l) => !l.sample), recs = many.flat().filter((l) => l.sample);
   t(`capas sintetizadas: bajo el pasabajos (${COIN_SFX.LOWPASS} Hz)`, synth.every((l) => l.f < COIN_SFX.LOWPASS && l.f2 < COIN_SFX.LOWPASS));
   t('sin el "tiinng" de arcade: ningún tono sintetizado > 2 kHz salvo el rebote que baja en < 150 ms',
     synth.every((l) => l.noise || l.f < 2000 && l.f2 < 2000 || l.f2 < l.f && l.len <= 0.15));
-  t('grabaciones: tono ±5 % (la Lanza más grave) y una categoría que existe',
+  t('grabaciones: tono ±5 % y una categoría que existe',
     recs.every((l) => l.sample in SAMPLES && l.rate >= 0.8 * 0.95 && l.rate <= 1.15 * 1.05 && l.len === COIN_SFX.SAMPLE_LEN));
   const has = (k, o, cat) => coinRecipe(k, o, rnd).some((l) => l.sample === cat);
   t('disparo: la moneda grabada sobre el chasquido y el "fiu" sintetizados', (() => {
@@ -65,7 +67,7 @@ export async function sfxCheck() {
   t('piedra y metal: su grabación', has('stone', { speed: 30 }, 'stone') && has('metal', { speed: 30 }, 'metal'));
   t('moneda en cuerpo: la moneda (más baja) y el impacto que confirma, solo grabaciones (sin el seno hueco)', (() => {
     const L = coinRecipe('hit', { speed: 40 }, rnd), c = L.find((l) => l.sample === 'coinbody'), h = L.find((l) => l.sample === 'confirm');
-    return L.length === 2 && c && h && c.db < h.db && !L.some((l) => l.sample === 'spill');
+    return L.length === 2 && c && h && c.db < h.db;
   })());
   t('puño: su grabación; crítico o remate más grave y fuerte; contra la guardia apagado y más bajo', (() => {
     const p = (o) => coinRecipe('punch', o, rnd)[0], n = p({}), c = p({ crit: true }), f = p({ finisher: true }), g = p({ guarded: true });
@@ -90,25 +92,6 @@ export async function sfxCheck() {
   t('Ráfaga sin moneda (ring null): solo las capas sintetizadas', coinRecipe('fire', { light: true, ring: null }, rnd).every((l) => !l.sample));
   const loud = (k, o) => Math.max(...Array.from({ length: 30 }, () => Math.max(...coinRecipe(k, o, rnd).map((l) => l.db))));
   t('niveles: cuerpo > disparo > piedra', loud('hit', { speed: 40 }) > loud('fire', {}) && loud('fire', {}) > loud('stone', { speed: 40, ricochet: false }));
-  t('Lanza al salir: más fuerte y más grave, zumbido corto (no flota), varias monedas juntas y breves', (() => {
-    const n = coinRecipe('fire', {}, rnd), h = coinRecipe('fire', { power: 2 }, rnd);
-    const zip = (L) => L.find((x) => x.noise && x.f2 < x.f), coinsIn = h.filter((x) => x.sample === 'fire');
-    return loud('fire', { power: 2 }) > loud('fire', {}) + 2 && zip(h).len <= zip(n).len && zip(h).len < 0.15
-      && Math.min(...h.filter((x) => !x.sample).map((x) => x.f2)) < Math.min(...n.filter((x) => !x.sample).map((x) => x.f2))
-      && h.some((x) => x.sample === 'spearfire') && coinsIn.length === 3 && coinsIn.every((x) => x.cut > 0 && x.cut <= 0.2)
-      && new Set(coinsIn.map((x) => x.t)).size === 3;
-  })());
-  t('Lanza al pegar en piedra o metal: el impacto de filo (lo más fuerte), un "shing" agudo, cuerpo apretado (< 60 ms, sin retumbe), la superficie y monedas más rápidas', ['stone', 'metal'].every((k) => {
-    const L = coinRecipe(k, { speed: 60, spear: true }, rnd), hit = L.find((l) => l.sample === 'spearhit'), syn = L.filter((l) => !l.sample);
-    const spill = L.find((l) => l.sample === 'spill');
-    return hit && L.some((l) => l.sample === k) && spill && spill.t > 0 && spill.rate > 1 && spill.cut > 0 && L.every((l) => l === hit || l.db < hit.db + 3)
-      && syn.some((l) => l.f >= 4000) && syn.every((l) => l.len <= 0.06 && l.tau * 5 <= 0.06) && !syn.some((l) => !l.noise);
-  }));
-  t('Lanza en un cuerpo: moneda + confirmación más fuertes (sin bajarles el tono), el impacto de filo y monedas', (() => {
-    const L = coinRecipe('hit', { speed: 40, strong: true }, rnd), c = L.find((l) => l.sample === 'confirm');
-    return c.rate > 0.94 && L.some((l) => l.sample === 'spearhit' && !l.lp) && L.some((l) => l.sample === 'spill')
-      && loud('hit', { speed: 40, strong: true }) > loud('hit', { speed: 40 });
-  })());
   t('Ráfaga más liviana que el disparo', loud('fire', { light: true, ring: -10 }) < loud('fire', {}) && coinRecipe('fire', { light: true }, rnd).length < coinRecipe('fire', {}, rnd).length);
   t('balanceo: el enganche es un lazo grabado que termina en metal (después), los dos bajos; la suelta, metal y "fwip" más bajos', (() => {
     const L = coinRecipe('latch', {}, rnd), r = coinRecipe('release', {}, rnd), lasso = L.find((l) => l.sample === 'lasso'), metal = L.find((l) => l.sample === 'swingmetal');
@@ -131,17 +114,27 @@ export async function sfxCheck() {
     return L.some((l) => l.sample === 'ricochet') && !L.some((l) => !l.sample && !l.noise);
   })());
   const metals = ['steel', 'iron', 'pewter', 'tin', 'zinc', 'brass', 'copper', 'bronze'], phases = ['start', 'hit', 'end', 'impact'];
-  const casts = metals.flatMap((metal) => phases.map((phase) => [metal, phase, coinRecipe('cast', { metal, phase }, () => 0.5)]));
-  t('LF9: los 8 metales suenan en cada momento, ninguno igual a otro, cortos (< 1 s) y por debajo del golpe del puño', casts.every(([, , L]) => L.length && L.every((l) => l.t + l.len < 1 && l.db < -9))
-    && new Set(metals.map((m) => JSON.stringify(coinRecipe('cast', { metal: m, phase: 'hit' }, () => 0.5)))).size === 8);
-  t('LF9: sin tonos chillones (ninguno sintetizado pasa de 2 kHz)', casts.every(([, , L]) => L.every((l) => l.sample || l.noise || Math.max(l.f, l.f2) < 2000)));
+  const notes = Object.keys(NOTES);
+  t('LF9: están las notas, cortas, mono y anotadas en LICENCIAS.md', notes.every((n) => {
+    const i = oggInfo(`public/audio/notes/${n}.ogg`);
+    return i.channels === 1 && i.rate === 44100 && i.dur <= 2.7 && lic.some((l) => l.includes(`notes/${n}.ogg`) && /\| CC0 \|$/.test(l));
+  }) && readdirSync('public/audio/notes').length === notes.length);
+  const casts = [...metals.flatMap((metal) => phases.map((phase) => ({ metal, phase }))), ...Object.keys(MOTIFS).map((skill) => ({ metal: skill.split('_')[0], skill, phase: 'hit' }))]
+    .map((o) => [o, coinRecipe('cast', o, rnd)]);
+  t('LF9: cada metal suena en cada momento, cada habilidad con su motivo, más bajo que un golpe', casts.every(([, L]) => L.length && L.every((l) => l.note in NOTES && l.db < -7))
+    && new Set(Object.keys(MOTIFS).map((skill) => JSON.stringify(coinRecipe('cast', { metal: skill.split('_')[0], skill }, rnd)))).size === Object.keys(MOTIFS).length);
+  t('LF9: todas las notas en la misma escala (re menor pentatónica), afinadas y poco estiradas', casts.every(([, L]) => L.every((l) => {
+    const midi = 69 + 12 * Math.log2(NOTES[l.note] * l.rate / 440);
+    return Math.abs(midi - Math.round(midi)) < 0.02 && [2, 5, 7, 9, 0].includes(Math.round(midi) % 12) && l.rate > 0.5 && l.rate < 2.1;
+  })));
   t('LF9: el que sale al tocarlo suena una vez; el que tarda, al empezar y al salir; el sostenido, también al terminar', (() => {
     const s = {}, at = (e, id, x) => castPhase(s, e, id, x);
     const tap = [at('cast:hit', 'tin_mark', 10), at('cast:start', 'tin_mark', 10), at('cast:end', 'tin_mark', 10)];
     const slow = [at('cast:start', 'zinc_discord', 20), at('cast:hit', 'zinc_discord', 23), at('cast:end', 'zinc_discord', 23)];
     return tap.join() === 'hit,,' && slow.join() === 'start,hit,end' && at('cast:hit', 'steel_combat_coin', 30) === null && at('impact', 'pewter_charge', 30) === null && at('impact', 'iron_claw', 30) === 'impact';
   })());
-  t('LF3: la alarma: el soldado grita, el Ojo y el Buscador silban', has('alarm', {}, 'guardshout') && has('alarm', { high: true }, 'whistle'));
+  t('LF3: la alarma: el soldado grita (con cuerno la primera vez), el Ojo y el Buscador silban', has('alarm', {}, 'guardshout') && !has('alarm', {}, 'horn') && has('alarm', { horn: true }, 'horn') && has('alarm', { high: true }, 'whistle'));
+  t('LF5: el Escopetazo: lo más fuerte de todo, con su golpe grave y las monedas', loud('shotgun', {}) > loud('hit', { speed: 60 }) && has('shotgun', {}, 'shotgun') && has('shotgun', {}, 'fire'));
   const a1 = coinRecipe('fire', {}, rnd)[0].f, a2 = coinRecipe('fire', {}, rnd)[0].f;
   t('cada disparo un poco distinto', a1 !== a2);
 

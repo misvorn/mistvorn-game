@@ -20,3 +20,4 @@ Sin referencias a ids retirados en tus archivos, `npm run check -- move skin` (y
   Tormenta → `zinc_contagion`, Contrapulso → `zinc_burst`, Multitud → `brass_field`, Mente despejada → `brass_relief`,
   Foco → `bronze_probe`. `skin` revisa que ningún gesto sea de un poder que no está en el árbol. Quedan ids retirados en
   `src/allomancy/vfx.js` y `tools/steel-vfx-sheet.mjs` (LG3, Gabi) y en `src/ui/glyphs.js` (íconos, LG10).
+- 2026-12-10 — Fabri — Probada y aprobada.

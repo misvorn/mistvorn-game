@@ -79,7 +79,10 @@ export async function steelSkillsCheck() {
       const hp = [A.health, B.health];
       ev.length = 0; coins.events.length = 0;
       res.escopeta = { usa: await tap('steel_shotgun') };
-      await step(30);
+      const at = A.position.clone();
+      await step(45);
+      res.escopeta.vuela = +Math.hypot(A.position.x - at.x, A.position.z - at.z).toFixed(1);
+      res.escopeta.daño = +(hp[0] - A.health).toFixed(1);
       res.escopeta.sale = ev.some((e) => e.type === 'cast:hit') && K.events.some((e) => e.type === 'shotgun' && e.count === 5);
       res.escopeta.impactos = ev.filter((e) => e.type === 'impact' && e.skill_id === 'steel_shotgun').length;
       res.escopeta.cerca = A.health < hp[0]; res.escopeta.lejos = B.health === hp[1];
@@ -92,8 +95,8 @@ export async function steelSkillsCheck() {
       r.escudo.usa && r.escudo.monedas === 8 && r.escudo.gasta === 8 && JSON.stringify(r.escudo.desvia) === '["deflected"]' && r.escudo.seVa);
     t(`campo con escudo: revienta 48 monedas y la onda hiere a los dos (${JSON.stringify(r.reventon)})`,
       r.reventon.salen === 48 && r.reventon.escudo === 0 && r.reventon.daño.every((d) => d > 10));
-    t(`escopetazo: 5 monedas, varias le pegan al de 3 m y ninguna llega al de 14 m (${JSON.stringify(r.escopeta)})`,
-      r.escopeta.usa && r.escopeta.sale && r.escopeta.impactos >= 2 && r.escopeta.cerca && r.escopeta.lejos);
+    t(`escopetazo: 5 monedas, casi todas le pegan al de 3 m, que sale volando, y ninguna llega al de 14 m (${JSON.stringify(r.escopeta)})`,
+      r.escopeta.usa && r.escopeta.sale && r.escopeta.impactos >= 4 && r.escopeta.cerca && r.escopeta.lejos && r.escopeta.vuela > 2);
     t(`campo: devuelve la moneda enemiga y se apaga solo (${JSON.stringify(r.campo)})`, r.campo.prendido && r.campo.devuelta && r.campo.seApaga);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);

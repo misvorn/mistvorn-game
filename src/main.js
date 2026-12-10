@@ -604,19 +604,19 @@ const heard = { push: null, pull: null, rope: null }, thrownAt = new WeakMap(); 
 function hearPowers() {
   let i = coins.events.length;
   while (i > 0 && !coins.events[i - 1].snd) i--;
-  const volley = coins.events.slice(i).filter((e) => e.type === 'launch').length > 2;   // (la Ráfaga: cada una más liviana)
+  const volley = coins.events.slice(i).filter((e) => e.type === 'launch').length > 2;   // (el escudo que revienta: cada una más liviana)
   for (; i < coins.events.length; i++) {
     const e = coins.events[i];
     e.snd = true;
     const pos = e.coin.pos, speed = e.speed ?? 0;
     if (e.type === 'throw' || e.type === 'launch') {   // (las tuyas salen de tu mano: en 2D)
-      sfx.play('coin_fire', e.coin.owner ? pos : null, { power: e.coin.power ?? 1, light: volley });
+      if (!e.coin.pellet) sfx.play('coin_fire', e.coin.owner ? pos : null, { light: volley });   // (LF5: el Escopetazo suena entero, cast-sounds.js)
       thrownAt.set(e.coin.item, clock.time);
     } else if (e.type === 'wall' || e.type === 'land') {
       // shortcut: "metal" = un ancla fija o una pieza a menos de 1,2 m (no hay material en el choque); si hace falta, que el rayo lo diga
       const metal = registry.near(pos, 1.2).some((m) => m.kind === 'fixed' || m.kind === 'body');
-      sfx.play(metal ? 'coin_metal' : 'coin_stone', pos, { speed, land: e.type === 'land', spear: e.coin.power > 1 });
-    } else if (e.type === 'hitBody') sfx.play('coin_hit', pos, { speed, strong: e.coin.power > 1 });
+      sfx.play(metal ? 'coin_metal' : 'coin_stone', pos, { speed, land: e.type === 'land' });
+    } else if (e.type === 'hitBody') sfx.play('coin_hit', pos, { speed });
   }
   // F12: el puño suena al pegar (el evento 'hit' sale en el impacto, no al tirar el golpe) y el aire al tirarlo
   const fist = melee?.events ?? [];

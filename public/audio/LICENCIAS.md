@@ -41,18 +41,6 @@ previa HQ (mp3) de cada una y se recortó al golpe útil (sin silencio al princi
 | `coins/swing/aire1.ogg` | [427979](https://freesound.org/people/Kinoton/sounds/427979/) | Short Whoosh, 13x (toma 1) | Kinoton | CC0 |
 | `coins/swing/aire2.ogg` | [427979](https://freesound.org/people/Kinoton/sounds/427979/) | Short Whoosh, 13x (toma 2) | Kinoton | CC0 |
 | `coins/swing/aire3.ogg` | [427979](https://freesound.org/people/Kinoton/sounds/427979/) | Short Whoosh, 13x (toma 3) | Kinoton | CC0 |
-| `coins/spill/flathill1.ogg` | [211447](https://freesound.org/people/FlatHill/sounds/211447/) | Drop Coins 1 | FlatHill | CC0 |
-| `coins/spill/flathill2.ogg` | [211454](https://freesound.org/people/FlatHill/sounds/211454/) | Drop Coins 2 | FlatHill | CC0 |
-| `coins/spill/flathill3.ogg` | [211453](https://freesound.org/people/FlatHill/sounds/211453/) | Drop Coins 3 | FlatHill | CC0 |
-| `coins/spill/clairinski.ogg` | [184372](https://freesound.org/people/clairinski/sounds/184372/) | Coin Spill (desde 0,7 s) | clairinski | CC0 |
-| `coins/spill/norman.ogg` | [395824](https://freesound.org/people/Norman_Hittle/sounds/395824/) | spilled coins | Norman_Hittle | CC0 |
-| `coins/spearfire/bolkmar.ogg` | [475135](https://freesound.org/people/bolkmar/sounds/475135/) | FX - Swoosh - Low Pitch | bolkmar | CC0 |
-| `coins/spearfire/palo.ogg` | [485279](https://freesound.org/people/Joao_Janz/sounds/485279/) | Wooden Stick Swing 1_4 | Joao_Janz | CC0 |
-| `coins/spearhit/espada.ogg` | [547041](https://freesound.org/people/CogFireStudios/sounds/547041/) | Hit Swing Sword Small 3 | CogFireStudios | CC0 |
-| `coins/spearhit/tajo.ogg` | [574821](https://freesound.org/people/Wenpire/sounds/574821/) | Slash1.ogg | Wenpire | CC0 |
-| `coins/spearhit/flechamadera.ogg` | [534956](https://freesound.org/people/JoeDinesSound/sounds/534956/) | ARROW_WOOD_IMPACT_SINGLE_ARCHERY_01 | JoeDinesSound | CC0 |
-| `coins/spearhit/flechablanco.ogg` | [521242](https://freesound.org/people/cyoung510/sounds/521242/) | arrow_.hits_target.wav (impacto a los 2,9 s) | cyoung510 | CC0 |
-| `coins/spearhit/estocada.ogg` | [395373](https://freesound.org/people/ihitokage/sounds/395373/) | Sword stab 2 | ihitokage | CC0 |
 | `coins/lasso/cuerda.ogg` | [802697](https://freesound.org/people/Vrymaa/sounds/802697/) | Rope - Quick snatch (toma a los 1,3 s) | Vrymaa | CC0 |
 | `coins/lasso/cuerda2.ogg` | [802697](https://freesound.org/people/Vrymaa/sounds/802697/) | Rope - Quick snatch (toma a los 0,4 s) | Vrymaa | CC0 |
 | `coins/lasso/latigo.ogg` | [391952](https://freesound.org/people/ssierra1202/sounds/391952/) | swing | ssierra1202 | CC0 |
@@ -62,8 +50,39 @@ previa HQ (mp3) de cada una y se recortó al golpe útil (sin silencio al princi
 | `coins/swingmetal/cadena2.ogg` | [733608](https://freesound.org/people/C_Sander/sounds/733608/) | chains_whipAndTighten (toma a los 4,2 s) | C_Sander | CC0 |
 | `coins/swingmetal/roce.ogg` | [347820](https://freesound.org/people/Mafon2/sounds/347820/) | Chain rustle | Mafon2 | CC0 |
 | `coins/guardshout/eyoh.ogg` | [859347](https://freesound.org/people/qubodup/sounds/859347/) | Yelling Eyoh in Empty Parking Garage | qubodup | CC0 |
-| `coins/guardshout/hey.ogg` | [57204](https://freesound.org/people/Jace/sounds/57204/) | Men Shouting Hey.wav | Jace | CC0 |
-| `coins/guardshout/grupo.ogg` | [527740](https://freesound.org/people/khenshom/sounds/527740/) | Hey - Men Shouting together | khenshom | CC0 |
 | `coins/whistle/owlstorm.ogg` | [320140](https://freesound.org/people/OwlStorm/sounds/320140/) | Attention Whistle | OwlStorm | CC0 |
 | `coins/whistle/skiggz.ogg` | [256552](https://freesound.org/people/Skiggz/sounds/256552/) | Attention Whistle.wav | Skiggz | CC0 |
 | `coins/whistle/kirmm.ogg` | [617012](https://freesound.org/people/kirmm/sounds/617012/) | Short Loud Whistle.wav | kirmm | CC0 |
+| `coins/shotgun/seco.ogg` | [660299](https://freesound.org/people/hyperix6/sounds/660299/) | Shotgun Fire | hyperix6 | CC0 |
+| `coins/shotgun/calibre20.ogg` | [427595](https://freesound.org/people/michorvath/sounds/427595/) | 20 gauge shotgun gunshot | michorvath | CC0 |
+| `coins/shotgun/campo.ogg` | [473846](https://freesound.org/people/LilMati/sounds/473846/) | Shotgun Shot 03.wav | LilMati | CC0 |
+| `coins/shotgun/remington.ogg` | [702672](https://freesound.org/people/areniporgen/sounds/702672/) | Remington 870 | areniporgen | CC0 |
+| `coins/shotgun/cercano.ogg` | [564480](https://freesound.org/people/lumikon/sounds/564480/) | Shotgun Shot sfx (solo el tiro, sin la recarga) | lumikon | CC0 |
+| `coins/guardshout/guerra1.ogg` | [521832](https://freesound.org/people/joelcarrsound/sounds/521832/) | Middle Ages War Cry 2.wav | joelcarrsound | CC0 |
+| `coins/guardshout/guerra2.ogg` | [521830](https://freesound.org/people/joelcarrsound/sounds/521830/) | Middle Ages War Cry.wav (1,2 s) | joelcarrsound | CC0 |
+| `coins/guardshout/guerra3.ogg` | [521831](https://freesound.org/people/joelcarrsound/sounds/521831/) | Middle Ages War Cry 3.wav (1,9 s) | joelcarrsound | CC0 |
+| `coins/guardshout/rugido.ogg` | [265554](https://freesound.org/people/AugustSandberg/sounds/265554/) | Studio roar (1,8 s) | AugustSandberg | CC0 |
+| `coins/horn/batalla.ogg` | [392180](https://freesound.org/people/kirmm/sounds/392180/) | Battle_horn_1.wav (2,6 s) | kirmm | CC0 |
+| `coins/horn/guerra.ogg` | [539956](https://freesound.org/people/adharca/sounds/539956/) | war horn.wav (2,6 s) | adharca | CC0 |
+| `coins/horn/grave.ogg` | [553416](https://freesound.org/people/Johnnie_Holiday/sounds/553416/) | Horn (A).wav (2,6 s) | Johnnie_Holiday | CC0 |
+
+## Notas de las habilidades (LF9)
+
+Instrumentos grabados de [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (Versilian Studios),
+licencia **CC0 1.0**. Recortados, mono, 44,1 kHz, pico a -3 dBFS, Ogg Vorbis (`-q:a 3`).
+
+| Archivo | Original | Licencia |
+|---|---|---|
+| `notes/glock_g4.ogg` | `Percussion/Glock/glock_medium_G4.wav` | CC0 |
+| `notes/pizz_d2.ogg` | `Strings/Cello Section/pizzT/pizzT_D2_v2_RR1.wav` | CC0 |
+| `notes/pizz_a2.ogg` | `Strings/Cello Section/pizzT/pizzT_A2_v2_RR1.wav` | CC0 |
+| `notes/timp3.ogg` | `Percussion/Timpani/Timpani3_Hit_v3_rr1_Sum.wav` | CC0 |
+| `notes/harp_c5.ogg` | `Strings/Harp/KSHarp_C5_mf.wav` | CC0 |
+| `notes/harp_d6.ogg` | `Strings/Harp/KSHarp_D6_mf.wav` | CC0 |
+| `notes/trem_d3.ogg` | `Strings/Violin Section/Trem/VlnEns_Trem_D3_v2.wav` | CC0 |
+| `notes/spic_d3.ogg` | `Strings/Violin Section/Spic/VlnEns_Spic_D3_v2_rr1.wav` | CC0 |
+| `notes/horn_d2.ogg` | `Brass/F Horn/sus/MOHorn_sus_D2_v1_1.wav` | CC0 |
+| `notes/horn_a2.ogg` | `Brass/F Horn/sus/MOHorn_sus_A2_v1_1.wav` | CC0 |
+| `notes/mar_c2.ogg` | `Percussion/Marimba/Marimba_hit_Outrigger_C2_loud_01.wav` | CC0 |
+| `notes/mar_g2.ogg` | `Percussion/Marimba/Marimba_hit_Outrigger_G2_loud_01.wav` | CC0 |
+| `notes/tb_c4.ogg` | `Percussion/TB_hit_C4_v4_rr1.wav` | CC0 |
