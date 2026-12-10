@@ -235,6 +235,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         }
       }
       const coin = spawn(start.addScaledVector(dir, 0.35), dir.clone().multiplyScalar(COIN.HAND_SPEED), 'flying');
+      coin.sure = !!helped?.locked;   // F34: at the one you locked a tap is enough: the steel takes it all the way
       coin.boost = coin.shot = true;   // (L43: el acero la acelera mientras mantenés el clic)
       events.push({ type: 'throw', coin, instant: false });
       return coin;
@@ -262,7 +263,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     },
     /** L43: soltaste el clic: deja de acelerarla y, si seguía volando, cae. */
     release(coin) {
-      if (!coin?.boost) return;
+      if (!coin?.boost || coin.sure) return;
       coin.boost = false;
       if (coin.state === 'flying') coin.state = 'falling';
     },
@@ -308,6 +309,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
             const sp = coin.vel.length();
             if (sp < COIN.SPEED) coin.vel.multiplyScalar(Math.min(sp + COIN.SHOT_ACCEL * dt, COIN.SPEED) / sp);
           }
+          if (coin.sure && coin.flown >= COIN.SHOT_RANGE) { coin.sure = false; api.release(coin); }
           const step = coin.vel.length() * dt;
           if (step > 0) {
             v2.copy(coin.vel).normalize();

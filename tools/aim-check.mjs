@@ -65,6 +65,8 @@ export async function aimCheck() {
       await step(50);
       res.fijar = { ...res.fijar, despues: offOf(A), moneda: thrown[0], marca: el('.th-foe').classList.contains('held') };
       res.fijar.corre = await volley(A, 4, 4);
+      // a tap is enough on the one you locked: released at once, the coin still gets to him
+      { const hp = A.health, c = coins.throw(); await step(3); coins.release(c); await step(60); res.fijar.toque = A.health < hp; }
       // 5: while the mouse moves the camera gives way; looking straight at another one, the lock goes to him
       await step(60);
       for (let i = 0; i < 30; i++) { lockOn.nudge(); const d = B.position.clone().setY(B.position.y + 1.2).sub(camera.position); p.look.set(Math.atan2(d.y, Math.hypot(d.x, d.z)), Math.atan2(-d.x, -d.z), 0); await step(); }
@@ -87,7 +89,7 @@ export async function aimCheck() {
     t('lejos de la mira no hay blanco', r.lejos);
     t('un poder va al marcado, y a nadie fuera de su alcance', r.poder);
     t(`sin fijar, la moneda entra con la mira apenas corrida y adelanta al que corre, pero no gira 12° (${JSON.stringify(m)})`, m.quieto === 4 && m.corre >= 3 && m.lejosDeLaMira === 0);
-    t(`fijado: la moneda va a él con la mira a 9°, la cámara lo centra (${JSON.stringify(f)})`, f.es && f.moneda && f.marca && f.despues < 1.5 && f.corre >= 3);
+    t(`fijado: la moneda va a él con la mira a 9°, la cámara lo centra (${JSON.stringify(f)})`, f.es && f.moneda && f.marca && f.despues < 1.5 && f.corre >= 3 && f.toque);
     t('mirando de lleno a otro, el fijado pasa a ese', r.pasaAlOtro);
     t(`al caer, sigue con el próximo (${JSON.stringify(r.cae)})`, r.cae.abajo && r.cae.sigue);
     t(`pegada a él la cámara no gira sola (${r.pegado})`, r.pegado < 0.05);

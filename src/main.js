@@ -280,7 +280,8 @@ if (player) {
   // F14-F20: the gesture of the powers of the other metals, once their logic casts them (steel times its own)
   slots.on('cast:start', ({ skill_id }) => {
     if (skill_id.startsWith('steel_') || !player) return;
-    player.skill(skill_id, player.position.clone().add({ x: -Math.sin(player.look.y) * 5, y: 1.3, z: -Math.cos(player.look.y) * 5 }));
+    const at = aim.target;   // (F34: at the one it goes to)
+    player.skill(skill_id, at ? at.position.clone().setY(at.position.y + 1.2) : player.position.clone().add({ x: -Math.sin(player.look.y) * 5, y: 1.3, z: -Math.cos(player.look.y) * 5 }));
   });
 }
 // F34: un solo apuntado para la moneda, los poderes y la mira (aim.js); lo que se ve marcado es a quién va
@@ -358,7 +359,7 @@ const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metal
 const tinSkills = steelSkills && senses ? createTinSkills({ aim, camera, slots, senses, progress, allomancy: metals, player, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 // L36: Calma, Desaliento y Rendición de latón
-const brassSkills = steelSkills ? createBrassSkills({ aim, player, camera, slots, scene, vitals, party, allomancy: metals, progress, now: () => clock.time,
+const brassSkills = steelSkills ? createBrassSkills({ aim, player, camera, slots, vitals, party, allomancy: metals, progress, now: () => clock.time,
   cleanse: () => copperSkills?.cleanse ?? [], targets: () => people.filter((p) => p.applyEmotion) }) : null;
 // L37: Desvanecerse y Señuelo de cobre
 const copperSkills = steelSkills ? createCopperSkills({ player, slots, allomancy: metals, melee, vitals, party, scene,
@@ -370,7 +371,7 @@ const zincSkills = steelSkills ? createZincSkills({ aim, camera, slots, player, 
 const bronzeSkills = steelSkills ? createBronzeSkills({ aim, player, camera, scene, senses, slots, allomancy: metals, progress, party,
   targets: () => people, now: () => clock.time }) : null;
 // G14-G19: las ondas y la bruma de los poderes (F34: y las de hierro, cobre, bronce y latón de L77-L82)
-if (vfx && steelSkills) vfx.others({ iron: ironSkills, pewter: pewterSkills, tin: tinSkills, brass: brassSkills, copper: copperSkills, bronze: bronzeSkills, melee, slots });
+if (vfx && steelSkills) vfx.others({ iron: ironSkills, pewter: pewterSkills, tin: tinSkills, zinc: zincSkills, brass: brassSkills, copper: copperSkills, bronze: bronzeSkills, melee, slots });
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ aim, player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
 const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: experiencia y unas monedas (L35: o una parte, sin botín)

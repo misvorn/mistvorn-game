@@ -111,6 +111,8 @@ export function createBronzeSkills({ player, camera, scene, senses, slots, allom
   }
   return {
     events, BRONZE, labels, shared,
+    /** F34: tu gente, para el Latido (vfx.js). */
+    companions: () => (party ? party.members().filter((m) => m.kind !== 'player' && m.ref?.position).map((m) => m.ref) : []),
     get arrow() { return now() < arrowUntil; },
     update() {
       const seen = new Set();

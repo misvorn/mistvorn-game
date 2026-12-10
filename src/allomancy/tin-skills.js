@@ -72,13 +72,10 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
 
   // --- Lectura de combate ---
   const reading = () => !!allomancy && !!progress && progress.skillLevel('tin_read') >= 1 && allomancy.isBurning('tin');
-  const warns = [];   // marcas sobre la cabeza del que ataca: { npc, until, mesh }
-  const warnGeo = scene ? new THREE.SphereGeometry(0.16, 10, 8) : null;
+  const warns = [];   // marcas sobre la cabeza del que ataca: { npc, until, hitsAt, born }; las dibuja vfx.js
   NPC_EVENTS.on('attack:start', ({ npc, kind, windup, active }) => {
     if (!reading() || npc.tamed || !player || npc.position.distanceTo(player.position) > T.READ_RANGE) return;
-    const mesh = scene ? new THREE.Mesh(warnGeo, new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.85, depthTest: false })) : null;
-    if (mesh) { mesh.renderOrder = 10; scene.add(mesh); }
-    warns.push({ npc, until: now() + windup + active, mesh, born: now() });
+    warns.push({ npc, until: now() + windup + active, hitsAt: now() + windup, born: now() });
     events.push({ type: 'read', npc, kind, windup });
   });
   NPC_EVENTS.on('attack:dodge', ({ perfect }) => {
@@ -90,8 +87,7 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
     senses.haste = now() < hasteUntil ? 1 + T.HASTE * power('tin_read') : 1;
     for (let i = warns.length - 1; i >= 0; i--) {
       const w = warns[i];
-      if (now() >= w.until || w.npc.down || w.npc.stunned) { if (w.mesh) { scene.remove(w.mesh); w.mesh.material.dispose(); } warns.splice(i, 1); continue; }
-      if (w.mesh) { w.mesh.position.copy(w.npc.position).setY(w.npc.position.y + w.npc.height + 0.7); w.mesh.scale.setScalar(1 + 0.3 * Math.sin((now() - w.born) * 22)); }
+      if (now() >= w.until || w.npc.down || w.npc.stunned) warns.splice(i, 1);
     }
   }
 
@@ -175,6 +171,7 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
     get trailPoints() { return trail?.points ?? []; },
     get hasteOn() { return now() < hasteUntil; },
     get warnings() { return warns.length; },
+    get warnList() { return warns; },
     get extreme() { return extreme(); },
     get marked() { return markedNpc(); },
     update() { if (marked && !markedNpc()) unmark(); updateRead(); updateTrail(); },

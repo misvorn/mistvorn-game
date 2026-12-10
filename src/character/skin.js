@@ -791,7 +791,11 @@ export function createSkin({ scene, man, height, on = false }) {
       const along = spot.subVectors(toe, body).dot(ahead), swing = dt > 0 && (along - f.ahead) / dt > SWING;
       f.ahead = along;
       if (!grounded || high > LIFT_OFF || swing) f.down = f.spent = false;
-      else if (!f.down && !f.spent && high < PLANT) { f.down = true; f.lock.copy(toe).add(f.off).setY(body.y + rig.floor); }
+      else if (!f.down && !f.spent && high < PLANT) { f.down = true; f.yaw = smooth.yaw; f.lock.copy(toe).add(f.off).setY(body.y + rig.floor); }
+      // F34: she turned where she stands: the foot steps round to its place, one and then the other (they stayed crossed)
+      const twisted = grounded && f.down ? Math.abs(wrap(smooth.yaw - f.yaw)) : 0;
+      if (twisted > 1.1 || (twisted > 0.45 && !feet.some((o) => o.round))) { f.down = false; f.spent = f.round = true; }
+      if (f.round && (f.off.length() < 0.015 || !grounded)) f.round = f.spent = false;
       if (f.down) {
         const rise = f.off.y + (f.lock.y - toe.y - f.off.y) * (1 - Math.exp(-30 * dt));
         f.off.subVectors(f.lock, toe).setY(rise);
@@ -810,7 +814,7 @@ export function createSkin({ scene, man, height, on = false }) {
       const where = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3()), flat = rig.byName[tip].getWorldQuaternion(new THREE.Quaternion());
       const hip = where(upper);
       aimed.wrist.copy(f.foot).add(f.off).sub(hip);   // from where the foot was before the hips sank
-      aimed.wrist.y += f.step;
+      aimed.wrist.y += f.step + (f.round ? Math.min(Math.hypot(f.off.x, f.off.z) * 0.4, 0.07) : 0);
       if (aimed.wrist.length() > f.reach) aimed.wrist.setLength(f.reach);
       aimed.wrist.add(hip);
       aimed.elbow.copy(where(lower)).addScaledVector(ahead, 0.03);   // keeps the knee's own plane, only breaking a dead straight leg
@@ -955,8 +959,9 @@ export function createSkin({ scene, man, height, on = false }) {
     const [name, from, to] = MOVES.flinch.list[hit.n % MOVES.flinch.list.length];
     // hard in at once, eased out; a scratch (a blocked blow) barely moves her
     const w = THREE.MathUtils.smoothstep(hit.t, 0, 0.07) * (1 - THREE.MathUtils.smoothstep(hit.t, 0.25, 0.55)) * THREE.MathUtils.clamp(hit.amount / 12, 0.3, 1);
-    // the clips hunch her over, which from the front would cancel the blow: there they give way to the push alone
-    const frontal = hit.from ? Math.max(0, -(hit.from.x * Math.sin(smooth.yaw) + hit.from.z * Math.cos(smooth.yaw))) : 0;
+    // the clips hunch her over and to one side, which from the front or from her left would cancel the blow: only from
+    // behind do they play whole, the rest give way to the push alone
+    const frontal = hit.from ? 1 - Math.max(0, hit.from.x * Math.sin(smooth.yaw) + hit.from.z * Math.cos(smooth.yaw)) : 0;
     layer(name, THREE.MathUtils.lerp(from, to, Math.min(hit.t / 0.55, 1)), w * (1 - 0.8 * frontal), /^(Spine|Neck|Head)/);
     // and it goes the way the blow goes: backwards from the front, aside from the side, forwards from behind
     if (hit.from) side.crossVectors(UP, hit.from).normalize(); else side.set(-Math.cos(smooth.yaw), 0, Math.sin(smooth.yaw));

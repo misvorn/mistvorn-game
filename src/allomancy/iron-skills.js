@@ -229,6 +229,7 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     get weaponList() { return weapons; },
     drags: (npc) => drags.some((d) => d.npc === npc),
     get swinging() { return !!swing; },
+    get swingItem() { return swing?.item ?? null; },
     get wellOn() { return !!well; },
     get well() { return well; },   // ({ point }: lo dibuja vfx.js)
     update(dt) {

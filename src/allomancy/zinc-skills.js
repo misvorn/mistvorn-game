@@ -10,7 +10,7 @@
 //   tenga a 12 m, 8 s. 1 carga en el de la mira. Sin emoción no hace nada.
 // - Arenga: vos y los tuyos (party.js, L74) a 15 m: +25 % de daño e inmunes a las emociones enemigas 10 s.
 // - Estallido: el NPC de la mira con 3 cargas explota: 6 m, daño y enardece a los enemigos de alrededor. Gasta las cargas.
-// Sin efectos propios todavía (placeholder DOM; el gesto lo pone F19 con cast:start, los efectos LG7).
+// Los efectos, la barra y las cargas sobre el enemigo los dibuja vfx.js (F34, provisional hasta LG7).
 //   const zincSkills = createZincSkills({ camera, slots, player, melee, vitals, party, progress, targets, now });
 //   cada cuadro: zincSkills.update(dt)
 import * as THREE from 'three';
@@ -26,7 +26,6 @@ export const ZINC = {
   RALLY_RADIUS: 15, RALLY_TIME: 10, RALLY_DAMAGE: 1.25,
   BURST_RADIUS: 6, BURST_DAMAGE: 30, BURST_RIOT: 4,
 };
-const capital = (k) => k.charAt(0).toUpperCase() + k.slice(1);
 
 export function createZincSkills({ camera, slots, player, melee = null, vitals = null, party = null, progress = null, aim = null, targets = () => [], now }) {
   const Z = ZINC, events = [], charges = new Map(), rally = { until: -1, allies: new Map() };
@@ -75,20 +74,12 @@ export function createZincSkills({ camera, slots, player, melee = null, vitals =
   } });
 
   // --- Discordia: barra de 3 s ---
-  const bar = typeof document === 'undefined' ? null : Object.assign(document.createElement('div'), { id: 'zinc-cast' });
-  if (bar) {
-    Object.assign(bar.style, { position: 'fixed', left: '50%', bottom: '24vh', width: '220px', height: '10px', transform: 'translateX(-50%)', background: 'rgba(0,0,0,0.6)',
-      border: '1px solid #c8a0b8', pointerEvents: 'none', zIndex: 20, display: 'none' });
-    bar.innerHTML = '<div style="height:100%;width:0;background:#e07ad0"></div>';
-    document.body.appendChild(bar);
-  }
-  const stopCast = (why) => { if (!cast) return; events.push({ type: 'discordCancel', why, npc: cast.npc }); cast = null; if (bar) bar.style.display = 'none'; };
+  const stopCast = (why) => { if (!cast) return; events.push({ type: 'discordCancel', why, npc: cast.npc }); cast = null; };
   slots.handle('zinc_discord', { press: () => {
     const n = aimNpc();
     if (!n || cast) return false;
     cast = { npc: n, t: 0, dur: casteoContra(n, Z.DISCORD_CAST) };
     events.push({ type: 'discordStart', npc: n, dur: cast.dur });
-    if (bar) bar.style.display = 'block';
     return done('zinc_discord');
   } });
   vitals?.on?.((e) => { if (e.type === 'hurt') stopCast('hurt'); });
@@ -99,9 +90,8 @@ export function createZincSkills({ camera, slots, player, melee = null, vitals =
       && dir.angleTo(new THREE.Vector3().copy(n.position).setY(n.position.y + 1).sub(camera.position)) <= Z.KEEP_CONE;
     if (!seen) { stopCast('lost'); return; }
     cast.t += dt;
-    if (bar) bar.firstChild.style.width = `${Math.min(cast.t / cast.dur, 1) * 100}%`;
     if (cast.t < cast.dur) return;
-    cast = null; if (bar) bar.style.display = 'none';
+    cast = null;
     if (lands(n) && n.control(Z.DISCORD_TIME * scale('zinc_discord'))) { addCharge(n); events.push({ type: 'controlled', npc: n }); slots.emit('impact', 'zinc_discord', { target: n, damage: 0 }); }
   }
 
@@ -115,7 +105,7 @@ export function createZincSkills({ camera, slots, player, melee = null, vitals =
       rioted: () => n.riot(time), soothed: () => n.soothe(time), disheartened: () => n.dishearten(time), panicked: () => n.panic(time, ctl.position),
     })[mood]());
     addCharge(src);
-    events.push({ type: 'contagion', mood, count: spread.length, npcs: spread });
+    events.push({ type: 'contagion', mood, count: spread.length, npcs: spread, from: src });
     return done('zinc_contagion', src);
   } });
 
@@ -133,7 +123,7 @@ export function createZincSkills({ camera, slots, player, melee = null, vitals =
       if (have) have.until = now() + time;
       else { rally.allies.set(n, { base: n.power, until: now() + time }); n.power *= Z.RALLY_DAMAGE; }
     }
-    events.push({ type: 'rally', count: crew.length + 1 });
+    events.push({ type: 'rally', count: crew.length + 1, allies: crew.map((m) => m.ref).filter((n) => n?.position) });
     return done('zinc_rally');
   } });
   function updateRally() {
@@ -158,26 +148,18 @@ export function createZincSkills({ camera, slots, player, melee = null, vitals =
     return done('zinc_burst', n);
   } });
 
-  // el aviso de cargas (provisorio hasta LG7)
-  const badge = typeof document === 'undefined' ? null : Object.assign(document.createElement('div'), { id: 'zinc-badge' });
-  if (badge) {
-    Object.assign(badge.style, { position: 'fixed', left: '50%', top: '86px', transform: 'translateX(-50%)', color: '#f0b8e8', font: 'bold 13px Georgia, serif',
-      textShadow: '0 0 3px #000', pointerEvents: 'none', zIndex: 20, display: 'none', textAlign: 'center', whiteSpace: 'pre' });
-    document.body.appendChild(badge);
-  }
-  let shown = '';
   return {
     events, ZINC, charges: chargesOf,
     /** Borra las cargas (para las pruebas; en el juego se van solas a los 20 s o al morir). */
     reset() { charges.clear(); events.length = 0; },
     get casting() { return !!cast; },
+    /** F34, for vfx.js: the bar being filled ({ npc, t, dur }) and everyone with charges. */
+    get cast() { return cast; },
+    get charged() { return [...charges.keys()]; },
     get rallied() { return now() < rally.until; },
     update(dt = 0) {
       updateCast(dt); updateRally();
       for (const [n, c] of charges) if (now() >= c.until || n.down) charges.delete(n);
-      if (!badge) return;
-      const text = [...charges].map(([n, c]) => `${capital(String(n.kind ?? 'enemigo'))} ${'●'.repeat(c.n)}${'○'.repeat(Z.CHARGES_MAX - c.n)}`).join('\n');
-      if (text !== shown) { shown = text; badge.textContent = text; badge.style.display = text ? 'block' : 'none'; }
     },
   };
 }

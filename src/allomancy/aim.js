@@ -75,7 +75,7 @@ export function createAim({ camera, player, targets, locked = () => null, wall =
       if (off > (isLocked ? AIM.BEND_LOCKED : AIM.BEND)) return null;
       const d = point.distanceTo(start), v = npc.velocity;
       if (v) point.addScaledVector(to.set(v.x, 0, v.z), speed ? d / speed : coinTime(d));
-      return { npc, point, dir: point.clone().sub(start).normalize() };
+      return { npc, point, locked: isLocked, dir: point.clone().sub(start).normalize() };
     },
   };
 }

@@ -254,12 +254,14 @@ export const SKILL_POSES = {
     { at: 0.88, R: [-0.26, 1.3, 0.26], head: [0.15, 0], lean: 0 },
   ] },
   // --- brass --------------------------------------------------------------------------------------------------------
-  // Calma: both palms to him at chest height, and she lets them sink slowly, breathing with him: "easy… easy".
-  brass_calm: { dur: 2, hit: 0.5, keys: [
-    { at: 0.22, R: [-0.18, 1.38, 0.46], L: [0.18, 1.38, 0.46], Re: [-0.45, 0.95, 0.1], Le: [0.45, 0.95, 0.1], Rd: [0, 1, 0.15], Ld: [0, 1, 0.15], Rp: [0, 0, 1], Lp: [0, 0, 1],
+  // Calma: both palms to him at chest height, and she lets them sink slowly, twice, breathing with him: "easy… easy".
+  brass_calm: { dur: 3.4, hit: 0.88, keys: [
+    { at: 0.12, R: [-0.18, 1.38, 0.46], L: [0.18, 1.38, 0.46], Re: [-0.45, 0.95, 0.1], Le: [0.45, 0.95, 0.1], Rd: [0, 1, 0.15], Ld: [0, 1, 0.15], Rp: [0, 0, 1], Lp: [0, 0, 1],
       Rh: REST, Lh: REST, head: [0.18, 0.06], tilt: -0.08, hips: [0, -0.04, 0] },
-    { at: 0.5, R: [-0.2, 1.18, 0.46], L: [0.2, 1.18, 0.46], Rd: [0, 0.4, 1], Ld: [0, 0.4, 1], Rp: [0, -0.7, 0.6], Lp: [0, -0.7, 0.6], head: [-0.1, 0.12], tilt: 0.06, hips: [0, -0.09, 0] },
-    { at: 0.8, R: [-0.24, 0.98, 0.38], L: [0.24, 0.98, 0.38], Rd: [0, 0, 1], Ld: [0, 0, 1], Rp: [0, -1, 0], Lp: [0, -1, 0], head: [0, 0.16], tilt: 0, hips: [0, -0.12, 0] },
+    { at: 0.34, R: [-0.2, 1.18, 0.46], L: [0.2, 1.18, 0.46], Rd: [0, 0.4, 1], Ld: [0, 0.4, 1], Rp: [0, -0.7, 0.6], Lp: [0, -0.7, 0.6], head: [-0.1, 0.12], tilt: 0.06, hips: [0, -0.09, 0] },
+    // (F34: the bar takes three seconds: a second breath, the hands up again with him)
+    { at: 0.54, R: [-0.18, 1.34, 0.47], L: [0.18, 1.34, 0.47], Rd: [0, 0.9, 0.5], Ld: [0, 0.9, 0.5], Rp: [0, -0.1, 1], Lp: [0, -0.1, 1], head: [0.1, 0.04], tilt: -0.05, hips: [0, -0.05, 0] },
+    { at: 0.88, R: [-0.24, 0.98, 0.38], L: [0.24, 0.98, 0.38], Rd: [0, 0, 1], Ld: [0, 0, 1], Rp: [0, -1, 0], Lp: [0, -1, 0], head: [0, 0.16], tilt: 0, hips: [0, -0.12, 0] },
   ] },
   // Desaliento: she lifts a hand over him and bears down, slowly, as if pressing him to the floor; she watches him sink.
   brass_dishearten: { dur: 1.9, hit: 0.65, keys: [

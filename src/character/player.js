@@ -223,10 +223,12 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         gesture.t += dt;
         if (span(gesture) ? gesture.t >= span(gesture) : !gesture.held && gesture.t > 0.25) gesture = null; else gesture.held = false;
       }
+      // F34: standing, her body follows what she casts at and stays that way (she used to turn her back on him when it ended)
+      const facing = () => (gesture?.at && (gesture.kind === 'skill' || gesture.kind === 'throw') ? probe.copy(gesture.at).sub(ctl.position).setY(0).lengthSq() > 0.25 ? probe : null : null);
       const act = gesture && { kind: gesture.kind, clip: gesture.clip, at: gesture.at, u: span(gesture) ? gesture.t / span(gesture)
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
       man.update(adt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: gesture?.kind === 'drink' ? null : gesture?.kind === 'skill' ? { ...act, kind: 'throw', clip: 'throw' } : act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
-        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : player.lockFace),
+        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : player.lockFace ?? facing()),
         reaction: guarding });   // (F32: her guard, its blows and parries, over the rest from the hips up)   // (F31: standing, she faces who she locked on)
       // what Vin plays her own clips for (character/moves.js); only the ragdoll and a braced wall stay with the stickman.
       // Powers play on her arms over her own clips, also while steel or iron carry her (the stickman's whole-body pose

@@ -21,9 +21,24 @@ const ESCENAS = {
     await f.step(20); f.drive({ y: 1 }); await f.step(70); f.drive({ y: 1, sprint: true }); await f.step(80); f.drive({ y: 1, sprint: true, jump: true }); await f.step(6);
     f.drive({ y: 1, sprint: true }); await f.step(60); f.drive({ x: 1 }); await f.step(50); f.drive({}); await f.step(50); } },
   moneda: { foes: [[0, -9], [-3, -12], [3, -12]], burn: ['steel'], run: async (f) => { for (let i = 0; i < 4; i++) { f.game.slots.press(f.game.progress.coinKey); await f.step(4); f.game.slots.release(f.game.progress.coinKey); await f.step(30); } await f.step(30); } },
+  iron_swing: { foes: [[0, -40], [-4, -40], [4, -40]], run: async (f) => {   // (se cuelga de un ancla a 14 m de alto, dos vaivenes, y suelta)
+    const { game: g, step } = f, p = g.player, at = p.ctl.position.clone(); at.y += 14; at.z -= 10;
+    g.registry.addFixed(at, 'ancla'); g.progress.skills.iron_swing = 3; g.progress.assignToSlot('iron_swing', 0);
+    p.look.set(0.5, 0, 0); await step(5); g.slots.press('Digit1'); await step(110); g.slots.release('Digit1'); await step(70); } },
   alarma: { foes: [[0, -14], [-5, -16], [5, -16]], run: async (f) => {
     const [a, b] = f.game.soldiers; f.game.npcEvents.emit('alarm', { npc: a, kind: 'soldado', radius: 24 }); await f.step(120);
     f.game.npcEvents.emit('alarm', { npc: b, kind: 'ojo', radius: 45 }); await f.step(200); } },
+};
+
+/** What a skill needs before it can be used: prep runs before the recording; after, once it is used. */
+const PREVIOS = {
+  zinc_burst: { prep: async (f) => {   // (tres Provocar: las tres cargas)
+    const { slots, progress } = f.game; progress.skills.zinc_provoke = 3; progress.assignToSlot('zinc_provoke', 1); slots.noCooldown = true;
+    for (let i = 0; i < 3; i++) { slots.press('Digit2'); await f.step(4); slots.release('Digit2'); await f.step(50); } } },
+  zinc_contagion: { prep: async (f) => { f.game.soldiers[0].riot(12); await f.step(5); } },
+  brass_yield: { prep: async (f) => { const a = f.game.soldiers[0]; a.health = a.maxHealth * 0.15; } },
+  brass_relief: { prep: async (f) => { f.game.vitals.health = 60; } },
+  pewter_postpone: { after: async (f) => { for (let i = 0; i < 4; i++) { f.game.vitals.hurt(14); await f.step(20); } } },
 };
 
 const names = process.argv.slice(2);
@@ -44,7 +59,7 @@ try {
     await page.keyboard.press('F9');   // (el contexto de audio nace con un gesto)
     await page.waitForTimeout(2500);     // (y baja sus grabaciones)
     const scene = ESCENAS[name] ?? null;
-    const got = await page.evaluate(async ({ name, foes, awake, burn, run, seg, W, H, every }) => {
+    const got = await page.evaluate(async ({ name, foes, awake, burn, run, prep, after, seg, W, H, every }) => {
       const g = window.game, { player: p, terrain, soldiers, camera, metals, progress, slots, sfx } = g, X = 0, Z = 60;
       const gl = document.querySelector('canvas'), copy = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = copy.getContext('2d');
       const frames = [], heard = [], ears = [], base = { play: sfx.play, update: sfx.update };
@@ -70,10 +85,11 @@ try {
       for (const m of burn ?? []) if (!metals.burningMetals().includes(m)) metals.toggleBurn(m);
       const aim = soldiers[0].position.clone().setY(soldiers[0].position.y + 1.1);
       for (let i = 0; i < 40; i++) { const d = aim.clone().sub(camera.position); p.look.set(Math.atan2(d.y, Math.hypot(d.x, d.z)) - 0.05, Math.atan2(-d.x, -d.z), 0); await step(1); }
+      if (prep) await (0, eval)(`(${prep})`)({ game: g, step, drive });
       rolling = true;
       await step(12);
       let used = true;
-      if (skill) { used = slots.press('Digit1'); await step(4); slots.release('Digit1'); await step(Math.round(seg * 60)); }
+      if (skill) { used = slots.press('Digit1'); await step(4); slots.release('Digit1'); if (after) await (0, eval)(`(${after})`)({ game: g, step, drive }); await step(Math.round(seg * 60)); }
       else await (0, eval)(`(${run})`)({ game: g, step, drive });
       rolling = false;
       // el sonido, en tiempo real
@@ -92,7 +108,7 @@ try {
       await new Promise((r) => { rec.onstop = r; rec.stop(); });
       const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
       return { used, frames: frames.map(b64), audio: b64(new Uint8Array(await new Blob(parts).arrayBuffer())), heard: heard.map(([f, id, , o]) => `${(f / 60).toFixed(2)} ${id}${o?.skill ? `:${o.skill}/${o.phase}` : ''}`) };
-    }, { name, foes: scene?.foes ?? [[0, -6], [-2.5, -8], [2.5, -8]], awake: !!scene?.awake, burn: scene?.burn ?? null, run: scene ? String(scene.run) : null, seg: Number(process.env.SEG ?? 3), W, H, every: 60 / FPS });
+    }, { name, foes: scene?.foes ?? [[0, -6], [-2.5, -8], [2.5, -8]], awake: !!scene?.awake, burn: scene?.burn ?? null, run: scene ? String(scene.run) : null, prep: PREVIOS[name]?.prep ? String(PREVIOS[name].prep) : null, after: PREVIOS[name]?.after ? String(PREVIOS[name].after) : null, seg: Number(process.env.SEG ?? 3), W, H, every: 60 / FPS });
     const tmp = mkdtempSync(join(tmpdir(), 'grabar-')), out = (x) => join(dir, `${name}${TAG}${x}`);
     got.frames.forEach((f, i) => writeFileSync(join(tmp, `${String(i).padStart(5, '0')}.jpg`), Buffer.from(f, 'base64')));
     writeFileSync(join(tmp, 'a.webm'), Buffer.from(got.audio, 'base64'));
