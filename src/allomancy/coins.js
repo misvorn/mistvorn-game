@@ -10,6 +10,7 @@
 // L27: las que van a más de HARMFUL_SPEED lastiman a quien esté en coins.bodies (el soldado: { position, height, radius,
 // down, takeHit(impulso, daño, atacante) }), como en Godot (coin.gd _on_body_entered); coins.scatter(pos, vel) suelta
 // una que no sale del monedero (el botín).
+// L76: `range` (m): pasado eso la moneda cae y se recoge; `damageMult` y `knock` (empujón) para el Escopetazo.
 // L31: coins.launch(pos, vel, { pierce, power, life, onHit }) dispara una del monedero que va derecho sin caer (la
 // Ráfaga y la Lanza de acero): `pierce` atraviesa a tantos, `power` > 1 pega como la lanza (45 de daño, empujón de 30),
 // `life` s y desaparece, `onHit(cuerpo, daño)` avisa cada golpe. `owner`: de quién es (null: tuya; un enemigo para las
@@ -153,8 +154,9 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         if (coin.passed?.has(b) || coin.owner === b || (b.isPlayer && !coin.owner)) continue;   // (las tuyas no te pegan)
         const strong = coin.power > 1;   // la lanza (coin.gd hit_power)
         let damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 0.25, 3, COIN.MAX_DAMAGE);   // (L43: antes ×1,1 hasta 25)
+        damage *= coin.damageMult ?? 1;   // (L76: el Escopetazo, por nivel)
         if (coin.owner?.power != null) damage *= COIN.ENEMY_DAMAGE * coin.owner.power;   // (L54: las de un enemigo pegan menos que las tuyas, y según su dificultad)
-        b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : speed * 0.06), damage, coin.owner ?? 'player', strong ? 'spear' : 'coin', hitAt.clone());   // (F32: 'spear', the Lance: it already sounds as coin_hit; hitAt: where it went in)
+        b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : coin.knock || speed * 0.06), damage, coin.owner ?? 'player', strong ? 'spear' : 'coin', hitAt.clone());   // (F32: 'spear', the Lance: it already sounds as coin_hit; hitAt: where it went in)
         events.push({ type: 'hitBody', coin, body: b, damage, speed });
         coin.onHit?.(b, damage);
         if (coin.pierce > 0) {   // sigue de largo, sin volver a chocar con quien atravesó y con su velocidad
@@ -195,11 +197,11 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     scatter(pos, vel) { const coin = spawn(pos, vel, 'falling'); world.held++; coin.left = true; return coin; },
     coins, events, castWorld, terrainHit, COIN, chest, aim,
     /** L31: dispara una del monedero derecho, sin caer (ver arriba). Null sin monedas. */
-    launch(pos, vel, { pierce = 0, power = 1, life = 0, onHit = null, owner = null } = {}) {
+    launch(pos, vel, { pierce = 0, power = 1, life = 0, onHit = null, owner = null, range = 0, damageMult = 1, knock = 0 } = {}) {
       if (!owner && api.held <= 0) return null;
       const coin = spawn(pos, vel, 'flying');
       if (owner) { world.held++; coin.left = true; }   // (L30: la de un enemigo sale de su bolsa, no de la tuya)
-      Object.assign(coin, { straight: true, pierce, power, life, onHit, owner });
+      Object.assign(coin, { straight: true, pierce, power, life, onHit, owner, range, damageMult, knock });
       events.push({ type: 'launch', coin });
       return coin;
     },
@@ -290,6 +292,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
             else coin.pos.addScaledVector(coin.vel, dt);
           }
         } else if (coin.state === 'flying' || coin.state === 'falling') {
+          if (coin.range && coin.flown >= coin.range) { coin.range = 0; coin.straight = false; coin.state = 'falling'; }   // L76: el Escopetazo no llega lejos: cae y se recoge
           if (coin.life && time - coin.born > coin.life) { remove(coin, false); continue; }   // la lanza se deshace
           if (coin.state === 'falling' || (coin.flown >= COIN.MAX_FLIGHT && !coin.straight)) {
             coin.state = 'falling';   // se le acabó el impulso: pierde fuerza en el aire y cae
