@@ -1,0 +1,29 @@
+---
+id: FL8
+dueño: Lucho
+tipo: lógica
+prioridad: media
+estado: no hecho
+relacionadas: [F35, F36, FL7]
+---
+## Qué hay que hacer
+Revisar lo que toqué de tu código para los niveles de F35 y F36, y decidir tres cosas que encontré jugándolos.
+
+**Cambios chicos (todos agregan, ninguno cambia lo que ya andaba salvo el primero):**
+- `steel-iron.js` y `main.js` (`powerOf`): el nivel del Empuje y del Tirón ahora sube la masa que movés (70 kg a nivel 1, unos 270 a
+  nivel 5). El texto de la habilidad ya lo decía, pero no pasaba.
+- `guard.js`: `route` opcional (puntos de ronda; uno solo es un puesto fijo).
+- `slots.js`: `resetCooldowns()`. `progression.js`: `refresh()`.
+
+**Para decidir:**
+- Violento y Nacido de cerca: con peltre avivado pegan 20 de daño cada medio segundo a dificultad media; quieta te matan en 3 s. En las
+  builds los puse en fácil (menos en "Un violento"). ¿Se baja el ritmo o queda así?
+- El lanzamonedas salta con acero por encima de las casas y se puede ir sin límite (lo encontré a 9 km). En los niveles vuelve a su
+  lugar; en Luthadel puede pasar lo mismo.
+- El texto de Empuje y Tirón promete "+X % de fuerza" por nivel y eso no está hecho: se hace o se saca del texto.
+
+## Cuándo está hecha
+Lucho revisó los cambios y respondió las tres decisiones.
+
+## Notas
+- 2026-12-10 — Fabri — creada al terminar F35 y F36.

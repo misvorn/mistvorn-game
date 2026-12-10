@@ -125,6 +125,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       if (api.downed()) api.releaseAll();
       for (const m in started) if (now() >= started[m]) burnOff(m);
     },
+    /** F35: every power ready again (a station of a level that starts over). */
+    resetCooldowns() { for (const id in readyAt) { delete readyAt[id]; delete cdLen[id]; } },
     releaseAll() { for (const code of [...held.keys()]) api.release(code); },
     /** L43: termina la habilidad `id` aunque su tecla siga apretada (se cortó el lazo): como soltarla. */
     end(id) { for (const [code, h] of [...held]) if (h.id === id) api.release(code); },

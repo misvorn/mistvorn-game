@@ -43,13 +43,14 @@ export const ATTACKS = {
   lunge: { windup: 0.5, active: 0.15, recover: 0.9, reach: 2.6, width: 0.7, damage: 12, from: 3, to: 4.5, step: 9 },
 };
 
-export function createGuard({ scene, heightAt, cast, at, registry, player, onDefeat = null, hostile = false }) {
+export function createGuard({ scene, heightAt, cast, at, registry, player, onDefeat = null, hostile = false, route = null }) {
   const G = GUARD;
   let mode = 'wait', wp = 0, until = 0.5 + Math.random() * 1.5, replanAt = 0, provokedUntil = -1, nextStrike = 0;
   let attack = null, blockUntil = -1, last = [], alertUntil = -1;
   const crowd = crowdFor(player.position());
   const home = new THREE.Vector3(at[0], 0, at[1]);
-  const waypoints = Array.from({ length: 3 }, () => home.clone().add(new THREE.Vector3((Math.random() * 2 - 1) * G.ROAM, 0, (Math.random() * 2 - 1) * G.ROAM)));
+  // (F35: `route`, his rounds as [x, z] points; one point is a post he does not leave)
+  const waypoints = route?.map(([x, z]) => new THREE.Vector3(x, 0, z)) ?? Array.from({ length: 3 }, () => home.clone().add(new THREE.Vector3((Math.random() * 2 - 1) * G.ROAM, 0, (Math.random() * 2 - 1) * G.ROAM)));
   const to = new THREE.Vector3(), v = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
 
   /** Te ve: cerca y sin nada en el medio (de sus ojos a tu pecho). */

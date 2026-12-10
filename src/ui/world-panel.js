@@ -7,6 +7,7 @@
 // lista de metales). "Volver al juego" vuelve a tomar el mouse.
 //   createWorldPanel({ weather, quality, hud, sala, progress, vitals, save, canvas })
 import { ROOMS } from '../world/rooms.js';
+import { LEVELS } from '../levels/index.js';
 import { feelSettings } from '../character/hit-feel.js';
 import { sfxSettings } from '../audio/sfx.js';
 import { LOCK_BUTTONS, lockSettings, BLOCK_BUTTONS, blockSettings } from '../character/lock-on.js';
@@ -169,13 +170,20 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   }
 
   /** Recarga en esa sala ('' = Luthadel), sin arrastrar las banderas del lugar donde estabas. */
-  const go = (id) => {
+  const go = (id, power = null) => {
     const q = new URLSearchParams(location.search);
-    for (const k of ['sala', 'en', 'alto', 'lanzado', 'test']) q.delete(k);
+    for (const k of ['sala', 'poder', 'en', 'alto', 'lanzado', 'test']) q.delete(k);
     if (id) q.set('sala', id);
+    if (id && power) q.set('poder', power);
     location.href = location.pathname + (q.size ? `?${q}` : '');
   };
   const rooms = page('Salas');
+  // F35: each metal (and each build, F36) at its lowest and at its highest
+  const power = new URLSearchParams(location.search).get('poder') === 'max' ? 'max' : 'min';
+  for (const [kind, title, ...names] of [['metal', 'Metales', 'nivel mínimo', 'nivel máximo'], ['build', 'Builds', 'nivel 40', 'nivel 100']]) for (const [i, p] of ['min', 'max'].entries()) {
+    const list = LEVELS.filter((l) => l.kind === kind);
+    if (list.length) row(rooms, `${title}, ${names[i]}`, list.map((l) => [l.name, `${l.id} ${p}`]), () => `${sala} ${power}`, (v) => go(...v.split(' ')));
+  }
   row(rooms, 'Salas de práctica', [['Luthadel', ''], ...ROOMS.map(([id, name]) => [name, id])], () => sala ?? '', go);
 
   const options = page('Opciones');
@@ -194,7 +202,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   back.addEventListener('click', () => { close(); canvas.click(); });   // (toma el mouse y vuelve a pantalla completa)
   const reset = document.createElement('button');
   reset.textContent = 'Reiniciar el mundo';
-  reset.addEventListener('click', () => go(sala));
+  reset.addEventListener('click', () => go(sala, new URLSearchParams(location.search).get('poder')));
   main.append(back, reset);
   box.appendChild(main);
   show(0);

@@ -39,6 +39,9 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
 
 - `?sala=<id>`: abre una sala de práctica (también desde Escape → Salas de práctica). Las salas de Fabri son fijas;
   las que crea una tarea para probar se borran al mergearla.
+- `?sala=metal-acero&poder=min|max` (F35: hierro, peltre, estano, cinc, laton, cobre, bronce) y `?sala=build-sigilo&poder=min|max` (F36: dano, area,
+  apoyo, titiritera, movilidad, tanque, cazadora; nivel 40 o 100): niveles con estaciones y objetivos (`src/levels`; Escape → Salas). 6 y 7 cambian
+  de estación, 8 reinicia, 9 mínimo/máximo, 0 pliega la ficha. Chequeo: `npm run check -- niveles`.
 - `?probar=peltre[,hierro…]`: sube de nivel, aprende todas las habilidades de esos metales y pone las activas en las
   ranuras (1-5, R, F, Z, X, C). Para probar a mano una tarea de habilidades.
 - `?estado=domado` (con `?soldados`): le pone ese estado al primer soldado 10 minutos (L29: enardecido, aplacado,
