@@ -103,6 +103,8 @@ export const VFX = {
   tin_mark: { 'cast:hit': mark },
   tin_clear_mind: { 'cast:hit': clearMind },
   tin_extreme: { 'cast:hit': extreme },
+  // LG4: hierro
+  iron_claw: { 'cast:hit': claw },
 };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
@@ -122,7 +124,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   const threads = [];
   // LG5: el contorno del peltre: quemando un 30 %, avivando un 50 % y con la Furia entero
   const aura = createAura(player, () => (fx.pewter?.furious ? 1 : allomancy?.isFlaring('pewter') ? 0.5 : allomancy?.isBurning('pewter') ? 0.3 : 0)), crash = createCrash({ scene });   // LG5
-  const fx = { time, spawn, thread, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, melee: null };
+  const fx = { time, spawn, thread, hold, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, iron: null, melee: null, targets: () => [], dazed: new Set() };
 
   /** Agrega una malla por `life` s (en el aire si `inAir`); tick(k 0→1, mesh) la anima. Se saca sola al terminar. */
   function spawn(mesh, inAir, life, tick, delay = 0) {
@@ -184,6 +186,20 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   const chest = () => fx.chest.copy(player.position).setY(player.position.y + (steel?.STEEL.CHEST ?? 1.2));
   fx.chest = new THREE.Vector3();
 
+  /** LG4: una hebra sostenida: se enciende en 0,12 s, sigue a from()/to() mientras alive() y se apaga en 0,2 s. */
+  function hold(from, to, color, strength, alive) {
+    let th = threads.find((t) => !t.busy);
+    if (!th) threads.push(th = { mist: createMistThread(scene), busy: false });
+    th.busy = true;
+    let off = -1;
+    live.push({ t: 0, life: Infinity, tick: (k, _, t) => {
+      if (off < 0 && !alive()) off = t;
+      const fade = off < 0 ? 1 : 1 - (t - off) / 0.2;
+      if (fade <= 0) return false;
+      th.mist.show(from(), to(), color, color, strength * fade, time.value, camera, Math.min(t / 0.12, 1) * 1.1 - 0.05);
+    }, done: () => { th.mist.hide(); th.busy = false; } });
+  }
+
   function update(dt) {
     time.value += dt;
     // un agarre nuevo es el golpe del poder (steel-iron.js grab)
@@ -235,6 +251,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     // G14: el peltre (sus eventos, a quién pega por su ranura y el Golpe reforzado en los golpes de cuerpo a cuerpo)
     fresh(fx.pewter?.events, (e) => { const to = PEWTER_EVENTS[e.type]; if (to) emit(to[0], to[1], e); });
     fresh(fx.tin?.events, (e) => { if (VFX[e.type]) emit(e.type, 'cast:hit', e); });
+    fresh(fx.iron?.events, (e) => { if (e.type === 'claw') emit('iron_claw', 'cast:hit', e); else if (e.type === 'arrived') fx.pulling?.delete(e.npc); });
+    for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     fresh(fx.melee?.events, (e) => {
       const p = e.type === 'hit' ? fx.melee.pewter?.() ?? 0 : 0;
       if (p > 0) emit('pewter_strike', 'impact', { target: e.npc, size: 1 + p * 0.5 + (e.finisher ? 0.5 : 0) });   // (con su chispazo de peltre)
@@ -266,8 +284,9 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     /** G12: las habilidades de acero (se crean después que los efectos, en main.js). */
     set steelSkills(v) { fx.skills = v; },
     /** G14/G15: peltre, estaño y el cuerpo a cuerpo; de la ranura, solo a quién pega cada poder (impact). */
-    others({ pewter = null, tin = null, melee = null, slots = null }) {
-      Object.assign(fx, { pewter, tin, melee });
+    others({ pewter = null, tin = null, iron = null, melee = null, slots = null, targets = null }) {
+      Object.assign(fx, { pewter, tin, iron, melee });
+      if (targets) fx.targets = targets;
       slots?.on('impact', ({ skill_id, target }) => { if (VFX[skill_id]?.impact && /^(pewter|tin)_/.test(skill_id)) emit(skill_id, 'impact', { target }); });
     },
   };
@@ -489,6 +508,87 @@ function nova(fx, { s, steel }) {
 // Los colores de Godot (AirFx.PEWTER, ASH, TIN); la densidad de cada jirón sale de su alfa allá (× 2,5 acá).
 const PEWTER_RED = [0.85, 0.36, 0.2], ASH = [0.42, 0.38, 0.35], TIN_GOLD = [0.9, 0.84, 0.66];
 const lift = (v, y) => v.clone().setY(v.y + y);
+/** Dónde está la mano (la derecha si no se dice): la de Vin o la del monigote; si no, el pecho. */
+function handAt(fx, left = false) {
+  const p = fx.player;
+  if (p.skin?.on && p.skin.ready) { const b = p.skin.bone(left ? 'LeftHand' : 'RightHand'); if (b) return b.clone(); }
+  if (p.man?.joints) return (left ? p.man.joints.handL : p.man.joints.handR).clone();
+  return fx.chestAt();
+}
+
+// --- LG4: hierro ---
+const IRON_GLINT = METALS.iron.color;
+const HOOK = (() => {   // el gancho: un arco abierto con su caña, en el plano XY, la punta hacia -Y
+  const arc = new THREE.TorusGeometry(0.15, 0.022, 6, 18, Math.PI * 1.35);
+  arc.rotateZ(Math.PI * 0.82);
+  const shaft = new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6);
+  shaft.translate(0.15, 0.17, 0);
+  const g = new THREE.BufferGeometry(), parts = [arc.toNonIndexed(), shaft.toNonIndexed()];
+  const n = parts.reduce((a, p) => a + p.attributes.position.count, 0), pos = new Float32Array(n * 3);
+  let o = 0;
+  for (const p of parts) { pos.set(p.attributes.position.array, o); o += p.attributes.position.array.length; }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return g;
+})();
+/** Garra: la hebra de hierro sale de la mano con un gancho en la punta, lo engancha y lo trae hasta que llega (arrived);
+ *  al arrancarlo, un golpe de viento chico donde estaba parado. */
+function claw(fx, { npc }) {
+  if (!npc?.position) return;
+  fx.pulling ??= new Set();
+  fx.pulling.add(npc);
+  const born = fx.time.value, alive = () => fx.pulling.has(npc) && !npc.down && fx.time.value - born < 2.2;
+  const chestOf = () => lift(npc.position, (npc.height ?? 1.8) * 0.62);
+  fx.hold(() => handAt(fx), chestOf, MIST.iron, 0.55, alive);
+  const hook = new THREE.Mesh(HOOK, new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...MIST.iron), transparent: true, opacity: 0, depthWrite: false }));
+  const back = new THREE.Vector3();
+  let off = -1;
+  fx.spawn(hook, false, Infinity, (k, m, t) => {
+    if (off < 0 && !alive()) off = t;
+    const out = off < 0 ? 0 : (t - off) / 0.2;
+    if (out >= 1) return false;
+    const reach = Math.min(t / 0.12, 1);   // viaja con la hebra y se clava
+    const from = handAt(fx), to = chestOf();
+    m.position.lerpVectors(from, to, ease(reach));
+    m.lookAt(back.copy(from).setY(m.position.y));
+    m.rotateY(Math.PI / 2);
+    m.scale.setScalar(2 * (reach < 1 ? 0.7 + 0.3 * reach : 1));
+    m.material.opacity = 0.9 * reach * (1 - out);
+  });
+  // se despega del lugar: anillo de aire chico, polvo a los pies y el chispazo de hierro
+  const feet = npc.position.clone();
+  fx.run((k, _, t) => {
+    if (t < 0.12) return true;
+    wave(fx, lift(feet, 1), 1.3, 0.028, 0.3);
+    ground(fx, feet, 1.1, ASH, 0.3, 0.45);
+    fx.crash.glint(fx.spawn, chestOf(), IRON_GLINT, 0.8, 4);
+    return false;
+  });
+}
+/** LG4: aturdido (de cualquier poder o golpe): un anillo blanco fino que gira sobre la cabeza, con tres motas, mientras dura. */
+const DAZE_RING = new THREE.TorusGeometry(0.27, 0.02, 6, 48), DAZE_EDGE = new THREE.TorusGeometry(0.27, 0.034, 6, 48), DAZE_MOTE = new THREE.SphereGeometry(0.05, 10, 8);
+function dazed(fx, npc) {
+  fx.dazed.add(npc);
+  const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  const ring = new THREE.Mesh(DAZE_RING, mat);
+  const dark = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false });   // (un borde oscuro: se lee contra la bruma clara)
+  const edge = new THREE.Mesh(DAZE_EDGE, dark);
+  ring.rotation.x = edge.rotation.x = Math.PI / 2;
+  ring.renderOrder = 6; edge.renderOrder = 5;
+  g.add(edge, ring);
+  for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(DAZE_MOTE, mat); const a = (i / 3) * Math.PI * 2; m.position.set(Math.cos(a) * 0.27, 0, Math.sin(a) * 0.27); m.renderOrder = 6; g.add(m); }
+  g.material = mat;   // (spawn la desecha al final)
+  let off = -1;
+  fx.spawn(g, false, Infinity, (k, m, t) => {
+    if (off < 0 && (!npc.stunned || npc.down)) off = t;
+    const out = off < 0 ? 0 : (t - off) / 0.15;
+    if (out >= 1) { fx.dazed.delete(npc); dark.dispose(); return false; }
+    m.position.copy(npc.position).setY(npc.position.y + (npc.height ?? 1.8) + 0.28 + 0.03 * Math.sin(t * 5));
+    m.rotation.y = t * 4;
+    m.rotation.z = 0.15 * Math.sin(t * 3);
+    mat.opacity = 0.95 * Math.min(t / 0.1, 1) * (1 - out);
+    dark.opacity = 0.3 * mat.opacity;
+  });
+}
 /** LG5, a ajustar jugando: freno del golpe (s, lo que dura el chispazo grande), temblor [m, s], tirón de cámara [grados, s] y alcance del choque (m). */
 const PEWTER_GLINT = [0.95, 0.55, 0.25];   // (el peltre de metals.js)
 const CRASH = { STOP: 0.18, KICK: [0.11, 0.28], PUNCH: [-5, 0.26], REACH: 1.3 };

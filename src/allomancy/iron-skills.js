@@ -227,6 +227,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     get weapons() { return weapons.length; },
     get swinging() { return !!swing; },
     get wellOn() { return !!well; },
+    /** LG4: a quién agarraría la Garra ahora (para la mira); null si a nadie. Solo lee. */
+    clawTarget: () => aimTarget(canYank),
     update(dt) {
       const c = chest();
       for (let i = drags.length - 1; i >= 0; i--) {

@@ -12,5 +12,18 @@ VFX de acero y hierro nuevos: `steel_shotgun` (abanico de monedas con estela), `
 ## Cuándo está hecha
 Cada una con su efecto (o anotado que reutiliza), legible en combate. Gabi lo prueba.
 
+## Tickets
+Uno por poder, de a uno: Gabi describe el efecto, se confirma, se programa y lo aprueba jugando. Push recién con todos en `[x]`.
+- [x] 1. `iron_claw` (Garra): pedido de Gabi (2026-12-10): mira en el centro solo con la Garra en ranura y lista (círculo de línea blanca fina; con a quién agarrar en el rango real, punto blanco adentro con un anillo vacío 3 veces la línea); al usarla, hebra de hierro con un gancho que lo engancha y lo trae, se suelta al llegar; golpe de viento chico al arrancarlo; círculo blanco que gira sobre la cabeza de cualquier aturdido. Aprobado por Gabi el 2026-12-10. (Agrega `ironSkills.clawTarget()`, solo lectura, en el archivo de Lucho.)
+- [ ] 2. `iron_swing` (Ancla de vuelo): nuevo, sin efecto.
+- [ ] 3. `iron_snatch` (Arrebatar): nuevo, sin efecto.
+- [ ] 4. `iron_well` (Pozo gravitatorio): nuevo, sin efecto.
+- [ ] 5. `iron_pull` (Tirón básico): tiene el hilo de bruma (G4, G20); revisar. Incluye LG1 (hilo al mirar vs. al tirar).
+- [ ] 6. `steel_shotgun` (Metralla): usa el de la Ráfaga reciclado (LG3); revisar o rehacer.
+- [ ] 7. `steel_light_push` (Empuje básico): tiene el hilo de bruma (G4); revisar. Incluye LG1.
+- [ ] 8. `steel_combat_coin` (Moneda de combate): bruma donde pega (G12); revisar.
+- [ ] 9. `steel_coin_shield` (Escudo de monedas): remolino de bruma (G12); revisar.
+- [ ] 10. `steel_magnetic_field` (Campo magnético): burbuja de aire (G12); revisar.
+
 ## Notas
 - 2026-12-09 — Lucho — Creada por Lucho para Gabi, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar disparando el efecto a mano y engancharlo al integrar. Contrato: `skill_id → efecto por evento` (`cast:start`, `cast:hit`, `cast:end`, `impact`); sin entrada, destello genérico. Colores por metal: los de `metals.js`.

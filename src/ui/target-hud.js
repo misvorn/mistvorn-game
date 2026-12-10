@@ -21,6 +21,10 @@ const CSS = `
 .th-tag{white-space:pre;transform:translate(-50%,0);color:#e8f4ff;background:rgba(8,14,24,.62);padding:4px 8px;border-radius:4px;text-align:center;line-height:1.35}
 .th-mark{width:12px;height:12px;margin:-6px;border-radius:50%;background:radial-gradient(closest-side,var(--c,#59a0ff),transparent);opacity:.45}
 .th-coin{width:22px;height:22px;margin:-11px;border-radius:50%;background:radial-gradient(closest-side,transparent 30%,rgba(255,210,122,.65) 62%,transparent);opacity:.7}
+/* LG4: la mira de la Garra lista: un círculo de línea fina; si hay a quién agarrar, un punto blanco adentro con un anillo
+   vacío 3 veces más ancho que la línea entre los dos */
+.th-claw{left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;border:1.5px solid #fff;box-sizing:border-box;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
+.th-claw.full::after{content:'';position:absolute;inset:4.5px;border-radius:50%;background:#fff}
 .th-hit{left:50%;top:50%;width:22px;height:22px;margin:-11px;--h:#fff;opacity:0}
 .th-hit::before,.th-hit::after{content:'';position:absolute;inset:0;background:linear-gradient(45deg,transparent 46%,var(--h) 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,var(--h) 46% 54%,transparent 54%);
   -webkit-mask:radial-gradient(closest-side,transparent 42%,#000 44%);mask:radial-gradient(closest-side,transparent 42%,#000 44%);filter:drop-shadow(0 0 1px #000)}
@@ -43,6 +47,8 @@ export function createTargetHud({ camera, steel, coins }) {
   const make = (name) => { const el = document.createElement('div'); el.className = name; el.hidden = true; root.appendChild(el); return el; };
   const dot = make('th-dot'), ring = make('th-ring'), tag = make('th-tag'), coin = make('th-coin'), hit = make('th-hit');
   hit.hidden = false;
+  const claw = make('th-claw');
+  let clawState = null;
   const marks = Array.from({ length: MAX_MARKS }, () => make('th-mark'));
   dot.hidden = false;
   const p = new THREE.Vector3();
@@ -68,10 +74,16 @@ export function createTargetHud({ camera, steel, coins }) {
       hitMarks++;
     },
     get hitMarks() { return hitMarks; },
+    /** LG4: () => null (sin mira de Garra), false (vacía) o true (llena). */
+    set claw(f) { clawState = f; },
     get text() { return showText; },
     set text(v) { setText(v); },
     update() {
       camera.updateMatrixWorld();
+      const c = clawState?.() ?? null;
+      claw.hidden = c === null;
+      dot.hidden = c !== null;   // (con la mira de la Garra, el punto de siempre sobra)
+      if (c !== null) claw.classList.toggle('full', c);
       const aim = steel.aimed;
       if (aim) {
         place(ring, aim.item.position);
