@@ -26,8 +26,8 @@ export function createVitals({ allomancy, progress = null, senses = null }) {
     /** Avisos: { type: 'hurt', amount } · { type: 'died' } · { type: 'respawn' } · { type: 'tired' } */
     on(f) { listeners.push(f); },
 
-    /** Peltre de Aguante (pewter_endurance): su fuerza si está aprendido, si no 0 (player.gd pewter_for). */
-    pewter: () => (progress && progress.skillLevel('pewter_endurance') < 1 ? 0 : allomancy.strength('pewter')),
+    /** L71: la fuerza del peltre encendido (antes pedía aprender Resistencia, retirada): menos gasto y más recuperación. */
+    pewter: () => allomancy.strength('pewter'),
     costMult: () => (1 / (1 + 0.5 * v.pewter())) * (senses?.drag > 0 ? 1.5 : 1),
 
     /** Gasta resistencia si se puede (con poca igual se hace y queda en 0). `amount`: otra cantidad (la guardia, L28). */
@@ -41,7 +41,7 @@ export function createVitals({ allomancy, progress = null, senses = null }) {
     },
     hurt(amount) {
       if (v.dead || v.fixed || amount <= 0) return;
-      amount = v.beforeHurt(amount);   // (L33: el Último aliento)
+      amount = v.beforeHurt(amount);   // (gancho para recortar el daño antes de aplicarlo: Postergar, L79)
       if (amount <= 0) return;
       v.health -= amount;
       sinceHit = 0;

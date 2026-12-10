@@ -41,3 +41,8 @@ Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra h
 por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.
 
 ## Notas
+
+## Plan v2 (L72)
+
+Contagio (activa): Propaga a los cercanos la emoción que el blanco ya tiene. Recarga 30 s. Deja 1 carga.
+Adapta: `zinc_contagion` (era pasiva, retirada de la lógica en L71). Sin lógica hasta L83; gesto LF7, VFX LG7. Estado: próximamente.

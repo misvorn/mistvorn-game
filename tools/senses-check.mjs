@@ -13,7 +13,6 @@ export async function sensesCheck() {
     const page = await lab.open('?q=low&capture&debug&hora=noche');
     r = await page.evaluate(async () => {
       const { player: p, metals, senses, terrain, camera, scene, progress } = window.game, res = {}, DT = 1 / 60;
-      progress.skills.tin_ear = 1;   // (L34: ver gente con el estaño es la pasiva Oído agudo)
       const step = (n = 1) => window.lab.step(DT, n);
       const put = async (x, z) => {
         metals.stopAll();

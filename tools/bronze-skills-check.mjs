@@ -1,7 +1,6 @@
-// Las habilidades de bronce (L38): en el juego sin pantalla, con alománticos (?alomanticos=), aprendidas y en ranuras.
-// Pulso (sin quemar bronce, ves de lejos lo que quema cada uno; al de la nube, no), Cazar (les apaga el cobre y los
-// marca a 60 m), Contrapulso (les apaga todo y trastabillan), Resonancia (+25 % al que sentís), Anticipar (el aviso
-// medio segundo antes de su poder) y Ritmo (pegarle en esa ventana es un crítico).
+// Las habilidades de bronce (L38, L71): en el juego sin pantalla, con alománticos (?alomanticos=), aprendidas y en ranuras.
+// Pulso (sin quemar bronce, ves de lejos lo que quema cada uno; al de la nube, no). Anticipar, Ritmo, Cazar, Resonancia y
+// Contrapulso se retiraron (L71).
 // Uso: node tools/bronze-skills-check.mjs (después de npm run build). Escribe out/bronce/bronce.json.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -13,14 +12,12 @@ export async function bronzeSkillsCheck() {
   try {
     const page = await lab.open('?q=low&capture&debug&soldados=0&alomanticos=buscador,humeador,lanzamonedas');
     r = await page.evaluate(async () => {
-      const { player: p, terrain, progress, slots, allomancers, metals, melee, camera, bronzeSkills: K } = window.game, res = {}, DT = 1 / 60;
-      const V = camera.position.constructor;
+      const { player: p, terrain, progress, slots, allomancers, metals, melee, bronzeSkills: K } = window.game, res = {}, DT = 1 / 60;
       const step = (n = 1) => window.lab.step(DT, n);
       const by = (k) => allomancers.find((a) => a.kind === k);
-      const keys = { bronze_pulse: 'Digit1', bronze_hunt: 'Digit2', bronze_counter: 'Digit3' };
+      const keys = { bronze_pulse: 'Digit1' };
       Object.keys(keys).forEach((id, i) => { progress.skills[id] = 1; progress.assignToSlot(id, i); });
       const tap = async (id) => { const ok = slots.press(keys[id]); await step(2); slots.release(keys[id]); return ok; };
-      const hit = (s) => { const h = s.health; s.takeHit(new V(0, 0, 0), 10, 'player'); return +(h - s.health).toFixed(2); };
       const label = (s) => K.labels.get(s)?.text ?? null;
       // el jugador quieto en (0, 90); cada tipo pedido en (x, z) y los demás lejos
       const put = async (at) => {
@@ -46,47 +43,11 @@ export async function bronzeSkillsCheck() {
       metals.setState('bronze', 1); await step(5);
       res.pulso.cerca = label(by('buscador'));   // (quemando bronce, sin el ◆)
 
-      // 2: Contrapulso: al Buscador a 8 m se le apaga todo y trastabilla; al de 30 m, no
-      await put({ buscador: [0, 82], humeador: [0, 60] });
-      await step(10);
-      res.contra = { usa: await tap('bronze_counter') };
-      Object.assign(res.contra, { buscador: by('buscador').burning.length, aturdido: by('buscador').stunned, lejos: by('humeador').burning.length });
-      await step(60 * 5);   // (que se le pase al Buscador y se apague el bronce del toque)
-
-      // 3: Cazar: al Humeador a 10 m se le apaga el cobre (y no lo vuelve a encender); salen en la brújula los de 60 m
-      await put({ humeador: [0, 80], buscador: [0, 40], lanzamonedas: [0, 160] });
-      await step(10);
-      res.cazar = { cobre: by('humeador').burning.includes('copper'), usa: await tap('bronze_hunt') };
-      await step(60 * 2);
-      Object.assign(res.cazar, { apagado: !by('humeador').burning.includes('copper'), marcados: K.tracked().length });
-
-      // 4: Resonancia: con bronce, +25 % al que sentís (el Buscador a 20 m quema bronce)
-      await put({ buscador: [0, 70] });
-      metals.setState('bronze', 1); await step(10);
-      res.resonancia = { sin: hit(by('buscador')) };
-      progress.skills.bronze_resonance = 1;
-      res.resonancia.con = hit(by('buscador'));
-      progress.skills.bronze_resonance = 0;
-
-      // 5: Anticipar y Ritmo: el Lanzamonedas peleando a 12 m; con bronce, avisa antes de cada moneda; pegarle ahí, ×2
-      progress.skills.bronze_foresee = 1; progress.skills.bronze_rhythm = 1;
-      await put({ lanzamonedas: [0, 78] });
-      metals.setState('bronze', 1);
-      by('lanzamonedas').takeHit(new V(0, 0, 0), 0.001, 'player');
-      const n0 = K.events.length;
-      let avisa = false;
-      for (let i = 0; i < 60 * 5 && !avisa; i++) { await step(1); avisa = K.events.slice(n0).some((e) => e.type === 'foresee'); }
-      res.ritmo = { avisa, golpe: hit(by('lanzamonedas')), despues: hit(by('lanzamonedas')) };
-      progress.skills.bronze_foresee = 0; progress.skills.bronze_rhythm = 0;
       return res;
     });
-    const pu = r.pulso, c = r.cazar, k = r.contra, rs = r.resonancia, ri = r.ritmo;
+    const pu = r.pulso;
     t(`Pulso: de lejos y sin bronce, lo que quema; al de la nube, no (${JSON.stringify(pu)})`,
       pu.antes === null && pu.usa && pu.buscador === '◆ Bronce' && pu.humeador === null && pu.termina === null && pu.cerca === 'Bronce');
-    t(`Cazar: apaga el cobre y marca a los de 60 m (${JSON.stringify(c)})`, c.cobre && c.usa && c.apagado && c.marcados === 2);
-    t(`Contrapulso: sin metales y trastabilla; el de lejos, no (${JSON.stringify(k)})`, k.usa && k.buscador === 0 && k.aturdido && k.lejos > 0);
-    t(`Resonancia: +25 % al que sentís (${JSON.stringify(rs)})`, rs.sin === 10 && rs.con === 12.5);
-    t(`Anticipar y Ritmo: avisa y el golpe es ×2 (una vez) (${JSON.stringify(ri)})`, ri.avisa && ri.golpe === 20 && ri.despues === 10);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
   writeFileSync(new URL('bronce.json', outDir('bronce')), JSON.stringify({ fails, r }, null, 1));
