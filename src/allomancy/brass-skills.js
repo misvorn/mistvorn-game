@@ -22,7 +22,7 @@ export const BRASS = {
   FIELD_TIME: 8, FIELD_RADIUS: 6, FIELD_AHEAD: 8, FIELD_SLOW: 0.5, RELIEF_RADIUS: 15,
 };
 
-export function createBrassSkills({ player, camera, slots, scene = null, vitals = null, party = null, allomancy = null, progress = null, now = () => 0, cleanse = () => [], targets = () => [] }) {
+export function createBrassSkills({ player, camera, slots, scene = null, vitals = null, party = null, allomancy = null, progress = null, now = () => 0, cleanse = () => [], aim = null, targets = () => [] }) {
   const B = BRASS, events = [], zones = [];
   let cast = null;
   const mine = (n) => !!party?.isMember(n);
@@ -30,6 +30,8 @@ export function createBrassSkills({ player, camera, slots, scene = null, vitals 
 
   /** El NPC más cerca de la mira, hasta `range` m (_aim_npc). */
   function aimNpc(range) {
+    const taken = aim?.take(range);   // F34: the one marked on screen (aim.js)
+    if (taken) return taken;
     const dir = camera.getWorldDirection(new THREE.Vector3()), to = new THREE.Vector3();
     let best = null, bestA = B.AIM_CONE;
     for (const npc of targets()) {
@@ -80,7 +82,7 @@ export function createBrassSkills({ player, camera, slots, scene = null, vitals 
     if (cast.t < cast.dur) return;
     cast = null; if (bar) bar.style.display = 'none';
     if (resiste(n, { level: progress?.level ?? 1 })) { events.push({ type: 'resisted', npc: n }); return; }
-    if (n.soothe(B.CALM_TIME * scale('brass_calm'))) { events.push({ type: 'calmed', npc: n }); slots.emit('impact', 'brass_calm', { target: n, damage: 0 }); }
+    if (n.soothe(B.CALM_TIME * scale('brass_calm'), true)) { events.push({ type: 'calmed', npc: n }); slots.emit('impact', 'brass_calm', { target: n, damage: 0 }); }
   }
 
   // --- Zona de sosiego ---

@@ -25,7 +25,7 @@ export const BRONZE = {
 };
 const capital = (k) => k.charAt(0).toUpperCase() + k.slice(1);
 
-export function createBronzeSkills({ player, camera, scene, senses, slots, allomancy, progress = null, party = null, targets = () => [], now }) {
+export function createBronzeSkills({ player, camera, scene, senses, slots, allomancy, progress = null, party = null, aim = null, targets = () => [], now }) {
   const B = BRONZE, events = [], labels = new Map(), shared = new Map();
   const scale = (id) => skillStat(id, 'power', slots.levelOf(id));
   const body = () => player.ctl.position;
@@ -43,6 +43,8 @@ export function createBronzeSkills({ player, camera, scene, senses, slots, allom
     return done('bronze_pulse');
   } });
   const aimed = () => {
+    const taken = aim?.take(B.PROBE_RANGE, (n) => !inCloud(n) && !party?.isMember(n));   // F34: the one marked on screen (aim.js)
+    if (taken) return taken;
     const fwd = camera.getWorldDirection(new THREE.Vector3()), to = new THREE.Vector3();
     let best = null, bestDot = B.PROBE_CONE;
     for (const n of live(B.PROBE_RANGE)) {

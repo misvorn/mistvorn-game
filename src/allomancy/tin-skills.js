@@ -25,7 +25,7 @@ export const TIN = {
   TRAIL_TIME: 8, TRAIL_NPCS: 3, TRAIL_STEPS: 10, TRAIL_RANGE: 60,
 };
 
-export function createTinSkills({ camera, slots, senses, progress = null, allomancy = null, player = null, scene = null, targets = () => [], now }) {
+export function createTinSkills({ camera, slots, senses, progress = null, allomancy = null, player = null, scene = null, aim = null, targets = () => [], now }) {
   const T = TIN, events = [];
   let extremeUntil = -1, marked = null, markUntil = -1, hasteUntil = -1, trail = null;
   const extreme = () => now() < extremeUntil;
@@ -33,6 +33,8 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
 
   /** El enemigo más cerca de la mira (_aim_npc). */
   function aimNpc() {
+    const taken = aim?.take(T.MARK_RANGE);   // F34: the one marked on screen (aim.js)
+    if (taken) return taken;
     const dir = camera.getWorldDirection(new THREE.Vector3()), to = new THREE.Vector3();
     let best = null, bestA = T.MARK_CONE;
     for (const npc of targets()) {

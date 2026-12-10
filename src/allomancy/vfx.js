@@ -258,7 +258,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     // un agarre nuevo es el golpe del poder (steel-iron.js grab)
     if (steel) for (const [name, skill] of [['push', 'steel_light_push'], ['pull', 'iron_pull']]) {
       const t = steel.grips[name].target;
-      if (t && t !== seen[name]) emit(skill, 'cast:hit', { target: t });
+      if (t && t !== seen[name] && !t.ref?.shot) emit(skill, 'cast:hit', { target: t });
       seen[name] = t;
     }
     // las monedas: tirada (desde la mano, en el cuadro del latigazo) y dónde pega una tirada
@@ -447,8 +447,8 @@ function burst(fx, { s, count = 1 }) {
   mist(fx, at.clone().addScaledVector(dir, 0.8), 0.9 + 0.3 * wide, 0.4 * s, 0.9, dir.clone().multiplyScalar(4).toArray());
 }
 /** LF5: Escopetazo: el fogonazo es bruma que sale de golpe en cono, un golpe de aire adelante y el polvo a sus pies. */
-function blast(fx, { s }) {
-  const dir = look(fx), at = fx.chestAt().clone().addScaledVector(dir, 0.6);
+function blast(fx, { s, dir = look(fx) }) {
+  const at = fx.chestAt().clone().addScaledVector(dir, 0.6);
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
   fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.07 * s)), true, 0.22, (k, m) => {
     m.position.copy(at).addScaledVector(dir, 2.4 * ease(k));

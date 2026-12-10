@@ -28,7 +28,7 @@ export const ZINC = {
 };
 const capital = (k) => k.charAt(0).toUpperCase() + k.slice(1);
 
-export function createZincSkills({ camera, slots, player, melee = null, vitals = null, party = null, progress = null, targets = () => [], now }) {
+export function createZincSkills({ camera, slots, player, melee = null, vitals = null, party = null, progress = null, aim = null, targets = () => [], now }) {
   const Z = ZINC, events = [], charges = new Map(), rally = { until: -1, allies: new Map() };
   let cast = null;
   const ctl = player.ctl, scale = (id) => skillStat(id, 'power', slots.levelOf(id));
@@ -44,6 +44,8 @@ export function createZincSkills({ camera, slots, player, melee = null, vitals =
 
   /** El NPC más cerca de la mira, hasta `range` m dentro de un cono `cone` (_aim_npc). */
   function aimNpc(range = Z.RANGE, cone = Z.AIM_CONE) {
+    const taken = aim?.take(range, (n) => !mine(n));   // F34: the one marked on screen (aim.js)
+    if (taken) return taken;
     const dir = camera.getWorldDirection(new THREE.Vector3()), to = new THREE.Vector3();
     let best = null, bestA = cone;
     for (const n of targets()) {

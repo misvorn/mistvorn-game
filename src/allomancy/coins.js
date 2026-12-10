@@ -192,6 +192,8 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
 
   const api = world;
   Object.assign(api, {
+    /** F34: aim.shot, si hay (main.js). */
+    assist: null,
     /** L27: a quiénes lastiman las monedas rápidas. */
     bodies: [],
     /** L27: una moneda suelta que no sale del monedero (el botín de un soldado). */
@@ -220,7 +222,9 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         start = camera.position.clone().addScaledVector(look, Math.max(v1.copy(start).sub(camera.position).dot(look), 0));
         dir = look.clone();
       }
-      if (time >= anchorAt) {
+      const helped = dirOverride ? null : api.assist?.(start);   // F34: onto the target (aim.js), leading him if he moves
+      if (helped) dir = helped.dir;
+      else if (time >= anchorAt) {
         const fixed = castWorld(start, dir, COIN.ANCHOR_RANGE);
         if (fixed && !bodyBefore(start, dir, fixed.distance)) {   // algo fijo al alcance y nadie en el medio: llega al instante
           anchorAt = time + COIN.ANCHOR_COOLDOWN;

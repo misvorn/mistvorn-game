@@ -18,14 +18,14 @@ import { metalItems } from '../character/gear.js';
 import { STEEL as GRIP, senseRange } from './steel-iron.js';
 
 export const IRON = {
-  DRAG_SPEED: 16, DRAG_TIME: 1.5, DRAG_STOP: 2, DRAG_STUN: 1, BODY_CONTACT: 0.7,
+  DRAG_SPEED: 16, DRAG_TIME: 1.5, DRAG_STOP: 2, DRAG_STUN: 1, BODY_CONTACT: 1.5,
   SWING_REACH: 30, SWING_MAX_TIME: 8, SWING_CONE: THREE.MathUtils.degToRad(14), SWING_EXTRA_CAP: 28,
   WELL_RANGE: 30, WELL_RADIUS: 14, WELL_TIME: 6, WELL_PULL: 12, WELL_NPC_PULL: 7, WELL_HOLD: 1.2,
   MASS_FACTOR: 1.5,   // cuánto pesa lo que agarra: el poder de tirón del nivel de la habilidad × esto (un soldado, 95 kg, desde el nivel 1)
   SNATCH_SECONDS: 8, SNATCH_FLIGHT: 0.35, HOVER_TIME: 2, THROW_SPEED: 24, HOMING: 8, HOVER_DIST: 2.4, WEAPON_MASS: 4, HIT_SPEED: 7, HIT_RADIUS: 0.9, WEAPON_DAMAGE: 22, WEAPON_KNOCK: 9,
 };
 
-export function createIronSkills({ player, camera, coins, allomancy, slots, registry, targets = () => [], scene = null, now }) {
+export function createIronSkills({ player, camera, coins, allomancy, slots, registry, aim = null, targets = () => [], scene = null, now }) {
   const I = IRON, ctl = player.ctl;
   const chest = () => coins.chest(new THREE.Vector3());
   const look = () => camera.getWorldDirection(new THREE.Vector3());
@@ -42,6 +42,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
   /** El enemigo bajo la mira (el de menor ángulo en el cono) que cumpla `ok`, al alcance del hierro y a la vista. */
   function aimTarget(ok) {
     const dir = look(), reach = senseRange(Math.max(allomancy.strength('iron'), 1)), from = chest();
+    const taken = aim?.take(reach, (npc) => !npc.tamed && ok(npc) && inSight(npc.position.clone().setY(npc.position.y + 1)));   // F34: the one marked on screen (aim.js)
+    if (taken) return taken;
     let best = null, bestA = GRIP.SELECT_CONE;
     for (const npc of targets()) {
       if (!npc || npc.down || npc.tamed || !ok(npc)) continue;
@@ -187,7 +189,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
   let well = null;   // { point, until, coins: Set }
   function startWell() {
     const dir = look(), hit = coins.castWorld(camera.position, dir, I.WELL_RANGE + 4);
-    const point = hit ? hit.point.clone().addScaledVector(hit.normal, 0.8) : camera.position.clone().addScaledVector(dir, I.WELL_RANGE * 0.6);
+    const held = aim?.lockedWithin(I.WELL_RANGE);   // F34: on the one you locked, whatever is behind the crosshair
+    const point = held ? held.position.clone().setY(held.position.y + 0.8) : hit ? hit.point.clone().addScaledVector(hit.normal, 0.8) : camera.position.clone().addScaledVector(dir, I.WELL_RANGE * 0.6);
     if (point.distanceTo(chest()) > I.WELL_RANGE) return false;
     well = { point, until: now() + I.WELL_TIME * skillStat('iron_well', 'power', slots.levelOf('iron_well')) };
     events.push({ type: 'well', point });

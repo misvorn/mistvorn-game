@@ -129,7 +129,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   // L35: Avaricia (va a la moneda), la Tormenta (pelea contra `rageFoe`) y a quién le da experiencia lo que mate
   let greedUntil = -1, rageUntil = -1, rageFoe = null, xpTo = null, xpShare = 0, xpUntil = -1;
   const greedPoint = new THREE.Vector3();
-  let luredUntil = -1, controlUntil = -1, slowUntil = -1, slowK = 1;   // (L84: la Zona de sosiego lo hace lento)   // (L83: Discordia, el cinc que lo controla)
+  let luredUntil = -1, controlUntil = -1, slowUntil = -1, slowK = 1, sleepUntil = -1;   // (L84: la Zona de sosiego lo hace lento)   // (L83: Discordia, el cinc que lo controla)
     // L81: el Señuelo de cobre lo manda hacia `luredPoint` (no es avaricia)
   const luredPoint = new THREE.Vector3();
 
@@ -307,7 +307,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       return true;
     },
     riot(time) { if (!npc.feelsEmotions) return false; riotedUntil = Math.max(riotedUntil, npc.time + time); soothedUntil = -1; return true; },
-    soothe(time) { if (!npc.feelsEmotions) return false; soothedUntil = Math.max(soothedUntil, npc.time + time); riotedUntil = rageUntil = -1; return true; },
+    /** F34: `sleep` (Aplacar, L84): además se duerme; lo despierta un golpe o lo que le saque la calma. */
+    get asleep() { return npc.time < sleepUntil && npc.soothed; },
+    soothe(time, sleep = false) { if (!npc.feelsEmotions) return false; if (sleep) sleepUntil = npc.time + time; soothedUntil = Math.max(soothedUntil, npc.time + time); riotedUntil = rageUntil = -1; return true; },
     /** L70: reconocido (Pulso, Sondeo): se sabe qué es (tipo, metales, nivel) `time` s. `by` = quién lo reconoció. */
     recognize(time = 30, by = null) { recognizedUntil = npc.time + time; recognizedBy = by; return true; },
     get recognized() { return npc.time < recognizedUntil; },
@@ -499,6 +501,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   }
   /** Lo que manda lo emocional en vez de pensar (_emotion_think). False si no hay nada en marcha. */
   function emotionThink() {
+    if (npc.asleep) { emotionMove(o.set(0, 0, 0)); npc.facePoint = null; return true; }
     if (npc.surrendered || (npc.lost && !npc.tamed)) { emotionMove(o.set(0, 0, 0)); npc.facePoint = null; return true; }
     if (npc.panicked) {
       const away = o.subVectors(position, panicFrom).setY(0);

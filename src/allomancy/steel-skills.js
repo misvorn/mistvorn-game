@@ -51,7 +51,7 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
   function shot() {
     const chest = coins.chest(new THREE.Vector3()), look = camera.getWorldDirection(new THREE.Vector3());
     const start = camera.position.clone().addScaledVector(look, Math.max(chest.sub(camera.position).dot(look), 0.5));
-    return { start, dir: look };
+    return { start, dir: coins.assist?.(start, S.SHOTGUN.SPEED)?.dir ?? look };   // (F34: hacia el blanco, aim.js)
   }
   function fireShotgun() {
     const n = Math.min(S.SHOTGUN_COINS, coins.held);
@@ -82,7 +82,7 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
     ctl.velocity.addScaledVector(base, -(ctl.onFloor ? G.RECOIL[0] : G.RECOIL[1]));
     player.kick?.(...G.KICK, base.clone().negate());
     player.punch?.(...G.PUNCH);
-    events.push({ type: 'shotgun', count: n });
+    events.push({ type: 'shotgun', count: n, dir: base.clone() });
   }
 
   // --- Escudo y su reventón ---
