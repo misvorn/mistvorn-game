@@ -1,0 +1,16 @@
+---
+id: LF8
+dueño: Fabri
+tipo: gesto
+prioridad: media
+estado: no hecho
+relacionadas: [L80, L81, L82, LF4, LG6, LG8, LG9]
+---
+## Qué hay que hacer
+Gestos de estaño, cobre y bronce nuevos: `tin_read` (reacción al esquivar justo), `tin_trail`, `copper_cloud` (lanzar el humo), `copper_vanish` (pose y salida de la invisibilidad), `copper_decoy` (lanzar el clon), `copper_mirror`, `copper_step` (dash con estela; coordiná con el dash de peltre), `bronze_pulse`, `bronze_probe`, `bronze_warning`, `bronze_reserves` (las dos pasivas casi sin gesto) y `bronze_heartbeat`. Muchas son pasivas o de percepción: alcanza con una postura de concentración compartida.
+
+## Cuándo está hecha
+Cada habilidad activa tiene gesto (o anotado que reutiliza), y las pasivas dicen que no llevan. Fabri lo prueba.
+
+## Notas
+- 2026-12-09 — Lucho — Creada por Lucho para Fabri, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar con un disparo a mano y enganchar al integrar; la lógica es la tarea L indicada. Contrato: `skill_id → clip, tramo, cuadro del golpe`; sin entrada, postura neutra. Si un gesto viejo sirve, se reutiliza y se anota (no se hacen gestos ficticios).

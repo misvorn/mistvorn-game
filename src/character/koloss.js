@@ -146,7 +146,7 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
     }
   }
 
-  npc = createNpc({ scene, heightAt, cast, at, height: H, color: 0x6a5a52, registry, metal: 'iron', mass: Math.round(K.MASS * grow ** 3), maxHealth: Math.round(K.HEALTH * (0.3 + 0.7 * grow)),
+  npc = createNpc({ scene, heightAt, cast, at, height: H, color: 0x6a5a52, registry, metal: 'iron', mass: Math.round(K.MASS * grow ** 3), kind: 'koloss', rank: Math.max(1, Math.round(2 * grow)), maxHealth: Math.round(K.HEALTH * (0.3 + 0.7 * grow)),
     walkSpeed: K.WALK, runSpeed: K.RUN * (1.25 - 0.4 * age), accel: 14, decisionLead: 0.3, knockoutTime: 1e6, xpReward: Math.round(K.XP * (0.4 + 0.6 * grow)),
     lootCoins: age > 0.6 ? [K.LOOT[0] + 1, K.LOOT[1] + 2] : K.LOOT, onDefeat, heavy: 0.6 + 0.4 * age,
     think: (n, dt) => think(n, dt) });

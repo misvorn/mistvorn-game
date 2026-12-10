@@ -11,13 +11,13 @@ const SELECT = 20, DROP = 25, LOST = 2, TURN = 6;
 const CSS = '.lock-on{position:fixed;z-index:4;pointer-events:none;width:0;height:0;border:9px solid transparent;border-top:15px solid #e0463c;border-bottom:0;margin:-15px 0 0 -9px;filter:drop-shadow(0 0 2px #000)}';
 
 /** Los botones que se pueden elegir: teclas libres (código) y del mouse ('Mouse1' la rueda, 'Mouse3'/'Mouse4' los laterales). */
-export const LOCK_BUTTONS = [['Rueda del mouse', 'Mouse1'], ['G', 'KeyG'], ['J', 'KeyJ'], ['L', 'KeyL'], ['Lateral 2', 'Mouse4']];
+export const LOCK_BUTTONS = [['Rueda del mouse', 'Mouse1'], ['G', 'KeyG'], ['L', 'KeyL'], ['Lateral 2', 'Mouse4']];
 /** Qué botón fija y cambia, y cuál suelta (null: ninguno). Se guardan en el navegador. (F32: el Lateral 1 es de la guardia:
  *  si quedó guardado acá, vale el de fábrica.) */
 export const lockSettings = {
-  get lock() { const v = localStorage.getItem('mistvorn.lock'); return v && v !== 'Mouse3' ? v : 'Mouse1'; },
+  get lock() { const v = localStorage.getItem('mistvorn.lock'); return LOCK_BUTTONS.some(([, c]) => c === v) ? v : 'Mouse1'; },
   set lock(v) { localStorage.setItem('mistvorn.lock', v); },
-  get release() { const v = localStorage.getItem('mistvorn.lockRelease'); return v && v !== 'Mouse3' ? v : null; },
+  get release() { const v = localStorage.getItem('mistvorn.lockRelease'); return LOCK_BUTTONS.some(([, c]) => c === v) ? v : null; },
   set release(v) { localStorage.setItem('mistvorn.lockRelease', v ?? ''); },
 };
 

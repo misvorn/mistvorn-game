@@ -166,7 +166,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     }
   }
 
-  const npc = createNpc({ scene, heightAt, cast, at, height: 1.85, color: 0x7a3a2c, registry, metal: 'iron', mass: G.MASS,
+  const npc = createNpc({ scene, heightAt, cast, at, height: 1.85, color: 0x7a3a2c, registry, metal: 'iron', mass: G.MASS, kind: 'soldado',
     walkSpeed: 1.7, runSpeed: 4.2, decisionLead: 0.6, xpReward: G.XP, lootCoins: G.LOOT, onDefeat,
     think: (n, dt) => think(n, dt) });
 

@@ -57,6 +57,8 @@ import { createSlots } from './progression/slots.js';
 import { guardBrowserKeys } from './ui/browser-keys.js';
 import { createProgression, SKILL_USE_XP } from './progression/progression.js';
 import { createSave } from './progression/save.js';
+import { createStats as createCharStats, PLAYER_BASE } from './character/stats.js';
+import { createStatsWindow } from './ui/stats-window.js';
 import { burnScale, reserveScale, SKILLS, isPaused, isAssignable } from './progression/skill-tree.js';
 import { createMetalPieces } from './world/metal-pieces.js';
 import { createBreach } from './world/breach.js';
@@ -171,7 +173,7 @@ let houses = null, room = null;
 const encounterOn = playing && flags.has('encuentro');   // L52: el encuentro de referencia (también activa lo de ?test: sin progresión guardada, todos los metales)
 const tests = flags.has('capture') || flags.has('test') || encounterOn;
 const sandbox = (tests || !!sala) && !flags.has('progreso');   // (L11: sin progresión guardada ni metales bloqueados; ?progreso la fuerza)
-let progress = null, nav = null, kredik = null, landmarks = null, manor = null, region = null, life = null, terris = null;
+let progress = null, charStats = null, nav = null, kredik = null, landmarks = null, manor = null, region = null, life = null, terris = null;
 if (playing) {
   let meshes, start;
   if (sala) {
@@ -226,6 +228,7 @@ if (player) {
   // L11: la progresión de Godot (nivel, puntos, ranuras). Solo se aprende a quemar un metal con puntos en sus poderes, y
   // su nivel escala consumo y reserva. En los chequeos, las pruebas del panel P y las salas no se guarda ni limita nada.
   progress = sandbox ? createProgression({ storage: null }) : createProgression();
+  charStats = createCharStats({ base: PLAYER_BASE, points: progress.statLevel });   // L69: stats del jugador (pozo de stat de la progresión)
   metals = player.allomancy = sandbox ? createAllomancy()
     : createAllomancy({ canBurn: (m) => progress.metalLevel(m) > 0, metalLevel: progress.metalLevel, burnScale, reserveScale });
   if (!sandbox) metals.refillAll();   // (la reserva arranca llena con la escala del nivel)
@@ -474,6 +477,15 @@ const enemies = player && vitals && coins && melee ? {
   },
   /** Los que hay: tipo, dificultad y vida (para el panel). */
   list: () => [...soldiers, ...kolosses, ...allomancers].map((e) => ({ name: e.item?.label ?? e.kind, level: e.level, health: Math.round(e.health), max: e.maxHealth, down: e.down })),
+  /** L70: el enemigo vivo más cerca tuyo (para probar el reconocido), o null. */
+  nearest() {
+    let best = null, d = Infinity;
+    for (const e of [...soldiers, ...kolosses, ...allomancers]) {
+      const k = e.down ? Infinity : e.position.distanceTo(player.ctl.position);
+      if (k < d) { d = k; best = e; }
+    }
+    return best;
+  },
   clear: clearEnemies,
   get count() { return soldiers.length + kolosses.length + allomancers.length; },
 } : null;
@@ -519,6 +531,7 @@ const hurtVignette = vitals ? createDamageVignette({ vitals }) : null;   // G7: 
 const portrait = vitals && player ? createPortrait({ player }) : null;   // G8: Vin pintada en el retrato
 const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
+const statsWindow = player ? createStatsWindow({ progress, stats: charStats, slots, canvas: renderer.domElement }) : null;   // L69: stats (J)
 // L47: el panel de prueba del personaje (º), solo probando
 const testPanel = player && vitals ? createTestPanel(   // (º, también en el juego normal: Lucho, 2026-12-09)
   { vitals, coins, metals, progress, slots, enemies }) : null;
@@ -698,7 +711,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { hitPunch, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
+if (flags.has('debug')) window.game = { hitPunch, charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, zincSkills, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, ironSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

@@ -1,0 +1,16 @@
+---
+id: LG9
+dueño: Gabi
+tipo: vfx
+prioridad: media
+estado: no hecho
+relacionadas: [L82, L75, LG3, LF8, G19]
+---
+## Qué hay que hacer
+VFX y UI de bronce (reemplaza G19): `bronze_pulse` (el pulso y las marcas de reconocido sobre cada NPC: tipo, metales y nivel, que se lean), `bronze_probe` (el reconocido de uno solo con la resistencia reducida), `bronze_warning` (flecha en el borde de la pantalla desde dónde viene el ataque, con el RGB del metal y una flecha de otro color para los sin metal; solo ataques a más de 20 m), `bronze_reserves` (barra de metal del alomántico) y `bronze_heartbeat` (lo que ven los aliados, 60 s). Distinguir de lo que muestra el estaño: bronce da información de lo que son, no de dónde están.
+
+## Cuándo está hecha
+Los marcadores son legibles, las flechas tienen el color del metal y el reconocido se ve diferente a lo del estaño. Gabi lo prueba.
+
+## Notas
+- 2026-12-09 — Lucho — Creada por Lucho para Gabi, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar disparando el efecto a mano y engancharlo al integrar. Contrato: `skill_id → efecto por evento` (`cast:start`, `cast:hit`, `cast:end`, `impact`); sin entrada, destello genérico. Colores por metal: los de `metals.js`.

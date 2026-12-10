@@ -18,3 +18,4 @@ y la aprueban.
 
 ## Notas
 - 2026-12-08 — Lucho — Creada a pedido de Lucho, del plan para H2 y la limpieza.
+- 2026-12-09 — Lucho — Aviso: con el plan de habilidades v2 (docs/habilidades/PLAN_V2.md), la Ráfaga y la Lanza se retiran. Esta integración se reduce a Empuje, Tirón, Moneda, Escudo y Campo magnético; el Escopetazo (L76, LF5, LG4) entra en una integración posterior. Se prueba con el balance de L46 y las tareas de limpieza (L71, LF4, LG3) ya hechas.

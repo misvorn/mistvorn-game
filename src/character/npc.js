@@ -9,6 +9,8 @@
 //   cada cuadro: npc.update(dt) · npc.takeHit(impulso, daño, atacante) · npc.applyImpulse(dv) · npc.stun(s, desde)
 import * as THREE from 'three';
 import { createStickman } from './stickman.js';
+import { createStats, npcBase } from './stats.js';
+import { gearOf } from './gear.js';
 import { ATTACK_POSES, attackWeight } from './reactions.js';
 import { HIT_PUNCH } from './hit-punch.js';
 
@@ -73,7 +75,7 @@ const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado',
 
 export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 1.8, color = 0x9a8f80, think = null,
   registry = null, metal = null, mass = 75, maxHealth = 60, knockoutTime = 8, walkSpeed = 1.5, runSpeed = 5,
-  decisionLead = 0.5, accel = 10, xpReward = 60, lootCoins = [1, 3], onDefeat = null, heavy = 0 }) {   // (LF2: `heavy`, el paso pesado del monigote)
+  decisionLead = 0.5, accel = 10, xpReward = 60, lootCoins = [1, 3], onDefeat = null, heavy = 0, kind = 'npc', rank = 1 }) {   // (L69: `kind` y `rank` dan sus stats)   // (LF2: `heavy`, el paso pesado del monigote)
   const man = createStickman({ height, color, groundAt: heightAt, cast, heavy });
   scene.add(man.object);
   const position = new THREE.Vector3(at[0], heightAt(at[0], at[1]), at[1]), velocity = new THREE.Vector3();
@@ -104,6 +106,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   let reaction = null, mood = null, stopT = 0, guardW = 0;   // (F27: guardW, how much he is on guard)   // (F30: stopT, his hitstop)
   // L29: hasta cuándo dura cada estado (s de su tiempo); el domado sigue a `tamedBy` ({ position }) y pelea por él
   let riotedUntil = -1, soothedUntil = -1, disheartenUntil = -1, panicUntil = -1, tameUntil = -1, lostUntil = -1, cloudUntil = -1;
+  let recognizedUntil = -1, recognizedBy = null, resistCutUntil = -1, resistCut = 0;   // (L70: reconocido y Sondeo)
   let tamedBy = null, nextEmotionStrike = 0, emotionAttack = null, emotionReplan = 0;
   const panicFrom = new THREE.Vector3();
   // L35: Avaricia (va a la moneda), la Tormenta (pelea contra `rageFoe`) y a quién le da experiencia lo que mate
@@ -155,6 +158,10 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   }
 
   const npc = {
+    /** L69: rango y stats (resistencias, sigilo, detección) según el `kind` con que se creó. */
+    rank, stats: createStats({ base: npcBase(kind, rank) }),
+    /** L70: lo que lleva (`metal: true` = se puede agarrar con hierro; ver gear.js). */
+    gear: gearOf(kind),
     position, velocity, man, height, radius: RADIUS, maxHealth, health: maxHealth, mass, walkSpeed, runSpeed, xpReward,
     /** Noqueado: tumbado hasta que se levanta. */
     down: false,
@@ -276,6 +283,17 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     },
     riot(time) { if (!npc.feelsEmotions) return false; riotedUntil = Math.max(riotedUntil, npc.time + time); soothedUntil = -1; return true; },
     soothe(time) { if (!npc.feelsEmotions) return false; soothedUntil = Math.max(soothedUntil, npc.time + time); riotedUntil = rageUntil = -1; return true; },
+    /** L70: reconocido (Pulso, Sondeo): se sabe qué es (tipo, metales, nivel) `time` s. `by` = quién lo reconoció. */
+    recognize(time = 30, by = null) { recognizedUntil = npc.time + time; recognizedBy = by; return true; },
+    get recognized() { return npc.time < recognizedUntil; },
+    get recognizedBy() { return npc.recognized ? recognizedBy : null; },
+    /** Segundos que le quedan de reconocido y de resistencia recortada (0 = ninguno). */
+    get recognizedLeft() { return Math.max(recognizedUntil - npc.time, 0); },
+    get resistCutLeft() { return Math.max(resistCutUntil - npc.time, 0); },
+    /** L70 (Sondeo): baja su resistencia alomántica `fraction` (0,3 = 30 %) `time` s. */
+    cutResistance(fraction, time) { resistCut = Math.min(Math.max(fraction, 0), 1); resistCutUntil = npc.time + time; return true; },
+    /** Su resistencia alomántica ahora, con el Sondeo aplicado. */
+    allomanticResist() { return npc.stats.stat('resist_allomantic') * (npc.time < resistCutUntil ? 1 - resistCut : 1); },
     dishearten(time) { if (!npc.feelsEmotions) return false; disheartenUntil = Math.max(disheartenUntil, npc.time + time); return true; },
     /** Huye de `from` `time` s (y deja de estar domado). */
     panic(time, from) {

@@ -211,7 +211,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
 
   let tabAt = -1e9;
   addEventListener('keydown', (e) => {
-    if (e.code === 'Tab' || e.code === 'KeyP' || e.code === 'KeyK' || e.code === 'KeyO' || e.code === 'KeyM' || e.code === 'Backquote') tabAt = performance.now();   // (P, K, M y º sueltan el mouse para su propio panel; O, la pantalla completa)
+    if (e.code === 'Tab' || e.code === 'KeyP' || e.code === 'KeyK' || e.code === 'KeyO' || e.code === 'KeyM' || e.code === 'KeyJ' || e.code === 'Backquote') tabAt = performance.now();   // (P, K, M y º sueltan el mouse para su propio panel; O, la pantalla completa)
     if (e.code !== 'Escape' || e.repeat) return;
     if (root.classList.contains('open')) close(); else open();
   });
