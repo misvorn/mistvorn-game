@@ -5,7 +5,7 @@
 import { find } from '../progression/skill-tree.js';
 
 /** Las que ya suenan solas: las monedas, empujar y tirar, y el enganche del balanceo (main.js, hearPowers). */
-const OWN = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'steel_shotgun', 'iron_swing']);
+const OWN = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing']);
 /** El daño de estos metales ya suena como golpe (F32, `blow`): su impact no suma otro. */
 const BLOWS = new Set(['steel', 'pewter']);
 /** s: un cast:start pegado a su cast:hit (los poderes de un toque) no suena; un cast:end antes de HELD, tampoco. */

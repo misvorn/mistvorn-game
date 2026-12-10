@@ -20,3 +20,5 @@ Cada una con su gesto (o anotado que reutiliza uno), pegando donde la lógica em
   (`player.gesture('push', …)`) y el NPC, la postura `disarmed` (F29). Para L76, L77 y L78: los de hierro salen solos con
   `cast:start`; el de acero lo pide la lógica con `player.skill('steel_shotgun', hacia, segundosHastaElGolpe)`, como los
   otros de acero.
+- 2026-12-10 — Fabri — L76 ya está en develop: el Escopetazo usa este gesto solo (pide el golpe a los 0,3 s) y suena: el golpe
+  del acero con las cinco monedas encima (LF9).

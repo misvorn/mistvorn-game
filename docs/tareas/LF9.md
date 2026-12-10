@@ -16,6 +16,5 @@ Cada familia suena y no se pisa con el ambiente. Fabri lo prueba.
 - 2026-12-09 — Lucho — Creada por Lucho para Fabri, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar con un disparo a mano y enganchar al integrar; la lógica es la tarea L indicada. Contrato: `skill_id → clip, tramo, cuadro del golpe`; sin entrada, postura neutra. Si un gesto viejo sirve, se reutiliza y se anota (no se hacen gestos ficticios). Baja: se hace cuando haya lógica.
 - 2026-12-10 — Fabri — Hecha, falta que Fabri la pruebe. Los 8 metales tienen su sonido al empezar, salir, terminar y pegar
   (`src/audio/cast-sounds.js`), sacado de los eventos: las habilidades nuevas van a sonar solas cuando L76-L84 los emitan. Se
-  puede hacer ahora porque el sonido es por familia y no por habilidad. Sin sonido propio: las monedas (también el
-  Escopetazo), empujar, tirar y el enganche del Columpio, que ya lo tienen, y el golpe de acero y peltre (F32). Nada queda
+  puede hacer ahora porque el sonido es por familia y no por habilidad. Sin sonido propio: las monedas, empujar, tirar y el enganche del Columpio, que ya lo tienen, y el golpe de acero y peltre (F32). Nada queda
   en loop. Se escuchan en el panel º (Gestos) y en `?sonidos`.
