@@ -18,7 +18,7 @@ import { skillStat } from '../progression/skill-stats.js';
 import { casteoContra, resiste } from './resistance.js';
 
 export const ZINC = {
-  RANGE: 25, AIM_CONE: THREE.MathUtils.degToRad(9), KEEP_CONE: THREE.MathUtils.degToRad(25),
+  RANGE: 25, KEEP_CONE: THREE.MathUtils.degToRad(25),
   CHARGES_MAX: 3, CHARGE_TIME: 20,
   PROVOKE_RADIUS: 20, PROVOKE_TIME: 6,
   DISCORD_CAST: 3, DISCORD_TIME: 10,
@@ -41,19 +41,8 @@ export function createZincSkills({ camera, slots, player, melee = null, vitals =
     return true;
   };
 
-  /** El NPC más cerca de la mira, hasta `range` m dentro de un cono `cone` (_aim_npc). */
-  function aimNpc(range = Z.RANGE, cone = Z.AIM_CONE) {
-    const taken = aim?.take(range, (n) => !mine(n));   // F34: the one marked on screen (aim.js)
-    if (taken) return taken;
-    const dir = camera.getWorldDirection(new THREE.Vector3()), to = new THREE.Vector3();
-    let best = null, bestA = cone;
-    for (const n of targets()) {
-      if (n.down || mine(n) || n.position.distanceTo(ctl.position) > range) continue;
-      const a = dir.angleTo(to.copy(n.position).setY(n.position.y + 1).sub(camera.position));
-      if (a < bestA) { best = n; bestA = a; }
-    }
-    return best;
-  }
+  /** El marcado en pantalla (aim.js), si está a tiro y no es de los tuyos. */
+  const aimNpc = () => aim?.take(Z.RANGE, (n) => !mine(n)) ?? null;
   const chargesOf = (n) => { const c = charges.get(n); return c && now() < c.until ? c.n : 0; };
   function addCharge(n) {
     charges.set(n, { n: Math.min(chargesOf(n) + 1, Z.CHARGES_MAX), until: now() + Z.CHARGE_TIME });
@@ -156,6 +145,8 @@ export function createZincSkills({ camera, slots, player, melee = null, vitals =
     /** F34, for vfx.js: the bar being filled ({ npc, t, dur }) and everyone with charges. */
     get cast() { return cast; },
     get charged() { return [...charges.keys()]; },
+    /** F34, para la barra de efectos (effects.js). */
+    get rallyLeft() { return Math.max(rally.until - now(), 0); },
     get rallied() { return now() < rally.until; },
     update(dt = 0) {
       updateCast(dt); updateRally();

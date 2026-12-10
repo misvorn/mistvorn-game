@@ -1042,7 +1042,7 @@ const HEART = [0.9, 0.5, 0.3];
 
 // --- F34: zinc and brass of L83 and L84, the fly anchor and the passives (provisional, FG3) ------------------------------
 const ZINC_RED = [0.9, 0.36, 0.26], BRASS_MIST = [0.58, 0.76, 0.64], GLOOM = [0.3, 0.33, 0.36], WEIGHT = [0.1, 0.13, 0.15];
-const OVER_LABEL = 0.5;   // (npc.js writes his state right over the head)
+const OVER_LABEL = 0.22;   // (npc.js writes his state right over the head)
 const around = (r) => { const a = Math.random() * Math.PI * 2; return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r); };
 /** An emotion catches in him: it flares up from the chest over the head. */
 function flareUp(fx, npc, color, size = 1) {
@@ -1118,8 +1118,8 @@ function rally(fx, { allies = [] }) {
     flareUp(fx, who, ZINC_RED, who === p ? 1.6 : 1);
     every(fx, 0.13, () => on() && !who.down, () => {
       const out = around(0.5);
-      fx.smoke.streaks({ at: lift(who.position, 0.1 + 0.8 * Math.random()).add(out), dir: UP, color: ZINC_RED, count: 1, speed: 2.4, spread: 0.1, life: 0.6, length: 0.35, width: 0.03 });
-      fx.smoke.puff({ at: lift(who.position, 0.15).add(out), color: ZINC_RED, size: 0.16, density: 0.4, life: 0.8, drift: new THREE.Vector3(0, 1.1, 0), count: 1 });
+      fx.smoke.streaks({ at: lift(who.position, 0.1 + 0.8 * Math.random()).add(out), dir: UP, color: ZINC_RED, count: 2, speed: 3, spread: 0.15, life: 0.6, length: 0.7, width: 0.045 });
+      fx.smoke.puff({ at: lift(who.position, 0.15).add(out.multiplyScalar(1.2)), color: ZINC_RED, size: 0.3, density: 0.75, life: 0.9, drift: new THREE.Vector3(0, 1.1, 0), count: 1 });
     });
   }
 }
@@ -1151,7 +1151,7 @@ function calmField(fx) {
   const on = () => fx.brass.zoneList.includes(z), at = z.at.clone();
   ground(fx, at, R, BRASS_MIST, 0.6, 0.8);
   edge(fx, { position: at }, R, BRASS_MIST, on, 0.9, 0.7);
-  const some = (n) => { for (let i = 0; i < n; i++) { const out = around(R * Math.sqrt(Math.random()) * 0.92); fx.smoke.puff({ at: lift(at, 0.15 + 0.3 * Math.random()).add(out), color: BRASS_MIST, size: 1.2, density: 0.45, life: 3, drift: new THREE.Vector3(-out.z, 0, out.x).multiplyScalar(0.05), spread: 0.1, count: 1 }); } };
+  const some = (n) => { for (let i = 0; i < n; i++) { const out = around(R * Math.sqrt(Math.random()) * 0.92); fx.smoke.puff({ at: lift(at, 0.25 + 0.35 * Math.random()).add(out), color: BRASS_MIST, size: 1.7, density: 0.95, life: 3, drift: new THREE.Vector3(-out.z, 0, out.x).multiplyScalar(0.05), spread: 0.1, count: 1 }); } };
   some(44);
   every(fx, 0.06, on, () => some(1));
 }
@@ -1199,7 +1199,7 @@ function read(fx, { npc }) {
   const w = fx.tin.warnList.find((x) => x.npc === npc);
   if (!w) return;
   const mat = gaugeSign(fx.time, [1, 0.66, 0.28]), from = fx.time.value, dur = Math.max(w.hitsAt - w.born, 0.05);
-  sign(fx, npc, mat, () => { mat.uniforms.uFill.value = Math.min((fx.time.value - from) / dur, 1); return fx.tin.warnList.includes(w); });
+  sign(fx, npc, mat, () => { mat.uniforms.uFill.value = Math.min((fx.time.value - from) / dur, 1); return fx.tin.warnList.includes(w); }, 0, 1, OVER_LABEL);
 }
 /** The perfect dodge read in time: the world falls behind her while it lasts. */
 function haste(fx) {

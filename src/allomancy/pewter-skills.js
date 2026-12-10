@@ -126,24 +126,18 @@ export function createPewterSkills({ player, allomancy, slots, vitals, melee = n
     },
   });
 
-  // Marcador de prueba (hasta que LG5 les haga el efecto): qué está activo y cuánto
-  const badge = document.createElement('div');
-  badge.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;font:600 14px system-ui,sans-serif;color:#d8dde6;text-shadow:0 1px 3px #000;text-align:center;display:none';
-  document.body.appendChild(badge);
-  let badgeText = '';
-  function paintBadge(t) {
-    const lines = [];
-    if (t < frenzyUntil) lines.push(`Frenesí ×${frenzyStacks} (${Math.ceil(frenzyUntil - t)} s)`);
-    if (postpone) lines.push(`Postergar: ${Math.ceil(postpone.until - t)} s, acumulado ${Math.round(postpone.debt)}`);
-    else if (paying) lines.push(`Pagando cuotas: ${Math.round(paying.left)}`);
-    if (t < riposteUntil) lines.push('Contragolpe listo');
-    const text = lines.join('\n');
-    if (text === badgeText) return;
-    badgeText = text; badge.textContent = text; badge.style.whiteSpace = 'pre'; badge.style.display = text ? 'block' : 'none';
+  /** F34: lo activo, para la barra de efectos (effects.js). */
+  function status() {
+    const t = now(), out = [], add = (id, name, left, total, buff = true) => out.push({ id, name, buff, left, total, metal: 'pewter' });
+    if (t < frenzyUntil) add('frenzy', `Frenesí ×${frenzyStacks}`, frenzyUntil - t, P.FRENZY_TIME);
+    if (postpone) add('postpone', `Postergar: debés ${Math.round(postpone.debt)}`, postpone.until - t, P.POSTPONE_TIME);
+    else if (paying) add('paying', `Pagando: faltan ${Math.round(paying.left)}`, -1, 0, false);
+    if (t < riposteUntil) add('riposte', 'Contragolpe listo', riposteUntil - t, P.RIPOSTE_WINDOW);
+    return out;
   }
 
   return {
-    events, PEWTER,
+    events, PEWTER, status,
     get dashing() { return now() < invulnUntil; },
     get riposteOpen() { return now() < riposteUntil; },
     get postponing() { return !!postpone; },
@@ -152,7 +146,6 @@ export function createPewterSkills({ player, allomancy, slots, vitals, melee = n
     get frenzyStacks() { return now() < frenzyUntil ? frenzyStacks : 0; },
     update(dt) {
       const t = now();
-      paintBadge(t);
       if (postpone && t >= postpone.until) {   // se acabó: lo acumulado se paga en cuotas
         if (postpone.debt > 0) paying = { left: postpone.debt, rate: postpone.debt / (P.POSTPONE_PAYMENTS * P.POSTPONE_STEP) };
         postpone = null;

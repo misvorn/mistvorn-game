@@ -18,7 +18,7 @@ Mirar lo que F34 cambió en tu lógica (está en la rama `F34-calidad`, sin merg
 - **`cast-sounds.js`:** un poder que alcanza a varios a la vez suena una sola vez.
 
 - **Apuntado (`aim.js`, 2026-12-10):** cada poder elegía su blanco por su lado. Ahora `aim.take(alcance, ok)` da el mismo que se ve marcado
-  (el fijado, o el más cerca de la mira a menos de 5°); si no hay, sigue tu cono de antes. La moneda y el Escopetazo corrigen hasta 2,5° sin
+  (el fijado, o el más cerca de la mira a menos de 7°) o nadie: los conos propios de cada poder se fueron. La moneda y el Escopetazo corrigen hasta 2,5° sin
   fijar y 16° con fijado, adelantándose al que se mueve; no persigue en el aire. Con fijado, un toque alcanza: la moneda sigue impulsada
   hasta 30 m (`coin.sure`). Si te parece mucho, los números están en `AIM`.
 - **Pozo y Zona de sosiego** salen sobre el fijado si está a su alcance.

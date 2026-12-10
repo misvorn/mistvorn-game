@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { powerMass } from '../progression/skill-tree.js';
 import { skillStat } from '../progression/skill-stats.js';
 import { metalItems } from '../character/gear.js';
-import { STEEL as GRIP, senseRange } from './steel-iron.js';
+import { senseRange } from './steel-iron.js';
 
 export const IRON = {
   DRAG_SPEED: 16, DRAG_TIME: 1.5, DRAG_STOP: 2, DRAG_STUN: 1, BODY_CONTACT: 1.5,
@@ -40,19 +40,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     return !hit || hit.distance > d - 0.3;
   }
   /** El enemigo bajo la mira (el de menor ángulo en el cono) que cumpla `ok`, al alcance del hierro y a la vista. */
-  function aimTarget(ok) {
-    const dir = look(), reach = senseRange(Math.max(allomancy.strength('iron'), 1)), from = chest();
-    const taken = aim?.take(reach, (npc) => !npc.tamed && ok(npc) && inSight(npc.position.clone().setY(npc.position.y + 1)));   // F34: the one marked on screen (aim.js)
-    if (taken) return taken;
-    let best = null, bestA = GRIP.SELECT_CONE;
-    for (const npc of targets()) {
-      if (!npc || npc.down || npc.tamed || !ok(npc)) continue;
-      const at = npc.position.clone().setY(npc.position.y + 1);
-      if (from.distanceTo(at) > reach) continue;
-      const a = at.clone().sub(camera.position).angleTo(dir);
-      if (a < bestA && inSight(at)) { best = npc; bestA = a; }
-    }
-    return best;
+  function aimTarget(ok) {   // (the one marked on screen: aim.js)
+    return aim?.take(senseRange(Math.max(allomancy.strength('iron'), 1)), (npc) => ok(npc) && inSight(npc.position.clone().setY(npc.position.y + 1))) ?? null;
   }
   const armored = (npc) => (npc.gear ?? []).some((g) => g.metal && g.slot === 'cuerpo');
   const hasMetalOn = (npc) => metalItems(npc).length > 0;

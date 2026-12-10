@@ -77,6 +77,9 @@ export async function aimCheck() {
       // 7: close up the camera does not spin and the crosshair does not matter for her to face him
       await put([0.3, 58.8]); await point(A, 0); lockOn.next(); await step(60);
       const y0 = p.look.y; await step(60); res.pegado = +Math.abs(p.look.y - y0).toFixed(3);
+      // 8: never one of yours: a tamed one is neither marked nor locked
+      lockOn.release(); await put([0, 46]); A.tame(60, p); await point(A, 0); lockOn.next();
+      res.domado = { marcado: aim.target === A, fijado: lockOn.target === A }; lockOn.release(); A.untame();
       return res;
     });
     for (const [name, f] of Object.entries({
@@ -92,6 +95,7 @@ export async function aimCheck() {
     t(`fijado: la moneda va a él con la mira a 9°, la cámara lo centra (${JSON.stringify(f)})`, f.es && f.moneda && f.marca && f.despues < 1.5 && f.corre >= 3 && f.toque);
     t('mirando de lleno a otro, el fijado pasa a ese', r.pasaAlOtro);
     t(`al caer, sigue con el próximo (${JSON.stringify(r.cae)})`, r.cae.abajo && r.cae.sigue);
+    t(`un domado no se marca ni se fija (${JSON.stringify(r.domado)})`, !r.domado.marcado && !r.domado.fijado);
     t(`pegada a él la cámara no gira sola (${r.pegado})`, r.pegado < 0.05);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);

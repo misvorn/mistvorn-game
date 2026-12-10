@@ -277,16 +277,19 @@ if (player) {
   slots.downed = () => player.down;   // L48: caído no usa habilidades ni monedas
   steel.onLost = (name) => { if (name === 'push') { slots.end('steel_combat_coin'); slots.end('steel_light_push'); } };
   slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
+  const AT_ONE = new Set(['tin_mark', 'iron_claw', 'iron_snatch', 'zinc_discord', 'zinc_contagion', 'zinc_burst', 'brass_calm', 'brass_dishearten', 'brass_yield', 'bronze_probe']);
   // F14-F20: the gesture of the powers of the other metals, once their logic casts them (steel times its own)
   slots.on('cast:start', ({ skill_id }) => {
     if (skill_id.startsWith('steel_') || !player) return;
-    const at = aim.target;   // (F34: at the one it goes to)
+    const at = AT_ONE.has(skill_id) ? aim.target : null;   // (F34: at the one it goes to)
     player.skill(skill_id, at ? at.position.clone().setY(at.position.y + 1.2) : player.position.clone().add({ x: -Math.sin(player.look.y) * 5, y: 1.3, z: -Math.cos(player.look.y) * 5 }));
   });
 }
 // F34: un solo apuntado para la moneda, los poderes y la mira (aim.js); lo que se ve marcado es a quién va
+// (nunca los tuyos, los domados ni los que se rindieron)
+const foes = () => people.filter((p) => p.takeHit && !p.tamed && !p.surrendered && !party?.isMember(p));
 const aim = player ? createAim({ camera, player, locked: () => lockOn?.target ?? null, wall: (from, dir, far) => (coins ? coins.castWorld(from, dir, far) : player.ctl.cast(from, dir, far)),
-  targets: () => people.filter((p) => p.takeHit && !p.tamed && !p.surrendered && !party?.isMember(p)) }) : null;
+  targets: () => foes() }) : null;
 if (coins) coins.assist = (start, speed) => aim.shot(start, speed);
 const targetHud = player ? createTargetHud({ camera, steel, coins, aim }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
@@ -343,7 +346,7 @@ if (melee) {
   addEventListener('blur', () => melee.block(false));
 }
 // F31: fijar un enemigo (G o la rueda del mouse); la cámara y el cuerpo lo siguen, los golpes salen hacia él
-const lockOn = melee ? createLockOn({ player, camera, canvas: renderer.domElement, targets: () => people.filter((p) => p.takeHit), hold: () => !!steel.aimed?.gripping && !steel.aimed.item.ref?.shot }) : null;
+const lockOn = melee ? createLockOn({ player, camera, canvas: renderer.domElement, targets: foes, hold: () => !!steel.aimed?.gripping && !steel.aimed.item.ref?.shot }) : null;
 if (lockOn) melee.lockTarget = () => lockOn.target;
 // L31: Escudo de monedas y Campo magnético (por sus ranuras; L71: sin la Ráfaga ni la Lanza)
 const steelSkills = slots && melee ? createSteelSkills({ player, camera, coins, allomancy: metals, progress, slots, melee, scene,
@@ -547,7 +550,7 @@ if (vitals) {
 // L16: la barra inferior de Godot; L22: con los efectos que te afectan encima
 const hurtVignette = vitals ? createDamageVignette({ vitals }) : null;   // G7: el rojo del daño
 const portrait = vitals && player ? createPortrait({ player }) : null;   // G8: Vin pintada en el retrato
-const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
+const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals, skills: () => [...(pewterSkills?.status() ?? []), ...(zincSkills?.rallyLeft > 0 ? [{ id: 'rally', name: 'Arenga', buff: true, left: zincSkills.rallyLeft, total: zincSkills.ZINC.RALLY_TIME, metal: 'zinc' }] : [])] }) }) : null;
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 const statsWindow = player ? createStatsWindow({ progress, stats: charStats, slots, canvas: renderer.domElement }) : null;   // L69: stats (J)
 // L47: el panel de prueba del personaje (º), solo probando

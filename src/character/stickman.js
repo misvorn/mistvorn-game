@@ -372,7 +372,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       if (p.locked && (!contact || Math.hypot(p.anchor.x - toe.x, p.anchor.z - toe.z) > 0.2 * h)) p.locked = false;
       else if (!p.locked && contact && !p.round) { p.locked = true; p.yaw = heading; p.anchor.copy(toe).add(p.off); }
       // F34: turned where he stands, each foot steps round to its place, one and then the other (they stayed crossed)
-      const twisted = p.locked ? Math.abs(Math.atan2(Math.sin(heading - p.yaw), Math.cos(heading - p.yaw))) : 0;
+      const twisted = p.locked && speed < 0.3 ? Math.abs(Math.atan2(Math.sin(heading - p.yaw), Math.cos(heading - p.yaw))) : 0;
       if (twisted > 1.1 || (twisted > 0.45 && !plant.some((o) => o.round))) { p.locked = false; p.round = true; }
       if (p.round && (Math.hypot(p.off.x, p.off.z) < 0.015 || !contact)) p.round = false;
       if (p.locked) {

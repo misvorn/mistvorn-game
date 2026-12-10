@@ -21,7 +21,7 @@ import { DIFFICULTY, NPC_EVENTS } from '../character/npc.js';
 import { KINDS } from '../character/allomancer.js';
 
 export const BRONZE = {
-  PULSE_RANGE: 40, RECOGNIZE: 30, PROBE_RANGE: 40, PROBE_CONE: 0.985, PROBE_CUT: 0.3, PROBE_TIME: 60, SHARE_TIME: 60, ARROW_TIME: 1.6,
+  PULSE_RANGE: 40, RECOGNIZE: 30, PROBE_RANGE: 40, PROBE_CUT: 0.3, PROBE_TIME: 60, SHARE_TIME: 60, ARROW_TIME: 1.6,
 };
 const capital = (k) => k.charAt(0).toUpperCase() + k.slice(1);
 
@@ -42,18 +42,7 @@ export function createBronzeSkills({ player, camera, scene, senses, slots, allom
     events.push({ type: 'pulseCount', count: hit.length });
     return done('bronze_pulse');
   } });
-  const aimed = () => {
-    const taken = aim?.take(B.PROBE_RANGE, (n) => !inCloud(n) && !party?.isMember(n));   // F34: the one marked on screen (aim.js)
-    if (taken) return taken;
-    const fwd = camera.getWorldDirection(new THREE.Vector3()), to = new THREE.Vector3();
-    let best = null, bestDot = B.PROBE_CONE;
-    for (const n of live(B.PROBE_RANGE)) {
-      to.copy(n.position).setY(n.position.y + 1).sub(camera.position);
-      const d = to.normalize().dot(fwd);
-      if (d > bestDot && !inCloud(n)) { bestDot = d; best = n; }
-    }
-    return best;
-  };
+  const aimed = () => aim?.take(B.PROBE_RANGE, (n) => !inCloud(n)) ?? null;   // (the one marked on screen: aim.js)
   slots.handle('bronze_probe', { press: () => {
     const n = aimed();
     if (!n) return false;

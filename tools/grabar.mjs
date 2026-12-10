@@ -25,6 +25,7 @@ const ESCENAS = {
     const { game: g, step } = f, p = g.player, at = p.ctl.position.clone(); at.y += 14; at.z -= 10;
     g.registry.addFixed(at, 'ancla'); g.progress.skills.iron_swing = 3; g.progress.assignToSlot('iron_swing', 0);
     p.look.set(0.5, 0, 0); await step(5); g.slots.press('Digit1'); await step(110); g.slots.release('Digit1'); await step(70); } },
+  dormido: { foes: [[0, -4], [-3, -6], [3, -6]], run: async (f) => { const [a, b] = f.game.soldiers; a.revive(); b.revive(); a.soothe(20, true); b.control(20); await f.step(150); } },
   alarma: { foes: [[0, -14], [-5, -16], [5, -16]], run: async (f) => {
     const [a, b] = f.game.soldiers; f.game.npcEvents.emit('alarm', { npc: a, kind: 'soldado', radius: 24 }); await f.step(120);
     f.game.npcEvents.emit('alarm', { npc: b, kind: 'ojo', radius: 45 }); await f.step(200); } },

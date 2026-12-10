@@ -19,7 +19,7 @@ import { skillStat } from '../progression/skill-stats.js';
 import { NPC_EVENTS } from '../character/npc.js';
 
 export const TIN = {
-  MARK_TIME: 15, MARK_BONUS: 1.25, MARK_RANGE: 80, MARK_CONE: THREE.MathUtils.degToRad(9),
+  MARK_TIME: 15, MARK_BONUS: 1.25, MARK_RANGE: 80,
   EXTREME_TIME: 12,
   READ_RANGE: 40, HASTE: 0.25, HASTE_TIME: 4,
   TRAIL_TIME: 8, TRAIL_NPCS: 3, TRAIL_STEPS: 10, TRAIL_RANGE: 60,
@@ -31,21 +31,8 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
   const extreme = () => now() < extremeUntil;
   const markedNpc = () => (marked && now() < markUntil && !marked.down ? marked : null);
 
-  /** El enemigo más cerca de la mira (_aim_npc). */
-  function aimNpc() {
-    const taken = aim?.take(T.MARK_RANGE);   // F34: the one marked on screen (aim.js)
-    if (taken) return taken;
-    const dir = camera.getWorldDirection(new THREE.Vector3()), to = new THREE.Vector3();
-    let best = null, bestA = T.MARK_CONE;
-    for (const npc of targets()) {
-      if (npc.down) continue;
-      to.copy(npc.position).setY(npc.position.y + 1).sub(camera.position);
-      if (to.length() > T.MARK_RANGE) continue;
-      const a = dir.angleTo(to);
-      if (a < bestA) { best = npc; bestA = a; }
-    }
-    return best;
-  }
+  /** El marcado en pantalla (aim.js), si está a tiro. */
+  const aimNpc = () => aim?.take(T.MARK_RANGE) ?? null;
   function unmark() { if (marked) marked.playerHurt = 1; marked = null; }
 
   senses.tin.extreme = extreme;

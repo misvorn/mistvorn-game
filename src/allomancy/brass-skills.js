@@ -17,7 +17,7 @@ import { skillStat } from '../progression/skill-stats.js';
 import { casteoContra, resiste } from './resistance.js';
 
 export const BRASS = {
-  RANGE: 25, AIM_CONE: THREE.MathUtils.degToRad(9),
+  RANGE: 25,
   CALM_TIME: 10, CALM_CAST: 3, KEEP_CONE: THREE.MathUtils.degToRad(25), DISHEARTEN_TIME: 10, YIELD_XP: 0.5,
   FIELD_TIME: 8, FIELD_RADIUS: 6, FIELD_AHEAD: 8, FIELD_SLOW: 0.5, RELIEF_RADIUS: 15,
 };
@@ -28,19 +28,8 @@ export function createBrassSkills({ player, camera, slots, vitals = null, party 
   const mine = (n) => !!party?.isMember(n);
   const scale = (id) => skillStat(id, 'power', slots.levelOf(id));
 
-  /** El NPC más cerca de la mira, hasta `range` m (_aim_npc). */
-  function aimNpc(range) {
-    const taken = aim?.take(range);   // F34: the one marked on screen (aim.js)
-    if (taken) return taken;
-    const dir = camera.getWorldDirection(new THREE.Vector3()), to = new THREE.Vector3();
-    let best = null, bestA = B.AIM_CONE;
-    for (const npc of targets()) {
-      if (npc.down || npc.position.distanceTo(player.ctl.position) > range) continue;
-      const a = dir.angleTo(to.copy(npc.position).setY(npc.position.y + 1).sub(camera.position));
-      if (a < bestA) { best = npc; bestA = a; }
-    }
-    return best;
-  }
+  /** El marcado en pantalla (aim.js), si está a tiro. */
+  const aimNpc = (range) => aim?.take(range) ?? null;
   const done = (id, target = null) => {
     events.push({ type: id, target });
     slots.emit('cast:hit', id);

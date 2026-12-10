@@ -774,7 +774,7 @@ export function createSkin({ scene, man, height, on = false }) {
    * far behind): her clips' strides never match the controller's speed exactly, and without this the soles skate.
    * Her hips sink as much as needed so the pinned leg never locks straight. Each foot also follows the real ground
    * under it (steps, slopes, edges) and `dip` bends her knees on landing. */
-  function plant(dt, body, grounded, ground, dip) {
+  function plant(dt, body, grounded, ground, dip, still) {
     let drop = 0;
     ahead.set(0, 0, 1).applyAxisAngle(UP, smooth.yaw);
     for (const f of feet) {
@@ -793,7 +793,7 @@ export function createSkin({ scene, man, height, on = false }) {
       if (!grounded || high > LIFT_OFF || swing) f.down = f.spent = false;
       else if (!f.down && !f.spent && high < PLANT) { f.down = true; f.yaw = smooth.yaw; f.lock.copy(toe).add(f.off).setY(body.y + rig.floor); }
       // F34: she turned where she stands: the foot steps round to its place, one and then the other (they stayed crossed)
-      const twisted = grounded && f.down ? Math.abs(wrap(smooth.yaw - f.yaw)) : 0;
+      const twisted = still && grounded && f.down ? Math.abs(wrap(smooth.yaw - f.yaw)) : 0;
       if (twisted > 1.1 || (twisted > 0.45 && !feet.some((o) => o.round))) { f.down = false; f.spent = f.round = true; }
       if (f.round && (f.off.length() < 0.015 || !grounded)) f.round = f.spent = false;
       if (f.down) {
@@ -1189,7 +1189,7 @@ export function createSkin({ scene, man, height, on = false }) {
     if (over > 0) tuck(dt, state); else lifted.fill(0);
     lean(dt, state, move?.kind === 'ground' && !state.contact);
     const standing = (move?.kind === 'ground' || move?.kind === 'stop') && !state.contact, dip = absorb(dt, state);
-    plant(dt, body, standing, state.ground, standing ? dip + gather + 0.045 * (state.guard ?? 0) : 0);   // (F32: a little lower in guard)   // after the blend, so a pinned leg never feeds the next one
+    plant(dt, body, standing, state.ground, standing ? dip + gather + 0.045 * (state.guard ?? 0) : 0, state.speed < 0.3);   // (F32: a little lower in guard)   // after the blend, so a pinned leg never feeds the next one
     aboveGround(dt, body, !!move && state.onFloor && move.anchor !== 'path' && move.anchor !== 'hands' && !state.swim);
     stance = lead();
     sip(dt, state);
