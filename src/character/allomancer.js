@@ -20,7 +20,7 @@
 //   foe: { position(), velocity, chest(out), down(), hit(impulso, daño, atacante), burning(), carriesMetal(),
 //          push(aceleración), emotion(metal) }
 import * as THREE from 'three';
-import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS } from './npc.js';
+import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, announceIncoming } from './npc.js';
 import { createAllomancy } from '../allomancy/allomancy.js';
 import { METAL_IDS, BURN, FLARE, OFF, pushPull } from '../allomancy/metals.js';
 import { sightRange } from '../world/weather.js';
@@ -137,6 +137,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     if (npc.disarmed) damage *= 0.3;   // sin su arma pega poco
     const p = metals.strength('pewter');
     meleeCd = every / (1 + 0.5 * p) / npc.tempo * PLAYER_AURA.attackDelay(npc.position);
+    announceIncoming(npc, foe.position(), { tipo: 'cuerpo' });   // L75
     attack = { t: 0, len: A.ATTACK_LEN * npc.windupScale / (1 + 0.4 * p), hit: false, damage: damage * npc.power * (1 + 0.4 * p), knock: knockback * (1 + p), reach };
   }
   function updateAttack(dt) {
@@ -161,6 +162,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     dir.copy(fp).setY(fp.y + 1.1).addScaledVector(foe.velocity, 0.15).sub(from).normalize();
     // shortcut: sin el agarre de 0,45 s sobre la moneda (Godot la aceleraba de 14 a ~45 m/s); si hace falta esquivarla al salir, portarlo
     coins.launch(from.addScaledVector(dir, 0.6), dir.clone().multiplyScalar(A.COIN_SPEED), { owner: npc });
+    announceIncoming(npc, fp, { metal: 'steel', tipo: 'moneda' });   // L75
     npc.facePoint = fp;
   }
   /** Salto con acero (_steel_jump): una moneda a los pies, empujada contra el piso, y un envión hacia `d`. */
@@ -309,6 +311,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     const metal = kind === 'aplacador' ? 'brass' : 'zinc', d = npc.position.distanceTo(foe.position());
     if (d > A.EMOTION_RANGE || !lineOfSight()) return;
     set(metal, d < 8 ? FLARE : BURN);
+    announceIncoming(npc, foe.position(), { metal, tipo: 'emocion' });   // L75
     foe.emotion(metal, metals.strength(metal));
   }
   function mistborn() {

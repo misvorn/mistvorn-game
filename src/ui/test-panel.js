@@ -10,6 +10,7 @@
 import { METALS, METAL_IDS } from '../allomancy/metals.js';
 import { casteoContra, resistChance } from '../allomancy/resistance.js';
 import { find, maxLevel } from '../progression/skill-tree.js';
+import { NPC_EVENTS } from '../character/npc.js';
 
 const CSS = `
 .tp{position:fixed;top:56px;left:12px;z-index:25;display:none;width:340px;max-height:calc(100vh - 80px);overflow:auto;
@@ -171,7 +172,7 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
   const skillInfo = document.createElement('div'); skillInfo.className = 'tp-info'; skillInfo.style.cssText = 'flex-direction:column;align-items:flex-start;gap:3px'; pg.appendChild(skillInfo);
 
   // --- Enemigos ---
-  let partyInfo = null, paintAmount = null, foes = null, list = null, near = null, amount = get('panelPruebaCantidad', 1), level = get('panelPruebaNivel', 'medio');
+  let incomingInfo = null, partyInfo = null, paintAmount = null, foes = null, list = null, near = null, amount = get('panelPruebaCantidad', 1), level = get('panelPruebaNivel', 'medio');
   if (enemies) {
     const en = pages.enemigos;
     section(en, 'Dificultad (qué tan bueno es jugando)');
@@ -191,6 +192,15 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
     buttons(en, [['Hacer aliado al más cercano (60 s)', () => { const n = enemies.nearest(); n?.tame(60, { position: party.members()[0].position }); }],
       ['Soltar aliados', () => { for (const m of party?.members() ?? []) if (m.kind === 'ally') m.ref.untame(); }]]);
     partyInfo = document.createElement('div'); partyInfo.className = 'tp-info'; partyInfo.style.cssText = 'flex-direction:column;align-items:flex-start;gap:3px'; en.appendChild(partyInfo);
+    section(en, 'Aviso de ataque entrante (L75)');
+    buttons(en, [['Simular un disparo de acero desde 30 m (el más cercano)', () => {
+      const n = enemies.nearest(), me = party?.members()[0].position;
+      if (!n || !me) return;
+      const d = n.position.clone().sub(me).normalize();
+      NPC_EVENTS.emit('attack:incoming', { npc: n, dir: { x: d.x, y: d.y, z: d.z }, metal: 'steel', dist: 30, tipo: 'moneda' });
+    }]]);
+    incomingInfo = document.createElement('div'); incomingInfo.className = 'tp-info'; incomingInfo.textContent = 'Todavía no avisó ningún ataque.'; en.appendChild(incomingInfo);
+    NPC_EVENTS.on('attack:incoming', (e) => { incomingInfo.textContent = `Último aviso: ${e.tipo}${e.metal ? ` de ${e.metal}` : ' sin metal'} a ${Math.round(e.dist)} m, dirección (${e.dir.x.toFixed(2)}, ${e.dir.z.toFixed(2)})`; });
     section(en, 'En el mundo');
     foes = document.createElement('div'); foes.className = 'tp-info'; en.appendChild(foes);
     list = document.createElement('div'); list.className = 'tp-list'; en.appendChild(list);
