@@ -45,6 +45,10 @@ export function createProgression({ storage = globalThis.localStorage ?? null } 
 
     on(f) { listeners.push(f); return () => listeners.splice(listeners.indexOf(f), 1); },
     skillLevel: (id) => p.skills[id] ?? 0,
+    /** L73: bono de nivel por habilidad que da el equipo (id → niveles); no se guarda. Lo llena el sistema de equipo. */
+    bonus: {},
+    /** El nivel que usan sus números: puntos más bono, de 1 a 5 (0 si no la tenés). */
+    effectiveLevel: (id) => (p.skillLevel(id) < 1 ? 0 : Math.min(p.skillLevel(id) + (p.bonus[id] ?? 0), maxLevel(id))),
     /** Suma de los puntos en los poderes de ese metal (de los dos árboles). 0 = no aprendido. */
     metalLevel: (metal) => skillsOf(metal).reduce((n, s) => n + p.skillLevel(s.id), 0),
     pointsTotal: () => Math.max(p.level, START_POINTS),

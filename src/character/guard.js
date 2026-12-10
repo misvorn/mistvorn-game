@@ -22,7 +22,7 @@
 //   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, hostile,
 //                               player: { position(), down(), hit(impulso, daño, atacante) → resultado, invulnerable?(), facing?() → yaw } })
 import * as THREE from 'three';
-import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED } from './npc.js';
+import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED, announceIncoming } from './npc.js';
 import { crowdFor } from './crowd.js';
 
 export const GUARD = {
@@ -77,6 +77,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       at: player.position().clone(), hit: false, dir: to.clone().setY(0).normalize(), ...extra };
     if (A.windup === 0) attack.phase = 'active';
     NPC_EVENTS.emit('attack:start', { npc, kind, windup: attack.windup, active: attack.active, recover: attack.recover });
+    announceIncoming(npc, player.position(), { tipo: 'cuerpo' });   // L75
   }
   function strike(npc, kind) {
     last = [kind, ...last].slice(0, 2);

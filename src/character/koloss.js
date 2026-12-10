@@ -17,7 +17,7 @@
 //   const k = createKoloss({ scene, heightAt, cast, at: [x, z], registry, player: { position(), down(), hit(impulso, daño, atacante),
 //                            invulnerable?(), facing?() } , onDefeat })
 import * as THREE from 'three';
-import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED } from './npc.js';
+import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED, announceIncoming } from './npc.js';
 
 export const KOLOSS = {
   MIN: 1.5, MAX: 3.0, BIG: 2.2, MASS: 700, HEALTH: 170, WALK: 1.4, RUN: 3.6,
@@ -73,6 +73,7 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
     last = kind;
     npc.markCombat();
     NPC_EVENTS.emit('attack:start', { npc, kind, windup: attack.windup, active: attack.active, recover: attack.recover });
+    announceIncoming(npc, player.position(), { tipo: 'cuerpo' });   // L75
   }
   function end(cancel = null) {
     nextStrike = npc.time + K.STRIKE_REST / npc.tempo * PLAYER_AURA.attackDelay(npc.position) * (enraged() ? K.RAGE_REST : 1);

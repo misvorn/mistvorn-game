@@ -8,17 +8,18 @@
 // L71: Sosiego, Sosegar multitud y Paz absoluta se retiraron (plan v2); Aplacar, Zona de sosiego y Alivio llegan con L84.
 // Quien quema cobre lo resiste (npc.feelsEmotions). Sin avisos en pantalla todavía ("Lo resiste").
 // El gesto lo pone F18 con cast:start (main.js); los efectos, G17.
-//   const brassSkills = createBrassSkills({ camera, slots, progress, player, targets });
+//   const brassSkills = createBrassSkills({ camera, slots, player, targets });
 import * as THREE from 'three';
+import { skillStat } from '../progression/skill-stats.js';
 
 export const BRASS = {
-  RANGE: 25, PER_LEVEL: 0.15, AIM_CONE: THREE.MathUtils.degToRad(9),
+  RANGE: 25, AIM_CONE: THREE.MathUtils.degToRad(9),
   CALM_TIME: 10, DISHEARTEN_TIME: 10, YIELD_XP: 0.5,
 };
 
-export function createBrassSkills({ player, camera, slots, progress, targets = () => [] }) {
+export function createBrassSkills({ player, camera, slots, targets = () => [] }) {
   const B = BRASS, events = [];
-  const scale = (id) => 1 + B.PER_LEVEL * Math.max(progress.skillLevel(id) - 1, 0);
+  const scale = (id) => skillStat(id, 'power', slots.levelOf(id));
 
   /** El NPC más cerca de la mira, hasta `range` m (_aim_npc). */
   function aimNpc(range) {

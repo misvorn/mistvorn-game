@@ -9,20 +9,21 @@
 // Paso de humo llegan con L81.
 // Los golpes pasan por npc.takeHit (PLAYER_AURA.strikeBonus, antes de marcar el combate), como en Godot.
 // El gesto lo pone F19 con cast:start (main.js); los efectos, G18.
-//   const copperSkills = createCopperSkills({ player, slots, progress, targets, now });
+//   const copperSkills = createCopperSkills({ player, slots, targets, now });
 //   cada cuadro: copperSkills.update()
 import { PLAYER_AURA } from '../character/npc.js';
+import { skillStat } from '../progression/skill-stats.js';
 
 export const COPPER = {
-  PER_LEVEL: 0.15, VANISH_TIME: 4, VANISH_RADIUS: 35, AMBUSH: 1.5, AMBUSH_GRACE: 2,
+  VANISH_TIME: 4, VANISH_RADIUS: 35, AMBUSH: 1.5, AMBUSH_GRACE: 2,
   DECOY_TIME: 6, DECOY_RADIUS: 25, DECOY_STUN: 2, DECOY_REACH: 1.8,
 };
 
-export function createCopperSkills({ player, slots, progress, targets = () => [], now }) {
+export function createCopperSkills({ player, slots, targets = () => [], now }) {
   const C = COPPER, events = [];
   let ambushUntil = -1, decoyUntil = -1, decoyHit = new Set();
   const decoyAt = player.ctl.position.clone();
-  const scale = (id) => 1 + C.PER_LEVEL * Math.max(progress.skillLevel(id) - 1, 0);
+  const scale = (id) => skillStat(id, 'power', slots.levelOf(id));
   const near = (center, radius) => targets().filter((n) => !n.down && n.position.distanceTo(center) <= radius);
 
   /** strike_bonus: después de Desvanecerse, el próximo golpe es a traición. */

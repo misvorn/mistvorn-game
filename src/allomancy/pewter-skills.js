@@ -6,6 +6,7 @@
 //   const pewterSkills = createPewterSkills({ player, allomancy, slots, vitals, targets, now });
 //   cada cuadro: pewterSkills.update(dt)
 import * as THREE from 'three';
+import { skillStat } from '../progression/skill-stats.js';
 
 export const PEWTER = {
   CHARGE_SPEED: 19, CHARGE_TIME: 0.4, CHARGE_DAMAGE: 18, CHARGE_PUSH: 14, CHARGE_STUN: 1.5, CHARGE_REACH: 1.8,
@@ -14,7 +15,7 @@ export const PEWTER = {
 export function createPewterSkills({ player, allomancy, slots, vitals, targets = () => [] }) {
   const P = PEWTER, ctl = player.ctl, events = [];
   let charge = null;
-  const strength = () => 1 + 0.75 * allomancy.strength('pewter');
+  const strength = () => (1 + 0.75 * allomancy.strength('pewter')) * skillStat('pewter_charge', 'damage', slots.levelOf('pewter_charge'));
   const flat = (npc) => new THREE.Vector3(npc.position.x - ctl.position.x, 0, npc.position.z - ctl.position.z);
   const hit = (npc, push, damage, stun, id) => {
     npc.takeHit(push, damage, 'player');

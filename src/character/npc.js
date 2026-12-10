@@ -46,11 +46,27 @@ export const NAV_STEER = { REPATH: 0.5, MOVED: 1.5, STUCK_TIME: 1, STUCK_DIST: 0
  *  'attack:end' y 'attack:cancel' ({ reason }: 'stunned', 'down', 'knocked'). L51: también 'alarm' ({ npc, kind, radius }): el que
  *  da la voz de alarma al verte (el soldado, el Ojo de estaño, el Buscador): el sonido del grito es de Fabri (LF3).
  *  F32: 'hit' ({ npc, impulse, damage, attacker, kind, killed, point, guarded }) cada golpe que le entra (takeHit) y 'pop' ({ npc })
- *  cuando el que murió revienta y desaparece (hit-punch.js los hace sentir). */
+ *  cuando el que murió revienta y desaparece (hit-punch.js los hace sentir).
+ *  L75: 'attack:incoming' ({ npc, dir, metal, dist, tipo }) cuando un ataque sale hacia el jugador desde más de WARN_DIST m: `dir` es la
+ *  dirección (unitaria, en el mundo) desde el jugador hacia el atacante, `metal` el del ataque (un id de metals.js) o null si no usa
+ *  metal (cuerpo a cuerpo), `tipo` 'cuerpo' | 'moneda' | 'emocion'. Lo consume Sentir el golpe (L82); las flechas las dibuja LG9. */
 export const NPC_EVENTS = (() => {
-  const listeners = { 'attack:start': [], 'attack:hit': [], 'attack:end': [], 'attack:cancel': [], 'attack:dodge': [], alarm: [], hit: [], pop: [] };
+  const listeners = { 'attack:start': [], 'attack:hit': [], 'attack:end': [], 'attack:cancel': [], 'attack:dodge': [], 'attack:incoming': [], alarm: [], hit: [], pop: [] };
   return { on(type, f) { listeners[type].push(f); }, emit(type, data) { for (const f of listeners[type]) f({ type, ...data }); } };
 })();
+/** L75: de más lejos que esto (m) un ataque avisa con 'attack:incoming'; más cerca lo ves venir. */
+export const WARN_DIST = 20;
+const WARN_EVERY = 1.5;   // s entre avisos del mismo atacante y tipo (las emociones se aplican cada cuadro)
+/** L75: avisa que `npc` lanza un ataque hacia `target` (un punto): solo si está a más de WARN_DIST. */
+export function announceIncoming(npc, target, { metal = null, tipo = 'cuerpo' } = {}) {
+  const dx = npc.position.x - target.x, dy = npc.position.y - target.y, dz = npc.position.z - target.z, dist = Math.hypot(dx, dy, dz);
+  if (dist <= WARN_DIST) return false;
+  const sent = (npc.warnedAt ??= {});
+  if (npc.time - (sent[tipo] ?? -Infinity) < WARN_EVERY) return false;
+  sent[tipo] = npc.time;
+  NPC_EVENTS.emit('attack:incoming', { npc, dir: { x: dx / dist, y: dy / dist, z: dz / dist }, metal, dist, tipo });
+  return true;
+}
 /** L51: qué tan bueno es un enemigo jugando (el panel º). `health`, `power` (daño que hace), `tempo` (qué tan seguido ataca),
  *  `windup` (cuánto avisa antes de pegar: más corto, más difícil de leer), `speed` y `sight` (cuánto lejos te nota). */
 export const DIFFICULTY = {
