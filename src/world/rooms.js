@@ -12,7 +12,17 @@ import { MAT } from '../paint.js';
 export const ROOMS = [
   ['hierro', 'Hierro'], ['acero', 'Acero'], ['detectar', 'Detectar enemigos'], ['sigilo', 'Que no te detecten'],
   ['parkour', 'Parkour'], ['lanzamiento', 'Lanzamiento'], ['balanceo', 'Balanceo'], ['vuelo', 'Vuelo'],
+  // temporales (G14-G19): una por metal, para probar sus poderes y efectos; se borran al cerrar G16-G19
+  ['prueba-peltre', 'Prueba: peltre'], ['prueba-estano', 'Prueba: estaño'], ['prueba-cinc', 'Prueba: cinc'],
+  ['prueba-laton', 'Prueba: latón'], ['prueba-cobre', 'Prueba: cobre'], ['prueba-bronce', 'Prueba: bronce'],
 ];
+// lo que cada sala de prueba pide, como si viniera en la URL (main.js lo suma a los flags)
+export const PROBE = {
+  'prueba-peltre': { probar: 'peltre', soldados: '3' }, 'prueba-estano': { probar: 'estaño', soldados: '3' },
+  'prueba-cinc': { probar: 'cinc', soldados: '3' }, 'prueba-laton': { probar: 'latón', soldados: '3', herido: '' },
+  'prueba-cobre': { probar: 'cobre', soldados: '3' }, 'prueba-bronce': { probar: 'bronce', soldados: '2', alomanticos: 'lanzamonedas,violento' },
+};
+const PROBE_TEXT = 'Los poderes están en las teclas de la barra (1-5, R, F, Z, X, C). Los soldados están adelante; Esc → Salas para cambiar de metal.';
 export const flat = () => 0;
 // los guardias: ven en un cono (agachado, a la mitad) y huelen el metal que quemes sin cobre
 export const GUARD = { SEE: 15, SEE_LOW: 7, ANGLE: 0.96, SMELL: 18, SEEN: 1.4, SMELLED: 0.8, CALM: 0.6 };
@@ -26,6 +36,9 @@ const TEXT = {
   lanzamiento: 'Clic derecho o G tira monedas a los blancos. Acero empuja las cajas.',
   balanceo: 'F2 hierro: saltá y mantené E; soltá en la subida.',
   vuelo: 'F1 acero: clic derecho al piso y mantené para subir; empujá monedas y anclas. Espacio sostenido cayendo frena.',
+  'prueba-peltre': PROBE_TEXT, 'prueba-estano': PROBE_TEXT, 'prueba-cinc': PROBE_TEXT + ' Avaricia: tirá una moneda (clic derecho) cerca de ellos.',
+  'prueba-laton': PROBE_TEXT + ' Rendición: el soldado de la izquierda arranca herido.', 'prueba-cobre': PROBE_TEXT,
+  'prueba-bronce': PROBE_TEXT + ' Anticipar: los dos alománticos del fondo; provocalos para que usen sus poderes.',
 };
 const BURN = { hierro: ['iron'], acero: ['steel'], detectar: ['tin', 'bronze'], balanceo: ['iron'], vuelo: ['steel'] };
 
@@ -148,6 +161,9 @@ export function createRoom(id, { scene, registry, physics }) {
       lamps([[-5, 2], [5, 2], [0, -26], [-14, -50], [16, -70]]);
       break;
     }
+    case 'prueba-peltre': case 'prueba-estano': case 'prueba-cinc': case 'prueba-laton': case 'prueba-cobre': case 'prueba-bronce':
+      lamps([[-8, 4], [8, 4]]);   // (piso libre: los soldados los pone main.js con PROBE)
+      break;
     default:
       throw new Error(`sala desconocida: ${id}`);
   }

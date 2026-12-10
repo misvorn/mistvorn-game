@@ -73,7 +73,7 @@ import { createInventoryWindow } from './ui/inventory-window.js';
 import { createHudCorner } from './ui/hud-corner.js';
 import { createEffects } from './ui/effects.js';
 import { createCityMap } from './ui/city-map.js';
-import { createRoom, ROOMS, flat } from './world/rooms.js';
+import { createRoom, ROOMS, PROBE, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
 import { createGuard } from './character/guard.js';
 import { createKoloss, randomSize } from './character/koloss.js';
@@ -157,6 +157,7 @@ if (playing && !physics) say(`Sin destrucción: ${missing}`);
 
 // ?sala=<id>: una sala de práctica (world/rooms.js) sobre piso plano, en lugar de Luthadel
 const sala = playing && ROOMS.some(([id]) => id === flags.get('sala')) ? flags.get('sala') : null;
+for (const [k, v] of Object.entries(PROBE[sala] ?? {})) if (!flags.has(k)) flags.set(k, v);   // (salas de prueba temporales)
 // El suelo de Luthadel (W6) y el jugador al sur de la Plaza de la Fuente mirando a Kredik Shaw, entre las zonas de prueba
 const terrain = demo ? null : sala ? { heightAt: flat, follow() {} } : createTerrain(scene);
 const city = terrain && !sala ? createCity({ scene, reserved: [TEST_AREA] }) : null;   // W22: las casas de Luthadel, por barrio y calle
@@ -379,6 +380,7 @@ function spawnSoldier(at, level = levelFlag, hostile = flags.has('hostiles')) {
 if (player && vitals && flags.has('soldados')) {
   const n = Number(flags.get('soldados') || 3), p0 = player.ctl.position;
   for (let i = 0; i < n; i++) spawnSoldier([p0.x + (i % 3 - 1) * 5, p0.z - 14 - Math.floor(i / 3) * 5 - (i % 2) * 2]);
+  if (flags.has('herido') && soldiers[0]) soldiers[0].health = soldiers[0].maxHealth * 0.2;   // (la Rendición pide < 30 %)
 }
 // L30: alománticos enemigos (allomancer_npc.gd) a unos 20 m adelante: ?alomanticos=violento,lanzamonedas (o =todos). Solo
 // si se piden (shortcut: sin el spawner de Godot que los repartía por el mundo; cuando haya zonas de combate, portarlo).
