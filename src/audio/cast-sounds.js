@@ -15,13 +15,15 @@ export const CAST_TIMES = { TOGETHER: 0.08, HELD: 0.4 };
 
 /** Qué fase suena (o null) para un evento de `id` en `now`; `seen` guarda cuándo salió y cuándo empezó cada una. */
 export function castPhase(seen, event, id, now) {
-  const s = (seen[id] ??= { hit: -Infinity, start: -Infinity });
+  const s = (seen[id] ??= { hit: -Infinity, start: -Infinity, impact: -Infinity });
   const metal = find(id)?.metal;
   if (!metal || OWN.has(id)) return null;
   if (event === 'cast:hit') { s.hit = now; return 'hit'; }
   if (event === 'cast:start') { s.start = now; return now - s.hit < CAST_TIMES.TOGETHER ? null : 'start'; }
   if (event === 'cast:end') return now - s.start > CAST_TIMES.HELD ? 'end' : null;
-  return BLOWS.has(metal) ? null : 'impact';
+  if (BLOWS.has(metal) || now - s.impact < CAST_TIMES.TOGETHER) return null;   // (F34: one that reaches several at once sounds once)
+  s.impact = now;
+  return 'impact';
 }
 
 export function createCastSounds({ slots, sfx, now = () => performance.now() / 1000 }) {

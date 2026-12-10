@@ -13,7 +13,10 @@ export const MAT = { DIRT: 0, COBBLE: 1, STONE: 2, WOOD: 3, TILE: 4, ROCK: 5 };
 // fogColor: el de la niebla, lineal (three pasa el suyo en sRGB al dibujar en pantalla, porque lo mezcla después del tono)
 export const paint = { ash: { value: 0.3 }, mist: { value: 0 }, mistColor: { value: new THREE.Color() }, fogColor: { value: new THREE.Color() }, time: { value: 0 },
   // F34: the light that edges a body from behind (its colour by hour, weather.js): what makes her read against the street
-  rim: { value: new THREE.Color() } };
+  rim: { value: new THREE.Color() },
+  // how much of her body is gone (0 to 0.8, the Vanish of copper): the holes of `rimLight`
+  veil: { value: 0 } };
+const DOTS = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 
 // La niebla de distancia exponencial como la de Godot (la de three es al cuadrado), y la bruma: nubes negras que se
 // arrastran por las calles con el viento, más densas a ras del suelo (dark_mist.gdshader). Se mira el ruido en el
@@ -137,12 +140,15 @@ export function rimLight(material, lift = 1) {
   material.onBeforeCompile = (shader, renderer) => {
     prev?.call(material, shader, renderer);
     shader.uniforms.uRimColor = paint.rim;
+    shader.uniforms.uVeil = paint.veil;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor; uniform float uVeil;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (${DOTS} < uVeil) discard;`)
       .replace('#include <roughnessmap_fragment>', `diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(0.72)), ${lift.toFixed(2)});
 #include <roughnessmap_fragment>`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float rimUp = 0.55 + 0.45 * inverseTransformDirection(nonPerturbedNormal, viewMatrix).y;
+        rimUp *= 1.0 - smoothstep(0.25, 0.8, length(fwidth(nonPerturbedNormal)));   // (strands of hair from afar: they sparkled)
         totalEmissiveRadiance += uRimColor * rimUp * pow(1.0 - saturate(dot(nonPerturbedNormal, normalize(vViewPosition))), 2.6);`);
   };
   material.customProgramCacheKey = () => `rim${lift}:${key?.() ?? ''}`;
@@ -152,9 +158,12 @@ export function rimLight(material, lift = 1) {
 
 /** F34: what comes between the camera and her (an enemy walking behind) thins out in dots instead of covering the screen. */
 export function nearFade(material) {
+  material.userData.veil = { value: 0 };   // (as paint.veil, but of this body only)
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(0.8, 2.3, vViewPosition.z)) discard;`);
+    shader.uniforms.uVeil = material.userData.veil;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVeil;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      float dots = ${DOTS};
+      if (dots > smoothstep(0.8, 2.3, vViewPosition.z) || dots < uVeil) discard;`);
   };
   return material;
 }

@@ -44,7 +44,7 @@ export function createSmoke(scene) {
   const wisps = (color, density, size, life, count) => ({
     material: wisp, uTileCount: 2, vTileCount: 2, startTileIndex: new IntervalValue(0, 4),
     startRotation: new IntervalValue(0, Math.PI * 2), startSize: new IntervalValue(size * 1.1, size * 2), startLife: new IntervalValue(life * 0.65, life * 1.15),
-    startColor: (tint.setRGB(...color, THREE.SRGBColorSpace).multiplyScalar(lit() * 1.9), new ConstantColor(new QV4(tint.r, tint.g, tint.b, Math.min(density * 1.7, 1)))),
+    startColor: (tint.setRGB(...color, THREE.SRGBColorSpace).multiplyScalar(lit() * (1.9 - 0.75 * Math.min((Math.max(...color) - Math.min(...color)) * 2.5, 1))), new ConstantColor(new QV4(tint.r, tint.g, tint.b, Math.min(density * 1.7, 1)))),
     emissionBursts: [{ time: 0, count: new ConstantValue(count), cycle: 1, interval: 0.01, probability: 1 }],
     behaviors: [inK, new SizeOverLife(curve(0.35, 0.95, 1.2, 1.35)), new RotationOverLife(new IntervalValue(-0.9, 0.9)), new LimitSpeedOverLife(new ConstantValue(0.35), 0.055), new Noise(new ConstantValue(0.5), new ConstantValue(0.35))],
   });

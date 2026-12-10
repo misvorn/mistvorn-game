@@ -3,9 +3,10 @@
 // Uso: node tools/sfx-check.mjs (no abre navegador).
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { COIN_SFX, POWER_SFX, SAMPLES, sampleChoice, sampleKey, coinRecipe, coinSlot, ringFor, gate, retrigger, windFor, WIND } from '../src/audio/sfx.js';
+import { COIN_SFX, POWER_SFX, SAMPLES, sampleChoice, sampleKey, coinRecipe, coinSlot, ringFor, gate, retrigger, windFor, WIND, STEPS } from '../src/audio/sfx.js';
 import { NOTES, MOTIFS } from '../src/audio/notes.js';
 import { castPhase } from '../src/audio/cast-sounds.js';
+import { createGait } from '../src/audio/footsteps.js';
 
 /** Duración (s) y canales de un Ogg Vorbis: el granule de la última página sobre la frecuencia del encabezado. */
 function oggInfo(file) {
@@ -139,6 +140,15 @@ export async function sfxCheck() {
     const L = coinRecipe('shotgun', {}, rnd), coins = L.filter((l) => existsSync(`${dir}/${l.sample}.ogg`)), shot = L.find((l) => l.sample === 'shotgun');
     return coins.length === 5 && shot.lp < 600 && Math.max(...coins.map((l) => l.db)) > shot.db && L.filter((l) => l.note).length === 4 && loud('shotgun', {}) > loud('hit', { speed: 60 }) && !has('hit', { pellet: true }, 'confirm');
   })());
+  const stepFiles = Object.entries(STEPS).flatMap(([c, n]) => Array.from({ length: n }, (_, i) => `${c}${i + 1}.ogg`));
+  t('F34: cada pisada, aterrizaje y roce tiene su grabación, con su licencia CC0 anotada', stepFiles.every((f) => existsSync(`public/audio/steps/${f}`))
+    && readdirSync('public/audio/steps').length === stepFiles.length && Object.keys(STEPS).every((c) => lic.some((l) => l.includes(`steps/${c}1.ogg`) && /\| CC0 \|$/.test(l))));
+  t('F34: un pie suena al bajar, una vez por paso, y no en el aire', (() => {
+    let n = 0; const g = createGait(() => n++), walk = (k, floor) => { for (let i = 0; i < 60 * k; i++) g.update([0.1 + 0.12 * Math.max(Math.sin(i / 60 * Math.PI * 2), 0), 0.1 + 0.12 * Math.max(-Math.sin(i / 60 * Math.PI * 2), 0)], floor); };
+    walk(5, true); const ground = n; walk(5, false);
+    return ground === 10 && n === ground;
+  })());
+  t('F34: un poder que alcanza a varios a la vez suena una sola vez', (() => { const c = {}; return castPhase(c, 'impact', 'tin_trail', 5) === 'impact' && castPhase(c, 'impact', 'tin_trail', 5) === null && castPhase(c, 'impact', 'tin_trail', 6) === 'impact'; })());
   const a1 = coinRecipe('fire', {}, rnd)[0].f, a2 = coinRecipe('fire', {}, rnd)[0].f;
   t('cada disparo un poco distinto', a1 !== a2);
 

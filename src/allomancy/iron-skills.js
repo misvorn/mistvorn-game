@@ -185,8 +185,6 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
 
   // --- Pozo gravitatorio ---
   let well = null;   // { point, until, coins: Set }
-  const wellMark = scene ? new THREE.Mesh(new THREE.SphereGeometry(0.9, 20, 14), new THREE.MeshBasicMaterial({ color: 0x9aa7c7, transparent: true, opacity: 0.28, depthWrite: false })) : null;
-  if (wellMark) { wellMark.visible = false; scene.add(wellMark); }
   function startWell() {
     const dir = look(), hit = coins.castWorld(camera.position, dir, I.WELL_RANGE + 4);
     const point = hit ? hit.point.clone().addScaledVector(hit.normal, 0.8) : camera.position.clone().addScaledVector(dir, I.WELL_RANGE * 0.6);
@@ -197,9 +195,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     return true;
   }
   function updateWell(dt) {
-    if (!well) { if (wellMark) wellMark.visible = false; return; }
+    if (!well) return;
     if (now() >= well.until) { well = null; events.push({ type: 'wellEnd' }); return; }
-    if (wellMark) { wellMark.visible = true; wellMark.position.copy(well.point); wellMark.scale.setScalar(1 + 0.08 * Math.sin(now() * 6)); }
     for (const coin of coins.coins) {
       if (coin.owner || coin.state === 'held') continue;
       const to = well.point.clone().sub(coin.pos), d = to.length();
@@ -227,6 +224,7 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     get weapons() { return weapons.length; },
     get swinging() { return !!swing; },
     get wellOn() { return !!well; },
+    get well() { return well; },   // ({ point }: lo dibuja vfx.js)
     update(dt) {
       const c = chest();
       for (let i = drags.length - 1; i >= 0; i--) {

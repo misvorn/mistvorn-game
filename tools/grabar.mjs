@@ -15,7 +15,7 @@ import { openLab, outDir } from './lab.mjs';
 const W = 960, H = 540, FPS = 30, FROM = Number(process.env.FROM ?? 9), EVERY = Number(process.env.EVERY ?? 2), TAG = process.env.TAG ? `-${process.env.TAG}` : '', dir = fileURLToPath(outDir('grabar'));
 /** Lo que no es una habilidad: corre en la página con film (step, keys, put, tap) a mano. */
 const ESCENAS = {
-  combate: { foes: [[0, -1.8], [-2, -4], [2, -4]], run: async (f) => { for (let i = 0; i < 5; i++) { f.game.melee.attack(); await f.step(28); } await f.step(40); } },
+  combate: { foes: [[0, -2.6], [-2, -4], [2, -4]], run: async (f) => { for (let i = 0; i < 5; i++) { f.game.melee.attack(); await f.step(28); } await f.step(40); } },
   guardia: { foes: [[0, -5], [-40, -40], [40, -40]], awake: true, run: async (f) => { f.game.melee.block(true); f.game.soldiers[0].takeHit?.({ x: 0, y: 0, z: 0 }, 1, 'player', 'coin'); await f.step(240); } },
   correr: { foes: [[0, -40], [4, -40], [-4, -40]], run: async (f) => {
     await f.step(20); f.drive({ y: 1 }); await f.step(70); f.drive({ y: 1, sprint: true }); await f.step(80); f.drive({ y: 1, sprint: true, jump: true }); await f.step(6);

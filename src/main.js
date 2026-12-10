@@ -351,7 +351,6 @@ const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metal
 // L34: Marca del cazador y Sentidos extremos de estaño
 const tinSkills = steelSkills && senses ? createTinSkills({ camera, slots, senses, progress, allomancy: metals, player, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
-if (vfx && steelSkills) vfx.others({ pewter: pewterSkills, tin: tinSkills, melee, slots });   // G14/G15: sus ondas y bruma
 // L36: Calma, Desaliento y Rendición de latón
 const brassSkills = steelSkills ? createBrassSkills({ player, camera, slots,
   targets: () => people.filter((p) => p.applyEmotion) }) : null;
@@ -361,6 +360,8 @@ const copperSkills = steelSkills ? createCopperSkills({ player, slots, allomancy
 // L38: el Pulso de bronce
 const bronzeSkills = steelSkills ? createBronzeSkills({ player, camera, scene, senses, slots, allomancy: metals, progress, party,
   targets: () => people, now: () => clock.time }) : null;
+// G14-G19: las ondas y la bruma de los poderes (F34: y las de hierro, cobre, bronce y latón de L77-L82)
+if (vfx && steelSkills) vfx.others({ iron: ironSkills, pewter: pewterSkills, tin: tinSkills, brass: brassSkills, copper: copperSkills, bronze: bronzeSkills, melee, slots });
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
 const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: experiencia y unas monedas (L35: o una parte, sin botín)
@@ -641,6 +642,11 @@ function hearPowers() {
     if (e.type === 'hit') sfx.play('punch', e.npc.position, { crit: e.crit, finisher: e.finisher, guarded: e.guarded });
     else if (e.type === 'swing') sfx.play('swing');
     else if (e.type === 'blocked' || e.type === 'parry') hitPunch?.clash(e);   // F32: your guard clashes (sparks, clang, freeze)
+    else if (e.type === 'deflected') sfx.play('coin_metal', null, { speed: 20 });   // F34: the coins of the shield stop it
+    else if (e.type === 'hurt') {   // F34: you feel what you take, and a broken guard over everything else
+      if (e.broke) { hitPunch?.clash(e); sfx.play('land', null, { speed: 12 }); }
+      else sfx.play('blow', null, { weight: Math.min(e.damage / 30, 1) });
+    }
   }
   // F12: el balanceo (steel-iron.js engancha con ctl.tether, no con el agarre de tirar: por eso no sonaba). Cada enganche
   // es una liana nueva (otro punto): suena el enganche; al soltar, el "fwip"; mientras cuelga, el viento según la velocidad.

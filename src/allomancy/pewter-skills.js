@@ -148,6 +148,7 @@ export function createPewterSkills({ player, allomancy, slots, vitals, melee = n
     get riposteOpen() { return now() < riposteUntil; },
     get postponing() { return !!postpone; },
     get owed() { return (postpone?.debt ?? 0) + (paying?.left ?? 0); },
+    get frenzyOn() { return now() < frenzyUntil; },
     get frenzyStacks() { return now() < frenzyUntil ? frenzyStacks : 0; },
     update(dt) {
       const t = now();

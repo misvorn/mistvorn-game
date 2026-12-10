@@ -83,3 +83,14 @@ licencia **CC0 1.0**. Recortados, mono, 44,1 kHz, pico a -3 dBFS, Ogg Vorbis (`-
 | `notes/mar_c2.ogg` | `Percussion/Marimba/Marimba_hit_Outrigger_C2_loud_01.wav` | CC0 |
 | `notes/mar_g2.ogg` | `Percussion/Marimba/Marimba_hit_Outrigger_G2_loud_01.wav` | CC0 |
 | `notes/tb_c4.ogg` | `Percussion/TB_hit_C4_v4_rr1.wav` | CC0 |
+
+## Pisadas, aterrizajes y ropa (F34)
+
+Recortados de una sola grabación cada grupo, mono, 44,1 kHz, Ogg Vorbis.
+
+| Archivos | Freesound | Autor | Licencia |
+|---|---|---|---|
+| `steps/stone1.ogg` a `steps/stone5.ogg` | [784301](https://freesound.org/s/784301/) | SecureSubset | CC0 |
+| `steps/land1.ogg` a `steps/land3.ogg` | [558477](https://freesound.org/s/558477/) | Nox_Sound | CC0 |
+| `steps/dirt1.ogg` a `steps/dirt5.ogg` | [352870](https://freesound.org/s/352870/) | PotatokingXII | CC0 |
+| `steps/cloth1.ogg` a `steps/cloth3.ogg` | [850705](https://freesound.org/s/850705/) | IENBA | CC0 |
