@@ -1,0 +1,16 @@
+---
+id: LG6
+dueño: Gabi
+tipo: vfx
+prioridad: media
+estado: no hecho
+relacionadas: [L80, LG3, LF8]
+---
+## Qué hay que hacer
+VFX de estaño: `tin_trail` Rastro (halo de humo o bruma de color estaño, más chico que el enemigo, de **10 pasos del pasado y 10 del futuro** de la patrulla de los 3 NPC más cercanos; se difumina del pasado hacia el futuro; parecido a ver a través de la pared con estaño encendido pero más chico), `tin_read` (marca del ataque antes de salir y destello del haste al esquivar justo). Los sentidos de las que quedan (G15) no cambian.
+
+## Cuándo está hecha
+El halo se lee de pasado a futuro y se difumina, sin ocultar al NPC. Gabi lo prueba.
+
+## Notas
+- 2026-12-09 — Lucho — Creada por Lucho para Gabi, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar disparando el efecto a mano y engancharlo al integrar. Contrato: `skill_id → efecto por evento` (`cast:start`, `cast:hit`, `cast:end`, `impact`); sin entrada, destello genérico. Colores por metal: los de `metals.js`.
