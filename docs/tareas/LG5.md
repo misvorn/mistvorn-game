@@ -29,3 +29,6 @@ Cada una con su efecto, legible y sin tapar la pantalla. Gabi lo prueba.
   pasa a las acciones sin metal (cuerpo a cuerpo, `melee.events`): blanco cálido donde pega (más grande en el remate y
   el crítico), gris si lo bloquean o lo desvían, blanco grande en el parry y rojizo al recibir un golpe. En estaño,
   en vez de rayos, una burbuja que se abre (borde difuso y bruma, ~0,3 s, un 70 % más sutil que la primera versión), al usar y dorada sobre el marcado: a pedido de Gabi, los destellos de golpe no van con la percepción.
+- 2026-12-10 — Gabi — Primera parte mergeada en develop (`67fac2a`): Embestida, contorno del peltre (Furia, avivar,
+  quemar), chispazos de poderes y golpes y burbuja de estaño. Checks `peltre estaño golpe acero anim skin coins steel` OK.
+  La tarea sigue abierta: faltan `pewter_dash`, `pewter_riposte`, `pewter_postpone` y el contador de `pewter_frenzy`.
