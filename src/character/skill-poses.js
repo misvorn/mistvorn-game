@@ -114,6 +114,45 @@ export const SKILL_POSES = {
     { at: 0.78, lean: -0.36, head: [0, -0.65], shake: 0.03 },
     { at: 0.9, shake: 0, lean: 0.1, head: [0, 0.1], R: [-0.32, 0.94, 0.06], L: [0.32, 0.94, 0.06] },
   ] },
+  // Paso: gone before the blow lands: she drops under it and shoots off low, arms left behind, then plants a heel, one
+  // hand brushing the floor, and comes up facing him. The burst of speed is the logic's (ctl.charge).
+  pewter_dash: { dur: 0.75, hit: 0.08, charges: true, keys: [
+    { at: 0.1, run: 1, hips: [0, -0.3, 0.14], lean: 0.72, turn: 0.35, R: [-0.36, 0.82, -0.34], L: [0.32, 0.86, -0.36], Re: [-0.6, 1.1, -0.5], Le: [0.6, 1.1, -0.5], Rh: CLAW, Lh: CLAW, head: [-0.25, -0.6] },
+    { at: 0.42, run: 1, hips: [0, -0.28, 0.12], lean: 0.68, head: [-0.25, -0.58] },
+    { at: 0.58, run: 0, hips: [0, -0.4, -0.12], lean: 0.42, turn: -0.35, tilt: 0.14, R: [-0.34, 0.34, 0.22], Re: [-0.7, 0.8, 0.1], Rd: [-0.2, -0.6, 0.8], Rp: [0, -1, 0.2], Rh: OPEN, L: [0.5, 1.08, -0.2], Lh: CLAW,
+      head: [0.25, -0.4], Rf: [-0.24, 0.14, -0.34], Lf: [0.2, 0.12, 0.34] },
+    { at: 0.84, hips: [0, -0.16, 0], lean: 0.16, turn: -0.1, tilt: 0, R: [-0.28, 0.98, 0.14], L: [0.32, 1.02, 0.06], head: [0.05, -0.05] },
+  ] },
+  // Contragolpe: the crossed forearms catch it, she rips them apart and his guard with them, and the palm heel goes up
+  // under his chin with the whole leg behind it.
+  pewter_riposte: { dur: 1.15, hit: 0.4, lands: 0.36, keys: [
+    { at: 0.1, R: [0.1, 1.46, 0.3], L: [-0.1, 1.46, 0.32], Re: [-0.4, 1.1, 0.3], Le: [0.4, 1.1, 0.3], Rd: [0.4, 1, 0], Ld: [-0.4, 1, 0], Rp: [0, 0, 1], Lp: [0, 0, 1], Rh: FIST, Lh: FIST,
+      lean: -0.1, head: [0, 0.15], hips: [0, -0.18, -0.08], Rf: [-0.2, 0.12, -0.24], Lf: [0.16, 0.12, 0.2] },
+    { at: 0.17, hips: [0, -0.22, -0.14], shake: 0.025 },
+    { at: 0.27, R: [-0.5, 1.24, 0.16], L: [0.62, 1.34, 0.2], Re: [-0.6, 1.0, -0.2], Le: [0.6, 1.0, -0.1], lean: 0.1, turn: -0.4, head: [0.3, 0], hips: [0, -0.26, -0.02], shake: 0 },
+    { at: 0.41, R: [-0.02, 1.62, 0.52], Re: [-0.3, 1.15, 0.35], Rd: [0, 1, 0.25], Rp: [0, 0.2, 1], Rh: OPEN, L: [0.3, 1.1, -0.08], Lh: FIST, lean: -0.06, turn: 0.55, head: [-0.4, -0.2],
+      hips: [0, -0.04, 0.18], Rf: [-0.14, 0.18, -0.12], Lf: [0.16, 0.12, 0.4] },
+    { at: 0.5, shake: 0.022 },
+    { at: 0.62, R: [-0.02, 1.56, 0.5], shake: 0 },
+    { at: 0.84, R: [-0.2, 1.12, 0.34], L: [0.22, 1.14, 0.22], turn: 0.1, lean: 0.06, head: [0, 0], hips: [0, -0.12, 0.08] },
+  ] },
+  // Postergar: she pounds a fist onto her heart and locks it all in: feet wide, jaw down, not one step back.
+  pewter_postpone: { dur: 1.5, hit: 0.24, lands: 0.3, keys: [
+    { at: 0.12, R: [-0.56, 1.36, 0.18], Re: [-0.7, 1.2, -0.1], Rh: FIST, L: [0.28, 0.9, 0.06], Lh: FIST, lean: -0.1, head: [0, -0.15], hips: [0, -0.04, 0], Rf: [-0.28, 0.12, -0.06], Lf: [0.28, 0.12, 0.1] },
+    { at: 0.24, R: ['chest', 0.08, 0.02, 0.1], Re: [-0.65, 1.05, 0.2], L: [0.36, 0.8, 0.02], Le: [0.62, 1.1, -0.1], lean: 0.22, head: [0, 0.35], hips: [0, -0.24, 0] },
+    { at: 0.32, shake: 0.028 },
+    { at: 0.6, lean: 0.1, head: [0, 0.05], hips: [0, -0.2, 0], shake: 0.014 },
+    { at: 0.78, lean: 0.02, head: [0, -0.12], hips: [0, -0.14, 0], shake: 0 },
+  ] },
+  // Postergar, when it is over: every blow she put off arrives at once: her knees go, an arm wraps her ribs, the other
+  // catches the floor; she heaves one breath and gets up. (Not a cast: the logic plays it as the effect ends.)
+  pewter_postpone_end: { dur: 1.9, hit: 0.12, lands: 0.15, keys: [
+    { at: 0.1, lean: 0.5, head: [0, 0.6], hips: [0, -0.16, -0.06], L: ['chest', -0.06, -0.2, 0.12], Lh: CLAW, R: [-0.4, 1.1, 0.2], Rh: CLAW, shake: 0.02 },
+    { at: 0.26, hips: [0, -0.52, -0.02], lean: 0.72, head: [0, 0.4], R: [-0.24, 0.2, 0.46], Re: [-0.55, 0.7, 0.1], Rd: [0, -0.2, 1], Rp: [0, -1, 0], Rh: OPEN, Rf: [-0.18, 0.18, -0.46], Lf: [0.2, 0.12, 0.2], shake: 0.026 },
+    { at: 0.44, lean: 0.8, head: [0, 0.6], shake: 0.012 },
+    { at: 0.6, lean: 0.62, head: [0, 0.1], hips: [0, -0.48, -0.02], shake: 0 },
+    { at: 0.86, hips: [0, -0.14, 0], lean: 0.24, R: [-0.26, 0.86, 0.14], Rh: REST, L: ['chest', -0.04, -0.18, 0.12], head: [0, 0.1], Rf: [-0.16, 0.12, -0.14], Lf: [0.16, 0.12, 0.12] },
+  ] },
   // --- tin ----------------------------------------------------------------------------------------------------------
   // Marca del cazador: side on like a stalker, two fingers from her own eyes to the prey, then drawn slowly across her
   // throat.

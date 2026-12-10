@@ -502,7 +502,7 @@ export async function skinCheck() {
     // iron, pewter and tin act on the key press (steel tells its own moment): the gesture must not lag behind
     const late = Object.entries(SKILLS).filter(([id, s]) => /^(iron|pewter|tin)_/.test(id) && (s.lands ?? s.hit * s.dur) > 0.45).map(([id]) => id);
     t(`los poderes que ya funcionan pegan a tiempo (${late.join(', ') || 'todos'})`, !late.length);
-    const known = new Set(TREE.map((s) => s.id)), orphan = Object.keys(SKILLS).filter((id) => !known.has(id));
+    const known = new Set(TREE.map((s) => s.id)), orphan = Object.keys(SKILLS).filter((id) => !known.has(id.replace(/_end$/, '')));
     t(`ningún gesto es de un poder que ya no está en el árbol (${orphan.join(', ') || 'ninguno'})`, !orphan.length);
     t(`ningún poder repite la coreografía de otro`, new Set(Object.values(SKILLS).map((s) => JSON.stringify(s.keys))).size === Object.keys(SKILLS).length);
     t(`los ${Object.keys(SKILLS).length} poderes tienen su gesto (${cast.missing.join(', ') || 'todos'})`, !cast.missing.length);

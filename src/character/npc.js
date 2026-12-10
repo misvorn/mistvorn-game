@@ -229,12 +229,13 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     get stuckCount() { return stuckTotal; },
     /** Empujón alomántico o de un golpe (apply_allomantic_impulse). */
     applyImpulse(dv) { velocity.add(dv); knockback = KNOCKBACK; if (dv.y > 0.5) onFloor = false; },
-    /** Aturdido `time` s por un golpe que vino de `from` (0: solo el tambaleo). */
-    stun(time, from) {
+    /** Aturdido `time` s por un golpe que vino de `from` (0: solo el tambaleo). LF6, LF7: `pose`, cómo se lo ve
+     *  mientras (reactions.js: 'parried', 'guardBroken', 'asleep', 'controlled'). */
+    stun(time, from, pose = 'parried') {
       stunUntil = time > 0 ? npc.time + time : -1;
       npc.planVelocity(o.set(0, 0, 0)); desired.set(0, 0, 0);
       // (a parry: reeling, then dazed for as long as it lasts; a critical's stun(0) keeps the blow it came with)
-      if (!npc.down && time > 0) reaction = { name: 'parried', t: 0, dur: time, mirror: false, amp: npc.flinch };
+      if (!npc.down && time > 0) reaction = { name: pose, t: 0, dur: time, mirror: false, amp: npc.flinch };
     },
     /** Golpe cuerpo a cuerpo o de moneda: empujón, daño y, sin vida, noqueado (take_hit). attacker: 'player', otro npc o null. */
     takeHit(impulse, damage, attacker = null, kind = null, point = null) {   // (FL4: kind 'melee' para los puños, que el soldado puede bloquear; F32: point, dónde entró una moneda)

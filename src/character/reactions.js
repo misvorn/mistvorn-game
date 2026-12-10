@@ -107,6 +107,16 @@ export const REACTIONS = {
       head: [0.2 * Math.sin(time * 1.5) * k, 0.55 * Math.sin(time * 1.2) * k, 0.2 * Math.cos(time * 1.1) * k],
       armL: [0.18 * Math.sin(a + 1) * k, 0.08 * Math.cos(a) * k, 0], armR: [0.18 * Math.sin(a + 2.5) * k, 0.08 * Math.sin(a) * k, 0] };
   } },
+  // LF6: his guard broken (pewter's Contragolpe, on a block): both arms ripped wide open, chest bare, head thrown back;
+  // he staggers open like that (the window to hit him), then sags over his knees and gathers himself (dur: the stun)
+  guardBroken: { dur: 1.5, keys: [
+    { t: 0 },
+    { t: 0.07, pelvis: [-0.06, -0.03, 0], trunk: [-0.42, 0, 0], head: [-0.5, 0, 0], armL: [1.5, 1.35, 0.2], armR: [1.7, 1.3, 0.15] },
+    { t: 0.35, pelvis: [-0.08, -0.06, 0.02], trunk: [-0.34, 0.12, 0.1], head: [-0.25, 0.15, 0], armL: [1.2, 1.45, 0.35], armR: [1.35, 1.4, 0.3] },
+    { t: 0.7, pelvis: [-0.04, -0.09, 0], trunk: [0.12, -0.05, -0.1], head: [0.3, 0, 0], armL: [0.5, 0.9, 0.3], armR: [0.55, 0.85, 0.3] },
+    { t: 1.05, pelvis: [0, -0.11, 0], trunk: [0.5, 0, 0], head: [0.4, 0, 0], armL: [0.5, 0.12, 0.35], armR: [0.5, 0.12, 0.35] },
+    { t: 1.5, pelvis: [0, -0.1, 0], trunk: [0.46, 0, 0], head: [0.1, 0, 0], armL: [0.5, 0.12, 0.35], armR: [0.5, 0.12, 0.35] },
+  ], loop: (time, t) => ({ trunk: [0, 0.05 * Math.sin(time * 5) * Math.min(t * 2, 1), 0] }) },
   // guard up while he blocks: crouched, spear held across with both hands at the chest
   guard: { dur: Infinity, keys: [{ t: 0 }, { t: 0.1, ...GUARD }] },
   // a blow taken on the guard: the guard holds, he is driven back, braced, and settles into it again
