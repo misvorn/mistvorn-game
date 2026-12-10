@@ -235,7 +235,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + G.PROVOKED_TIME * (PLAYER_AURA.attackDelay(npc.position) > 1 ? 0.5 : 1); };
   // FL4: a veces para tu combo con la lanza (de frente, armado, sin estar atacando): poco daño y lo empuja
   const baseTakeHit = npc.takeHit;
-  npc.takeHit = (impulse, damage, attacker = null, kind = null) => {
+  npc.takeHit = (impulse, damage, attacker = null, kind = null, point = null) => {
     to.subVectors(player.position(), npc.position).setY(0);
     const facing = to.lengthSq() > 0.01 && npc.heading.dot(to.normalize()) > 0.5;
     const guarding = npc.time < blockUntil
@@ -247,7 +247,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       }
       return baseTakeHit(impulse.clone().multiplyScalar(G.BLOCK_PUSH), damage * G.BLOCK_DAMAGE, attacker, kind);
     }
-    return baseTakeHit(impulse, damage, attacker, kind);
+    return baseTakeHit(impulse, damage, attacker, kind, point);
   };
   /** FL4: el ataque en curso (el contrato para el gesto y los efectos), o null. */
   Object.defineProperty(npc, 'attack', { get: () => attack && { kind: attack.kind, t: attack.t, phase: attack.phase,

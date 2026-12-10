@@ -21,6 +21,12 @@ const CSS = `
 .th-tag{white-space:pre;transform:translate(-50%,0);color:#e8f4ff;background:rgba(8,14,24,.62);padding:4px 8px;border-radius:4px;text-align:center;line-height:1.35}
 .th-mark{width:12px;height:12px;margin:-6px;border-radius:50%;background:radial-gradient(closest-side,var(--c,#59a0ff),transparent);opacity:.45}
 .th-coin{width:22px;height:22px;margin:-11px;border-radius:50%;background:radial-gradient(closest-side,transparent 30%,rgba(255,210,122,.65) 62%,transparent);opacity:.7}
+.th-hit{left:50%;top:50%;width:22px;height:22px;margin:-11px;--h:#fff;opacity:0}
+.th-hit::before,.th-hit::after{content:'';position:absolute;inset:0;background:linear-gradient(45deg,transparent 46%,var(--h) 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,var(--h) 46% 54%,transparent 54%);
+  -webkit-mask:radial-gradient(closest-side,transparent 42%,#000 44%);mask:radial-gradient(closest-side,transparent 42%,#000 44%);filter:drop-shadow(0 0 1px #000)}
+.th-hit.kill{--h:#ff6a55}
+.th-hit.on{animation:th-hit var(--t,.12s) ease-out}
+@keyframes th-hit{from{opacity:1;transform:scale(1.25)}to{opacity:0;transform:scale(.9)}}
 .th-coin.now{background:radial-gradient(closest-side,rgba(255,210,122,.9),rgba(255,210,122,.4) 55%,transparent);opacity:1}`;
 
 const rgb = (metal) => `rgb(${MIST[metal].map((v) => Math.round(v * 255))})`;
@@ -35,10 +41,12 @@ export function createTargetHud({ camera, steel, coins }) {
   root.className = 'th';
   document.body.appendChild(root);
   const make = (name) => { const el = document.createElement('div'); el.className = name; el.hidden = true; root.appendChild(el); return el; };
-  const dot = make('th-dot'), ring = make('th-ring'), tag = make('th-tag'), coin = make('th-coin');
+  const dot = make('th-dot'), ring = make('th-ring'), tag = make('th-tag'), coin = make('th-coin'), hit = make('th-hit');
+  hit.hidden = false;
   const marks = Array.from({ length: MAX_MARKS }, () => make('th-mark'));
   dot.hidden = false;
   const p = new THREE.Vector3();
+  let hitMarks = 0;
   let showText = localStorage.getItem('mira.texto') === '1';   // G12: sin texto salvo que se pida en Escape (Gabi no lo quería)
   const setText = (v) => { showText = v; localStorage.setItem('mira.texto', v ? '1' : '0'); };
 
@@ -53,6 +61,13 @@ export function createTargetHud({ camera, steel, coins }) {
   const label = (item) => (item.label && item.label !== item.kind ? item.label[0].toUpperCase() + item.label.slice(1) : NAMES[item.kind]);
 
   return {
+    /** F32: a hit marker at the centre for `s` seconds (white; red-ish when it kills). */
+    hitMark(kill = false, s = 0.12) {
+      hit.classList.remove('on'); void hit.offsetWidth;   // (restarts the animation)
+      hit.classList.toggle('kill', kill); hit.style.setProperty('--t', `${s}s`); hit.classList.add('on');
+      hitMarks++;
+    },
+    get hitMarks() { return hitMarks; },
     get text() { return showText; },
     set text(v) { setText(v); },
     update() {

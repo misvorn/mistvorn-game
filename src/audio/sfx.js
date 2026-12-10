@@ -10,6 +10,9 @@
 //   latch / release   el balanceo engancha un ancla (lazo + metal) / la suelta; sfx.wind(velocidad) el viento mientras cuelga
 //   punch / swing   el puño (cuerpo a cuerpo): el golpe grabado ({ crit, finisher }: más pesado; { guarded }: apagado) / el aire
 //   steel_push / iron_pull   empujar / tirar: un "thum" grave que baja / un "uum" que sube, suaves y con antispam
+//   blow / pop   F32: un golpe que no es el puño ni una moneda (peltre, acero): el puño más grave ({ weight } 0 a 1) / el
+//                que muere revienta: un chasquido seco, un golpe grave y un soplo (sintetizados)
+//   clang        F32: un golpe contra una guardia (la del soldado o la tuya): metal contra metal, corto ({ parry }: más fuerte)
 // Las funciones puras (coinRecipe, coinSlot, ringFor, gate) las prueba tools/sfx-check.mjs sin navegador.
 import * as THREE from 'three';
 
@@ -80,7 +83,7 @@ export const COIN_SFX = {
  *  ring (fire): dB de la moneda grabada (ringFor) o null sin ella. ricRec: el rebote es la grabación (si no, el sintetizado).
  *  Una capa grabada con lp: pasa por un pasabajos de esa frecuencia (Hz); con cut: se corta ahí (s). spear: la Lanza que pega. */
 export function coinRecipe(kind, { speed = 0, power = 1, light = false, land = false, strong = false, ricochet, ring = 0, ricRec = false,
-  crit = false, finisher = false, guarded = false, spear = false } = {}, rnd = Math.random) {
+  crit = false, finisher = false, guarded = false, spear = false, weight = 0, parry = false } = {}, rnd = Math.random) {
   const k = Math.min(Math.max(speed / COIN_SFX.FAST, 0), 1), v = () => 1 + (rnd() - 0.5) * 0.14, L = [];
   const nz = (t, len, f, f2, Q, db, a, tau, type = 'bandpass') => L.push({ noise: true, t, len, f, f2, Q, db, a, tau, type });
   const tone = (t, len, f, f2, db, a, tau, type = 'sine') => L.push({ noise: false, t, len, f, f2, db, a, tau, type });
@@ -129,6 +132,18 @@ export function coinRecipe(kind, { speed = 0, power = 1, light = false, land = f
     const heavy = crit || finisher;
     rec('punch', 0, -7 + (heavy ? 2.5 : 0) + (guarded ? -6 : 0), heavy ? 0.9 : 1);
     if (guarded) L.at(-1).lp = COIN_SFX.GUARD_LOWPASS;
+  } else if (kind === 'blow') {   // F32: pewter or steel on a body: the punch, lower and heavier with the blow, and a thump
+    rec('punch', 0, -6 + 3 * weight, 0.88 - 0.15 * weight);
+    tone(0, 0.14, (110 - 30 * weight) * v(), 45, -12 + 3 * weight, 0.002, 0.04);
+  } else if (kind === 'pop') {   // F32: he bursts: a dry snap (not shrill), a low thump and a puff of air
+    const p = v();
+    nz(0, 0.03, 1700 * p, 900 * p, 1.2, -8, 0.0005, 0.006);
+    tone(0, 0.18, 120 * p, 38, -9, 0.002, 0.05);
+    nz(0.005, 0.22, 900 * p, 250, 0.9, -18, 0.01, 0.06, 'lowpass');
+  } else if (kind === 'clang') {   // F32: metal on metal: a bright tick and a short inharmonic ring
+    const p = v(), w = parry ? 2 : 0;
+    nz(0, 0.02, 4500 * p, 4500 * p, 1.5, -14 + w, 0.0005, 0.004, 'highpass');
+    for (const [m, d] of [[1, -15], [2.76, -19], [5.4, -24]]) tone(0, 0.22, 820 * p * m, 812 * p * m, d + w, 0.001, 0.05);
   } else if (kind === 'swing') {
     rec('swing', 0, -18);
   } else if (kind === 'latch') {   // el balanceo engancha: un lazo que zumba y termina en un enganche de metal suave (como un látigo, pero metálico)
@@ -201,6 +216,7 @@ export const sampleBuffers = {};
 const ringState = { last: -9, fat: 0, burstAt: -9, burst: 0 };
 // (los disparos no le quitan lugar a los golpes; las monedas en cuerpos, de a HIT_VOICES; el puño, aparte)
 const coinState = { ends: [], last: -1 }, fireState = { ends: [], last: -1 }, meleeState = { ends: [], last: -1 };
+const popState = { ends: [], last: -1, voices: 3 }, clangState = { ends: [], last: -1, voices: 3 };   // (F32: bursts and clashes at once)
 const hitState = { ends: [], last: -1, voices: COIN_SFX.HIT_VOICES }, swingState = { ends: [], last: -1 }, latchGate = { last: -9 };
 let wind = null;   // el viento del balanceo: { g: GainNode, f: BiquadFilterNode }, nace la primera vez
 const banks = { steel_push: { ends: [], last: -9, fat: 0 }, iron_pull: { ends: [], last: -9, fat: 0 } };
@@ -316,13 +332,15 @@ export const sfx = {
     l.forwardX.value = fwd.x; l.forwardY.value = fwd.y; l.forwardZ.value = fwd.z;
     l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0;
   },
-  /** name: coin_fire | coin_stone | coin_metal | coin_hit | coin_ricochet | punch | swing | latch | release | steel_push | iron_pull; o: lo de coinRecipe (speed en m/s). */
+  /** name: coin_fire | coin_stone | coin_metal | coin_hit | coin_ricochet | punch | swing | blow | pop | clang | latch | release | steel_push | iron_pull; o: lo de coinRecipe (speed en m/s). */
   play(name, pos = null, o = {}) {
     const vol = sfxSettings.volume;
     if (!ctx || ctx.state !== 'running' || vol <= 0) return;
     out.gain.value = vol;
     if (name.startsWith('coin_')) coin(name.slice(5), pos, o, name === 'coin_fire' ? fireState : name === 'coin_hit' ? hitState : coinState);
-    else if (name === 'punch' || name === 'swing') coin(name, pos, o, meleeState);
+    else if (name === 'punch' || name === 'swing' || name === 'blow') coin(name, pos, o, meleeState);
+    else if (name === 'pop') coin(name, pos, o, popState);
+    else if (name === 'clang') coin(name, pos, o, clangState);
     else if (name === 'latch' || name === 'release') { if (name === 'release' || retrigger(latchGate, ctx.currentTime)) coin(name, pos, o, swingState); else return; }
     else if (banks[name]) { const fat = gate(banks[name], ctx.currentTime); if (fat != null) power(name, fat); }
     sfx.plays[name] = (sfx.plays[name] ?? 0) + 1;

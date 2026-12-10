@@ -72,6 +72,14 @@ export async function sfxCheck() {
     return n.sample === 'punch' && c.rate < 0.95 && f.rate < 0.95 && avg({ crit: true }) > avg({}) + 1.5 && g.lp === COIN_SFX.GUARD_LOWPASS
       && avg({ guarded: true }) < avg({}) - 4;
   })());
+  t('F32: golpe de peltre o acero: el puño más grave con el golpe; el pop: chasquido, golpe grave y soplo, sin grabación', (() => {
+    const b0 = coinRecipe('blow', { weight: 0 }, rnd), b1 = coinRecipe('blow', { weight: 1 }, rnd), pop = coinRecipe('pop', {}, rnd);
+    return b0[0].sample === 'punch' && b1[0].rate < b0[0].rate && pop.length === 3 && pop.every((l) => !l.sample) && pop.some((l) => !l.noise && l.f < 200);
+  })());
+  t('F32: el clang de una guardia: metálico (tonos agudos, cortos), más fuerte en el parry', (() => {
+    const c = coinRecipe('clang', {}, rnd), pa = coinRecipe('clang', { parry: true }, rnd);
+    return c.filter((l) => !l.noise && l.f > 700).length === 3 && c.every((l) => l.len <= 0.25) && Math.max(...pa.map((l) => l.db)) > Math.max(...c.map((l) => l.db));
+  })());
   t('aire del puño: su grabación, bajo', coinRecipe('swing', {}, rnd).every((l) => l.sample === 'swing' && l.db < -15));
   const ring = { last: -9, fat: 0, burstAt: -9, burst: 0 }, rep10 = Array.from({ length: 10 }, (_, i) => ringFor(ring, 30 + i * 0.1));
   t('moneda del disparo repetida: baja de a poco hasta -6 dB y vuelve tras 1 s quieto',

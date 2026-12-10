@@ -17,7 +17,35 @@ export const REST = { pelvis: [0, 0, 0], trunk: [0, 0, 0], head: [0, 0, 0], armL
 const GUARD = { pelvis: [-0.01, -0.07, 0], trunk: [0.18, 0, 0.1], head: [0.15, 0, 0], armL: [1.35, -0.25, 1.25], armR: [1.05, -0.05, 1.45],
   spear: [0.17, -0.03, 0, 0.05, 1.45, 0.6] };
 
+// F32: Vin's high guard (a boxer's): fists closed in front of the face at the cheekbones, about a fist apart, the lead
+// (left) one a little ahead; elbows dropped over the ribs and apart; a little crouched with the weight back, the trunk
+// bladed ~23 degrees (left forward) and rounded, the chin tucked, eyes still ahead. fists: [fwd, up, gap, lead] from the
+// head (fractions of h) and how much each arm (L, R) goes to them (stickman react(), two-bone IK)
+const FISTS = [0.13, -0.03, 0.085, 0.03];
+const VIN_GUARD = { pelvis: [-0.025, -0.05, 0], trunk: [0.14, 0, 0.4], head: [0.26, 0, -0.4], armL: [0.5, 0.15, 2.3], armR: [0.45, 0.15, 2.4], fists: [...FISTS, 1, 1] };
+const PARRY_FISTS = [...FISTS, 0, 1];   // (the lead arm parries; the rear fist stays up)
+
 export const REACTIONS = {
+  // F32: held while her guard is up (player.js weighs it in and out)
+  vinGuard: { dur: Infinity, fade: 0.1, keys: [{ t: 0 }, { t: 0.1, ...VIN_GUARD }] },
+  // F32: a blow taken on her guard: the forearms driven back at her face as one (fists closed, elbows apart), the trunk
+  // rocks back, a beat, back in guard
+  vinGuardHit: { dur: 0.32, fade: 0.02, keys: [
+    { t: 0, ...VIN_GUARD },
+    { t: 0.05, ...VIN_GUARD, pelvis: [-0.07, -0.075, 0], trunk: [-0.3, 0, 0.5], head: [-0.05, 0, -0.5], fists: [0.075, 0.012, 0.08, 0.015, 1, 1] },
+    { t: 0.17, ...VIN_GUARD, pelvis: [-0.035, -0.06, 0], trunk: [0.2, 0, 0.36], head: [0.3, 0, -0.36], fists: [0.125, -0.01, 0.085, 0.035, 1, 1] },
+    { t: 0.32, ...VIN_GUARD },
+  ] },
+  // F32: a parry: the lead forearm cocks across the chest (wind), sweeps out hard to her left knocking the blow aside, the
+  // trunk unwinding with it, holds the flourish (open, chin up) through the freeze, then comes back into guard
+  vinParry: { dur: 0.42, fade: 0.02, keys: [
+    { t: 0, ...VIN_GUARD },
+    { t: 0.035, pelvis: [-0.02, -0.06, 0], trunk: [0.14, 0, 0.58], head: [0.2, 0, -0.5], armL: [0.95, -0.55, 2.2], armR: [0.72, -0.32, 2.1], fists: PARRY_FISTS },
+    { t: 0.085, pelvis: [0.015, -0.065, 0], trunk: [0.06, 0, -0.32], head: [0.08, 0, 0.26], armL: [1.5, 1.05, 1.15], armR: [0.78, -0.3, 2.1], fists: PARRY_FISTS },
+    { t: 0.13, pelvis: [0.02, -0.065, 0], trunk: [0.04, 0, -0.42], head: [0.02, 0, 0.32], armL: [1.42, 1.35, 1.0], armR: [0.8, -0.28, 2.05], fists: PARRY_FISTS },
+    { t: 0.24, pelvis: [0.01, -0.06, 0], trunk: [0.05, 0, -0.38], head: [0.05, 0, 0.3], armL: [1.36, 1.3, 1.05], armR: [0.78, -0.3, 2.05], fists: PARRY_FISTS },
+    { t: 0.42, ...VIN_GUARD },
+  ] },
   // a jab to the face or chest: snaps back from the waist, chin up, hands thrown up, then hunches over it covering up
   front: { dur: 0.55, keys: [
     { t: 0 },
@@ -201,7 +229,7 @@ export const ATTACK_POSES = {
 /** F28: how much an attack covers what he was doing (eased in over the first fifth of the wind-up, out over the last). */
 export const attackWeight = (t) => ease(Math.min(t / 0.2, 1)) * (1 - ease(Math.min(Math.max((t - 2.8) / 0.2, 0), 1)));
 
-const PARTS = ['pelvis', 'trunk', 'head', 'armL', 'armR', 'kneel', 'spear'];
+const PARTS = ['pelvis', 'trunk', 'head', 'armL', 'armR', 'kneel', 'spear', 'fists'];
 // (every key filled in from the one before, once)
 for (const r of [...Object.values(REACTIONS), ...Object.values(MOODS), ...Object.values(ATTACK_POSES)]) {
   let prev = REST;
@@ -222,7 +250,7 @@ export function poseAt(r, t, mirror = false, time = 0) {
   if (!mirror) return out;
   // the other side: right becomes left (sideways shift, roll and yaw change sign) and the arms swap
   return { pelvis: [out.pelvis[0], out.pelvis[1], -out.pelvis[2]], trunk: [out.trunk[0], -out.trunk[1], -out.trunk[2]],
-    head: [out.head[0], -out.head[1], -out.head[2]], armL: out.armR, armR: out.armL, kneel: out.kneel, spear: out.spear && [out.spear[0], out.spear[1], -out.spear[2], out.spear[3], -out.spear[4], out.spear[5]] };
+    head: [out.head[0], -out.head[1], -out.head[2]], armL: out.armR, armR: out.armL, kneel: out.kneel, fists: out.fists && [...out.fists.slice(0, 4), out.fists[5], out.fists[4]], spear: out.spear && [out.spear[0], out.spear[1], -out.spear[2], out.spear[3], -out.spear[4], out.spear[5]] };
 }
 
 /** How much the reaction covers whatever else he is doing: in fast, out over its last 0,2 s (never out if endless). */

@@ -4,7 +4,7 @@
 //   const life = createLife({ scene, heightAt, region, weather, player, kredik }); life.update(dt, time, camera)
 //   ?silencio apaga el sonido.
 // shortcut: los animales deambulan y huyen pero no tienen colisión ni pelean; los espectros son siluetas que solo acechan;
-// el sonido es WebAudio procedural (viento, forja, campana, zumbido de Kredik), sin archivos; la ceniza leve va en weather.js.
+// el sonido es WebAudio procedural (viento, campana, zumbido de Kredik; la forja se sacó en F32: era un tic cada 1,5-3 s que molestaba), sin archivos; la ceniza leve va en weather.js.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -183,7 +183,7 @@ export function createLife({ scene, heightAt, region, weather, player, kredik = 
   }
 
   // --- sonido ambiente: WebAudio procedural, arranca con la primera tecla o clic ---
-  const audio = { on: false, ctx: null, wind: null, hum: null, last: { forge: 0, bell: 0 } };
+  const audio = { on: false, ctx: null, wind: null, hum: null, last: { bell: 0 } };
   function startAudio() {
     if (audio.ctx || flags.has('silencio') || typeof AudioContext === 'undefined') return;
     const ctx = audio.ctx = new AudioContext(), master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
@@ -206,7 +206,6 @@ export function createLife({ scene, heightAt, region, weather, player, kredik = 
     audio.wind.gain.setTargetAtTime((day ? 0.18 : 0.3) * (0.8 + 0.2 * Math.sin(time * 0.35)), t, 0.8);
     audio.windLp.frequency.setTargetAtTime(day ? 420 : 260, t, 1);
     audio.hum.gain.setTargetAtTime(0.1 * (kredik?.inside?.aura?.level ?? 0), t, 0.5);
-    if (city && day && t - audio.last.forge > 1.4 + Math.random() * 1.5) { audio.last.forge = t; ping([2200, 3350], 0.05, 0.18); }
     if (city && t - audio.last.bell > 45) { audio.last.bell = t; ping([196, 294, 392], 0.07, 5); }
   }
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, startAudio, { once: true });

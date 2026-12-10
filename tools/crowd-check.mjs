@@ -64,7 +64,7 @@ export async function crowdCheck() {
       await setup(); await step(60 * 3);
       const live = soldiers.filter((s) => !s.down);
       live[0].takeHit(new (p.ctl.position.constructor)(0, 0, 1), 1000, 'player'); live[0].takeHit(new (p.ctl.position.constructor)(0, 0, 1), 1000, 'player');
-      await step(3);
+      await step(9);   // (F32: a kill freezes the game ~5 frames first)
       res.duda = soldiers.filter((s) => s !== live[0] && !s.down && crowd.hesitating(s)).length;
 
       // 4: enardecido ignora los turnos; aplacado los devuelve

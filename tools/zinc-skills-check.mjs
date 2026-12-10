@@ -14,7 +14,7 @@ export async function zincSkillsCheck() {
     const page = await lab.open('?q=low&capture&debug&soldados=3');
     r = await page.evaluate(async () => {
       const { player: p, terrain, progress, slots, soldiers, metals, coins, camera } = window.game, res = {}, DT = 1 / 60;
-      const [A, B, C] = soldiers;
+      let [A, B, C] = soldiers;
       const step = (n = 1) => window.lab.step(DT, n);
       for (const s of soldiers) s.onHit = null;   // (que no te persigan por los golpes de la prueba)
       const keys = { zinc_fury: 'Digit1', zinc_panic: 'Digit2', zinc_greed: 'Digit3', zinc_tame: 'Digit4', zinc_storm: 'Digit5' };
@@ -84,7 +84,9 @@ export async function zincSkillsCheck() {
       await step(60 * 4);
       res.domar.experiencia = xp; progress.addXp = addXp; res.domar.cAbajo = C.down;
 
-      // 5: Tormenta: los tres a 15 m; el más débil domado, los otros enardecidos y peleando entre ellos
+      // 5: Tormenta: los tres a 15 m; el más débil domado, los otros enardecidos y peleando entre ellos (C murió en 4 y
+      // reventó, F32: otro soldado en su lugar)
+      C = window.game.enemies.spawn('soldado', 'medio'); C.onHit = null;
       await put(6, [3, 84], [-3, 84]);
       C.maxHealth = 40; C.health = 40;
       res.tormenta = { usa: await tap('zinc_storm'), c: C.tamed, a: A.rioted && A.raging, b: B.rioted && B.raging };

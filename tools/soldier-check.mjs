@@ -79,17 +79,20 @@ export async function soldierCheck() {
       res.desarmado = { agarro: steel.grips.pull.target?.label ?? null };
       steel.release('pull'); metals.stopAll(); S.disarm(0);
 
-      // 4: sin vida: muere, experiencia y monedas una sola vez; no se levanta (L51)
-      await put(0, 90, 6);
+      // 4: sin vida: muere, experiencia y monedas una sola vez; no se levanta (L51) y revienta (F32): otro soldado, que
+      // este desaparece
+      await put(0, 90, 30);
+      const D = window.game.enemies.spawn('soldado', 'medio');
+      D.position.set(0, terrain.heightAt(0, 84), 84); D.velocity.set(0, 0, 0);
       const n0 = coins.coins.length;
       xp = 0;
-      S.takeHit(new V(0, 0, -1), 1000, 'player');
-      S.takeHit(new V(0, 0, -1), 1000, 'player');
-      res.noqueado = { abajo: S.down, xp, monedas: coins.coins.length - n0 };
+      D.takeHit(new V(0, 0, -1), 1000, 'player');
+      D.takeHit(new V(0, 0, -1), 1000, 'player');
+      res.noqueado = { abajo: D.down, xp, monedas: coins.coins.length - n0 };
       await step(60 * 5);
-      res.noqueado.sigueAbajo = S.down;
-      await step(60 * 4);
-      res.noqueado.levantado = !S.down;   // (L51: muerto no se levanta)
+      res.noqueado.sigueAbajo = D.down;
+      res.noqueado.levantado = !D.down;   // (L51: muerto no se levanta)
+      res.noqueado.reventó = !soldiers.includes(D) && !D.man.object.parent;
 
       // 5: lejos de todo, recorre su ronda
       await put(0, 90, 60);
@@ -177,7 +180,7 @@ export async function soldierCheck() {
     t(`L49: desarmado tampoco (${JSON.stringify(r.desarmado)})`, r.desarmado.agarro !== 'soldado');
     t(`sin vida queda noqueado, da 180 de experiencia y 4 a 8 monedas una vez (${JSON.stringify(r.noqueado)})`,
       r.noqueado.abajo && r.noqueado.xp === 180 && r.noqueado.monedas >= 4 && r.noqueado.monedas <= 8);
-    t('a los 9 s sigue muerto (L51: no se levanta)', r.noqueado.sigueAbajo && !r.noqueado.levantado);
+    t(`no se levanta (L51) y el cuerpo revienta y desaparece (F32) (${JSON.stringify(r.noqueado)})`, r.noqueado.sigueAbajo && !r.noqueado.levantado && r.noqueado.reventó);
     t(`solo, recorre su ronda (${JSON.stringify(r.ronda)})`, r.ronda.patrulla && r.ronda.anduvo > 1);
     t(`FL4: un ataque con sus tres fases en orden y sus eventos (${JSON.stringify(r.contrato)})`,
       r.contrato.fases.length === 3 && /:windup$/.test(r.contrato.fases[0]) && /:active$/.test(r.contrato.fases[1]) && /:recover$/.test(r.contrato.fases[2])

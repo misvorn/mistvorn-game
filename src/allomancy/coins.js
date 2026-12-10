@@ -22,6 +22,7 @@
 // L30: la de un enemigo (`owner`) no sale de tu monedero; en coins.bodies puede estar tu cuerpo (`isPlayer`): solo le
 // pegan las de otros.
 import * as THREE from 'three';
+import { HIT_PUNCH } from '../character/hit-punch.js';
 
 export const COIN = {
   SPEED: 60, MAX_FLIGHT: 80, ANCHOR_RANGE: 25, ANCHOR_COOLDOWN: 1.0, COOLDOWN: 0.45, AIM_RANGE: 150,
@@ -153,7 +154,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         const strong = coin.power > 1;   // la lanza (coin.gd hit_power)
         let damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 0.25, 3, COIN.MAX_DAMAGE);   // (L43: antes ×1,1 hasta 25)
         if (coin.owner?.power != null) damage *= COIN.ENEMY_DAMAGE * coin.owner.power;   // (L54: las de un enemigo pegan menos que las tuyas, y según su dificultad)
-        b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : speed * 0.06), damage, coin.owner ?? 'player', strong ? null : 'coin');
+        b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : speed * 0.06), damage, coin.owner ?? 'player', strong ? 'spear' : 'coin', hitAt.clone());   // (F32: 'spear', the Lance: it already sounds as coin_hit; hitAt: where it went in)
         events.push({ type: 'hitBody', coin, body: b, damage, speed });
         coin.onHit?.(b, damage);
         if (coin.pierce > 0) {   // sigue de largo, sin volver a chocar con quien atravesó y con su velocidad
@@ -162,7 +163,9 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
           continue;
         }
         coin.pos.copy(hitAt).addScaledVector(dir, -0.1);
-        coin.vel.copy(dir).multiplyScalar(-1.5);   // pierde todo el envión y cae al lado
+        const [back, lift, aside] = HIT_PUNCH.COIN.RICOCHET;   // pierde todo el envión y cae al lado (F32: saltando, que se vea)
+        coin.vel.set(-dir.z, 0, dir.x).multiplyScalar((Math.random() * 2 - 1) * aside).addScaledVector(dir, -back);
+        coin.vel.y += lift;
         api.free(coin);
         coin.boost = false; coin.spent = true;   // (L50: gastada: el acero la suelta)
         return true;

@@ -339,9 +339,9 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
 
   // el peltre endurece el cuerpo: menos empujón y daño (take_hit)
   const baseTakeHit = npc.takeHit;
-  npc.takeHit = (impulse, damage, attacker, kind = null) => {
+  npc.takeHit = (impulse, damage, attacker, kind = null, point = null) => {
     const p = metals.strength('pewter');
-    baseTakeHit(impulse.clone().divideScalar(1 + 0.5 * p), damage / (1 + 0.6 * p), attacker, kind);
+    baseTakeHit(impulse.clone().divideScalar(1 + 0.5 * p), damage / (1 + 0.6 * p), attacker, kind, point);
   };
   npc.isArmed = () => (kind === 'violento' || kind === 'nacido') && !npc.disarmed;
   const baseUpdate = npc.update;
