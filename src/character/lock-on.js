@@ -12,7 +12,7 @@ const CSS = '.lock-on{position:fixed;z-index:4;pointer-events:none;width:0;heigh
 
 /** Los botones que se pueden elegir: teclas libres (código) y del mouse ('Mouse1' la rueda, 'Mouse3'/'Mouse4' los laterales). */
 export const LOCK_BUTTONS = [['Rueda del mouse', 'Mouse1'], ['G', 'KeyG'], ['L', 'KeyL'], ['Lateral 2', 'Mouse4']];
-/** Qué botón fija y cambia, y cuál suelta (null: ninguno). Se guardan en el navegador. (F32: el Lateral 1 es de la guardia:
+/** Qué botón fija y cambia, y cuál suelta (null: ninguno). Se guardan en el navegador. (F32: el Lateral 1 es de la guardia y la J, de los stats (L69):
  *  si quedó guardado acá, vale el de fábrica.) */
 export const lockSettings = {
   get lock() { const v = localStorage.getItem('mistvorn.lock'); return LOCK_BUTTONS.some(([, c]) => c === v) ? v : 'Mouse1'; },
