@@ -4,6 +4,7 @@
 // uno más por nivel hasta 100. Se reasigna gratis. Se guarda en el navegador (localStorage).
 //   const progress = createProgression();          (o { storage: null } para no guardar, como en las pruebas)
 //   progress.on(() => …)   cada vez que algo cambia (nivel, puntos, ranuras, teclas)
+import { STAT_IDS, STAT_MAX_POINTS } from '../character/stats.js';
 import { LAYOUTS, find, maxLevel, skillCost, requirementsMet, skillsOf, isAssignable } from './skill-tree.js';
 
 export const MAX_LEVEL = 100;
@@ -36,6 +37,8 @@ export function createProgression({ storage = globalThis.localStorage ?? null } 
     level: 1, xp: 0,
     /** id → puntos (falta = 0). */
     skills: {},
+    /** id de stat → puntos del pozo de stat (L69; falta = 0). */
+    stats: {},
     /** Habilidad de cada ranura ('' = vacía) y su tecla. */
     slots: [], keys: [],
     coinKey: DEFAULT_COIN_KEY,
@@ -48,6 +51,17 @@ export function createProgression({ storage = globalThis.localStorage ?? null } 
     pointsSpent: () => Object.keys(p.skills).reduce((n, id) => n + p.skillLevel(id) * skillCost(id), 0),
     pointsFree: () => p.pointsTotal() - p.pointsSpent(),
     xpForNext,
+
+    /** L69: el pozo de stat, aparte del de habilidad: un punto por nivel, gratis de reasignar. */
+    statPointsTotal: () => p.level,
+    statPointsSpent: () => STAT_IDS.reduce((n, id) => n + p.statLevel(id), 0),
+    statPointsFree: () => p.statPointsTotal() - p.statPointsSpent(),
+    statLevel: (id) => p.stats[id] ?? 0,
+    canRaiseStat: (id) => STAT_IDS.includes(id) && p.statLevel(id) < STAT_MAX_POINTS && p.statPointsFree() > 0,
+    raiseStat(id) { if (!p.canRaiseStat(id)) return false; p.stats[id] = p.statLevel(id) + 1; changed(); return true; },
+    lowerStat(id) { if (p.statLevel(id) <= 0) return false; p.stats[id]--; if (!p.stats[id]) delete p.stats[id]; changed(); return true; },
+    /** Devuelve todos los puntos de stat. */
+    respecStats() { p.stats = {}; changed(); },
 
     /** Suma experiencia; devuelve cuántos niveles se subieron. */
     addXp(amount) {
@@ -155,12 +169,12 @@ export function createProgression({ storage = globalThis.localStorage ?? null } 
     /** Vuelve al inicio: nivel 1 con el inicio recomendado y las teclas de fábrica. */
     reset() { defaults(); changed(); },
     save() {
-      storage?.setItem(SAVE_KEY, JSON.stringify({ v: VERSION, level: p.level, xp: p.xp, skills: p.skills, slots: p.slots, keys: p.keys, coinKey: p.coinKey }));
+      storage?.setItem(SAVE_KEY, JSON.stringify({ v: VERSION, level: p.level, xp: p.xp, skills: p.skills, stats: p.stats, slots: p.slots, keys: p.keys, coinKey: p.coinKey }));
     },
   };
 
   function defaults() {
-    p.level = 1; p.xp = 0; p.skills = { ...START_SKILLS };
+    p.level = 1; p.xp = 0; p.skills = { ...START_SKILLS }; p.stats = {};
     resetSlots();
   }
   function resetSlots() {
@@ -184,6 +198,12 @@ export function createProgression({ storage = globalThis.localStorage ?? null } 
       const n = Math.min(Math.max(Math.trunc(lvl) || 0, 0), maxLevel(id));
       if (find(id) && n > 0) p.skills[id] = n;
     }
+    p.stats = {};
+    for (const [id, pts] of Object.entries(data.stats ?? {})) {
+      const n = Math.min(Math.max(Math.trunc(pts) || 0, 0), STAT_MAX_POINTS);
+      if (STAT_IDS.includes(id) && n > 0) p.stats[id] = n;
+    }
+    if (p.statPointsFree() < 0) p.stats = {};   // (guardado editado a mano: no da más de lo que paga el nivel)
     for (let i = 0; i < SLOT_COUNT; i++) {
       const id = data.slots?.[i];
       p.slots[i] = typeof id === 'string' && (id === '' || isAssignable(id)) ? id : '';

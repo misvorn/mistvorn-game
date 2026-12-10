@@ -56,7 +56,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
   const grips = [];   // { target: { center, mass, velocity, impulse? } | 'foe', sign, metal, until }
   const to = new THREE.Vector3(), dd = new THREE.Vector3(), v = new THREE.Vector3(), from = new THREE.Vector3(), dir = new THREE.Vector3(), chest = new THREE.Vector3();
 
-  const npc = createNpc({ scene, heightAt, cast, at, height: 1.8, color: K.color, registry, metal: 'steel', mass: K.mass,
+  const npc = createNpc({ scene, heightAt, cast, at, height: 1.8, color: K.color, registry, metal: 'steel', mass: K.mass, kind: 'alomantico',
     maxHealth: K.health, walkSpeed: 1.5, runSpeed: K.run, decisionLead: 0.2, xpReward: A.XP, lootCoins: A.LOOT, onDefeat,
     think: (n, dt) => think(dt) });
   npc.kind = kind;

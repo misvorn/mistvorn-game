@@ -9,6 +9,7 @@
 //   cada cuadro: npc.update(dt) · npc.takeHit(impulso, daño, atacante) · npc.applyImpulse(dv) · npc.stun(s, desde)
 import * as THREE from 'three';
 import { createStickman } from './stickman.js';
+import { createStats, npcBase } from './stats.js';
 import { ATTACK_POSES, attackWeight } from './reactions.js';
 
 const GRAVITY = 9.8, RADIUS = 0.32, KNOCKBACK = 0.7;
@@ -72,7 +73,7 @@ const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado',
 
 export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 1.8, color = 0x9a8f80, think = null,
   registry = null, metal = null, mass = 75, maxHealth = 60, knockoutTime = 8, walkSpeed = 1.5, runSpeed = 5,
-  decisionLead = 0.5, accel = 10, xpReward = 60, lootCoins = [1, 3], onDefeat = null, heavy = 0 }) {   // (LF2: `heavy`, el paso pesado del monigote)
+  decisionLead = 0.5, accel = 10, xpReward = 60, lootCoins = [1, 3], onDefeat = null, heavy = 0, kind = 'npc', rank = 1 }) {   // (L69: `kind` y `rank` dan sus stats)   // (LF2: `heavy`, el paso pesado del monigote)
   const man = createStickman({ height, color, groundAt: heightAt, cast, heavy });
   scene.add(man.object);
   const position = new THREE.Vector3(at[0], heightAt(at[0], at[1]), at[1]), velocity = new THREE.Vector3();
@@ -154,6 +155,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   }
 
   const npc = {
+    /** L69: rango y stats (resistencias, sigilo, detección) según el `kind` con que se creó. */
+    rank, stats: createStats({ base: npcBase(kind, rank) }),
     position, velocity, man, height, radius: RADIUS, maxHealth, health: maxHealth, mass, walkSpeed, runSpeed, xpReward,
     /** Noqueado: tumbado hasta que se levanta. */
     down: false,
