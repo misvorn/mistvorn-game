@@ -5,7 +5,7 @@
 // Uso: node tools/progress-check.mjs (después de npm run build).
 import { pathToFileURL } from 'node:url';
 import { createProgression, xpForNext } from '../src/progression/progression.js';
-import { SKILLS, equivLevel, burnScale, reserveScale, isPaused, parents } from '../src/progression/skill-tree.js';
+import { SKILLS, equivLevel, burnScale, reserveScale, isPaused, isSoon, parents } from '../src/progression/skill-tree.js';
 import { createVitals, VITALS } from '../src/character/vitals.js';
 import { MAIN_SLOTS, LOW_SLOTS, BASIC_SLOTS } from '../src/ui/ability-bar.js';
 import { openLab } from './lab.mjs';
@@ -54,11 +54,11 @@ function rules() {
   const shown = [...MAIN_SLOTS, ...LOW_SLOTS, ...BASIC_SLOTS].sort((a, b) => a - b);
   t('la barra muestra las 12 ranuras, cada una una vez (L16)', shown.join() === Array.from({ length: 12 }, (_, i) => i).join());
   const mem = () => ({ d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } });
-  t('catálogo: 54 de alomancia (8 metales y atium)', SKILLS.length === 54 && SKILLS.every((s) => s.tree === 'allomancy'));
+  t('catálogo: 46 de alomancia (las 40 del plan v2 y 6 de atium)', SKILLS.length === 46 && SKILLS.every((s) => s.tree === 'allomancy'));
   t('cada poder del árbol tiene rama y sus padres existen', SKILLS.every((s) => parents(s.id).every((p) => SKILLS.some((q) => q.id === p))));
   t('atium pausado', isPaused('atium_shadows') && !isPaused('tin_senses'));
   t('curva de experiencia: 85 del 1 al 2, 168 del 4 al 5', xpForNext(1) === 85 && xpForNext(4) === 168);
-  t('escala vieja: Ráfaga 3, 7, 12, 16, 20', [1, 2, 3, 4, 5].map((l) => equivLevel('steel_coin_burst', l)).join() === '3,7,12,16,20');
+  t('escala vieja: Moneda de combate 2, 7, 11, 16, 20', [1, 2, 3, 4, 5].map((l) => equivLevel('steel_combat_coin', l)).join() === '2,7,11,16,20');
   t('nivel de metal 10: consume 0,8 y guarda 1,3', Math.abs(burnScale('steel', 10) - 0.8) < 1e-9 && Math.abs(reserveScale('steel', 10) - 1.3) < 1e-9);
 
   const st = mem(), p = createProgression({ storage: st });
@@ -67,14 +67,15 @@ function rules() {
   t('nuevo: acero 2, hierro 1, peltre 0', p.metalLevel('steel') === 2 && p.metalLevel('iron') === 1 && p.metalLevel('pewter') === 0);
   p.levelUp(3);
   t('nivel 4: un punto libre', p.level === 4 && p.pointsFree() === 1);
-  t('sin el padre no se sube (Arrastre necesita Tirón: lo tiene; Lanza necesita Ráfaga: no)', !p.canRaise('steel_spear') && p.canRaise('iron_drag'));
+  t('sin el padre no se sube (Campo necesita Escudo: no; Escudo nace de la raíz: sí)', !p.canRaise('steel_magnetic_field') && p.canRaise('steel_coin_shield'));
   t('pausados no admiten puntos', !p.canRaise('atium_shadows'));
-  p.raise('iron_drag');
-  t('subir gasta el punto', p.skillLevel('iron_drag') === 1 && p.pointsFree() === 0);
-  t('no se baja un padre con hijos con puntos', p.lowerBlocker('iron_pull') === 'iron_drag' && !p.lower('iron_pull'));
-  t('Arrastre va a la primera ranura libre (la 1)', p.assignSkill('iron_drag') && p.slots[0] === 'iron_drag');
-  t('la moneda no va en ranuras ni las pasivas', !p.assignSkill('steel_combat_coin') && !p.assignSkill('pewter_endurance'));
-  p.lower('iron_drag');
+  t('L72: las próximamente no admiten puntos ni ranura (25 en total)', !p.canRaise('steel_shotgun') && !p.assignSkill('steel_shotgun') && isSoon('iron_claw') && !isSoon('iron_pull') && SKILLS.filter((x) => isSoon(x.id)).length === 25);
+  p.raise('steel_coin_shield');
+  t('subir gasta el punto', p.skillLevel('steel_coin_shield') === 1 && p.pointsFree() === 0);
+  t('no se baja un padre con hijos con puntos', p.lowerBlocker('steel_light_push') === 'steel_combat_coin' && !p.lower('steel_light_push'));
+  t('el Escudo va a la primera ranura libre (la 1)', p.assignSkill('steel_coin_shield') && p.slots[0] === 'steel_coin_shield');
+  t('la moneda no va en ranuras ni las pasivas', !p.assignSkill('steel_combat_coin') && !p.assignSkill('tin_senses'));
+  p.lower('steel_coin_shield');
   t('sin puntos, se vacía su ranura', p.slots[0] === '' && p.pointsFree() === 1);
   p.rebindSlot(10, 'Digit2');
   t('cambiar la tecla del Empuje a 2: la ranura 2 se queda con la Q', p.keyOf('steel_light_push') === 'Digit2' && p.keys[1] === 'KeyQ');
@@ -82,10 +83,10 @@ function rules() {
   t('las ranuras no toman botones del mouse', !p.rebindSlot(0, 'Mouse1'));
   const again = createProgression({ storage: st });
   t('recargar conserva nivel, puntos y teclas', again.level === 4 && again.pointsFree() === 1 && again.keyOf('steel_light_push') === 'Digit2');
-  st.setItem('mistvorn.progreso', JSON.stringify({ v: 1, level: 1, xp: 0, skills: { steel_light_push: 5, steel_spear: 5 } }));
+  st.setItem('mistvorn.progreso', JSON.stringify({ v: 1, level: 1, xp: 0, skills: { steel_light_push: 5, steel_magnetic_field: 5 } }));
   t('un guardado imposible vuelve al inicio recomendado', createProgression({ storage: st }).pointsSpent() === 3);
   p.fillAll();
-  t('todo al máximo: nivel 100 y los 100 puntos puestos', p.level === 100 && p.pointsFree() === 0 && p.isValid());
+  t('todo al máximo: nivel 100, las 15 con lógica a 5 (75 puntos; las 25 próximamente no admiten puntos) y válido', p.level === 100 && p.pointsSpent() === 75 && p.isValid());
   return fails;
 }
 
@@ -266,12 +267,12 @@ export async function progressCheck() {
       out.abre = win.open;
       // L18: abre en la vista de árbol; clic en una habilidad le pone un punto y clic derecho se lo saca
       out.arbol = win.root.classList.contains('tree');
-      const at = win.view.where('steel_coin_burst'), cv = win.view.el.querySelector('canvas');
+      const at = win.view.where('steel_coin_shield'), cv = win.view.el.querySelector('canvas');
       const mouse = (type, target, button) => target.dispatchEvent(new MouseEvent(type, { clientX: at[0], clientY: at[1], button, bubbles: true }));
       mouse('mousedown', cv, 0); mouse('mouseup', window, 0);
-      out.arbolSube = p.skillLevel('steel_coin_burst');
+      out.arbolSube = p.skillLevel('steel_coin_shield');
       mouse('mousedown', cv, 2);
-      out.arbolBaja = p.skillLevel('steel_coin_burst');
+      out.arbolBaja = p.skillLevel('steel_coin_shield');
       q('[data-view="list"]').click();
       out.lista = !win.root.classList.contains('tree') && q('.sk-cols').offsetWidth > 0;
       press('KeyQ');
@@ -279,7 +280,7 @@ export async function progressCheck() {
       const lvl0 = p.skillLevel('steel_light_push');
       q('[data-up="steel_light_push"]').click();
       out.sube = p.skillLevel('steel_light_push') - lvl0;
-      out.sinLogica = q('.sk-row[data-id="tin_focus"] .sk-nolog') === null && q('.sk-row[data-id="iron_hook"] .sk-nolog') === null && q('.sk-row[data-id="steel_light_push"] .sk-nolog') === null;
+      out.sinLogica = q('.sk-row[data-id="tin_mark"] .sk-nolog') === null && q('.sk-row[data-id="iron_pull"] .sk-nolog') === null && q('.sk-row[data-id="steel_light_push"] .sk-nolog') === null;
       // L26: de a 4 metales por página, los físicos y después los mentales; el atium no se muestra
       out.porPagina = q('.sk-cols').children.length;
       out.paginas = win.root.querySelectorAll('.sk-dot').length;

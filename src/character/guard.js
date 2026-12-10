@@ -22,7 +22,7 @@
 //   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, hostile,
 //                               player: { position(), down(), hit(impulso, daño, atacante) → resultado, invulnerable?(), facing?() → yaw } })
 import * as THREE from 'three';
-import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED } from './npc.js';
+import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED, announceIncoming } from './npc.js';
 import { crowdFor } from './crowd.js';
 
 export const GUARD = {
@@ -77,6 +77,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       at: player.position().clone(), hit: false, dir: to.clone().setY(0).normalize(), ...extra };
     if (A.windup === 0) attack.phase = 'active';
     NPC_EVENTS.emit('attack:start', { npc, kind, windup: attack.windup, active: attack.active, recover: attack.recover });
+    announceIncoming(npc, player.position(), { tipo: 'cuerpo' });   // L75
   }
   function strike(npc, kind) {
     last = [kind, ...last].slice(0, 2);
@@ -166,7 +167,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     }
   }
 
-  const npc = createNpc({ scene, heightAt, cast, at, height: 1.85, color: 0x7a3a2c, registry, metal: 'iron', mass: G.MASS,
+  const npc = createNpc({ scene, heightAt, cast, at, height: 1.85, color: 0x7a3a2c, registry, metal: 'iron', mass: G.MASS, kind: 'soldado',
     walkSpeed: 1.7, runSpeed: 4.2, decisionLead: 0.6, xpReward: G.XP, lootCoins: G.LOOT, onDefeat,
     think: (n, dt) => think(n, dt) });
 
@@ -235,7 +236,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   npc.onHit = (attacker) => { if (attacker === 'player') provokedUntil = npc.time + G.PROVOKED_TIME * (PLAYER_AURA.attackDelay(npc.position) > 1 ? 0.5 : 1); };
   // FL4: a veces para tu combo con la lanza (de frente, armado, sin estar atacando): poco daño y lo empuja
   const baseTakeHit = npc.takeHit;
-  npc.takeHit = (impulse, damage, attacker = null, kind = null) => {
+  npc.takeHit = (impulse, damage, attacker = null, kind = null, point = null) => {
     to.subVectors(player.position(), npc.position).setY(0);
     const facing = to.lengthSq() > 0.01 && npc.heading.dot(to.normalize()) > 0.5;
     const guarding = npc.time < blockUntil
@@ -247,7 +248,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       }
       return baseTakeHit(impulse.clone().multiplyScalar(G.BLOCK_PUSH), damage * G.BLOCK_DAMAGE, attacker, kind);
     }
-    return baseTakeHit(impulse, damage, attacker, kind);
+    return baseTakeHit(impulse, damage, attacker, kind, point);
   };
   /** FL4: el ataque en curso (el contrato para el gesto y los efectos), o null. */
   Object.defineProperty(npc, 'attack', { get: () => attack && { kind: attack.kind, t: attack.t, phase: attack.phase,

@@ -9,7 +9,7 @@
 import { ROOMS } from '../world/rooms.js';
 import { feelSettings } from '../character/hit-feel.js';
 import { sfxSettings } from '../audio/sfx.js';
-import { LOCK_BUTTONS, lockSettings } from '../character/lock-on.js';
+import { LOCK_BUTTONS, lockSettings, BLOCK_BUTTONS, blockSettings } from '../character/lock-on.js';
 
 const CSS = `
 .wp{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,8,7,.55);z-index:20;
@@ -46,7 +46,7 @@ const KEYS = [
   ['Espacio', 'saltar (un toque salta menos); sostenido cayendo, con acero, frena la caída'],
   ['Alt', 'agacharse; corriendo, deslizarse'],
   ['Clic izquierdo', 'pegar (combo)'],
-  ['Ctrl', 'guardia; apretado justo al golpe, parry'],
+  ['Lateral 1 del mouse', 'guardia; apretado justo al golpe, parry. Se elige en Opciones'],
   ['Rueda del mouse', 'fijar al enemigo; otra vez, el siguiente (solo, lo suelta). Se elige en Opciones'],
   ['Q / E', 'empujar con acero / tirar con hierro del metal de la mira; E en el aire balancea'],
   ['Clic derecho', 'tirar una moneda (mantenido, el acero la acelera; contra el piso te impulsa)'],
@@ -181,8 +181,10 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   const options = page('Opciones');
   row(options, 'Temblor de cámara', [['Normal', 1], ['Bajo', 0.5], ['No', 0]], () => feelSettings.shake, (v) => { feelSettings.shake = v; });   // F30
   row(options, 'Volumen de efectos', [['Normal', 1], ['Bajo', 0.4], ['No', 0]], () => sfxSettings.volume, (v) => { sfxSettings.volume = v; });   // F12
-  row(options, 'Fijar y cambiar de enemigo', LOCK_BUTTONS, () => lockSettings.lock, (v) => { lockSettings.lock = v; if (lockSettings.release === v) lockSettings.release = null; });   // F31
-  row(options, 'Soltar el enemigo fijado', [['Ninguno', null], ...LOCK_BUTTONS], () => lockSettings.release, (v) => { lockSettings.release = v === lockSettings.lock ? null : v; });
+  // (F31, F32: a button does one thing: choosing one already in use takes it from the other row)
+  row(options, 'Guardia y parry', BLOCK_BUTTONS, () => blockSettings.button, (v) => { blockSettings.button = v; if (lockSettings.lock === v) lockSettings.lock = 'Mouse1'; if (lockSettings.release === v) lockSettings.release = null; });   // F32
+  row(options, 'Fijar y cambiar de enemigo', LOCK_BUTTONS, () => lockSettings.lock, (v) => { lockSettings.lock = v; if (lockSettings.release === v) lockSettings.release = null; if (blockSettings.button === v) blockSettings.button = 'Mouse3'; });   // F31
+  row(options, 'Soltar el enemigo fijado', [['Ninguno', null], ...LOCK_BUTTONS], () => lockSettings.release, (v) => { lockSettings.release = v === lockSettings.lock || v === blockSettings.button ? null : v; });
   if (hud) row(options, 'Texto de la mira', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
 
   const main = document.createElement('div');
@@ -209,7 +211,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
 
   let tabAt = -1e9;
   addEventListener('keydown', (e) => {
-    if (e.code === 'Tab' || e.code === 'KeyP' || e.code === 'KeyK' || e.code === 'KeyO' || e.code === 'KeyM' || e.code === 'Backquote') tabAt = performance.now();   // (P, K, M y º sueltan el mouse para su propio panel; O, la pantalla completa)
+    if (e.code === 'Tab' || e.code === 'KeyP' || e.code === 'KeyK' || e.code === 'KeyO' || e.code === 'KeyM' || e.code === 'KeyJ' || e.code === 'Backquote') tabAt = performance.now();   // (P, K, M y º sueltan el mouse para su propio panel; O, la pantalla completa)
     if (e.code !== 'Escape' || e.repeat) return;
     if (root.classList.contains('open')) close(); else open();
   });

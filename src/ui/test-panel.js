@@ -8,6 +8,9 @@
 // Abierto, suelta el mouse y las teclas no usan habilidades.
 //   const panel = createTestPanel({ vitals, coins, metals, progress, slots, enemies });   cada cuadro: panel.update()
 import { METALS, METAL_IDS } from '../allomancy/metals.js';
+import { casteoContra, resistChance } from '../allomancy/resistance.js';
+import { find, maxLevel } from '../progression/skill-tree.js';
+import { NPC_EVENTS } from '../character/npc.js';
 
 const CSS = `
 .tp{position:fixed;top:56px;left:12px;z-index:25;display:none;width:340px;max-height:calc(100vh - 80px);overflow:auto;
@@ -48,7 +51,7 @@ const CSS = `
 .tp-checks{display:grid;gap:5px;margin-top:8px}
 `;
 
-export function createTestPanel({ vitals, coins, metals, progress, slots, enemies = null }) {
+export function createTestPanel({ vitals, coins, metals, progress, slots, enemies = null, party = null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -161,9 +164,15 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
   const levelInfo = document.createElement('div'); levelInfo.className = 'tp-info'; pg.appendChild(levelInfo);
   buttons(pg, [['+100 exp', () => progress.addXp(100)], ['+1 nivel', () => progress.levelUp(1)], ['+10 niveles', () => progress.levelUp(10)],
     ['Todo al máximo', () => progress.fillAll()]]);
+  // L73: el nivel de las habilidades que ya tenés (cambia costo, recarga, daño y duración) y lo que sale de cada ranura
+  section(pg, 'Nivel de tus habilidades (L73)');
+  buttons(pg, [1, 2, 3, 4, 5].map((n) => [`Todas al ${n}`, () => { for (const id of Object.keys(progress.skills)) if (progress.skills[id] > 0) progress.skills[id] = Math.min(n, maxLevel(id)); }]));
+  buttons(pg, [['Bono de equipo +2 a todas', () => { for (const id of Object.keys(progress.skills)) if (progress.skills[id] > 0) progress.bonus[id] = 2; }],
+    ['Sin bono', () => { progress.bonus = {}; }]]);
+  const skillInfo = document.createElement('div'); skillInfo.className = 'tp-info'; skillInfo.style.cssText = 'flex-direction:column;align-items:flex-start;gap:3px'; pg.appendChild(skillInfo);
 
   // --- Enemigos ---
-  let paintAmount = null, foes = null, list = null, amount = get('panelPruebaCantidad', 1), level = get('panelPruebaNivel', 'medio');
+  let incomingInfo = null, partyInfo = null, paintAmount = null, foes = null, list = null, near = null, amount = get('panelPruebaCantidad', 1), level = get('panelPruebaNivel', 'medio');
   if (enemies) {
     const en = pages.enemigos;
     section(en, 'Dificultad (qué tan bueno es jugando)');
@@ -175,6 +184,23 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
     section(en, 'Crear cerca tuyo');
     const grid = buttons(en, enemies.kinds.map(([kind, name]) => [name, () => { for (let i = 0; i < amount; i++) enemies.spawn(kind, level); }]), 'tp-grid');
     [...grid.children].forEach((b, i) => { b.title = enemies.kinds[i][2]; b.innerHTML = `${enemies.kinds[i][1]}<small>${enemies.kinds[i][2]}</small>`; });
+    section(en, 'Reconocido y resistencia (L70, el enemigo más cercano)');
+    buttons(en, [['Reconocer (30 s)', () => enemies.nearest()?.recognize(30, 'jugador')],
+      ['Sondear (−30 % resistencia, 60 s)', () => { const n = enemies.nearest(); n?.recognize(30, 'jugador'); n?.cutResistance(0.3, 60); }]]);
+    near = document.createElement('div'); near.className = 'tp-info'; near.style.cssText = 'flex-direction:column;align-items:flex-start;gap:3px'; en.appendChild(near);
+    section(en, 'Grupo (L74)');
+    buttons(en, [['Hacer aliado al más cercano (60 s)', () => { const n = enemies.nearest(); n?.tame(60, { position: party.members()[0].position }); }],
+      ['Soltar aliados', () => { for (const m of party?.members() ?? []) if (m.kind === 'ally') m.ref.untame(); }]]);
+    partyInfo = document.createElement('div'); partyInfo.className = 'tp-info'; partyInfo.style.cssText = 'flex-direction:column;align-items:flex-start;gap:3px'; en.appendChild(partyInfo);
+    section(en, 'Aviso de ataque entrante (L75)');
+    buttons(en, [['Simular un disparo de acero desde 30 m (el más cercano)', () => {
+      const n = enemies.nearest(), me = party?.members()[0].position;
+      if (!n || !me) return;
+      const d = n.position.clone().sub(me).normalize();
+      NPC_EVENTS.emit('attack:incoming', { npc: n, dir: { x: d.x, y: d.y, z: d.z }, metal: 'steel', dist: 30, tipo: 'moneda' });
+    }]]);
+    incomingInfo = document.createElement('div'); incomingInfo.className = 'tp-info'; incomingInfo.textContent = 'Todavía no avisó ningún ataque.'; en.appendChild(incomingInfo);
+    NPC_EVENTS.on('attack:incoming', (e) => { incomingInfo.textContent = `Último aviso: ${e.tipo}${e.metal ? ` de ${e.metal}` : ' sin metal'} a ${Math.round(e.dist)} m, dirección (${e.dir.x.toFixed(2)}, ${e.dir.z.toFixed(2)})`; });
     section(en, 'En el mundo');
     foes = document.createElement('div'); foes.className = 'tp-info'; en.appendChild(foes);
     list = document.createElement('div'); list.className = 'tp-list'; en.appendChild(list);
@@ -196,8 +222,22 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
       foes.innerHTML = `<span>Enemigos vivos o caídos</span><b>${enemies.count}</b>`;
       list.innerHTML = enemies.list().map((e) => `<div class="${e.down ? 'tp-down' : ''}"><span>${e.name}</span><span>${e.down ? 'caído' : `${e.health}/${e.max}`}</span></div>`).join('');
     }
+    if (near) {
+      const n = enemies.nearest();
+      near.innerHTML = !n ? '<span>No hay enemigos vivos: creá uno arriba</span>' : `<span><b>${n.item?.label ?? n.kind}</b> (rango ${n.rank})</span>
+        <span>Reconocido: <b>${n.recognized ? `sí, ${Math.ceil(n.recognizedLeft)} s` : 'no'}</b></span>
+        <span>Resistencia alomántica: <b>${n.allomanticResist().toFixed(1)}</b> de ${n.stats.stat('resist_allomantic')}${n.resistCutLeft > 0 ? ` (recortada, ${Math.ceil(n.resistCutLeft)} s)` : ''}</span>
+        <span>Casteo de 3 s contra él: <b>${casteoContra(n, 3).toFixed(2)} s</b> · chance de resistir (nivel ${progress.level}): <b>${Math.round(resistChance(n, { level: progress.level }) * 100)} %</b></span>
+        <span>Metal que lleva: <b>${n.gear.filter((i) => i.metal).map((i) => i.name).join(', ') || 'ninguno'}</b></span>`;
+    }
     fixed.checked = vitals.fixed;
     levelInfo.innerHTML = `<span>Nivel <b>${progress.level}</b></span><span>puntos libres: ${progress.pointsFree()}</span>`;
+    const eq = progress.slots.filter(Boolean).map((id) => `<span>${find(id).name} (nivel ${progress.effectiveLevel(id)}): costo <b>${+slots.costOf(id).toFixed(1)}</b> · recarga <b>${+slots.cooldownOf(id).toFixed(1)} s</b></span>`);
+    skillInfo.innerHTML = eq.join('') || '<span>Sin habilidades en las ranuras.</span>';
+    if (partyInfo && party) {
+      const ms = party.members();
+      partyInfo.innerHTML = `<span>Miembros del grupo: <b>${ms.length}</b> (${ms.map((m) => ({ player: 'vos', mate: 'compañero', ally: 'aliado' })[m.kind]).join(', ')})</span>`;
+    }
     paintAmount?.();
   }
   function toggle(open = !root.classList.contains('open')) {
@@ -214,7 +254,7 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
 
   let frame = 0;
   return {
-    toggle,
+    toggle, root,
     values,
     get open() { return root.classList.contains('open'); },
     /** Cada cuadro: vuelve a poner lo fijo; abierto, refresca lo que muestra (cada 10 cuadros). */

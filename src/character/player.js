@@ -15,6 +15,7 @@ import { createSkin } from './skin.js';
 import { flags } from '../flags.js';
 import { groundHeight, WATER_LEVEL, pitDepth, hathsinDepth } from '../world/ground.js';
 import { createKick } from './hit-feel.js';
+import { REACTIONS, weightAt } from './reactions.js';
 
 const LOOK = 0.0025;   // mouse_sensitivity
 const PITCH = [THREE.MathUtils.degToRad(-89), THREE.MathUtils.degToRad(60)];
@@ -115,7 +116,20 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   // F30: the hitstop (her animation frozen an instant), the camera kick and the FOV punch of a blow
   const kicker = createKick();
   let stopT = 0, punchT = Infinity, punchDeg = 0, punchDur = 1;
+  // F32: her guard (melee.blocking, eased in and out) and what just happened on it ('blocked' or 'parry', in real time:
+  // it plays through the freeze, the flourish held while the world stands still)
+  let guardW = 0, guardFx = null;
+  /** The stickman's guard pose this frame (reactions.js) and how much it covers, or null. */
+  function guardPose() {
+    if (guardFx) {
+      const R = REACTIONS[guardFx.kind === 'parry' ? 'vinParry' : 'vinGuardHit'];
+      return { name: guardFx.kind === 'parry' ? 'vinParry' : 'vinGuardHit', t: guardFx.t, w: Math.max(guardW, weightAt(guardFx.t, R.dur, R.fade)) };
+    }
+    return guardW > 1e-3 ? { name: 'vinGuard', t: 1, w: guardW } : null;
+  }
   const player = {
+    /** F32: a blow on her guard ('blocked') or a parry ('parry'): melee.js calls it as it happens. */
+    guard(kind) { guardFx = { kind, t: 0 }; if (kind === 'blocked') hit = null; },   // (the guard takes it, not a flinch)
     /** F30: freeze her animation `s` seconds (the blow's hitstop); kick the camera; punch the FOV. */
     hitstop(s) { stopT = Math.max(stopT, s); },
     kick(amount, dur, dir) { kicker.kick(amount, dur, dir); },
@@ -152,7 +166,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       }
       gesture.at.copy(at); gesture.held = true;
     },
-    update(dt) {
+    update(dt, real = dt) {   // (F32: `real`, wall time: the camera kick keeps going through a freeze)
       let input = player.drive;
       if (!input) {
         input = keyInput;
@@ -166,6 +180,9 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       ctl.update(dt, input, look.y);
       const adt = stopT > 0 ? 0 : dt;   // (F30: the body holds still through a hitstop; she keeps moving)
       stopT -= dt;
+      guardW += ((player.blocking && dead == null ? 1 : 0) - guardW) * (1 - Math.exp(-(player.blocking ? 22 : 14) * real));   // (~0.1 s in, a bit slower out)
+      if (guardFx && (guardFx.t += real) >= REACTIONS[guardFx.kind === 'parry' ? 'vinParry' : 'vinGuardHit'].dur) guardFx = null;
+      const guarding = dead == null && !ctl.impact ? guardPose() : null;
       const tr = ctl.traverse;
       // trepando: primero corre pared arriba (o se iza) y al pasar el borde es el clip de saltar un obstáculo
       const up = tr?.kind === 'climb' ? tr.t : ctl.climb, over = up == null ? null : (up - ctl.runUp) / (1 - ctl.runUp);
@@ -195,7 +212,8 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       const act = gesture && { kind: gesture.kind, clip: gesture.clip, at: gesture.at, u: span(gesture) ? gesture.t / span(gesture)
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
       man.update(adt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: gesture?.kind === 'drink' ? null : gesture?.kind === 'skill' ? { ...act, kind: 'throw', clip: 'throw' } : act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
-        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : player.lockFace) });   // (F31: standing, she faces who she locked on)
+        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : player.lockFace),
+        reaction: guarding });   // (F32: her guard, its blows and parries, over the rest from the hips up)   // (F31: standing, she faces who she locked on)
       // what Vin plays her own clips for (character/moves.js); only the ragdoll and a braced wall stay with the stickman.
       // Powers play on her arms over her own clips, also while steel or iron carry her (the stickman's whole-body pose
       // folded her mesh)
@@ -208,14 +226,14 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         ledge: !!ctl.ledge, shimmy: ctl.shimmy, slip: ctl.slip, flip: ctl.flip, roll: ctl.roll, sliding: ctl.sliding, skid: skid ? skid.t : null, turning: skid?.kind === 'turn',
         wallSlide: !!ctl.wallSlide, wall: ctl.wallSlide ?? ctl.kickWall, vault: tr?.kind === 'vault' ? tr.t : null, mantle: over > 0 ? over : null,
         wallUp: up != null && !(over > 0) ? Math.min(up / ctl.runUp, 1) : tr?.kind === 'climb' ? tr.t : null,
-        dead, risen, hit,
+        dead, risen, hit, guard: Math.min((guarding?.w ?? 0) * 2.5, 1),   // (F32: her upper body follows the stickman's guard; soon, so its arc is hers)
         // F11: the push is throwing her (a coin on the floor or a wall), not the thing she pushes
         launch: gesture?.kind === 'push' && !ctl.onFloor && ctl.velocity.dot(probe.copy(ctl.position).sub(gesture.at).normalize()) > 4,
         scramble: tr?.kind === 'scramble' ? tr.t : null,
         below: ctl.onFloor ? 0 : ctl.position.y - ctl.groundAt(ctl.position.x, ctl.position.z),
         look: { yaw: look.y + Math.PI, pitch: look.x } });
       feel(dt);
-      player.view(camera, dt);
+      player.view(camera, dt, real);
       fx.update(dt);
     },
     /** Para medir (tools/move-check.mjs): tiempo, estado y dónde está cada articulación. */
@@ -224,7 +242,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         bones: Object.fromEntries(Object.entries(PROBE).map(([k, j]) => [k, man.joints[j].toArray()])) };
     },
     /** La cámara: el pivote a la altura de los ojos, corrido al hombro derecho, y la cámara atrás según la mirada. */
-    view(cam, dt = 0) {
+    view(cam, dt = 0, real = dt) {
       q.setFromEuler(look);
       pivot.copy(ctl.position).y = camY + dip + EYE;
       // the shoulder offset stops at walls: past one, the camera would look from the other side
@@ -246,8 +264,8 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         cam.rotateX(-TILT * (rise / LIFT));
       }
       if (player.shake) cam.position.add(player.shake);
-      cam.position.add(kicker.offset(dt));
-      punchT += dt;
+      cam.position.add(kicker.offset(real));
+      punchT += real;
       const punch = punchT < punchDur ? punchDeg * Math.sin(Math.PI * punchT / punchDur) : 0;
       const fov = (FOV + player.fovOffset + player.senseFov + speedFov + punch) * player.fovScale;   // (L34: el Foco, ×0,6)
       if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }

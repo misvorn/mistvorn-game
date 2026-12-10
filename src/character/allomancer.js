@@ -20,7 +20,7 @@
 //   foe: { position(), velocity, chest(out), down(), hit(impulso, daño, atacante), burning(), carriesMetal(),
 //          push(aceleración), emotion(metal) }
 import * as THREE from 'three';
-import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS } from './npc.js';
+import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, announceIncoming } from './npc.js';
 import { createAllomancy } from '../allomancy/allomancy.js';
 import { METAL_IDS, BURN, FLARE, OFF, pushPull } from '../allomancy/metals.js';
 import { sightRange } from '../world/weather.js';
@@ -56,7 +56,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
   const grips = [];   // { target: { center, mass, velocity, impulse? } | 'foe', sign, metal, until }
   const to = new THREE.Vector3(), dd = new THREE.Vector3(), v = new THREE.Vector3(), from = new THREE.Vector3(), dir = new THREE.Vector3(), chest = new THREE.Vector3();
 
-  const npc = createNpc({ scene, heightAt, cast, at, height: 1.8, color: K.color, registry, metal: 'steel', mass: K.mass,
+  const npc = createNpc({ scene, heightAt, cast, at, height: 1.8, color: K.color, registry, metal: 'steel', mass: K.mass, kind: 'alomantico',
     maxHealth: K.health, walkSpeed: 1.5, runSpeed: K.run, decisionLead: 0.2, xpReward: A.XP, lootCoins: A.LOOT, onDefeat,
     think: (n, dt) => think(dt) });
   npc.kind = kind;
@@ -137,6 +137,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     if (npc.disarmed) damage *= 0.3;   // sin su arma pega poco
     const p = metals.strength('pewter');
     meleeCd = every / (1 + 0.5 * p) / npc.tempo * PLAYER_AURA.attackDelay(npc.position);
+    announceIncoming(npc, foe.position(), { tipo: 'cuerpo' });   // L75
     attack = { t: 0, len: A.ATTACK_LEN * npc.windupScale / (1 + 0.4 * p), hit: false, damage: damage * npc.power * (1 + 0.4 * p), knock: knockback * (1 + p), reach };
   }
   function updateAttack(dt) {
@@ -161,6 +162,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     dir.copy(fp).setY(fp.y + 1.1).addScaledVector(foe.velocity, 0.15).sub(from).normalize();
     // shortcut: sin el agarre de 0,45 s sobre la moneda (Godot la aceleraba de 14 a ~45 m/s); si hace falta esquivarla al salir, portarlo
     coins.launch(from.addScaledVector(dir, 0.6), dir.clone().multiplyScalar(A.COIN_SPEED), { owner: npc });
+    announceIncoming(npc, fp, { metal: 'steel', tipo: 'moneda' });   // L75
     npc.facePoint = fp;
   }
   /** Salto con acero (_steel_jump): una moneda a los pies, empujada contra el piso, y un envión hacia `d`. */
@@ -309,6 +311,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     const metal = kind === 'aplacador' ? 'brass' : 'zinc', d = npc.position.distanceTo(foe.position());
     if (d > A.EMOTION_RANGE || !lineOfSight()) return;
     set(metal, d < 8 ? FLARE : BURN);
+    announceIncoming(npc, foe.position(), { metal, tipo: 'emocion' });   // L75
     foe.emotion(metal, metals.strength(metal));
   }
   function mistborn() {
@@ -339,9 +342,9 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
 
   // el peltre endurece el cuerpo: menos empujón y daño (take_hit)
   const baseTakeHit = npc.takeHit;
-  npc.takeHit = (impulse, damage, attacker, kind = null) => {
+  npc.takeHit = (impulse, damage, attacker, kind = null, point = null) => {
     const p = metals.strength('pewter');
-    baseTakeHit(impulse.clone().divideScalar(1 + 0.5 * p), damage / (1 + 0.6 * p), attacker, kind);
+    baseTakeHit(impulse.clone().divideScalar(1 + 0.5 * p), damage / (1 + 0.6 * p), attacker, kind, point);
   };
   npc.isArmed = () => (kind === 'violento' || kind === 'nacido') && !npc.disarmed;
   const baseUpdate = npc.update;

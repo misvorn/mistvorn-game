@@ -110,9 +110,76 @@ export async function meleeCheck() {
       res.fijar.golpe = hits().length;
       lockOn.next();   // (alone, the same button again lets him go)
       res.fijar.suelto = lockOn.target === null && p.lockFace === null;
+      // 9 (F32): a blow that lands flashes him white, freezes the whole game and throws chips; a kill gives the loot and,
+      // after the pop, the body is gone
+      const { hitPunch, clock, progress } = window.game;
+      await put(1.1);
+      const st = { ...hitPunch.stats };
+      melee.attack();
+      k = 0;
+      while (!hits().length && k++ < 60) await step();
+      res.punch = { blanco: +S.man.material.emissive.r.toFixed(2), astillas: hitPunch.chips, congelos: hitPunch.stats.freezes - st.freezes };
+      const t0 = clock.time; await step(1);
+      res.punch.congelado = clock.frozen && clock.time === t0;
+      await step(12);
+      res.punch.despuésBlanco = +S.man.material.emissive.r.toFixed(2);
+      // a blow on his guard clashes instead: no flash, sparks, a short freeze, and you are thrown back
+      await put(1.1);
+      S.alert(); await step(1);
+      Math.random = () => 0.1;   // (he blocks: under BLOCK_CHANCE)
+      const c0 = hitPunch.stats.clashes;
+      melee.attack();
+      k = 0;
+      while (!hits().length && k++ < 60) await step();
+      Math.random = () => 0.5;
+      const back = p.ctl.velocity.z;   // (you face -z: thrown back is +z)
+      res.guardia2 = { bloqueado: hits()[0]?.guarded, choques: hitPunch.stats.clashes - c0, blanco: S.man.material.emissive.r, chispas: hitPunch.sparks, atrás: +back.toFixed(2) };
+      // your own block clashes too
+      await put(1.5);
+      melee.block(true); await step(20);
+      const c1 = hitPunch.stats.clashes;
+      melee.takeHit(new V(0, 0, 5), 12, S); await step(1);
+      res.guardia2.tuya = { choques: hitPunch.stats.clashes - c1, chispas: hitPunch.sparks };
+      melee.block(false);
+      // a coin is its own thing: a star where it went in, no stagger, and only the first of a throw freezes and marks
+      await put(1.1); await step(30);
+      const c2 = { ...hitPunch.stats }, P = S.position.clone().setY(S.position.y + 1.2);
+      S.takeHit(new V(0, 0, -2.5), 3, 'player', 'coin', P);
+      const coin1 = { estrellas: hitPunch.stars, congelos: hitPunch.stats.freezes - c2.freezes, marcas: hitPunch.stats.marks - c2.marks, tambalea: S.knockedBack };
+      S.takeHit(new V(0, 0, -2.5), 3, 'player', 'coin', P);
+      res.moneda = { ...coin1, congelosRáfaga: hitPunch.stats.freezes - c2.freezes, marcasRáfaga: hitPunch.stats.marks - c2.marks };
+      await step(20);
+      await put(1.1);
+      const addXp = progress.addXp; let xp = 0;
+      progress.addXp = (n) => { xp += n; addXp(n); };
+      S.health = 1;
+      melee.attack();
+      k = 0;
+      while (!hits().length && k++ < 60) await step();
+      res.pop = { abajo: S.down, xp, enLista: soldiers.includes(S) };
+      await step(60);
+      res.pop.tirado = soldiers.includes(S) && !!S.man.object.parent;   // (lies POP.LIE s first)
+      await step(150);
+      Object.assign(res.pop, { tras: soldiers.includes(S), enEscena: !!S.man.object.parent, pops: hitPunch.stats.pops - st.pops });
+      progress.addXp = addXp;
+      // F32: one blow, one enemy: three soldiers clustered in the arc, only the nearest takes it
+      const trio = [0, 1, 2].map(() => window.game.enemies.spawn('soldado', 'medio'));
+      const spots = [[0, 88.9], [0.45, 88.75], [-0.45, 88.8]];
+      const place = () => trio.forEach((n, i) => { const [x, z] = spots[i]; n.onHit = null; n.loseTrack?.(1e6); n.position.set(x, terrain.heightAt(x, z), z); n.velocity.set(0, 0, 0); });
+      p.ctl.position.set(0, terrain.heightAt(0, 90), 90); p.ctl.velocity.set(0, 0, 0); p.look.set(-0.1, 0, 0);
+      place(); await step(60); place();
+      const hp0 = trio.map((n) => n.health);
+      melee.events.length = 0; melee.attack();
+      k = 0;
+      while (!hits().length && k++ < 60) { await step(); }
+      await step(5);
+      res.uno = { golpes: hits().length, dañados: trio.filter((n, i) => n.health < hp0[i]).length, elCercano: trio[0].health < hp0[0] };
       Math.random = random;
       return res;
     });
+    t(`F32: una moneda deja una estrella, no lo tambalea, y solo la primera de una tirada congela y marca la mira (${JSON.stringify(r.moneda)})`,
+      r.moneda.estrellas >= 1 && !r.moneda.tambalea && r.moneda.congelos === 1 && r.moneda.marcas === 1 && r.moneda.congelosRáfaga === 1 && r.moneda.marcasRáfaga === 1);
+    t(`F32: un golpe le pega a uno solo aunque haya tres juntos en el arco (${JSON.stringify(r.uno)})`, r.uno.golpes === 1 && r.uno.dañados === 1 && r.uno.elCercano);
     const want = [8, 8.8, 9.6, 13.6];
     t(`el combo encadena los 4 golpes (${JSON.stringify(r.combo.golpes)})`, JSON.stringify(r.combo.golpes) === '[0,1,2,3]');
     t(`con su daño (${JSON.stringify(r.combo.daño)})`, r.combo.daño.length === 4 && r.combo.daño.every((d, i) => Math.abs(d - want[i]) < 0.05));
@@ -128,6 +195,13 @@ export async function meleeCheck() {
     t(`F30: recibir un golpe sacude la cámara, y no con el temblor apagado (${JSON.stringify(r.temblor)})`, r.temblor.normal > r.temblor.apagado + 0.03);
     t(`F31: fijar elige al soldado, el golpe va hacia él aunque mires a otro lado y soltar lo limpia (${JSON.stringify(r.fijar)})`,
       r.fijar.objetivo && r.fijar.golpe === 1 && r.fijar.suelto);
+    t(`F32: el golpe que entra lo pone blanco un instante, congela el juego y tira astillas (${JSON.stringify(r.punch)})`,
+      r.punch.blanco > 0.5 && r.punch.congelos === 1 && r.punch.congelado && r.punch.astillas > 0 && r.punch.despuésBlanco === 0);
+    t(`F32: un golpe a su guardia choca: sin destello, chispas, y te tira para atrás; tu guardia también (${JSON.stringify(r.guardia2)})`,
+      r.guardia2.bloqueado && r.guardia2.choques === 1 && r.guardia2.blanco === 0 && r.guardia2.chispas > 0 && r.guardia2.atrás > 0.5
+      && r.guardia2.tuya.choques === 1 && r.guardia2.tuya.chispas > 0);
+    t(`F32: al matarlo da la experiencia, cae, queda tirado, revienta y el cuerpo desaparece (${JSON.stringify(r.pop)})`,
+      r.pop.abajo && r.pop.xp > 0 && r.pop.enLista && r.pop.tirado && !r.pop.tras && !r.pop.enEscena && r.pop.pops === 1);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
   writeFileSync(new URL('golpe.json', outDir('golpe')), JSON.stringify({ fails, r }, null, 1));

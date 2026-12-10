@@ -1,49 +1,44 @@
 // Qué hace cada habilidad (L17), copiado tal cual de Godot: skill_tree.gd, DESCRIPTIONS. Los textos
-// que dependen del nivel (Ráfaga, Imán, Escudo, Campo, Lanza) los arma skill-tree.js describe().
+// que dependen del nivel (Escudo, Campo) los arma skill-tree.js describe().
 export const DESCRIPTIONS = {
   steel_light_push: "Mantén la tecla apuntando a un metal dentro del círculo de la mira: lo empuja lejos de ti. Lo fijo (farolas, rejas, anclas) o más pesado que tu poder no se mueve: te empuja a ti en sentido contrario. Lo más liviano sale despedido y casi no te mueve.\nTu poder de empuje es tu peso en el nivel 1 y sube con cada nivel de este poder: mueves cosas cada vez más pesadas que tú, y con más fuerza.",
   steel_combat_coin: "Clic derecho: lanza una moneda hacia donde apuntas. Si apuntas a algo fijo (suelo, pared, farola) a menos de 25 m, la moneda queda clavada al instante y el empuje empieza ya: sirve para frenar una caída, saltar o desplazarte. Mantén el clic para seguir empujando; si te interpones con algo, el lazo se corta.\nSi apuntas a un enemigo, un objeto suelto o algo más lejos, sale como proyectil rápido (60 m/s) que hiere al chocar.\nTe empuja solo cuando la moneda está clavada en algo fijo o más pesado que tu poder. Entre impulsos hay 1 s de recarga.\nCayendo, la moneda sale siempre hacia abajo (al menos 55° bajo la horizontal). En el aire, un aro suave en la mira te avisa cuando lo que apuntas está a distancia para impulsarte con la moneda.\nMejora: el empuje gana fuerza con cada nivel de la Moneda.",
   iron_pull: "Mantén la tecla apuntando a un metal dentro del círculo de la mira: lo trae hacia ti. Lo más liviano que tu poder viene curvando si te mueves; una moneda se guarda al tocarte y otro objeto puede golpearte. Lo fijo o más pesado que tu poder (farolas, rejas, techos) no se mueve: te acerca a él, así puedes subir a un techo.\nAl soltar la tecla, lo que traías cae con la física normal. Al terminar un agarre pasa solo al siguiente metal dentro del círculo.\nTu poder de tirón es tu peso en el nivel 1 y sube con cada nivel de este poder, igual que la fuerza.",
-  iron_drag: "Un toque apuntando a un enemigo que lleve metal: lo arrastra hacia ti durante 1,5 s a 16 m/s y, al llegar a unos 2 m, queda aturdido 1 s. Necesita línea de visión.\nSolo arrastra a quien pese hasta tu poder de tirón (sube con los niveles del Tirón básico).\nRecarga: 6 s. Gasta 5 de reserva.",
-  iron_hook: "Un toque apuntando a cualquier superficie fija a menos de 25 m (el mismo alcance que la moneda del clic derecho): clava una moneda ahí (gasta 1) y una soga te tira hacia ella hasta unos 28 m/s. Frenas al llegar y, durante un momento, los golpes casi no te lastiman. Sirve para trepar y cruzar entre techos sin depender de farolas.\nRecarga: 4 s. Gasta 5 de reserva.",
-  iron_disarm: "Un toque apuntando a un enemigo con arma metálica: el arma sale despedida y cae al piso a mitad de camino entre él y tú; durante 8 s ese enemigo pega un 70 % menos. Con hierro puedes tirar del arma que cayó.\nRecarga: 12 s. Gasta 10 de reserva.",
-  iron_mass_yank: "Un toque: tira de todos los enemigos con metal en 12 m a la vez y los junta en un anillo a tu alrededor; quedan aturdidos 1,2 s. Solo a los que pesan hasta tu poder de tirón (sube con los niveles del Tirón básico).\nRecarga: 25 s. Gasta 20 de reserva.",
-  pewter_endurance: "Pasiva: mientras quemas peltre aguantas más: gastas menos aguante, lo recuperas antes y recibes menos daño y menos empujón.\nQuemando: ~40 % menos daño; avivando: ~55 % menos.",
   pewter_charge: "Un toque: te lanzas hacia donde miras unos 0,4 s a gran velocidad; a quien toques en el camino lo golpeas, lo empujas y lo dejas aturdido 1,5 s. Más fuerte con el peltre encendido.\nRecarga: 7 s. Gasta 5 de reserva.",
-  pewter_strike: "Pasiva: con peltre pegas más fuerte y más rápido: +75 % de daño y más empuje cuerpo a cuerpo; avivando, más aún.",
-  pewter_slam: "Un toque en el suelo: golpeas la tierra con una onda de choque de 6 m que daña, empuja y aturde 1,2 s a todos los que te rodean.\nRecarga: 12 s. Gasta 10 de reserva.",
-  pewter_last_stand: "Pasiva: cuando un golpe te dejaría por debajo del 20 % de vida, sobrevives (con 1 de vida como mínimo), eres intocable 3 s y te curas un 40 % de tu vida en ese tiempo. Se activa sola.\nRecarga: 60 s.",
-  pewter_fury: "Un toque: durante 12 s el peltre arde avivado sin gastar metal, y pegas un 30 % más fuerte. Al terminar quedas sin aliento un momento.\nRecarga: 45 s. Gasta 20 de reserva.",
   tin_senses: "Pasiva: con estaño quemando ves más lejos y mejor en la bruma y la noche, y te recuperas antes de un golpe (más aún avivando). Es lo que hace el estaño desde el principio.",
-  tin_focus: "Un toque: durante 5 s la cámara hace zoom (el campo de visión baja un 40 %) y tienes un 25 % más de probabilidad de crítico.\nRecarga: 15 s. Gasta 5 de reserva.",
-  tin_ear: "Pasiva: con estaño quemando «oyes» a la gente cercana (hasta 22 m, más si avivas). Si la ves de frente, solo se remarca su silueta con un borde tenue. Si una pared te la tapa, ves una estela de humo sin forma definida que sale de donde estaba hace 0,5 s.",
   tin_mark: "Un toque apuntando a un enemigo: lo marcas 15 s y recibe un 25 % más de daño tuyo. Si lo ves de frente, su silueta se remarca con fuerza. Si hay una pared, ves un humo más denso y concentrado de donde estaba hace solo 0,2 s.\nEl estaño arde mientras dura.\nRecarga: 25 s. Gasta 5 de reserva.",
-  tin_clear_mind: "Un toque: durante 12 s casi nada te descontrola. Los relámpagos no te encandilan, no te aplacan ni te enardecen, los golpes apenas te empujan ni te hacen perder el equilibrio y tu guardia no se rompe. Además se te quita al instante lo que tengas encima.\nRecarga: 30 s. Gasta 10 de reserva.",
   tin_extreme: "Un toque: durante 12 s ves a todos los que estén hasta 45 m. De frente, se remarca su silueta; detrás de paredes, un humo más marcado que con Oído agudo, en tiempo real.\nEl estaño arde mientras dura.\nRecarga: 40 s. Gasta 20 de reserva.",
-  zinc_fury: "Un toque apuntando a un NPC: lo enardecés 10 s. Ataca más seguido, no retrocede y recibe un 25 % más de daño. Si mientras dura mata a otro NPC, te llevás el 50 % de la experiencia de esa muerte.\nQuien quema cobre lo resiste.\nRecarga: 16 s. Gasta 5 de reserva.",
-  zinc_panic: "Un toque apuntando a un NPC: suelta la guardia y huye de vos 8 s. Si es un guardia, abandona su puesto. Los que están cerca y lo ven huir se asustan con la mitad.\nRecarga: 20 s. Gasta 10 de reserva.",
-  zinc_greed: "Un toque: lanzás una moneda adonde apuntás y los NPC a 12 m de ella van a buscarla, sin hacerte caso, durante 6 s. Los guardias dejan su puesto. Sirve de señuelo y combina con el acero.\nCuesta una moneda. Recarga: 18 s. Gasta 10 de reserva.",
-  zinc_tame: "Un toque apuntando a un NPC común: te sigue y pelea por vos 25 s. Los fuertes duran menos y los jefes no se dejan. Mientras está domado, toda la experiencia de lo que mate es tuya.\nSolo uno a la vez: domar a otro suelta al anterior.\nRecarga: 45 s. Gasta 20 de reserva.",
-  zinc_contagion: "Pasiva: la Ira y el Pánico que pongas en un NPC se pasan a los que están a 6 m, con la mitad de duración. La ira pelea en cadena y el miedo se vuelve una huida en masa.",
-  zinc_storm: "Un toque: a cada NPC a 15 m le das la emoción que mejor le encaja durante 20 s. Ira a los guardias, koloss y alománticos, que se atacan entre ellos (y te llevás el 50 % de la experiencia de esas muertes); pánico a los ciudadanos; y lealtad al más débil que pelee, que pasa a pelear por vos.\nRecarga: 60 s. Gasta 20 de reserva.",
   brass_calm: "Un toque apuntando a un NPC: deja de atacarte y se olvida de vos 10 s. Un golpe tuyo lo despierta.\nQuien quema cobre lo resiste.\nRecarga: 18 s. Gasta 5 de reserva.",
   brass_dishearten: "Un toque apuntando a un NPC: pierde las ganas de pelear 10 s. Pega un 40 % menos, se mueve más lento y no bloquea ni esquiva.\nRecarga: 18 s. Gasta 5 de reserva.",
-  brass_quiet: "Pasiva: con latón encendido no llamás la atención y apagás las ganas de pelear. Guardias, soldados, koloss y espectros te notan desde la mitad de distancia; a 8 m los enemigos te pegan un 25 % menos seguido, y un guardia que provocaste se olvida de vos en la mitad del tiempo.",
   brass_yield: "Un toque apuntando a un enemigo con menos del 30 % de vida: se rinde. Suelta el arma y su botín, y te da la mitad de su experiencia sin morir. Los jefes no se rinden.\nRecarga: 25 s. Gasta 10 de reserva.",
-  brass_crowd: "Un toque: todos los que tenés delante, hasta 10 m, se calman 6 s. Sirve para escapar o cortar una pelea grande.\nRecarga: 30 s. Gasta 10 de reserva.",
-  brass_peace: "Un toque: en 15 m y durante 15 s nadie ataca a nadie, ni los koloss. Los jefes solo bajan el ritmo (quedan desalentados). Si golpeás a alguno, despierta solo ese.\nRecarga: 60 s. Gasta 20 de reserva.",
   copper_vanish: "Un toque: los que te tenían de objetivo (hasta 35 m) te pierden 4 s y se quedan buscando. Tu próximo golpe es a traición: +50 % de daño.\nQuemando cobre, además, el bronce no te detecta y el cinc y el latón ajenos no te hacen nada.\nRecarga: 20 s. Gasta 5 de reserva.",
   copper_decoy: "Un toque: dejás una nube falsa donde estás parado. Durante 6 s los enemigos a 25 m (guardias, koloss, alománticos que te buscan con bronce) van hacia ahí y no te hacen caso. Al que llega, la nube lo encandila 2 s.\nRecarga: 18 s. Gasta 10 de reserva.",
-  copper_ambush: "Pasiva: con cobre encendido, pegarle a alguien que no te ve (que no estaba peleando, o que te perdió de vista) hace +50 % de daño.",
-  copper_shared: "Un toque: durante 15 s tu domado y los aliados a 8 m quedan bajo tu nube, inmunes al cinc y al latón ajenos.\nRecarga: 30 s. Gasta 10 de reserva.",
-  copper_closed_mind: "Pasiva, aunque no quemes cobre: lo que te hagan Aplacadores y Encendedores te dura la mitad, y el Aplacar del Lord Legislador te saca la mitad de aliento.",
-  copper_ghost: "Un toque: 10 s en que ningún NPC te ve; pasás entre guardias y koloss. Atacar lo termina, y ese golpe es un crítico (doble de daño).\nRecarga: 60 s. Gasta 20 de reserva.",
   bronze_pulse: "Un toque: una onda de 80 m. Durante 6 s ves a cada alomántico que quema metales a través de las paredes, con lo que quema arriba de la cabeza (aunque no quemes bronce).\nQuemando bronce, además, sentís sus pulsos y lees sus metales de cerca. A los que están en una nube de cobre no los sentís.\nRecarga: 12 s. Gasta 5 de reserva.",
-  bronze_foresee: "Pasiva: con bronce encendido, el pulso de un alomántico brilla medio segundo antes de que use un poder; con el Lord Legislador, cuando empieza a preparar uno. Tiempo justo para esquivar o hacer parry.",
-  bronze_rhythm: "Pasiva: si le pegás a alguien en el momento que avisa Anticipar (hasta un poco después de su golpe), tu contraataque es un crítico.",
-  bronze_hunt: "Un toque: durante 20 s rompe las nubes de cobre a 15 m (los Humeadores no pueden quemar cobre y ves a los que tapaban) y todos los alománticos a 60 m aparecen en la brújula y en el mapa.\nRecarga: 40 s. Gasta 10 de reserva.",
-  bronze_resonance: "Pasiva: con bronce encendido, tus golpes a un alomántico que sentís quemar metales hacen +25 % de daño.",
-  bronze_counter: "Un toque: una onda que les apaga todos los metales durante 4 s a los alománticos enemigos a 12 m. Se quedan sin poderes y trastabillan.\nRecarga: 40 s. Gasta 20 de reserva.",
+  steel_shotgun: "5 monedas en abanico angosto, corto alcance (unos 8 m), empujón corto al enemigo. (Próximamente.)",
+  iron_swing: "Te anclás a algo fijo, mantenés el tirón y conservás el impulso; al soltar salís disparado. (Próximamente.)",
+  iron_claw: "Tirás de un enemigo que lleve metal hasta tu puño y lo aturdís un instante. (Próximamente.)",
+  iron_snatch: "Le sacás el arma metálica de la mano; con un empuje de acero se la devolvés. (Próximamente.)",
+  iron_well: "Un punto que, unos segundos, junta hacia él el metal suelto y a los enemigos con armadura. (Próximamente.)",
+  pewter_dash: "Esquiva rápida con invulnerabilidad corta. (Próximamente.)",
+  pewter_riposte: "Un bloqueo justo rompe la guardia del enemigo y contraatacás. (Próximamente.)",
+  pewter_postpone: "5 s sin perder vida; después se paga en cuotas. Si lo acumulado te matara, se corta y quedás con 1 de vida. (Próximamente.)",
+  pewter_frenzy: "Cada golpe seguido suma velocidad de ataque. (Próximamente.)",
+  tin_read: "Con estaño encendido, el ataque enemigo se marca antes de salir; esquivar justo da un haste (velocidad de movimiento o agilidad). El tiempo no se frena. (Próximamente.)",
+  tin_trail: "De los 3 enemigos más cercanos ves 10 pasos del pasado y 10 del futuro (su patrulla) como un halo de bruma de estaño que se difumina del pasado al futuro. (Próximamente.)",
+  zinc_provoke: "Enardece a los cercanos: te atacan a vos. Deja 1 carga de cinc. (Próximamente.)",
+  zinc_rally: "Los aliados en el área hacen más daño y resisten mejor el miedo. (Próximamente.)",
+  zinc_discord: "Un toque: barra de 3 s sobre el enemigo (se cancela si lo perdés de vista o te aturden); 10 s de control. Sin otro enemigo cerca, se queda quieto. Deja 1 carga. (Próximamente.)",
+  zinc_contagion: "Propaga a los cercanos la emoción que el blanco ya tiene. Recarga 30 s. Deja 1 carga. (Próximamente.)",
+  zinc_burst: "Con 3 cargas de cinc (solo cinc) en un enemigo, explota en área. (Próximamente.)",
+  brass_field: "Una zona donde los enemigos van lentos. (Próximamente.)",
+  brass_relief: "Limpia las emociones y los debuffs de emoción en vos y en el grupo. (Próximamente.)",
+  copper_cloud: "Humo de 10 s, varias a la vez, gasta cobre mientras exista, recarga 8 s. Vos la ves como arena en el aire, los aliados ven siluetas, los enemigos ven humo y se desorientan. (Próximamente.)",
+  copper_mirror: "Inmune a las emociones unos segundos y las devolvés. (Próximamente.)",
+  copper_step: "Un dash que deja una estela de cobre 5 s; adentro vos y el grupo limpian debuffs y recuperan reserva de metal. (Próximamente.)",
+  bronze_probe: "Reconoce a un solo enemigo y le baja 30 % la resistencia alomántica 60 s. (Próximamente.)",
+  bronze_warning: "Una flecha en pantalla marca desde dónde te atacan si viene de más de 20 m; color del metal del ataque o color propio para los sin metal. (Próximamente.)",
+  bronze_reserves: "Ves cuánto metal le queda a un alomántico enemigo y cuándo se le acaba. (Próximamente.)",
+  bronze_heartbeat: "Los aliados ven lo que reconociste, 60 s. (Próximamente.)",
   atium_shadows: "Un toque: 5 s quemando atium. Ves la sombra de dónde va a estar cada uno, esquivás los golpes de quien no quema atium, tus monedas buscan el blanco y tus golpes no se bloquean (45 % de crítico; 70 % avivando). El atium se gasta solo mientras dura.\nRecarga: 20 s. Cada nivel cuesta 2 puntos.",
   atium_perfect: "Pasiva: cuando el atium te hace esquivar un golpe, el mundo se frena 1 s y tu próximo golpe (en 3 s) es crítico.\nLa cámara lenta, solo jugando solo. Cada nivel cuesta 2 puntos.",
   atium_disarm: "Pasiva: cuando el atium te hace esquivar un golpe, le sacás el arma al que te atacó: 4 s peleando a puños.\nCada nivel cuesta 2 puntos.",
@@ -55,19 +50,10 @@ export const DESCRIPTIONS = {
 // --- tooltip_parts de skill_tree.gd: el texto, los números del nivel actual y del siguiente, y qué falta ---
 import { find, maxLevel, parents, equivLevel, powerMass } from './skill-tree.js';
 
-export const BURST_MIN_LEVEL = 3, BURST_CIRCLE = 15;
-const FAN_MIN_LEVEL = 2, FAN_RADIAL_LEVEL = 15, FAN_MIN_ANGLE = 0.5236, FAN_MAX_ANGLE = 5.7596;
-const FIELD_RADIUS = 3.5, FIELD_DURATION = 5, FIELD_COOLDOWN = 14, SPEAR_COST = 5, SPEAR_COOLDOWN = 6;
-const TAU = Math.PI * 2;
-/** Siempre impar: 3 en el nivel mínimo y dos más cada 2 niveles. */
-export const fanCount = (eq, min = FAN_MIN_LEVEL) => 3 + 2 * Math.max(Math.trunc((eq - min) / 2), 0);
-export const fanAngle = (eq, min = FAN_MIN_LEVEL) => (eq >= FAN_RADIAL_LEVEL ? TAU
-  : FAN_MIN_ANGLE + (FAN_MAX_ANGLE - FAN_MIN_ANGLE) * Math.min(Math.max((eq - min) / (FAN_RADIAL_LEVEL - 1 - min), 0), 1));
+const FIELD_RADIUS = 3.5, FIELD_DURATION = 5, FIELD_COOLDOWN = 14;
 export const shieldCount = (eq) => (eq < 8 ? 0 : eq);
 export const shieldBlockChance = (coins) => Math.min(Math.max(0.4 + 0.03 * (coins - 8), 0), 0.8);
 
-const fanText = (noun, eq, min) => (fanAngle(eq, min) >= TAU ? `${fanCount(eq, min)} ${noun}, en círculo completo.`
-  : `${fanCount(eq, min)} ${noun}, cono de ${Math.round(fanAngle(eq, min) * 180 / Math.PI)}°.`);
 /** "3, 7, 11, 15 y 19": el número de cada nivel del poder. */
 function perLevel(id, text) {
   const out = [];
@@ -75,23 +61,13 @@ function perLevel(id, text) {
   return out.length > 1 ? `${out.slice(0, -1).join(', ')} y ${out.at(-1)}` : out[0];
 }
 const BODIES = {
-  steel_coin_burst: () => `Lanza monedas en abanico hacia donde apunta el ratón. Gasta una moneda del monedero por cada una.\nSiempre sale una cantidad impar, con una moneda justo en el centro, donde apuntas.\nCon cada nivel salen más monedas y el cono se abre hasta cerrar un círculo completo a tu alrededor; las que sobran salen hacia arriba y hacia abajo.\nMonedas por nivel: ${perLevel('steel_coin_burst', (eq) => String(fanCount(eq, BURST_MIN_LEVEL)))}.\nRecarga: 3 s. Gasta 5 de reserva.`,
-  iron_coin_magnet: () => `Atrae las monedas sueltas cercanas hacia donde apunta el ratón; vuelan hacia ti y se guardan al tocarte, sin hacerte daño.\nCon cada nivel atrae más monedas y el cono se abre, hasta atraer todas las de alrededor.\nMonedas por nivel: ${perLevel('iron_coin_magnet', (eq) => String(fanCount(eq)))}.`,
   steel_coin_shield: () => `Pulsa la tecla: monedas del monedero giran a tu alrededor en órbitas inclinadas que se cruzan, como el escudo de maná de un mago. Cada golpe cuerpo a cuerpo que te den tiene una probabilidad de ser desviado: sin daño ni empuje. No frena proyectiles (para eso está el Campo magnético).\nDura 5,5 s y se retira solo (o pulsando de nuevo): las monedas no se gastan, vuelven al monedero.\nCon más monedas, más probabilidad. Monedas por nivel: ${perLevel('steel_coin_shield', (eq) => String(shieldCount(eq)))}.\nCombinación: la Ráfaga de monedas o el Campo magnético con el escudo puesto lo hacen reventar: sus monedas y muchas más del monedero salen volando, con una onda magnética.`,
   steel_magnetic_field: () => `Durante ${FIELD_DURATION} segundos un campo magnético te rodea (hasta ${Math.trunc(FIELD_RADIUS)} m): las monedas y proyectiles metálicos enemigos que se acercan se desvían y vuelven hacia quien los lanzó, con su misma velocidad y daño. Es la defensa contra ataques a distancia.\nCombinación: el Imán de monedas con el campo puesto trae todas las monedas cercanas, rebotan hacia afuera y el campo se rompe en una onda de choque. Encenderlo con el Escudo de monedas puesto hace reventar el escudo.\nRecarga: ${FIELD_COOLDOWN} s. Gasta 10 de reserva.`,
-  steel_spear: () => `Gasta ${SPEAR_COST} monedas en un solo proyectil muy veloz y pesado que sale hacia donde apuntas, atraviesa hasta 4 enemigos y pega muy fuerte, lanzándolos lejos.\nRecarga: ${SPEAR_COOLDOWN} s. Gasta 10 de reserva.`,
 };
 
 /** Los números de un poder en un nivel equivalente (escala vieja 1-20). '' = sin números. */
 function numbers(id, eq, levels) {
   switch (id) {
-    case 'steel_coin_burst': {
-      const up = fanCount(eq, BURST_MIN_LEVEL) - BURST_CIRCLE;
-      return up > 0 ? `${BURST_CIRCLE} monedas en círculo y ${up} hacia arriba y abajo.` : fanText('monedas', eq, BURST_MIN_LEVEL);
-    }
-    case 'iron_coin_magnet': return fanText('monedas atraídas', eq, FAN_MIN_LEVEL);
-    case 'iron_drag': case 'iron_mass_yank':
-      return `arrastras a quien pese hasta ${Math.round(powerMass(equivLevel('iron_pull', levels.iron_pull ?? 0)))} kg (según tu Tirón básico).`;
     case 'steel_light_push': case 'iron_pull':
       return `mueves objetos de hasta ${Math.round(powerMass(eq))} kg, con ${Math.round(3 * Math.max(eq - 1, 0))} % más de fuerza; lo más pesado o fijo te mueve a ti.`;
     case 'steel_combat_coin': return `el empuje de la moneda tiene ${Math.round(3 * Math.max(eq - 1, 0))} % más de fuerza.`;

@@ -112,10 +112,14 @@ export function createHudCorner({ vials, coins }) {
     text(ctx, 'Sin arma', DIAL[0] / 2, DIAL[1] - 8, 19, [1, 1, 1, 0.55 + 0.4 * 0.7], 'center');
   }
 
+  let drawn = '', dialDrawn = '';
   return {
     update() {
-      const s = Math.min(Math.max(Math.min(innerWidth / FULL[0], innerHeight / FULL[1]), 0.5), 1);
-      drawItems(s); drawDial(s);
+      const s = Math.min(Math.max(Math.min(innerWidth / FULL[0], innerHeight / FULL[1]), 0.5), 1), dpr = devicePixelRatio;
+      // (F33: only when something it shows changes; the same picture otherwise)
+      const key = `${s} ${dpr} ${vials?.max} ${vials?.charges} ${coins?.held}`;
+      if (key !== drawn) { drawn = key; drawItems(s); }
+      if (`${s} ${dpr}` !== dialDrawn) { dialDrawn = `${s} ${dpr}`; drawDial(s); }
     },
   };
 }

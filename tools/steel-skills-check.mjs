@@ -1,24 +1,13 @@
-// Las habilidades de acero (L31): en el juego sin pantalla, con dos soldados (?soldados=2), aprendidas y en ranuras.
-// Ráfaga (cuántas monedas por nivel y hacia dónde, que pegan), Lanza (gasta 5, atraviesa a los dos con 45 y tiene
-// recarga), Escudo (gasta y devuelve las monedas, desvía golpes) y su reventón con la Ráfaga, y el Campo (devuelve una
-// moneda enemiga). Más los eventos cast:start, cast:hit, cast:end e impact.
+// Las habilidades de acero (L31, L71): en el juego sin pantalla, con dos soldados (?soldados=2), aprendidas y en ranuras.
+// Escudo (gasta y devuelve las monedas, desvía golpes) y su reventón con el Campo, y el Campo (devuelve una moneda
+// enemiga). Más los eventos cast:start, cast:hit, cast:end e impact. (La Ráfaga y la Lanza se retiraron: L71.)
 // Uso: node tools/steel-skills-check.mjs (después de npm run build). Escribe out/acero/acero.json.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { burstDirs } from '../src/allomancy/steel-skills.js';
 import { openLab, outDir } from './lab.mjs';
 
-function rules() {
-  const fails = [], t = (name, ok) => { if (!ok) fails.push(name); };
-  const d3 = burstDirs(3, 3);
-  t(`ráfaga nivel 3: 3 en un cono de 30° (${JSON.stringify(d3)})`, d3.length === 3 && Math.abs(d3[0][0] + 0.2618) < 1e-3 && d3[1][0] === 0);
-  const d20 = burstDirs(20, 19);
-  t('ráfaga nivel 20: 15 en círculo y 2 pares arriba y abajo', d20.length === 19 && d20.slice(15).every(([y, p]) => y === 0 && p !== 0));
-  return fails;
-}
-
 export async function steelSkillsCheck() {
-  const fails = rules(), lab = await openLab(), t = (name, ok) => { if (!ok) fails.push(name); };
+  const fails = [], lab = await openLab(), t = (name, ok) => { if (!ok) fails.push(name); };
   let r = {};
   try {
     const page = await lab.open('?q=low&capture&debug&soldados=2');
@@ -30,7 +19,7 @@ export async function steelSkillsCheck() {
       for (const s of soldiers) s.onHit = null;   // que no se enojen ni peguen
       const ev = [];
       for (const type of ['cast:start', 'cast:hit', 'cast:end', 'impact']) slots.on(type, (e) => ev.push(e));
-      const keys = { steel_coin_burst: 'Digit1', steel_coin_shield: 'Digit2', steel_magnetic_field: 'Digit3', steel_spear: 'Digit4' };
+      const keys = { steel_coin_shield: 'Digit1', steel_magnetic_field: 'Digit2' };
       Object.keys(keys).forEach((id, i) => { progress.skills[id] = 1; progress.assignToSlot(id, i); });
       const tap = async (id, hold = 2) => { const ok = slots.press(keys[id]); await step(hold); slots.release(keys[id]); return ok; };
       // el jugador en (0, 90) mirando a -z; los soldados en fila delante, quietos
@@ -49,42 +38,8 @@ export async function steelSkillsCheck() {
       };
       const hurt = (s) => +(s.maxHealth - s.health).toFixed(1);
 
-      // 1: Ráfaga nivel 1: 3 monedas, a la mira; el del medio le pega al primero
-      await put();
       let held = coins.held;
-      res.rafaga = { usa: await tap('steel_coin_burst') };
-      await step(60);
-      res.rafaga.gasta = held - coins.held;
-      res.rafaga.salen = K.events.find((e) => e.type === 'burst')?.count;
-      res.rafaga.daño = hurt(A);
-      res.rafaga.eventos = [...new Set(ev.map((e) => e.type))];
-      res.rafaga.impacto = ev.some((e) => e.type === 'impact' && e.skill_id === 'steel_coin_burst' && e.target === A);
-      // al máximo: 19 (impar), 15 en círculo y 4 arriba y abajo
-      progress.skills.steel_coin_burst = 5;
-      await put(); await step(60 * 3);   // (L46: recarga de 3 s)
-      await tap('steel_coin_burst'); await step(60);
-      res.rafaga.alMaximo = K.events.find((e) => e.type === 'burst')?.count;
-      progress.skills.steel_coin_burst = 1;
-
-      // 2: Lanza: gasta 5, atraviesa a los dos (45 cada uno) y tiene recarga de 4 s
-      await put();
-      held = coins.held;
-      res.lanza = { usa: await tap('steel_spear') };
-      await step(60);
-      res.lanza.gasta = held - coins.held;
-      res.lanza.daño = [hurt(A), hurt(B)];
-      res.lanza.recarga = await tap('steel_spear');
-      // L42: apuntada 3 s, la recarga arranca al soltar (recién soltada, entera)
-      await step(60 * 5); await put();
-      slots.press(keys.steel_spear); await step(180);
-      res.lanza.apuntando = +slots.cooldown('steel_spear').toFixed(2);
-      res.lanza.aceroApuntando = window.game.metals.isBurning('steel');   // (L50: el acero se enciende recién al salir)
-      slots.release(keys.steel_spear); await step(1);
-      res.lanza.alSoltar = +slots.cooldown('steel_spear').toFixed(2);
-      res.lanza.aceroAlSoltar = window.game.metals.isBurning('steel');
-      await step(90);   // (que salga la lanza antes del Escudo)
-
-      // 3: Escudo: 8 monedas (nivel 1) que vuelven; desvía un golpe; a los 5,5 s se va solo
+      // 1: Escudo: 8 monedas (nivel 1) que vuelven; desvía un golpe; a los 5,5 s se va solo
       await put();
       held = coins.held;
       res.escudo = { usa: await tap('steel_coin_shield') };
@@ -98,16 +53,17 @@ export async function steelSkillsCheck() {
       Math.random = random;
       await step(60 * 6);
       res.escudo.seVa = K.shield === 0 && coins.held === held;
+      res.escudo.eventos = [...new Set(ev.map((e) => e.type))];
 
-      // 4: Ráfaga con el escudo puesto: revienta (8 + 40 monedas) y la onda hiere alrededor
+      // 2: Campo con el escudo puesto: revienta (8 + 40 monedas) y la onda hiere alrededor
       await put(3, 6);
       await tap('steel_coin_shield'); await step(40);
       held = coins.held;
-      await tap('steel_coin_burst'); await step(60);
+      await tap('steel_magnetic_field'); await step(60);
       res.reventon = { salen: K.events.find((e) => e.type === 'nova')?.count, escudo: K.shield, daño: [hurt(A), hurt(B)] };
 
-      // 5: Campo: una moneda de un enemigo que viene hacia vos vuelve hacia él
-      await put(10, 14);
+      // 3: Campo: una moneda de un enemigo que viene hacia vos vuelve hacia él
+      await step(60 * 15); await put(10, 14);   // (14 s de recarga)
       await tap('steel_magnetic_field'); await step(50);
       res.campo = { prendido: K.fieldOn };
       const chest = p.ctl.position.clone().setY(p.ctl.position.y + 1.2);
@@ -119,18 +75,10 @@ export async function steelSkillsCheck() {
       res.campo.seApaga = !K.fieldOn;
       return res;
     });
-    t(`ráfaga: sale, gasta 3 y le pega al de adelante (${JSON.stringify(r.rafaga)})`,
-      r.rafaga.usa && r.rafaga.gasta === 3 && r.rafaga.salen === 3 && r.rafaga.daño > 0 && r.rafaga.impacto);
-    t(`eventos cast:start, cast:hit, cast:end e impact (${JSON.stringify(r.rafaga.eventos)})`,
-      ['cast:start', 'cast:hit', 'cast:end', 'impact'].every((e) => r.rafaga.eventos.includes(e)));
-    t(`ráfaga al máximo: 19 monedas (${r.rafaga.alMaximo})`, r.rafaga.alMaximo === 19);
-    t(`lanza: gasta 5 y atraviesa a los dos con 45 (${JSON.stringify(r.lanza)})`, r.lanza.usa && r.lanza.gasta === 5 && r.lanza.daño.every((d) => d === 45));
-    t('lanza: 4 s de recarga', r.lanza.recarga === false);
-    t(`L50: apuntando la Lanza el acero sigue apagado y se enciende al soltar (${r.lanza.aceroApuntando}, ${r.lanza.aceroAlSoltar})`, r.lanza.aceroApuntando === false && r.lanza.aceroAlSoltar === true);
-    t(`L42: la recarga de la Lanza arranca al soltar (apuntando ${r.lanza.apuntando}, al soltar ${r.lanza.alSoltar})`, r.lanza.apuntando === 0 && r.lanza.alSoltar > 0.98);
+    t(`eventos cast:start, cast:end (${JSON.stringify(r.escudo.eventos)})`, ['cast:start', 'cast:end'].every((e) => r.escudo.eventos.includes(e)));
     t(`escudo: 8 monedas del monedero, desvía el golpe y vuelven al monedero (${JSON.stringify(r.escudo)})`,
       r.escudo.usa && r.escudo.monedas === 8 && r.escudo.gasta === 8 && JSON.stringify(r.escudo.desvia) === '["deflected"]' && r.escudo.seVa);
-    t(`ráfaga con escudo: revienta 48 monedas y la onda hiere a los dos (${JSON.stringify(r.reventon)})`,
+    t(`campo con escudo: revienta 48 monedas y la onda hiere a los dos (${JSON.stringify(r.reventon)})`,
       r.reventon.salen === 48 && r.reventon.escudo === 0 && r.reventon.daño.every((d) => d > 10));
     t(`campo: devuelve la moneda enemiga y se apaga solo (${JSON.stringify(r.campo)})`, r.campo.prendido && r.campo.devuelta && r.campo.seApaga);
   } finally { await lab.close(); }

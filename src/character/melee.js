@@ -3,8 +3,8 @@
 // Clic izquierdo: golpe; pulsando a tiempo se encadena el combo de 4 (el último, el remate, da un paso y empuja lejos;
 // los anteriores casi no empujan, para que el otro quede a tiro). Pega en un arco delante, hacia donde mirás. Crítico (×2
 // de daño, ×1,5 de empuje): la suerte (5 %), un rival aturdido (después de un parry) o por la espalda.
-// Ctrl mantenido: guardia (caminás y no pegás); los golpes de frente hacen el 20 % y gastan resistencia; sin resistencia la
-// guardia se rompe. Pulsar Ctrl hasta 0,2 s antes del golpe: parry, sin daño, y el atacante queda aturdido 1,5 s.
+// El botón de guardia mantenido (F32: el Lateral 1 del mouse, antes Ctrl; se elige en Opciones): guardia (caminás y no pegás); los golpes de frente hacen el 20 % y gastan resistencia; sin resistencia la
+// guardia se rompe. Pulsarlo hasta 0,2 s antes del golpe: parry, sin daño, y el atacante queda aturdido 1,5 s.
 //   const melee = createMelee({ player, vitals, targets: () => soldados, scene });
 //   melee.attack() · melee.block(true|false) · melee.takeHit(impulso, daño, atacante, aDistancia) · cada cuadro: melee.update(dt)
 import * as THREE from 'three';
@@ -38,17 +38,35 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
   /** Hacia dónde mira la cámara, en el plano. */
   const aim = (out) => out.set(-Math.sin(player.look.y), 0, -Math.cos(player.look.y));
 
-  function resolveHit({ forward, damage, knockback, finisher }) {
+  const inArc = (npc, forward) => {
+    to.subVectors(npc.position, ctl.position).setY(0);
+    const d = to.length();
+    return !npc.down && d <= M.REACH && (d <= 0.05 || forward.angleTo(to) <= M.ARC);
+  };
+  /** The one a blow lands on (F32: never more than one): the locked target if in reach and arc, else the nearest in the
+   *  arc, ties by the smallest angle to where you hit. */
+  function victim(forward) {
+    const locked = melee.lockTarget();
+    if (locked && inArc(locked, forward)) return locked;
+    let best = null, bestD = Infinity, bestA = Infinity;
     for (const npc of targets()) {
-      if (npc.down) continue;
+      if (!inArc(npc, forward)) continue;
+      const d = to.length(), a = d > 0.05 ? forward.angleTo(to) : 0;
+      if (d < bestD - 1e-3 || (Math.abs(d - bestD) <= 1e-3 && a < bestA)) { best = npc; bestD = d; bestA = a; }
+    }
+    return best;
+  }
+
+  function resolveHit({ forward, damage, knockback, finisher }) {
+    const npc = victim(forward);
+    if (npc) {
       to.subVectors(npc.position, ctl.position).setY(0);
-      const d = to.length();
-      if (d > M.REACH || (d > 0.05 && forward.angleTo(to) > M.ARC)) continue;
+      if (to.lengthSq() < 1e-6) to.copy(forward);
       to.normalize();
       const behind = npc.heading && npc.heading.dot(to) > 0.4;   // te da la espalda: mira hacia donde lo empujás
       const crit = Math.random() < M.CRIT_CHANCE + melee.critBonus() || npc.stunned || behind;
-      const guarded = npc.attack?.kind === 'block';   // (FL4: on his guard he takes it on the spear)
       npc.takeHit(to.clone().multiplyScalar(knockback * (crit ? M.CRIT_KNOCK : 1)), damage * (crit ? M.CRIT_MULT : 1), 'player', 'melee');
+      const guarded = npc.attack?.kind === 'block';   // (FL4: on his guard he takes it on the spear; F32: read after, a block starts in takeHit)
       if (crit) {
         npc.stun(0, ctl.position);   // el crítico lo saca del aturdimiento y lo tira para atrás
         popup(npc.position.clone().setY(npc.position.y + npc.height + 0.5), '¡Crítico!', '#ffd95a');
@@ -107,7 +125,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     steady: () => false,
     /** L30: enardecido (el cinc de un Encendedor): pegás ×1,15 y recibís ×1,25. */
     rioted: () => false,
-    /** Guardia arriba (Ctrl mantenido, en el suelo, sin rodar ni estar roto). */
+    /** Guardia arriba (su botón mantenido, en el suelo, sin rodar ni estar roto). */
     get blocking() { return held && !guardBroken && ctl.onFloor && !ctl.roll && !vitals.dead && !player.down; },
     get attacking() { return commit > 0 || cd > 0; },
     get combo() { return combo; },
@@ -132,7 +150,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       events.push({ type: 'swing', combo, finisher });
       return true;
     },
-    /** Ctrl apretado (true) o soltado (false). Apretarlo abre la ventana del parry. */
+    /** El botón de guardia apretado (true) o soltado (false). Apretarlo abre la ventana del parry. */
     block(down) {
       if (down && !held) blockPressedAt = time;
       held = down;
@@ -153,6 +171,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
           attacker.stun?.(M.PARRY_STUN, ctl.position);
           popup(ctl.position.clone().setY(ctl.position.y + 2.4), '¡Parry!', '#ffd966');
           events.push({ type: 'parry', attacker });
+          player.guard?.('parry');   // (F32: her deflection)
           player.hitstop?.(HIT_FEEL.STOP.parry); attacker.hitstop?.(HIT_FEEL.STOP.parry); player.kick?.(...HIT_FEEL.KICK.guarded);
           return 'parry';
         }
@@ -162,6 +181,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
             vitals.hurt(damage * M.BLOCK_DAMAGE);
             sinceDamage = 0;
             events.push({ type: 'blocked', attacker, damage: damage * M.BLOCK_DAMAGE });
+            player.guard?.('blocked');   // (F32: the blow on her guard)
             player.hitstop?.(HIT_FEEL.STOP.guarded); attacker?.hitstop?.(HIT_FEEL.STOP.guarded); player.kick?.(...HIT_FEEL.KICK.guarded, impulse);
             return 'blocked';
           }

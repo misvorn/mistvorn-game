@@ -346,10 +346,12 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     power(dt, tether || (gesture?.kind === 'pull' && hangW > 0.05) ? null : gesture);
     braced(dt, brace);
     layers(dt, cues);
-    blows(dt, impact, velocity);
-    react(reaction);
+    blows(dt, impact?.kind === 'dead' ? null : impact, velocity);
+    react(impact?.kind === 'dead' ? null : reaction);
+    collapse(impact, velocity);
+    jolted(dt);
     keep(velocity);
-    footIK(dt, onFloor && !pose && rolling == null && dashing < 0.5 && impact?.kind !== 'hurt');
+    footIK(dt, onFloor && !pose && rolling == null && dashing < 0.5 && impact?.kind !== 'hurt' && !fallen);
     draw();
   }
 
@@ -626,29 +628,91 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     }
   }
 
+  // --- F32: a coin's flinch: the upper body snaps away from the hit and comes back, over whatever he is doing ---
+  const JOLT_PARTS = ['chest', 'neck', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR'];
+  const joltAxis = new THREE.Vector3(), joltR = new THREE.Vector3();
+  let joltT = Infinity, joltAmt = 0, joltDur = 0.18;
+  function jolted(dt) {
+    if (joltT >= joltDur) return;
+    joltT += dt;
+    const k = Math.min(joltT / joltDur, 1), a = joltAmt * (k < 0.2 ? k / 0.2 : (1 - (k - 0.2) / 0.8) ** 2);   // a snap, eased back
+    for (const n of JOLT_PARTS) J[n].sub(J.pelvis).applyAxisAngle(joltAxis, a).add(J.pelvis);
+    J.head.sub(J.neck).applyAxisAngle(joltAxis, a).add(J.neck);   // (the head goes a little further)
+  }
+
+  // --- F32: dead: the knees give, then he topples over his feet the way the blow sent him, stiff, onto the floor, and
+  // lies still (no ragdoll). impact { kind: 'dead', t: seconds since } ---
+  const DEAD = { BUCKLE: 0.18, DROP: 0.16, FALL: 0.55, LIE: 1.48 };
+  let fallen = null;
+  const fallOff = new THREE.Vector3(), fallAt = new THREE.Vector3();
+  function collapse(impact, velocity) {
+    if (impact?.kind !== 'dead') { fallen = null; return; }
+    if (!fallen) {
+      const v = fallAt.set(velocity.x, 0, velocity.z);
+      if (v.lengthSq() < 0.09) v.copy(fwd).negate();   // (no push: he goes over backwards)
+      const dir = v.normalize().clone(), floor = Math.min(J.ankleL.y, J.ankleR.y) - ANKLE;
+      fallen = { dir, axis: new THREE.Vector3().crossVectors(UP, dir).normalize(), floor, front: fwd.clone(), rel: {} };
+      for (const n of JOINTS) fallen.rel[n] = J[n].clone().sub(fallAt.set(body.x, floor, body.z));
+    }
+    const t = impact.t, b = THREE.MathUtils.smoothstep(t, 0, DEAD.BUCKLE), k = Math.min(Math.max((t - 0.05) / DEAD.FALL, 0), 1);
+    const angle = DEAD.LIE * k * k;   // falls like a weight: slow off the feet, fast onto the floor
+    fallAt.set(body.x, fallen.floor, body.z);
+    let low = Infinity;
+    for (const n of JOINTS) {
+      const r = fallOff.copy(fallen.rel[n]);
+      if (!/^(ankle|toe)/.test(n)) r.y *= 1 - DEAD.DROP * b;   // the knees give a little first
+      if (/^knee/.test(n)) r.addScaledVector(fallen.front, 0.05 * h * b);
+      r.applyAxisAngle(fallen.axis, angle);
+      J[n].copy(fallAt).add(r);
+      low = Math.min(low, J[n].y);
+    }
+    const lift = fallen.floor + 0.03 * h - low;   // (nothing through the floor)
+    if (lift > 0) for (const n of JOINTS) J[n].y += lift;
+  }
+
   // --- F29: a reaction (reactions.js), a hand-made full-body pose built from its angles: over everything but the legs,
   // which are solved again from the moved hips so they keep their lengths (footIK then plants them) ---
   const qT = new THREE.Quaternion(), qH = new THREE.Quaternion(), qHd = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
   const pelvisT = new THREE.Vector3(), dPelvis = new THREE.Vector3(), rv = new THREE.Vector3(), rv2 = new THREE.Vector3(), rAxis = new THREE.Vector3();
   const reactAt = Object.fromEntries(['pelvis', 'chest', 'neck', 'head', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR']
     .map((n) => [n, new THREE.Vector3()]));
-  const oldAnkle = new THREE.Vector3(), spearDir = new THREE.Vector3(), spearMid = new THREE.Vector3();
+  const oldAnkle = new THREE.Vector3(), spearDir = new THREE.Vector3(), spearMid = new THREE.Vector3(), fistF = new THREE.Vector3(), fistR = new THREE.Vector3(), fistAt = new THREE.Vector3(), fistE = new THREE.Vector3(), fistH = new THREE.Vector3();
+  const fistPole = { L: new THREE.Vector3(), R: new THREE.Vector3() }, wasE = new THREE.Vector3(), wasH = new THREE.Vector3();
   let grip = null;
   /** Rotation for [pitch, roll, yaw] in his frame: roll, then pitch, then yaw (pitch > 0 forward, roll > 0 to his right). */
   function frame(q, [pitch, roll, yaw]) {
     q.setFromAxisAngle(UP, -yaw).multiply(qa.setFromAxisAngle(right, -pitch)).multiply(qb.setFromAxisAngle(fwd, roll));
     return q;
   }
+  // F32: the guard (a reaction with fists) rides the torso as locomotion posed it (lean, twist, bob): its angles go on
+  // top of that chest instead of an upright one, so turning, running or jumping never twists it against the arms.
+  // `guardLayer`: its trunk and head turns in the upright frame (right, up, ahead), for the skin to add to her spine
+  const qBase = new THREE.Quaternion(), qB0 = new THREE.Quaternion(), qF = new THREE.Quaternion(), qY = new THREE.Quaternion(), mB = new THREE.Matrix4();
+  const up0 = new THREE.Vector3(), right0 = new THREE.Vector3(), fwd0 = new THREE.Vector3(), upB = new THREE.Vector3();
+  const guardLayer = { w: 0, trunk: new THREE.Quaternion(), head: new THREE.Quaternion() };
   function react(r) {
     grip = null;
+    guardLayer.w = 0;
     const R = r && (REACTIONS[r.name] ?? MOODS[r.name] ?? ATTACK_POSES[r.name]);
     if (!R) return;
     const w = r.w ?? weightAt(r.t, r.dur ?? R.dur, R.fade);
     if (w < 1e-3) return;
     const p = poseAt(R, r.t, r.mirror, time);
     if (r.amp < 1) for (const n in p) if (p[n] && REST[n]) p[n] = p[n].map((v, j) => REST[n][j] + (v - REST[n][j]) * r.amp);   // (LF2: un golpe que apenas lo mueve)
-    pelvisT.copy(J.pelvis).addScaledVector(fwd, p.pelvis[0] * h).addScaledVector(UP, p.pelvis[1] * h).addScaledVector(right, p.pelvis[2] * h);
-    frame(qT, p.trunk);
+    qB0.setFromRotationMatrix(mB.makeBasis(right, UP, fwd0.crossVectors(right, UP)));
+    if (p.fists) {
+      up0.subVectors(J.neck, J.pelvis).normalize();
+      right0.subVectors(J.shoulderR, J.shoulderL);
+      right0.addScaledVector(up0, -right0.dot(up0)).normalize();
+      qBase.setFromRotationMatrix(mB.makeBasis(right0, up0, fwd0.crossVectors(right0, up0))).multiply(qF.copy(qB0).invert());
+      guardLayer.w = w;
+      frame(qF, p.trunk);
+      guardLayer.trunk.copy(qB0).invert().multiply(qF).multiply(qB0);
+      guardLayer.head.copy(qB0).invert().multiply(qF).multiply(frame(qHd, p.head)).multiply(qB0);
+    } else qBase.identity();
+    upB.copy(UP).applyQuaternion(qBase);
+    pelvisT.copy(J.pelvis).addScaledVector(fwd, p.pelvis[0] * h).addScaledVector(upB, p.pelvis[1] * h).addScaledVector(right, p.pelvis[2] * h);
+    frame(qT, p.trunk).premultiply(qBase);
     reactAt.pelvis.copy(pelvisT);
     reactAt.chest.copy(pelvisT).addScaledVector(rv.copy(UP).applyQuaternion(qT), SPINE);
     reactAt.neck.copy(reactAt.chest).addScaledVector(rv, NECK);
@@ -665,6 +729,22 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       reactAt[`elbow${s}`].copy(sh).addScaledVector(rv, UPPER);
       reactAt[`hand${s}`].copy(reactAt[`elbow${s}`]).addScaledVector(rv.applyAxisAngle(rAxis, bend), FORE);
     }
+    if (p.fists) {
+      // F32: a high guard: the fists in front of the face (from the head, facing where the head faces, flat), elbows
+      // dropped and apart over the ribs, shoulders a little up; wL/wR: how much each arm. Between the angles' arm and the
+      // guard only the hand target and the elbow's side are blended, then solved (two-bone IK): the arm keeps its lengths
+      const [f, u, gap, lead, wL, wR] = p.fists;
+      qY.setFromAxisAngle(UP, -(p.trunk[2] + p.head[2])).premultiply(qBase);   // (where the face looks, in the chest's frame: the tuck does not tip the fists)
+      fistF.copy(fwd).applyQuaternion(qY); fistR.copy(right).applyQuaternion(qY);
+      for (const s of ['L', 'R']) {
+        const sd = s === 'L' ? 1 : -1, wa = s === 'L' ? wL : wR;
+        const sh = reactAt[`shoulder${s}`].addScaledVector(upB, 0.015 * h * wa), elbow = reactAt[`elbow${s}`], hand = reactAt[`hand${s}`];
+        fistAt.copy(reactAt.head).addScaledVector(fistF, (f + (s === 'L' ? lead : 0)) * h).addScaledVector(upB, u * h).addScaledVector(fistR, -sd * gap / 2 * h);
+        rv.copy(upB).negate().addScaledVector(fistR, -sd * 0.22).addScaledVector(fistF, 0.25).normalize();   // elbows down, a little out
+        fistPole[s].subVectors(elbow, sh).normalize().lerp(rv, wa);
+        twoBone(sh, hand.lerp(fistAt, wa), UPPER, FORE, fistPole[s], elbow, hand);
+      }
+    }
     if (p.spear) {
       // F28: both hands on the spear: the grips from the chest in his own frame, the arms reaching for them
       const [f, u, rr, pitch, yaw, gap] = p.spear;
@@ -678,7 +758,21 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       }
     }
     dPelvis.subVectors(pelvisT, J.pelvis).multiplyScalar(w);
+    const armsFrom = p.fists && w < 1 && { L: [J.elbowL.clone(), J.handL.clone(), J.shoulderL.clone()], R: [J.elbowR.clone(), J.handR.clone(), J.shoulderR.clone()] };
     for (const n in reactAt) J[n].lerp(reactAt[n], w);
+    if (armsFrom) {
+      // F32: into and out of the guard the arms are not lerped joint by joint (they shrank and crossed): seen from the
+      // shoulder, the hand swings from where it was to the guard's (directions slerped, reach lerped: an arc round the
+      // shoulder, in front of the body) and the arm is solved to it with the guard's elbow pole, down and out
+      for (const s of ['L', 'R']) {
+        const [, h0, s0] = armsFrom[s], sh = J[`shoulder${s}`];
+        wasH.subVectors(h0, s0); wasE.subVectors(reactAt[`hand${s}`], reactAt[`shoulder${s}`]);
+        const reach = THREE.MathUtils.lerp(wasH.length(), wasE.length(), w);
+        qa.setFromUnitVectors(wasH.normalize(), wasE.normalize());
+        wasH.applyQuaternion(qb.identity().slerp(qa, w)).multiplyScalar(reach).add(sh);
+        twoBone(sh, wasH, UPPER, FORE, fistPole[s], J[`elbow${s}`], J[`hand${s}`]);
+      }
+    }
     if (p.spear && w > 0.5) grip = spearDir;
     const kneel = p.kneel[0] * w;
     for (const s of ['L', 'R']) {
@@ -906,7 +1000,11 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
 
   return {
     object,
+    /** F32: the body's own material (sticks and balls), for the white flash of a blow. */
+    material,
     joints: J,
+    /** F32: the guard's trunk and head turns over locomotion ({ w, trunk, head }, upright frame), for the skin. */
+    guardLayer,
     feet,   // (para medir)
     /** Where the body faces now (F29: a reaction is picked against the body you see, not the AI's heading). */
     forward: fwd,
@@ -916,6 +1014,12 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
     ankle: ANKLE,
     toe: 0.018 * h,   // la punta (su articulación) sobre el piso
     update,
+    /** F32: a flinch the way `dir` goes (a coin), `angle` rad at most, over `dur` s; it changes nothing but the pose. */
+    jolt(dir, angle, dur = 0.18, twist = 0) {   // twist -1..1: it hit on that side, the shoulders turn with it
+      joltAxis.crossVectors(UP, joltR.set(dir.x, 0, dir.z));
+      if (joltAxis.lengthSq() < 1e-6) return;
+      joltAxis.normalize().addScaledVector(UP, twist).normalize(); joltAmt = angle; joltDur = dur; joltT = 0;
+    },
     /** En qué anda (para medir): quieto, caminar, correr o aire. */
     get state() {
       const p = Object.keys(poseW).find((k) => poseW[k] > 0.5);
