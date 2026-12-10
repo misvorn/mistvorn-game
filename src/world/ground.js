@@ -32,21 +32,49 @@ const NORTH_RISE = 14, BANK_RISE = 3;
 const smoothstep = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 
 /** La distancia de (x, z) a la línea y, si sus puntos traen ancho ([x, z, ancho]), el ancho en el punto más cercano. */
-function nearLine(line, x, z) {
+let nearW = 0;   // (F33: the width goes out here, without an array per call: the ground asks millions of times)
+function nearLine(line, x, z, segs = null) {
   let best = Infinity, width = 0;
-  for (let i = 0; i + 1 < line.length; i++) {
-    const [ax, az, aw] = line[i], [bx, bz, bw] = line[i + 1], abx = bx - ax, abz = bz - az;
+  for (let k = 0, n = segs ? segs.length : line.length - 1; k < n; k++) {
+    const i = segs ? segs[k] : k, a = line[i], b = line[i + 1], ax = a[0], az = a[1], aw = a[2], abx = b[0] - ax, abz = b[1] - az;
     const t = Math.min(Math.max(((x - ax) * abx + (z - az) * abz) / (abx * abx + abz * abz), 0), 1);
     const dx = x - ax - abx * t, dz = z - az - abz * t, d = dx * dx + dz * dz;
-    if (d < best) { best = d; width = aw === undefined ? 0 : aw + (bw - aw) * t; }
+    if (d < best) { best = d; width = aw === undefined ? 0 : aw + (b[2] - aw) * t; }
   }
-  return [Math.sqrt(best), width];
+  nearW = width;
+  return Math.sqrt(best);
 }
-const distToLine = (line, x, z) => nearLine(line, x, z)[0];
+const distToLine = nearLine;
+// (F33: per 64 m cell, only the river stretches that can be the nearest: a stretch whose box is farther than the farthest
+// corner of the cell from some other stretch never wins. Same order, same result, ~5 tramos en vez de 36)
+const RIVER_CELL = 64, riverCells = new Map();
+const segDist = (px, pz, a, b) => {
+  const abx = b[0] - a[0], abz = b[1] - a[1], t = Math.min(Math.max(((px - a[0]) * abx + (pz - a[1]) * abz) / (abx * abx + abz * abz), 0), 1);
+  return Math.hypot(px - a[0] - abx * t, pz - a[1] - abz * t);
+};
+function riverSegs(x, z) {
+  const cx = Math.floor(x / RIVER_CELL), cz = Math.floor(z / RIVER_CELL), key = cx * 65536 + cz;
+  let segs = riverCells.get(key);
+  if (segs) return segs;
+  const x0 = cx * RIVER_CELL, z0 = cz * RIVER_CELL, x1 = x0 + RIVER_CELL, z1 = z0 + RIVER_CELL, n = RIVER.length - 1;
+  let far = Infinity;   // the least, over stretches, of the distance to the farthest corner (distance to a segment is convex)
+  for (let i = 0; i < n; i++) {
+    far = Math.min(far, Math.max(segDist(x0, z0, RIVER[i], RIVER[i + 1]), segDist(x1, z0, RIVER[i], RIVER[i + 1]),
+      segDist(x0, z1, RIVER[i], RIVER[i + 1]), segDist(x1, z1, RIVER[i], RIVER[i + 1])));
+  }
+  segs = [];
+  for (let i = 0; i < n; i++) {
+    const a = RIVER[i], b = RIVER[i + 1];
+    const gx = Math.max(Math.min(a[0], b[0]) - x1, x0 - Math.max(a[0], b[0]), 0), gz = Math.max(Math.min(a[1], b[1]) - z1, z0 - Math.max(a[1], b[1]), 0);
+    if (Math.hypot(gx, gz) <= far + 1e-6) segs.push(i);   // (box to box: never more than the real distance)
+  }
+  riverCells.set(key, segs);
+  return segs;
+}
 /** El ancho del río a la altura de (x, z). */
-export const riverWidthAt = (x, z) => nearLine(RIVER, x, z)[1];
+export const riverWidthAt = (x, z) => { nearLine(RIVER, x, z, riverSegs(x, z)); return nearW; };
 /** La distancia al eje del río, corregida por su ancho ahí: dentro del agua si es menos de RIVER_WIDTH / 2. */
-export const distToRiver = (x, z) => { const [d, w] = nearLine(RIVER, x, z); return d - (w - RIVER_WIDTH) / 2; };
+export const distToRiver = (x, z) => { const d = nearLine(RIVER, x, z, riverSegs(x, z)); return d - (nearW - RIVER_WIDTH) / 2; };
 export const distToCanal = (x, z) => distToLine(CANAL, x, z);
 /** Qué tan adentro del lago: 0 en el centro, 1 en la orilla. */
 export const lakeQ = (x, z) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
@@ -73,17 +101,33 @@ const FLATS = [
   [22, 36, 10, 8, 0, 10, rawGround(PLAZA.z, distToRiver(PLAZA.x, PLAZA.z))],
   [32, 52, 5, 5, 0, 6, rawGround(PLAZA.z, distToRiver(PLAZA.x, PLAZA.z)) - 0.26],   // (el pórtico, 26 cm más abajo, como antes)
 ].map((f) => (f.length > 6 ? f : [...f, rawGround(f[1], distToRiver(f[0], f[1]))]));
+// (F33: each flat with its reach and rotation, and bucketed in 64 m cells in their original order: a point checks the
+// 0-2 near it instead of all ~35, with the same result)
+const FLAT_CELL = 64, FLAT_CELLS = new Map(), flatKey = (cx, cz) => (cx + 512) * 1024 + cz + 512;
+for (const f of FLATS) {
+  const reach = Math.max(f[2], f[3]) * 1.42 + f[5];
+  f.push(reach, Math.cos(-f[4]), Math.sin(-f[4]));
+  for (let cx = Math.floor((f[0] - reach) / FLAT_CELL); cx <= Math.floor((f[0] + reach) / FLAT_CELL); cx++) {
+    for (let cz = Math.floor((f[1] - reach) / FLAT_CELL); cz <= Math.floor((f[1] + reach) / FLAT_CELL); cz++) {
+      const k = flatKey(cx, cz);
+      if (!FLAT_CELLS.has(k)) FLAT_CELLS.set(k, []);
+      FLAT_CELLS.get(k).push(f);
+    }
+  }
+}
+const NO_FLATS = [];
 
 /** La altura del suelo en (x, z), con el cauce del río (sin él: `river` = false, CityPlan.ground). */
 export function groundHeight(x, z, river = true, pit = true) {
   const d = distToRiver(x, z), half = RIVER_WIDTH / 2;
   let h = rawGround(z, d);
-  for (const [cx, cz, hw, hd, a, margin, height] of FLATS) {
-    const reach = Math.max(hw, hd) * 1.42 + margin, dx = x - cx, dz = z - cz;
+  const flats = FLAT_CELLS.get(flatKey(Math.floor(x / FLAT_CELL), Math.floor(z / FLAT_CELL))) ?? NO_FLATS;
+  for (let i = 0; i < flats.length; i++) {
+    const f = flats[i], reach = f[7], dx = x - f[0], dz = z - f[1];
     if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue; // lejos: no cambia nada
-    const c = Math.cos(-a), s = Math.sin(-a), lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const hw = f[2], hd = f[3], margin = f[5], c = f[8], s = f[9], lx = dx * c - dz * s, lz = dx * s + dz * c;
     const out = Math.hypot(Math.max(Math.abs(lx) - hw, 0), Math.max(Math.abs(lz) - hd, 0));
-    if (out < margin) h += (height - h) * (1 - smoothstep(0, margin, out));
+    if (out < margin) h += (f[6] - h) * (1 - smoothstep(0, margin, out));
   }
   const q = lakeQ(x, z);
   if (q < 1.4) h += (LAKE_LEVEL - h) * smoothstep(1.4, 1, q);   // (el agua del lago, pareja: su orilla seca es llana)
@@ -197,7 +241,9 @@ for (let i = 0, j = WALL.length - 1; i < WALL.length; j = i++) {
 }
 export function insideWall(x, z) {
   let inside = false;
-  for (const [[xi, zi], [xj, zj]] of BANDS[Math.floor((z - WZ0) / BAND)] ?? []) {
+  const sides = BANDS[Math.floor((z - WZ0) / BAND)];
+  if (sides) for (let k = 0; k < sides.length; k++) {   // (F33: sin desarmar arrays: se pide una vez por texel)
+    const xi = sides[k][0][0], zi = sides[k][0][1], xj = sides[k][1][0], zj = sides[k][1][1];
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;

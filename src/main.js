@@ -687,6 +687,9 @@ function frame(real) {
   if (real == null) quality.sample(clock.real * 1000);
 }
 
+// (F33: the shaders of the world compile in parallel before the first frame, instead of one by one inside it)
+await post.compile(scene, camera);
+
 // ?capture: nadie mueve el reloj salvo window.lab.step, así una captura sale igual siempre. Con física espera cada
 // lectura de la GPU antes del cuadro siguiente, para que lo dibujado sea el paso de ese cuadro.
 window.lab = {

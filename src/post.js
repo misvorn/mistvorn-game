@@ -80,6 +80,13 @@ export function createPost(renderer, quality) {
 
   return {
     air,
+    /** (F33) Compila en paralelo los shaders de la escena para el destino donde render() la dibuja (la pantalla o la
+     *  textura de la pasada: cambia el programa), así el primer cuadro no los compila de a uno. */
+    async compile(scene, camera) {
+      renderer.setRenderTarget(!off && (quality.set.bloom || air.active) ? sceneTarget : null);
+      await renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+    },
     /** Dibuja la escena con la pasada final que permita la calidad. */
     render(scene, camera) {
       const bloom = !off && quality.set.bloom, waves = !off && air.active;

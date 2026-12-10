@@ -83,15 +83,18 @@ export function createLife({ scene, heightAt, region, weather, player, kredik = 
   const apple = (x, z) => { orchard.push([x, z]); };
   for (const P of region.plantations.filter((p) => !p.south)) for (let i = 0; i < 8; i++) apple(P.x - 20 + (i % 4) * 6, P.z - 24 + Math.floor(i / 4) * 6);
   for (let i = 0; i < 8; i++) apple(region.mansion.x - 18 + i * 5, region.mansion.z - 16);
-  const appleTree = new THREE.Group();
+  // (F33: the same trees as instances: trunks, crowns and apples are 3 draw calls instead of one per piece, up to 192)
   {
-    const mk = (g, c, x, y, z) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 1 })); m.position.set(x, y, z); return m; };
-    appleTree.add(mk(new THREE.CylinderGeometry(0.15, 0.22, 2, 5), '#4a3a28', 0, 1, 0), mk(new THREE.IcosahedronGeometry(1.5, 0), '#a8862e', 0, 2.7, 0));
-    for (let k = 0; k < 6; k++) appleTree.add(mk(new THREE.IcosahedronGeometry(0.16, 0), '#9a2a22', Math.cos(k * 1.1) * 1.3, 2.4 + (k % 3) * 0.3, Math.sin(k * 1.1) * 1.3));
+    const apples = Array.from({ length: 6 }, (_, k) => [Math.cos(k * 1.1) * 1.3, 2.4 + (k % 3) * 0.3, Math.sin(k * 1.1) * 1.3]);
+    const part = (g, c, offsets) => {
+      const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 1 }), orchard.length * offsets.length), M = new THREE.Matrix4();
+      orchard.forEach(([x, z], i) => offsets.forEach(([ox, oy, oz], k) => m.setMatrixAt(i * offsets.length + k, M.makeTranslation(x + ox, heightAt(x, z) + oy, z + oz))));
+      scene.add(m);
+    };
+    part(new THREE.CylinderGeometry(0.15, 0.22, 2, 5), '#4a3a28', [[0, 1, 0]]);
+    part(new THREE.IcosahedronGeometry(1.5, 0), '#a8862e', [[0, 2.7, 0]]);
+    part(new THREE.IcosahedronGeometry(0.16, 0), '#9a2a22', apples);
   }
-  const orchardGroup = new THREE.Group();
-  for (const [x, z] of orchard) { const t = appleTree.clone(); t.position.set(x, heightAt(x, z), z); orchardGroup.add(t); }
-  scene.add(orchardGroup);
 
   // --- ashmounts: conos oscuros a lo lejos con un penacho de humo, que siguen a la cámara (como el cielo) ---
   const mountGroup = new THREE.Group(), puffs = [];

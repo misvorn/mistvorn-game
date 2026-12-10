@@ -3,7 +3,7 @@
 //   const { houses, variants } = placeHouses({ seed: 7 })   houses: [{ x, z, ang, v }]   variants[v]: parámetros de createHouse
 // shortcut: solo en hilera sobre las calles (Godot además rellena el fondo de las manzanas en los barrios densos).
 import { randomHouse } from './house.js';
-import { DISTRICTS, districtIndex, freeForHouse, rng, streetLines, streetsNear } from './city-plan.js';
+import { DISTRICTS, districtIndex, freeForHouse, rng, someStreetNear, streetLines } from './city-plan.js';
 
 const SETBACK = 0.4;      // m entre la calle y la fachada
 const GAP = [0.8, 2.2];   // m entre casas vecinas
@@ -69,11 +69,11 @@ export function placeHouses({ seed = 7, reserved = [] } = {}) {
         // variante del barrio que entre (si no entra ninguna, se sigue)
         const fx = -ddz * side, fz = ddx * side;
         let free = 0;
-        const behind = ([q, d]) => {   // una calle de atrás (no las que cruzan, que van a lo largo del fondo)
+        const behind = (q, d) => {   // una calle de atrás (no las que cruzan, que van a lo largo del fondo)
           const ql = Math.hypot(q[2] - q[0], q[3] - q[1]) || 1;
           return d < q[4] + 0.2 && Math.abs(((q[2] - q[0]) * fx + (q[3] - q[1]) * fz) / ql) < 0.7;
         };
-        while (free < 14 && !streetsNear(mx + fx * (half + free + 0.5), mz + fz * (half + free + 0.5)).some(behind)) free += 0.5;
+        while (free < 14 && !someStreetNear(mx + fx * (half + free + 0.5), mz + fz * (half + free + 0.5), behind)) free += 0.5;
         const fits = [];
         for (let k = 0; k < VARIANTS_PER_DISTRICT; k++) if (variants[di * VARIANTS_PER_DISTRICT + k].depth <= free - SETBACK - 0.3) fits.push(di * VARIANTS_PER_DISTRICT + k);
         if (!fits.length) { t += 3; continue; }
@@ -85,7 +85,7 @@ export function placeHouses({ seed = 7, reserved = [] } = {}) {
         const off = half + SETBACK + depth / 2, cx = px + nx * off, cz = pz + nz * off;
         const rad = Math.max(w, depth) / 2 * 0.85, core = Math.min(w, depth) / 2 * 0.9;
         let ok = freeForHouse(cx, cz, rad) && !crowded(cx, cz, rad);
-        if (ok) for (const [s, d] of streetsNear(cx, cz)) if (d < s[4] + core) { ok = false; break; }   // ninguna otra calle por debajo
+        if (ok && someStreetNear(cx, cz, (s, d) => d < s[4] + core)) ok = false;   // ninguna otra calle por debajo
         if (ok) for (const q of reserved) if (cx > q.x0 - rad && cx < q.x1 + rad && cz > q.z0 - rad && cz < q.z1 + rad) { ok = false; break; }
         if (!ok) { t += 3; continue; }   // no cabe acá: probar 3 m más allá
         // la fachada (+z de la casa) mira a la calle: -n
