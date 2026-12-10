@@ -20,3 +20,6 @@ vos. Fabri lo aprueba jugando.
 
 ## Notas
 - 2026-12-09 — Lucho — Creada a pedido de Lucho: el evento ya sale; mientras no haya sonido, no se oye nada.
+- 2026-12-10 — Fabri — Hecha, falta que Fabri la pruebe. El soldado grita y el Ojo y el Buscador silban (grabaciones CC0, en
+  `public/audio/LICENCIAS.md`; se elige cuál en `?sonidos`). El que da la alarma se lleva la mano a la boca (`shout`,
+  `npc.react`), salvo que esté atacando o recibiendo un golpe.

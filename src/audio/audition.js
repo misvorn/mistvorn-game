@@ -5,7 +5,7 @@ import { sfx, SAMPLES, sampleChoice, chooseSample } from './sfx.js';
 
 const later = (s, f) => setTimeout(f, s * 1000);
 const CATS = { fire: 'Disparo (la moneda)', stone: 'Contra piedra', metal: 'Contra metal', coinbody: 'Moneda en cuerpo: la moneda',
-  confirm: 'Moneda en cuerpo: el impacto', ricochet: 'Rebote', spearfire: 'Lanza: el zumbido al salir', spearhit: 'Lanza: impacto',
+  confirm: 'Moneda en cuerpo: el impacto', guardshout: 'Alarma: el grito del soldado', whistle: 'Alarma: el silbido del Ojo y el Buscador', ricochet: 'Rebote', spearfire: 'Lanza: el zumbido al salir', spearhit: 'Lanza: impacto',
   spill: 'Lanza: monedas al impactar', lasso: 'Balanceo: lazo', swingmetal: 'Balanceo: metal', punch: 'Puño (golpe cuerpo a cuerpo)', swing: 'Puño: el aire al tirarlo' };
 const GAME = [
   ['Disparo', () => sfx.play('coin_fire')],

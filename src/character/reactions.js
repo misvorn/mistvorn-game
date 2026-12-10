@@ -107,6 +107,14 @@ export const REACTIONS = {
       head: [0.2 * Math.sin(time * 1.5) * k, 0.55 * Math.sin(time * 1.2) * k, 0.2 * Math.cos(time * 1.1) * k],
       armL: [0.18 * Math.sin(a + 1) * k, 0.08 * Math.cos(a) * k, 0], armR: [0.18 * Math.sin(a + 2.5) * k, 0.08 * Math.sin(a) * k, 0] };
   } },
+  // LF3: he gives the alarm: the free hand to his mouth, a breath back, and he throws the shout out of his chest
+  shout: { dur: 1.0, fade: 0.1, keys: [
+    { t: 0 },
+    { t: 0.14, pelvis: [-0.02, 0, 0], trunk: [-0.2, 0, 0.1], head: [-0.28, 0, 0], armL: [1.5, 0.1, 2.2], armR: [0.35, 0.35, 0.6], fists: [0.085, 0.02, 0.03, 0, 1, 0] },
+    { t: 0.3, pelvis: [0.03, -0.015, 0], trunk: [0.2, 0, -0.08], head: [-0.3, 0, 0], armL: [1.5, 0.1, 2.2], armR: [0.6, 0.55, 0.5], fists: [0.095, 0.02, 0.03, 0, 1, 0] },
+    { t: 0.7, pelvis: [0.025, -0.015, 0], trunk: [0.16, 0, -0.06], head: [-0.26, 0, 0], armL: [1.5, 0.1, 2.2], armR: [0.55, 0.5, 0.5], fists: [0.095, 0.02, 0.03, 0, 1, 0] },
+    { t: 1.0, ...REST, fists: [0.1, -0.1, 0.1, 0, 0, 0] },
+  ] },
   // LF6: his guard broken (pewter's Contragolpe, on a block): both arms ripped wide open, chest bare, head thrown back;
   // he staggers open like that (the window to hit him), then sags over his knees and gathers himself (dur: the stun)
   guardBroken: { dur: 1.5, keys: [

@@ -229,6 +229,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     get stuckCount() { return stuckTotal; },
     /** Empujón alomántico o de un golpe (apply_allomantic_impulse). */
     applyImpulse(dv) { velocity.add(dv); knockback = KNOCKBACK; if (dv.y > 0.5) onFloor = false; },
+    /** LF3: un gesto del cuerpo entero sin golpe (reactions.js: 'shout'), si no está en otra cosa. */
+    react(name, dur) { if (!npc.down && !reaction && !npc.attack) reaction = { name, t: 0, dur, mirror: false }; },
     /** Aturdido `time` s por un golpe que vino de `from` (0: solo el tambaleo). LF6, LF7: `pose`, cómo se lo ve
      *  mientras (reactions.js: 'parried', 'guardBroken', 'asleep', 'controlled'). */
     stun(time, from, pose = 'parried') {

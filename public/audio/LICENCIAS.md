@@ -61,3 +61,9 @@ previa HQ (mp3) de cada una y se recortó al golpe útil (sin silencio al princi
 | `coins/swingmetal/cadena.ogg` | [733608](https://freesound.org/people/C_Sander/sounds/733608/) | chains_whipAndTighten (toma a los 7,1 s) | C_Sander | CC0 |
 | `coins/swingmetal/cadena2.ogg` | [733608](https://freesound.org/people/C_Sander/sounds/733608/) | chains_whipAndTighten (toma a los 4,2 s) | C_Sander | CC0 |
 | `coins/swingmetal/roce.ogg` | [347820](https://freesound.org/people/Mafon2/sounds/347820/) | Chain rustle | Mafon2 | CC0 |
+| `coins/guardshout/eyoh.ogg` | [859347](https://freesound.org/people/qubodup/sounds/859347/) | Yelling Eyoh in Empty Parking Garage | qubodup | CC0 |
+| `coins/guardshout/hey.ogg` | [57204](https://freesound.org/people/Jace/sounds/57204/) | Men Shouting Hey.wav | Jace | CC0 |
+| `coins/guardshout/grupo.ogg` | [527740](https://freesound.org/people/khenshom/sounds/527740/) | Hey - Men Shouting together | khenshom | CC0 |
+| `coins/whistle/owlstorm.ogg` | [320140](https://freesound.org/people/OwlStorm/sounds/320140/) | Attention Whistle | OwlStorm | CC0 |
+| `coins/whistle/skiggz.ogg` | [256552](https://freesound.org/people/Skiggz/sounds/256552/) | Attention Whistle.wav | Skiggz | CC0 |
+| `coins/whistle/kirmm.ogg` | [617012](https://freesound.org/people/kirmm/sounds/617012/) | Short Loud Whistle.wav | kirmm | CC0 |

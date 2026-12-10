@@ -19,6 +19,7 @@ const SCENES = {
   ...Object.fromEntries(['enardecido', 'aplacado', 'desalentado', 'huyendo', 'domado', 'perdido', 'desarmado', 'rendido', 'dormido', 'controlado']
     .map((m) => [m, { mood: m, every: 12, count: 10, front: m !== 'rendido' && m !== 'dormido' }])),
   guardiaRota: { mood: 'guardiaRota', every: 8, count: 15, front: true },
+  shout: { shout: true, every: 6, count: 10, front: true },
   koFront: { push: [0, -6], damage: 999, every: 8, count: 15 },
   koBack: { push: [0, 6], damage: 999, every: 8, count: 15 },
   ...Object.fromEntries(['thrust', 'sweep', 'lunge', 'backstep'].map((k) => [`atk-${k}`, { strike: k, every: 5, count: 20 }])),
@@ -68,6 +69,7 @@ try {
       if (s.circle) { S.circleTest = s.circle; if (s.back) p.ctl.position.set(x, p.ctl.position.y, z + 1.2); }
       else if (s.strike) { S.onHit = null; if (s.unarmed) S.disarm(60); S.strike(s.strike); }
       else if (s.mood) window.game.poner(s.mood, 60);
+      else if (s.shout) S.react('shout', 1);
       else if (s.parry) S.stun(1.5, S.position.clone().setZ(S.position.z + 1.5));
       else if (s.push) {
         if (s.block) Math.random = () => 0;
