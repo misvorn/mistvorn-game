@@ -28,7 +28,7 @@ export async function challengesCheck() {
     t(`${c.id}: al empezar ni ganado ni perdido`, !won(c, fake()) && !lost(c, fake()));
   }
   const by = (id) => CHALLENGES.find((c) => c.id === `metal-${id}`);
-  t('medallas', medal(by('acero'), 6) === MEDALS[0] && medal(by('acero'), 6.1) === 'plata' && medal(by('acero'), 20) === 'bronce' && medal(by('acero'), 21) === null);
+  t('medallas', CHALLENGES.every((c) => [...c.times, c.times[2] + 1].map((x) => medal(c, x)).join() === [...MEDALS, null].join()));
   const npc = (kind) => ({ kind }), impact = (at) => ({ type: 'impact', id: 'pewter_charge', t: at, npc: {} }), cast = { type: 'cast', id: 'pewter_charge', t: 5 };
   t('peltre: dos no alcanzan, tres sí', lost(by('peltre'), fake([cast, impact(5.1), impact(5.2)])) && won(by('peltre'), fake([cast, impact(5.1), impact(5.2), impact(5.3)])));
   t('peltre: recién embestido todavía no perdió', !lost(by('peltre'), fake([cast], { time: 5.5 })));
