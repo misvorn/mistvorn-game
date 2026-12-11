@@ -89,7 +89,7 @@ import { createStage } from './levels/stage.js';
 import { SCENES } from './levels/scenes.js';
 import { createLevel } from './levels/level.js';
 import { createLevelCard } from './ui/level-card.js';
-import { DIFFICULTY, setDifficulty, setNavigator, NPCS } from './character/npc.js';
+import { DIFFICULTY, setDifficulty, setNavigator, NPCS, SIGHT_VIEW } from './character/npc.js';
 import { createNavigator, NAV } from './world/navmesh.js';
 import { crowdFor } from './character/crowd.js';
 import { NPC_EVENTS, announceIncoming } from './character/npc.js';
@@ -305,6 +305,7 @@ const foes = () => people.filter((p) => p.takeHit && !p.tamed && !p.surrendered 
 const aim = player ? createAim({ camera, player, locked: () => lockOn?.target ?? null, wall: (from, dir, far) => (coins ? coins.castWorld(from, dir, far) : player.ctl.cast(from, dir, far)),
   targets: () => foes() }) : null;
 if (coins) coins.assist = (start, speed) => aim.shot(start, speed);
+SIGHT_VIEW.through = () => !!metals?.isBurning('tin'); SIGHT_VIEW.camera = camera;   // L87: con estaño ves la sospecha de los guardias a través de las paredes
 const targetHud = player ? createTargetHud({ camera, steel, coins, aim }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
 const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
@@ -405,7 +406,7 @@ function spawnSoldier(at, level = levelFlag, hostile = flags.has('hostiles'), ro
   const s = createGuard({ scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
     route, hostile,   // FL4: pelean sin que los provoques (para los encuentros, L52)
     player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.iframes || !!pewterSkills?.dashing, dodge: () => player.ctl.iframes ?? (pewterSkills?.dashing ? { perfect: false } : null),
-      facing: () => player.look.y } });   // (FL3: hacia dónde mirás, para repartir el anillo de espera)
+      facing: () => player.look.y, crouched: () => !!player.ctl.crouched, speed: () => Math.hypot(player.ctl.velocity.x, player.ctl.velocity.z) } });   // (FL3: hacia dónde mirás, para repartir el anillo de espera)
   soldiers.push(s); people.push(s);   // (se mueven con la gente, y el estaño los ve)
   coins?.bodies.push(s);
   s.onRemove = forget;

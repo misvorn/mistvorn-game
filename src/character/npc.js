@@ -31,6 +31,8 @@ export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY
 /** L36: el Sosiego del jugador (latón, brass_powers.gd): cuánto se achica la distancia a la que te ven (concealment) y
  *  cuánto más tarda en pegarte quien está cerca (attack_delay_scale). Lo llena brass-skills.js. L37: el cobre suma el
  *  Fantasma (concealment 0) y lo que multiplica tu golpe (strike_bonus: a traición, desde las sombras). */
+/** L87: si ves la sospecha de los guardias a través de las paredes (el estaño encendido, hasta SIGHT_VIEW.range m); lo pone main.js. */
+export const SIGHT_VIEW = { through: () => false, range: 45, camera: null };
 export const PLAYER_AURA = { concealment: () => 1, attackDelay: () => 1, strikeBonus: () => 1 };
 /** Todos los NPC vivos (para que el domado encuentre a quién pegarle: _tame_foe). */
 /** FL5: cuánto más dura la recuperación del que erró contra una esquiva perfecta (s). */
@@ -488,8 +490,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
         gesture: (gesture ?? emotionGesture()) && !impact && !reaction && !body?.phased ? { kind: 'push', clip: 'push2', ...(gesture ?? emotionGesture()) } : null });
       bar.update();
       label.update();
+      sus.update();
     },
-    dispose() { scene.remove(man.object); bar.dispose(); label.dispose(); NPCS.delete(npc); if (npc.item) registry?.remove(npc.item); },
+    dispose() { scene.remove(man.object); bar.dispose(); label.dispose(); sus.dispose(); NPCS.delete(npc); if (npc.item) registry?.remove(npc.item); },
   };
   NPCS.add(npc);
 
@@ -604,6 +607,49 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
         tex.needsUpdate = true;
       },
       dispose() { scene.remove(s); s.material.map.dispose(); s.material.dispose(); },
+    };
+  })();
+
+  // L87: la sospecha sobre la cabeza (de los guardias: `npc.susp = { level 0-1, stage 'suspect' | 'search' | 'alarm' }`): un signo y una barra fina
+  const sus = (() => {
+    const SIGNS = { suspect: ['?', '#d6dae0'], search: ['…', '#e0c860'], alarm: ['!', '#d9473a'] };
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
+    sign.scale.set(0.34, 0.34, 1); sign.renderOrder = 13; sign.visible = false; scene.add(sign);
+    const mk = (color, order) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ color, transparent: true, depthTest: true })); m.renderOrder = order; m.visible = false; scene.add(m); return m; };
+    const W = 0.5, back = mk(0x0d0c10, 13), fill = mk(0xd6dae0, 14);
+    back.scale.set(W, 0.045, 1);
+    let shown = null;
+    return {
+      update() {
+        const st = npc.down || !npc.susp ? null : npc.susp.stage;
+        const lvl = npc.susp?.level ?? 0;
+        const on = !!st && (st !== 'suspect' || lvl > 0.05);
+        sign.visible = back.visible = fill.visible = on;
+        if (!on) return;
+        const far = SIGHT_VIEW.camera && position.distanceTo(SIGHT_VIEW.camera.position) > SIGHT_VIEW.range;
+        const through = SIGHT_VIEW.through();
+        if (far && through) { sign.visible = back.visible = fill.visible = false; return; }
+        sign.material.depthTest = back.material.depthTest = fill.material.depthTest = !through;
+        sign.position.set(position.x, position.y + height + 0.92, position.z);
+        back.position.set(position.x, position.y + height + 0.74, position.z);
+        fill.position.copy(back.position);
+        const k = Math.max(st === 'alarm' ? 1 : lvl, 1e-3);
+        fill.scale.set(W * k, 0.045, 1); fill.center.set(0.5 / k, 0.5);
+        fill.material.color.set(st === 'alarm' ? 0xd9473a : st === 'search' ? 0xe0c860 : 0xd6dae0);
+        if (st !== shown) {
+          shown = st;
+          const [text, color] = SIGNS[st];
+          g.clearRect(0, 0, 64, 64);
+          g.font = 'bold 50px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,0.8)'; g.strokeText(text, 32, 34);
+          g.fillStyle = color; g.fillText(text, 32, 34);
+          tex.needsUpdate = true;
+        }
+      },
+      dispose() { for (const o of [sign, back, fill]) { scene.remove(o); o.material.dispose(); } tex.dispose(); },
     };
   })();
 
