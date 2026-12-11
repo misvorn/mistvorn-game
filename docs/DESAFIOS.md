@@ -1,7 +1,7 @@
 # Desafíos por metal (F39)
 
 El primer loop del juego: ocho pruebas cortas, una por metal, que enseñan a jugar. Diseño y datos, de Fabri; el modo que las corre es L92
-(Lucho) y cómo se ven, G23 (Gabi). Los datos están en `src/levels/challenges.js`; el fantasma, en `src/levels/ghost.js`.
+(Lucho) y cómo se ven, LG12 (Gabi). Los datos están en `src/levels/challenges.js`; el fantasma, en `src/levels/ghost.js`.
 
 ## Para qué sirven
 
@@ -63,7 +63,7 @@ enemigos cambian de lugar) y en latón y cobre manda lo que hacen los enemigos.
 
 - **L92 (Lucho):** el modo. Al elegir un desafío: `level.setPower('min')`, `level.go(c.station)`; en bronce, los enemigos pasan por `c.foes`. Cada cuadro, `won(c, level.S)` y
   `lost(c, level.S)`; al ganar, `medal(c, segundos)`. Guardar por desafío el mejor tiempo, la medalla y el fantasma. Las reglas comunes están en `RULES`.
-- **G23 (Gabi):** medallas, reloj, aviso de derrota y silueta del fantasma. El reloj y el aviso no tapan el centro de la pantalla.
+- **LG12 (Gabi):** medallas, reloj, aviso de derrota y silueta del fantasma. El reloj y el aviso no tapan el centro de la pantalla.
 - **Fabri:** orden y textos.
 
 ## Cómo sabemos que anda

@@ -17,3 +17,4 @@ Cada una con su efecto (o anotado que reutiliza), legible en combate. Gabi lo pr
 - 2026-12-10 — Fabri — Hay un efecto provisional del Escopetazo en `vfx.js` (`blast`, `blasted`): cono de bruma, golpe de aire y polvo. Cambialo o dejalo, como prefieras (LF5).
 - 2026-12-10 — Fabri — El Escopetazo provisional no le gusta a Fabri: conviene rehacer el efecto, no partir de este.
 - 2026-12-11 — Fabri — Mi parte (LF5) ya está en `develop`.
+- 2026-12-11 — Lucho — Revisión: acá entran también los provisionales de hierro (Garra, Arrebatar, Pozo) y el Ancla de vuelo (`vfx.js`, F34/FG3). Nombres vigentes: Metralla de acero `steel_shotgun`, Ancla de vuelo `iron_swing`. La Lluvia de monedas y el Imán son de LG11.
