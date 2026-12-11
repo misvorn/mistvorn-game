@@ -15,7 +15,7 @@ import { METALS } from './metals.js';
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
 const BUBBLE = new Set(['tin']);
-const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing', 'iron_snatch', 'iron_well']);   // (LG4: el Ancla lo pone donde se clava)
+const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing', 'iron_snatch', 'iron_well', 'steel_shotgun']);   // (LG4: el Ancla lo pone donde se clava)
 /** Las que ponen su propio chispazo grande donde pegan (crash.glint en su efecto). */
 const OWN_GLINT = new Set(['pewter_charge']);
 
@@ -88,6 +88,7 @@ export const VFX = {
   steel_combat_coin: { 'cast:start': () => {}, impact: ping },
   // G12: las de acero de L31 (steel-skills.js); sus eventos (steelSkills.events) y sus monedas (coins.events launch/hitBody)
   steel_coin_burst: { 'cast:hit': burst, impact: coinHit },
+  steel_shotgun: { 'cast:hit': shotgun, impact: () => {} },   // LG4 (el impacto lo pone shotgunHit, por moneda)
   steel_coin_shield: { 'cast:hit': shieldUp, 'cast:end': shieldDown },
   steel_magnetic_field: { 'cast:hit': field, impact: deflect },
   steel_spear: { 'cast:hit': spear, impact: spearHit },
@@ -116,7 +117,7 @@ const PEWTER_EVENTS = {
 };
 /** Qué efecto va con cada evento de steelSkills.events. */
 const STEEL_EVENTS = {
-  burst: ['steel_coin_burst', 'cast:hit'], shieldUp: ['steel_coin_shield', 'cast:hit'], shieldDown: ['steel_coin_shield', 'cast:end'],
+  shotgun: ['steel_shotgun', 'cast:hit'], burst: ['steel_coin_burst', 'cast:hit'], shieldUp: ['steel_coin_shield', 'cast:hit'], shieldDown: ['steel_coin_shield', 'cast:end'],
   shieldOver: ['steel_coin_shield', 'cast:end'], field: ['steel_magnetic_field', 'cast:hit'], deflect: ['steel_magnetic_field', 'impact'],
   spear: ['steel_spear', 'cast:hit'], nova: ['steel_shield_nova', 'cast:hit'],
 };
@@ -247,8 +248,10 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
         if (e.fx2) continue;
         e.fx2 = true;
         if (e.type === 'launch' && e.coin.power > 1) spearTrail(fx, e.coin, Math.max(allomancy?.strength('steel') ?? 1, 1));
+        else if (e.type === 'launch' && !e.coin.owner && e.coin.range > 0 && e.coin.knock > 0) shotgunCoin(fx, e.coin);   // LG4: Metralla
         else if (e.type === 'launch' && !e.coin.owner && trails++ < 12) coinTrail(fx, e.coin);   // (el reventón tira 40: solo algunas)
         else if (e.type === 'hitBody' && e.coin.power > 1) emit('steel_spear', 'impact', { coin: e.coin, target: e.body });
+        else if (e.type === 'hitBody' && fx.shotgunCoins?.has(e.coin)) shotgunHit(fx, e.coin, e.body);
         else if (e.type === 'hitBody' && e.coin.onHit) emit('steel_coin_burst', 'impact', { coin: e.coin, target: e.body });
       }
     }
@@ -817,6 +820,38 @@ function pull(fx, { target }) {
   if (!target?.position || !grip) return;
   fx.hold(() => handAt(fx), () => target.position, MIST.iron, 0.55, () => grip.target === target, 0.08);
   fx.run((k, _, t) => { if (t < 0.08) return true; if (grip.target === target) wave(fx, target.position.clone(), 0.7, 0.02, 0.2); return false; });
+}
+/** Metralla (LG4): poco en el disparo, un cúmulo breve de bruma azul delante que se dispersa con las monedas; cada moneda
+ *  se lleva un poco y la arrastra como la cola de una estrella, que se apaga cuando pierde fuerza y cae; el impacto, obvio. */
+function shotgun(fx) {
+  const dir = look(fx), at = fx.chestAt().clone().addScaledVector(dir, 0.7);
+  puff(fx, at, 0.6, MIST.steel, 0.38, 0.35, dir.clone().multiplyScalar(2.5));
+  cloud(fx, at, 0.45, MIST.steel, 0.25, 0.4, 3, 1.2);
+}
+function shotgunCoin(fx, coin) {
+  (fx.shotgunCoins ??= new WeakSet()).add(coin);
+  const top = Math.max(coin.vel.length(), 1);
+  let wait = 0, last = 0, force = 1;
+  fx.run((k, _, t) => {
+    const dt = t - last; last = t;
+    const flying = coin.state === 'flying' && coin.straight;
+    force = flying ? Math.min(coin.vel.length() / top, 1) : force - dt * 4;   // sin fuerza: la cola se apaga
+    if (force <= 0 || t > 3) return false;
+    wait -= dt;
+    if (wait > 0) return;
+    wait = 0.02;
+    const back = coin.vel.lengthSq() > 0.01 ? coin.vel.clone().normalize().multiplyScalar(-1.2) : null;
+    puff(fx, coin.pos.clone(), 0.18 + 0.14 * force, MIST.steel, 0.42 * force, 0.32, back);
+  });
+}
+function shotgunHit(fx, coin, body) {
+  const at = coin.pos.clone();
+  fx.crash.flash(fx.spawn, at, 0.7);
+  fx.crash.glint(fx.spawn, at, METALS.steel.color, 1.3, 7);
+  fx.crash.glint(fx.spawn, at, STEEL_FLASH, 0.7, 3);
+  wave(fx, at, 0.9, 0.025, 0.2);
+  puff(fx, at, 0.6, MIST.steel, 0.4, 0.5, coin.vel.clone().normalize().multiplyScalar(-1));
+  body?.hitstop?.(0.05);
 }
 function claw(fx, { npc }) {
   if (!npc?.position) return;
