@@ -71,7 +71,7 @@ primera de Kelsier.
 | Volver al último punto, no al inicio de Luthadel | El guardado existe, el punto no | Lucho |
 | Guardias que sospechan y buscan | L87, sin empezar | Lucho |
 | Cooperativo de 2 y 4 | Solo se ven las posiciones (`RED.md`): faltan enemigos, golpes, metales y lo que se rompe | Lucho; los tres prueban |
-| Unas 100 monedas en la historia | Las salas dan 200 | Lucho |
+| Unas 100 monedas en la historia | Se arranca con 1000 (`COIN.START`) | Lucho |
 
 ## Qué hay que decidir
 
