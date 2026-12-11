@@ -192,7 +192,7 @@ Orden entre tareas elegibles: (1) restaurar integración rota o defecto que impi
 | Experimental | Reversible, con pregunta de diseño y límite. |
 | **Pausado/futuro** | **Atium, feruquimia, segunda etapa de alomancia y PvP. No producir sin reactivación expresa.** |
 
-- Las 48 habilidades de los 8 metales son inventario de referencia, no compromiso. Las 6 de atium se registran, pausadas. Las 36 combinadas históricas no son backlog.
+- Las 42 habilidades activas de los 8 metales quedan (5 por metal, 6 en acero y hierro; `docs/habilidades/INDICE.md`). Las 6 de atium se registran, pausadas. Las 36 combinadas históricas no son backlog.
 - La lista de la "segunda etapa" **no está delimitada**: no la infieras por nivel, orden, nombre ni cantidad.
 - Mejoras aisladas, reversibles y de bajo esfuerzo: decisión individual. Lo no planificado y costoso para el equipo se conversa antes. El tiempo de generación con IA no es el costo real de producir, integrar y probar.
 
