@@ -185,7 +185,7 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
 
   // --- Pozo gravitatorio ---
   let well = null;   // { point, until, coins: Set }
-  const wellMark = scene ? new THREE.Mesh(new THREE.SphereGeometry(0.9, 20, 14), new THREE.MeshBasicMaterial({ color: 0x9aa7c7, transparent: true, opacity: 0.28, depthWrite: false })) : null;
+  const wellMark = null;   // (LG4: la esfera provisoria la reemplaza el efecto de vfx.js)
   if (wellMark) { wellMark.visible = false; scene.add(wellMark); }
   function startWell() {
     const dir = look(), hit = coins.castWorld(camera.position, dir, I.WELL_RANGE + 4);
@@ -227,6 +227,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     get weapons() { return weapons.length; },
     get swinging() { return !!swing; },
     get wellOn() { return !!well; },
+    /** LG4: segundos que le quedan al Pozo (0 si no hay), para que el efecto se cierre antes. Solo lee. */
+    get wellLeft() { return well ? Math.max(well.until - now(), 0) : 0; },
     /** LG4: a quién agarraría la Garra ahora (para la mira); null si a nadie. Solo lee. */
     clawTarget: () => aimTarget(canYank),
     /** LG4: las armas arrebatadas, para los efectos y la mira (solo lee): left = s hasta que se lance sola (0 si ya vuela). */

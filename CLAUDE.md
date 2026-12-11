@@ -40,7 +40,7 @@ Responder en español rioplatense. Equipo: Lucho, Fabri y Gabi.
 - `?sala=<id>`: abre una sala de práctica (también desde Escape → Salas de práctica). Las salas de Fabri son fijas;
   las que crea una tarea para probar se borran al mergearla.
 - `?probar=peltre[,hierro…]`: sube de nivel, aprende todas las habilidades de esos metales y pone las activas en las
-  ranuras (1-5, R, F, Z, X, C). Para probar a mano una tarea de habilidades.
+  ranuras (1-5, R, F, Z, X, C). Para probar a mano una tarea de habilidades. También por id, solo esa: `?probar=iron_well`.
 - `?estado=domado` (con `?soldados`): le pone ese estado al primer soldado 10 minutos (L29: enardecido, aplacado,
   desalentado, huyendo, domado, perdido, desarmado, rendido). Con `?debug`, `game.poner('domado')` al más cerca.
 - `?hostiles` (con `?soldados`): los soldados pelean sin que los provoques (FL4, para encuentros).

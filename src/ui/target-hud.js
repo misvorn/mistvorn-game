@@ -21,10 +21,13 @@ const CSS = `
 .th-tag{white-space:pre;transform:translate(-50%,0);color:#e8f4ff;background:rgba(8,14,24,.62);padding:4px 8px;border-radius:4px;text-align:center;line-height:1.35}
 .th-mark{width:12px;height:12px;margin:-6px;border-radius:50%;background:radial-gradient(closest-side,var(--c,#59a0ff),transparent);opacity:.45}
 .th-coin{width:22px;height:22px;margin:-11px;border-radius:50%;background:radial-gradient(closest-side,transparent 30%,rgba(255,210,122,.65) 62%,transparent);opacity:.7}
-/* LG4: Arrebatar: un anillo que se va vaciando hasta que el arma se lanza sola (--k de 1 a 0); late en los dos avisos */
-.th-timer{left:50%;top:50%;width:30px;height:30px;margin:-15px;border-radius:50%;--k:1;background:conic-gradient(#fff calc(var(--k) * 360deg),rgba(255,255,255,.15) 0);
-  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(closest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
-.th-timer.warn{transform:scale(1.25)}
+/* LG4: el reloj de una habilidad (Arrebatar y las que vengan) es la misma mira del centro: la línea del círculo se va
+   vaciando (--k de 1 a 0) con el punto adentro; late en los avisos. Mientras corre, no hay otra mira. */
+.th-timer{left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;--k:1;filter:drop-shadow(0 0 1px rgba(0,0,0,.6));transition:transform .06s}
+.th-timer::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#fff calc(var(--k) * 360deg),rgba(255,255,255,.18) 0);
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 1.5px),#000 calc(100% - 1px));mask:radial-gradient(closest-side,transparent calc(100% - 1.5px),#000 calc(100% - 1px))}
+.th-timer::after{content:'';position:absolute;inset:4.5px;border-radius:50%;background:#fff}
+.th-timer.warn{transform:scale(1.3)}
 /* LG4: la mira de la Garra lista: un círculo de línea fina; si hay a quién agarrar, un punto blanco adentro con un anillo
    vacío 3 veces más ancho que la línea entre los dos */
 .th-claw{left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;border:1.5px solid #fff;box-sizing:border-box;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
@@ -91,6 +94,7 @@ export function createTargetHud({ camera, steel, coins }) {
       dot.hidden = c !== null;   // (con la mira de la Garra, el punto de siempre sobra)
       const tm = timerState?.() ?? null;
       timer.hidden = !tm;
+      if (tm) claw.hidden = dot.hidden = true;   // (una sola mira: el reloj)
       if (tm) { timer.style.setProperty('--k', tm.k.toFixed(3)); timer.classList.toggle('warn', tm.warn); }
       if (c !== null) claw.classList.toggle('full', c);
       const aim = steel.aimed;

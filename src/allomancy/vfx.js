@@ -15,7 +15,7 @@ import { METALS } from './metals.js';
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
 const BUBBLE = new Set(['tin']);
-const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing', 'iron_snatch']);   // (LG4: el Ancla lo pone donde se clava)
+const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing', 'iron_snatch', 'iron_well']);   // (LG4: el Ancla lo pone donde se clava)
 /** Las que ponen su propio chispazo grande donde pegan (crash.glint en su efecto). */
 const OWN_GLINT = new Set(['pewter_charge']);
 
@@ -106,6 +106,7 @@ export const VFX = {
   // LG4: hierro
   iron_claw: { 'cast:hit': claw },
   iron_swing: { 'cast:hit': anchor, 'cast:end': swingOut },
+  iron_well: { 'cast:hit': blackHole },
   iron_snatch: { 'cast:hit': snatch, impact: () => {} },   // (el impacto lo pone weaponHit, fuerte)
 };
 /** Qué efecto va con cada evento de pewterSkills.events. */
@@ -126,7 +127,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   const threads = [];
   // LG5: el contorno del peltre: quemando un 30 %, avivando un 50 % y con la Furia entero
   const aura = createAura(player, () => (fx.pewter?.furious ? 1 : allomancy?.isFlaring('pewter') ? 0.5 : allomancy?.isBurning('pewter') ? 0.3 : 0)), crash = createCrash({ scene });   // LG5
-  const fx = { time, spawn, thread, hold, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, iron: null, melee: null, targets: () => [], dazed: new Set() };
+  const fx = { coins, time, spawn, thread, hold, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, iron: null, melee: null, targets: () => [], dazed: new Set() };
 
   /** Agrega una malla por `life` s (en el aire si `inAir`); tick(k 0→1, mesh) la anima. Se saca sola al terminar. */
   function spawn(mesh, inAir, life, tick, delay = 0) {
@@ -258,6 +259,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (e.type === 'arrived') fx.pulling?.delete(e.npc);
       else if (e.type === 'swing') emit('iron_swing', 'cast:hit', e);
       else if (e.type === 'snatch') emit('iron_snatch', 'cast:hit', e);
+      else if (e.type === 'well') emit('iron_well', 'cast:hit', e);
+      else if (e.type === 'wellEnd') fx.wellOn = false;
       else if (e.type === 'weaponHit' || e.type === 'weaponWall') fx.weaponEnd = e;   // (el arma ya no está: lo pone snatch, que sabe dónde estaba)
       else if (e.type === 'swingEnd') { fx.anchor = null; emit('iron_swing', 'cast:end', e); }
     });
@@ -674,6 +677,137 @@ function wallHit(fx, at, vel) {
   fx.crash.debris(at, normal, fx.player.position.y, 10);
   wave(fx, at, 1.4, 0.04, 0.3);
   cloud(fx, at.clone().addScaledVector(normal, 0.2), 0.8, ASH, 0.5, 1, 4, 1);
+}
+/** Pozo gravitatorio: un agujero de bruma. Tentáculos de bruma llegan de lejos y con fuerza, se enroscan y lo arman (de 0,5 a 1,5 s); el núcleo es
+ *  bruma comprimida en capas que giran, y la bruma sigue cayendo en espiral. Lo que llega al
+ *  centro revienta en chispas de metal. Al apagarse la bruma sale despedida. El aire solo late al instante (al formarse,
+ *  en cada choque y al cerrarse), chico y dentro de la bruma. Definitivo, sin tapar. */
+const SPARK = [1, 0.72, 0.38], SPARK_HOT = [1, 0.93, 0.8];
+/** Un tentáculo de bruma: una cinta que viaja por una espiral desde `far` m hasta `at` (arranca lento, se acelera), se
+ *  afina en las puntas y se enrosca al llegar. Cara a la cámara, con la bruma corriendo a lo largo. */
+const TENDRIL_N = 28;
+const tendrilMat = (time, color) => new THREE.ShaderMaterial({
+  uniforms: { uTime: time, uDensity: { value: 0 }, uColor: { value: new THREE.Color().setRGB(...color, THREE.SRGBColorSpace) }, uSeed: { value: Math.random() * 50 } },
+  vertexShader: /* glsl */`
+    varying vec2 vUv; varying vec3 vWorld;
+    void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: NOISE + /* glsl */`
+    uniform float uTime, uDensity, uSeed; uniform vec3 uColor; varying vec2 vUv; varying vec3 vWorld;
+    void main() {
+      float across = 1.0 - abs(vUv.y);
+      float n = vnoise(vec3(vUv.x * 7.0 - uTime * 2.5, vUv.y * 2.0, uSeed)) * 0.6 + vnoise(vWorld * 2.2 + uTime * 0.6) * 0.4;
+      float ends = smoothstep(0.0, 0.25, vUv.x) * smoothstep(1.0, 0.75, vUv.x);
+      gl_FragColor = vec4(uColor, uDensity * pow(across, 1.6) * ends * smoothstep(0.25, 0.75, n));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+});
+function tendril(fx, at, { delay = 0, far = 7, life = 1.2, width = 0.55, density = 0.5 } = {}) {
+  const pos = new Float32Array(TENDRIL_N * 2 * 3), uv = new Float32Array(TENDRIL_N * 2 * 2), index = [];
+  for (let i = 0; i < TENDRIL_N; i++) { const x = i / (TENDRIL_N - 1); uv.set([x, -1, x, 1], i * 4); }
+  for (let i = 0; i < TENDRIL_N - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  const mat = tendrilMat(fx.time, STEEL_GREY);
+  const dispose = mat.dispose.bind(mat);
+  mat.dispose = () => { dispose(); geo.dispose(); };
+  const a0 = Math.random() * Math.PI * 2, y0 = (Math.random() * 1.6 - 0.5) * far * 0.5, turns = (0.6 + Math.random() * 0.7) * (Math.random() < 0.5 ? -1 : 1);
+  const point = (u, t, out) => {   // u: 0 afuera, 1 en el centro
+    const r = far * (1 - u) ** 1.25, ang = a0 + turns * Math.PI * 2 * u + t * 0.8 * Math.sign(turns);
+    return out.set(at.x + Math.cos(ang) * r, at.y + y0 * (1 - u) ** 1.5, at.z + Math.sin(ang) * r);
+  };
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), tan = new THREE.Vector3(), view = new THREE.Vector3(), side = new THREE.Vector3();
+  const mesh = new THREE.Mesh(geo, mat);
+  fx.spawn(mesh, false, life, (k, m, t) => {
+    const head = Math.min(1, 1.15 * k ** 1.7), tail = Math.max(0, head - 0.6);   // se acelera hacia el centro
+    for (let i = 0; i < TENDRIL_N; i++) {
+      const x = i / (TENDRIL_N - 1), u = tail + (head - tail) * x;
+      point(u, t, p); point(Math.min(u + 0.01, 1), t, q);
+      tan.subVectors(q, p).normalize();
+      view.subVectors(fx.camera.position, p).normalize();
+      side.crossVectors(tan, view).normalize().multiplyScalar(width * (1 - 0.7 * u) * 0.5);
+      pos.set([p.x - side.x, p.y - side.y, p.z - side.z, p.x + side.x, p.y + side.y, p.z + side.z], i * 6);
+    }
+    geo.attributes.position.needsUpdate = true;
+    mat.uniforms.uDensity.value = density * THREE.MathUtils.smoothstep(k, 0, 0.15) * (1 - THREE.MathUtils.smoothstep(k, 0.85, 1));
+  }, delay);
+}
+function blackHole(fx, { point }) {
+  if (!point) return;
+  fx.wellOn = true;
+  const at = point.clone(), RADIUS = 0.85, hit = new Set(), coinsIn = new WeakSet();
+  const FORM = [0.5, 1.5], CLOSE = 1;   // se empieza a formar a los 0,5 s, completo al 1,5 s; se deshace despacio en el último segundo
+  let closeAt = -1, last = 0, wait = 0, coinWait = 0;
+  const closing = () => !fx.wellOn || (fx.iron?.wellOn && fx.iron.wellLeft <= CLOSE);
+  // se arma: tentáculos de bruma que llegan de lejos (6-10 m) y de todas direcciones, cada vez más rápido, y se enroscan
+  // en el centro
+  for (let i = 0; i < 18; i++) tendril(fx, at, { delay: Math.random() * 1.1, far: 6 + Math.random() * 4, life: 1 + Math.random() * 0.5 });
+  // el núcleo: bruma comprimida (capas que giran a distinto ritmo)
+  const core = new THREE.Group(), layers = [];
+  for (const [r, d, spin] of [[1, 0.55, 0.5], [0.8, 0.8, -0.8], [0.58, 1.1, 1.2], [0.38, 1.4, -1.6]]) {
+    const mat = mistPuff(fx.time, [0.78, 0.82, 0.9], [Math.random() - 0.5, 0.3, Math.random() - 0.5]);
+    const m = new THREE.Mesh(SPHERE, mat);
+    core.add(m);
+    layers.push({ m, mat, r, d, spin, tilt: Math.random() * 6 });
+  }
+  core.material = { dispose: () => layers.forEach((l) => l.mat.dispose()) };   // (spawn lo desecha al final)
+  fx.spawn(core, false, Infinity, (k, m, t) => {
+    if (closeAt < 0 && closing()) closeAt = t;
+    const grow = THREE.MathUtils.smoothstep(t, ...FORM), close = closeAt < 0 ? 0 : (t - closeAt) / CLOSE;
+    if (close >= 1) return false;
+    m.position.copy(at);
+    m.scale.setScalar(RADIUS * grow * (1 + 0.05 * Math.sin(t * 3.5)) * (1 - THREE.MathUtils.smoothstep(close, 0, 1)));
+    for (const l of layers) {
+      l.m.scale.setScalar(l.r);
+      l.m.rotation.set(l.tilt, t * l.spin, t * l.spin * 0.4);
+      l.mat.uniforms.uDensity.value = l.d * grow * (1 - close);
+    }
+  });
+  // el aire solo late al instante, chico y dentro de la bruma (Gabi): cuando el núcleo termina de comprimirse
+  fx.run((k, _, t) => { if (t < FORM[1]) return true; if (closeAt < 0) wave(fx, at, RADIUS * 1.8, 0.018, 0.18); return false; });
+  // mientras dura: tentáculos que caen en espiral y los choques
+  fx.run((k, _, t) => {
+    const dt = t - last; last = t;
+    if (closeAt >= 0) {   // se deshace: la bruma comprimida sale despedida, un chispazo y el aire apenas
+      wave(fx, at, 2.2, 0.015, 0.2);
+      fx.crash.glint(fx.spawn, at, STEEL_FLASH, 1.2, 6);
+      cloud(fx, at, 1.3, STEEL_GREY, 0.4, 2.6, 12, 1.6);   // (lenta y larga)
+      return false;
+    }
+    if (t < FORM[1]) return;
+    wait -= dt;
+    if (wait <= 0) {   // siguen cayendo tentáculos más cortos, enroscándose
+      wait = 0.17;
+      tendril(fx, at, { far: 3 + Math.random() * 2.5, life: 1.2 + Math.random() * 0.4, width: 0.35, density: 0.3 });
+    }
+    for (const npc of fx.targets()) {   // un enemigo que llega al centro revienta en chispas de metal
+      if (!npc?.position || npc.down || hit.has(npc)) continue;
+      if (Math.hypot(npc.position.x - at.x, npc.position.z - at.z) > 1.7 || Math.abs(npc.position.y + 1 - at.y) > 3) continue;
+      hit.add(npc);
+      wellImpact(fx, lift(npc.position, 1.1).lerp(at, 0.35), npc);
+    }
+    coinWait -= dt;
+    for (const c of fx.coins?.coins ?? []) {   // las monedas que llegan: chispitas (de a una cada tanto)
+      if (coinsIn.has(c) || c.pos.distanceTo(at) > 0.4) continue;
+      coinsIn.add(c);
+      if (coinWait <= 0) { coinWait = 0.06; fx.crash.glint(fx.spawn, c.pos.clone(), SPARK, 0.6, 5); }
+    }
+  });
+}
+/** El choque en el Pozo: destello, dos tandas de chispas de metal (la segunda un instante después), esquirlas, polvo,
+ *  un pulso de aire, el freno en él y un sacudón leve de cámara. */
+function wellImpact(fx, p, npc) {
+  fx.crash.flash(fx.spawn, p, 1.6);
+  fx.crash.glint(fx.spawn, p, SPARK, 2.4, 13);
+  fx.crash.glint(fx.spawn, p, SPARK_HOT, 1.3, 7);
+  fx.crash.debris(p, UP, npc.position.y, 16);
+  cloud(fx, p, 0.9, ASH, 0.45, 0.9, 4, 1.4);
+  wave(fx, p, 1.4, 0.02, 0.15);
+  npc.hitstop?.(0.14);
+  fx.player.kick?.(0.05, 0.18);
+  fx.run((k, _, t) => { if (t < 0.07) return true; fx.crash.glint(fx.spawn, p, SPARK, 1.6, 9); return false; });
 }
 function claw(fx, { npc }) {
   if (!npc?.position) return;

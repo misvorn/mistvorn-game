@@ -234,11 +234,11 @@ if (player) {
     : createAllomancy({ canBurn: (m) => progress.metalLevel(m) > 0, metalLevel: progress.metalLevel, burnScale, reserveScale });
   if (!sandbox) metals.refillAll();   // (la reserva arranca llena con la escala del nivel)
   // ?probar=peltre[,hierro…]: para probar a mano, sube de nivel, aprende todas las de esos metales y pone las activas en
-  // las ranuras (1-5, R, F, Z, X, C, en orden)
+  // las ranuras (1-5, R, F, Z, X, C, en orden). LG4: también una habilidad sola por su id (?probar=iron_well): solo esa.
   if (flags.get('probar')) {
     const ES = { acero: 'steel', hierro: 'iron', peltre: 'pewter', estaño: 'tin', cinc: 'zinc', zinc: 'zinc', latón: 'brass', cobre: 'copper', bronce: 'bronze' };
     const wanted = flags.get('probar').split(',').map((m) => ES[m.trim().toLowerCase()] ?? m.trim());
-    const learn = SKILLS.filter((s) => wanted.includes(s.metal) && !isPaused(s.id));
+    const learn = SKILLS.filter((s) => (wanted.includes(s.metal) || wanted.includes(s.id)) && !isPaused(s.id));
     progress.levelUp(learn.length + 10);
     for (const s of learn) progress.skills[s.id] = Math.max(progress.skillLevel(s.id), 1);
     learn.filter((s) => isAssignable(s.id)).slice(0, 10).forEach((s, i) => progress.assignToSlot(s.id, i));
