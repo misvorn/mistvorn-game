@@ -32,3 +32,4 @@ Lucho revisó los cambios y respondió las tres decisiones.
 
 ## Notas
 - 2026-12-10 — Fabri — creada al terminar F35 y F36.
+- 2026-12-11 — Fabri — F35 y F36 ya están en `develop`.

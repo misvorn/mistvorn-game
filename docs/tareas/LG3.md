@@ -14,3 +14,4 @@ Sin referencias a ids retirados en tus archivos y `npm run check -- steel` (y lo
 
 ## Notas
 - 2026-12-09 — Lucho — Creada por Lucho para Gabi, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar disparando el efecto a mano y engancharlo al integrar. Contrato: `skill_id → efecto por evento` (`cast:start`, `cast:hit`, `cast:end`, `impact`); sin entrada, destello genérico. Colores por metal: los de `metals.js`.
+- 2026-12-11 — Fabri — Mi parte (LF4) ya está en `develop`.

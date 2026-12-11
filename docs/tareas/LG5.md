@@ -32,3 +32,6 @@ Cada una con su efecto, legible y sin tapar la pantalla. Gabi lo prueba.
 - 2026-12-10 — Gabi — Primera parte mergeada en develop (`67fac2a`): Embestida, contorno del peltre (Furia, avivar,
   quemar), chispazos de poderes y golpes y burbuja de estaño. Checks `peltre estaño golpe acero anim skin coins steel` OK.
   La tarea sigue abierta: faltan `pewter_dash`, `pewter_riposte`, `pewter_postpone` y el contador de `pewter_frenzy`.
+- 2026-12-11 — Fabri — Lo tuyo se juntó con F34 en `vfx.js`. El contorno leía `pewter.furious`, que se fue con L79: ahora lee `frenzyOn`, así que sale con el
+  Frenesí, y se apaga con Desvanecerse. La burbuja del marcado queda sobre la Marca nueva de LF8. Paso, Contragolpe, Postergar y Frenesí tienen
+  un efecto provisional (FG3). Mi parte (LF6) ya está en `develop`.

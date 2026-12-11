@@ -91,10 +91,10 @@ mistvorn-game/            (develop; lo que hoy es web/ pasa a la raíz)
 |---|---|
 | Movimiento, controlador, cámara | `move jump feel agile route roofs` |
 | Personaje, monigote, clips | `anim skin` |
-| Metales, monedas, empujar y tirar, sentidos | `metals coins steel senses` |
+| Metales, monedas, empujar y tirar, sentidos | `metals coins steel senses mira` |
 | Física, estructuras, destrucción | `estructuras pieces brecha` |
 | Ciudad, casas, edificios, terreno | `suelo city houses buildings wall kredik gaps` |
-| Salas de práctica | `rooms` |
+| Salas de práctica, niveles de metales y builds | `rooms niveles` |
 | Red | `red` |
 | Progresión, árbol, ranuras, teclas de poderes | `progreso steel coins` |
 | Render, calidad, rendimiento | `screens perf costos` |

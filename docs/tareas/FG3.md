@@ -7,7 +7,7 @@ estado: no hecho
 relacionadas: [F34, FG2, LG6, G16, G17, G18, G19]
 ---
 ## Qué hay que hacer
-Revisar y hacer definitivo lo visual que F34 dejó **provisional** (rama `F34-calidad`, sin mergear).
+Revisar y hacer definitivo lo visual que F34 dejó **provisional** (en `develop`).
 
 - **Bruma de partículas** (`src/allomancy/smoke.js`, con three.quarks, MIT): jirones con textura propia (`smoke.png`, generada por nosotros)
   en lugar de las bolas con ruido. Sigue tu criterio: bruma y ondas de aire. Tres piezas: `puff`, `ring` y `streaks`. Cuesta menos de 1 ms por
@@ -28,3 +28,4 @@ Gabi aprobó o rehízo cada punto, y dejó de decir "provisional" en `vfx.js`.
 
 ## Notas
 - 2026-12-10 — Fabri — Creada.
+- 2026-12-11 — Fabri — F34 ya está en `develop`.

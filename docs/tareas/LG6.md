@@ -17,3 +17,4 @@ El halo se lee de pasado a futuro y se difumina, sin ocultar al NPC. Gabi lo pru
 - 2026-12-10 — Fabri — Fabri pidió otra Marca del cazador y otros Sentidos extremos, así que estos dos sí cambiaron (`vfx.js`: `mark`, `markSign`, `extreme`, `auraMist`). Son provisionales: miralos y ajustalos a tu criterio (LF8).
 - 2026-12-10 — Fabri — También es provisional el ojo de alerta del vigía que toca el cuerno (`vfx.js`: `alertSign`, sale de `markSign`; LF3).
 - 2026-12-10 — Fabri — Los Sentidos extremos provisionales no le gustan a Fabri: conviene rehacer el efecto, no partir de este. La Marca del cazador sí le gustó.
+- 2026-12-11 — Fabri — Mi parte (LF8) ya está en `develop`.

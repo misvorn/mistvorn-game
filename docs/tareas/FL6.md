@@ -23,3 +23,4 @@ Lucho lo prueba y aprueba los números o los ajusta, y `npm run check -- acero` 
 
 ## Notas
 - 2026-12-10 — Fabri — Creada por Fabri para Lucho. Conviene verla antes de mergear LF5, porque cambia lo que aprobó L76.
+- 2026-12-11 — Fabri — LF5 ya está en `develop`: se puede probar ahí (`?sala=metal-acero`).
