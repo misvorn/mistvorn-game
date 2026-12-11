@@ -3,7 +3,7 @@ id: FE1
 dueño: Equipo
 tipo: integración
 prioridad: alta
-estado: sin hacer
+estado: hecho
 relacionadas: [L87, F39, L92, LG13, L80]
 ---
 ## Qué hay que hacer
@@ -35,3 +35,4 @@ ven, las rondas no se traban y se entiende hacia dónde mira cada uno. `hecho` c
   muestra el Rastro deja el tramo fuera de la vista (antes pasaba porque un guardia que daba la alarma sin pelear no contaba como
   "te vieron"). En verde: `niveles`, `soldado`, `inteligencia`, `modo-desafios`, `estaño`, `navmesh`, `grupo`, `encuentro`, `estados`.
   `inteligencia` falló una vez en "también en el koloss", que compara tamaños de koloss al azar: no tiene que ver con este cambio.
+- 2026-12-11 — Fabri — Probada y aprobada por Fabri. Queda `testeado` cuando la jueguen Lucho y Gabi.
