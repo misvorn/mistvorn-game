@@ -26,7 +26,6 @@ export const COPPER = {
   MIRROR_TIME: 5,
   STEP_SPEED: 14, STEP_TIME: 0.3, STEP_TRAIL: 5, STEP_RADIUS: 2.5, STEP_REGEN: 8,
 };
-const COPPER_COLOR = 0xc7794a;
 
 export function createCopperSkills({ player, slots, allomancy = null, melee = null, vitals = null, party = null, scene = null, targets = () => [], now }) {
   const C = COPPER, ctl = player.ctl, events = [];
@@ -45,24 +44,20 @@ export function createCopperSkills({ player, slots, allomancy = null, melee = nu
   };
 
   const done = (id) => { events.push({ type: id }); slots.emit('cast:hit', id); return true; };
-  const ball = (r, opacity, color = 0xb08a5a) => scene && new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
-  const drop = (mesh) => { if (mesh) { scene.remove(mesh); mesh.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); } };
 
   // --- Nube de cobre ---
   slots.handle('copper_cloud', { press: () => {
     const dir = new THREE.Vector3(-Math.sin(player.look.y), 0, -Math.cos(player.look.y));
     const pos = ctl.position.clone().addScaledVector(dir, 6);
     pos.y = ctl.groundAt ? ctl.groundAt(pos.x, pos.z) + 1.5 : ctl.position.y + 1.5;
-    if (clouds.length >= C.CLOUD_MAX) { drop(clouds[0].mesh); clouds.shift(); }
-    const mesh = ball(C.CLOUD_RADIUS, 0.2);
-    if (mesh) { mesh.position.copy(pos); mesh.renderOrder = 8; scene.add(mesh); }
-    clouds.push({ pos, until: now() + C.CLOUD_TIME * scale('copper_cloud'), mesh });
+    if (clouds.length >= C.CLOUD_MAX) clouds.shift();
+    clouds.push({ pos, until: now() + C.CLOUD_TIME * scale('copper_cloud') });
     return done('copper_cloud');
   } });
   function updateClouds(dt) {
     for (let i = clouds.length - 1; i >= 0; i--) {
       const c = clouds[i];
-      if (now() >= c.until || (allomancy && allomancy.reserve.copper <= 0)) { drop(c.mesh); clouds.splice(i, 1); events.push({ type: 'cloudEnd' }); continue; }
+      if (now() >= c.until || (allomancy && allomancy.reserve.copper <= 0)) { clouds.splice(i, 1); events.push({ type: 'cloudEnd' }); continue; }
       for (const n of near(c.pos, C.CLOUD_RADIUS)) n.loseTrack(0.6);   // adentro pierden el rastro y se desorientan
     }
     if (clouds.length && allomancy) allomancy.reserve.copper = Math.max(allomancy.reserve.copper - C.CLOUD_DRAIN * clouds.length * dt, 0);
@@ -92,22 +87,14 @@ export function createCopperSkills({ player, slots, allomancy = null, melee = nu
     for (const n of near(at, C.DECOY_BLAST)) { n.lure(at, 0); n.loseTrack(C.DECOY_LOSE); n.stun(C.DECOY_STUN, at); }
     for (const n of near(at, C.DECOY_RADIUS)) n.lure(at, 0);
     events.push({ type: 'decoyBlast', at });
-    drop(decoy.mesh); decoy = null;
+    decoy = null;
   }
   slots.handle('copper_decoy', { press: () => {
     if (decoy) explode();
     const dir = new THREE.Vector3(-Math.sin(player.look.y), 0, -Math.cos(player.look.y));
-    const pos = ctl.position.clone().addScaledVector(dir, 2);
+    const pos = ctl.position.clone().addScaledVector(dir, 1.8).add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(1.5));   // (F34: adelante y a un lado: justo adelante te lo tapabas vos)
     const time = C.DECOY_TIME * scale('copper_decoy');
-    let mesh = null;
-    if (scene) {   // un clon quieto de cobre, hasta LG8
-      mesh = new THREE.Group();
-      const mat = new THREE.MeshBasicMaterial({ color: COPPER_COLOR, transparent: true, opacity: 0.6 });
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 1.2, 10), mat), head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat);
-      body.position.y = 0.8; head.position.y = 1.65; mesh.add(body, head);
-      mesh.position.copy(pos); scene.add(mesh);
-    }
-    decoy = { pos, until: now() + time, hits: 0, hitAt: new Map(), mesh };
+    decoy = { pos, until: now() + time, hits: 0, hitAt: new Map() };
     const count = near(pos, C.DECOY_RADIUS).filter((n) => n.lure(pos, time)).length;
     events.push({ type: 'decoyCount', count, at: pos.clone(), time });
     return done('copper_decoy');
@@ -131,9 +118,6 @@ export function createCopperSkills({ player, slots, allomancy = null, melee = nu
 
   // --- Paso de humo ---
   const cleanse = [];   // (quién más limpia al jugador: main.js pone el cinc y el latón de los alománticos)
-  const stepMesh = scene ? new THREE.Mesh(new THREE.CylinderGeometry(C.STEP_RADIUS, C.STEP_RADIUS, 1, 14, 1, true),
-    new THREE.MeshBasicMaterial({ color: COPPER_COLOR, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })) : null;
-  if (stepMesh) { stepMesh.visible = false; scene.add(stepMesh); }
   slots.handle('copper_step', { press: () => {
     if (vitals?.dead || ctl.swimming || ctl.hanging) return false;
     const v = ctl.velocity, moving = Math.hypot(v.x, v.z) > 2;
@@ -147,7 +131,7 @@ export function createCopperSkills({ player, slots, allomancy = null, melee = nu
     return step.a.clone().addScaledVector(ab, t).distanceTo(p) <= C.STEP_RADIUS;
   };
   function updateStep(dt) {
-    if (!step) { if (stepMesh) stepMesh.visible = false; return; }
+    if (!step) return;
     if (step.going) { step.b.copy(ctl.position); if (!ctl.charging) step.going = false; }
     if (now() >= step.until) { step = null; events.push({ type: 'stepEnd' }); return; }
     const members = party ? party.members() : [{ kind: 'player', ref: player, position: ctl.position }];
@@ -158,19 +142,18 @@ export function createCopperSkills({ player, slots, allomancy = null, melee = nu
         if (allomancy) for (const k of Object.keys(allomancy.reserve)) allomancy.reserve[k] = Math.min(allomancy.reserve[k] + C.STEP_REGEN * dt, allomancy.maxReserve(k));
       } else m.ref?.clearMoods?.();
     }
-    if (stepMesh) {
-      const ab = step.b.clone().sub(step.a), len = Math.max(ab.length(), 0.01);
-      stepMesh.visible = true; stepMesh.scale.set(1, 1, 1);
-      stepMesh.geometry.dispose(); stepMesh.geometry = new THREE.CylinderGeometry(C.STEP_RADIUS, C.STEP_RADIUS, len, 14, 1, true);
-      stepMesh.position.copy(step.a).addScaledVector(ab, 0.5).setY(step.a.y + 1);
-      stepMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ab.lengthSq() > 1e-6 ? ab.normalize() : new THREE.Vector3(0, 0, 1));
-    }
   }
 
   return {
     events, COPPER, cleanse,
+    /** F35: everything off at once (a station of a level that starts over). */
+    reset() { vanishUntil = ambushUntil = mirrorUntil = -1; step = decoy = null; clouds.length = 0; },
+   
     get decoy() { return decoy ? decoy.pos : null; },
     get clouds() { return clouds.length; },
+    /** Lo que dibuja vfx.js: las nubes ({ pos }) y la estela del Paso de humo ({ a, b }). */
+    get cloudList() { return clouds; },
+    get trail() { return step; },
     get hidden() { return hidden(); },
     get vanished() { return now() < vanishUntil; },
     get mirror() { return now() < mirrorUntil; },

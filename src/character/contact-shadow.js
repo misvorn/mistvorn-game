@@ -4,6 +4,7 @@
 // sirve para medir a ojo la altura de un salto. Va apenas sobre el piso (con polygonOffset), inclinada con la pendiente.
 //   const cs = createContactShadow({ scene, man, ctl });   cada cuadro: cs.update(dt)
 import * as THREE from 'three';
+import { paint } from '../paint.js';
 
 const INK = new THREE.Color('#08090F');
 const BODY_R = 0.5, FOOT_R = 0.2;
@@ -50,7 +51,7 @@ export function createContactShadow({ scene, man, ctl }) {
     q.setFromUnitVectors(UP, normal);
     m4.compose(p.set(x, y + 0.012, z), q, s.setScalar(r));
     mesh.setMatrixAt(i, m4);
-    alpha.setX(i, a);
+    alpha.setX(i, a * (1 - paint.veil.value));   // (F34: vanished, hardly a shadow)
   };
   const smooth = (x) => { x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x); };
 

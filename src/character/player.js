@@ -5,6 +5,8 @@
 // aire, voltereta sin empujón). Contra una pared alta en el aire se cuelga del borde: W o Espacio trepa, S o Q suelta. En el río nada.
 //   const player = createPlayer({ scene, camera, canvas, heightAt, meshes, start, yaw });  cada cuadro: player.update(dt)
 //   player.drive = { x, y, jump, walk, sprint, crouch, roll }   maneja sin teclado (los chequeos); null vuelve al teclado
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { paint } from '../paint.js';
 import * as THREE from 'three';
 import { SKILLS } from './gestures.js';
 import { DOUBLE_TAP_MS } from '../allomancy/metal-keys.js';
@@ -129,6 +131,18 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   }
   const player = {
     /** F32: a blow on her guard ('blocked') or a parry ('parry'): melee.js calls it as it happens. */
+    /** How much of her is gone (0 to 0.8): the Vanish of copper. */
+    veil(v) {
+      paint.veil.value = v;
+      man.object.traverse((o) => { if (o.material?.userData.veil) o.material.userData.veil.value = v; });
+      if (skin.belt) skin.belt.group.visible = v < 0.3;
+    },
+    /** A still copy of her as she is now, all of `material` (the Decoy of copper): whoever asks for it adds it and removes it. */
+    double(material) {
+      const copy = SkeletonUtils.clone(skin.on && skin.ready ? skin.object : man.object);
+      copy.traverse((o) => { if (o.isMesh) o.material = material; });
+      return copy;
+    },
     guard(kind) { guardFx = { kind, t: 0 }; if (kind === 'blocked') hit = null; },   // (the guard takes it, not a flinch)
     /** F30: freeze her animation `s` seconds (the blow's hitstop); kick the camera; punch the FOV. */
     hitstop(s) { stopT = Math.max(stopT, s); },
@@ -209,10 +223,12 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         gesture.t += dt;
         if (span(gesture) ? gesture.t >= span(gesture) : !gesture.held && gesture.t > 0.25) gesture = null; else gesture.held = false;
       }
+      // F34: standing, her body follows what she casts at and stays that way (she used to turn her back on him when it ended)
+      const facing = () => (gesture?.at && (gesture.kind === 'skill' || gesture.kind === 'throw') ? probe.copy(gesture.at).sub(ctl.position).setY(0).lengthSq() > 0.25 ? probe : null : null);
       const act = gesture && { kind: gesture.kind, clip: gesture.clip, at: gesture.at, u: span(gesture) ? gesture.t / span(gesture)
         : gesture.kind === 'push' ? Math.min(gesture.t / 0.22, 1) * 0.55 : 0.85 - Math.min(gesture.t / 0.4, 1) * 0.8 };
       man.update(adt, { cues, brace: ctl.brace, strong: ctl.boost.speed > 1.05, impact: ctl.impact, gesture: gesture?.kind === 'drink' ? null : gesture?.kind === 'skill' ? { ...act, kind: 'throw', clip: 'throw' } : act, swing: ctl.swinging, position: shown, velocity: ctl.velocity, onFloor: ctl.onFloor || ctl.climb != null || !!tr,
-        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : player.lockFace),
+        crouch: ctl.crouched, roll: ctl.sliding ? null : ctl.roll, pose, poseT, style, face: ctl.wall ?? (ctl.brace ? probe.copy(ctl.brace.normal).negate() : player.lockFace ?? facing()),
         reaction: guarding });   // (F32: her guard, its blows and parries, over the rest from the hips up)   // (F31: standing, she faces who she locked on)
       // what Vin plays her own clips for (character/moves.js); only the ragdoll and a braced wall stay with the stickman.
       // Powers play on her arms over her own clips, also while steel or iron carry her (the stickman's whole-body pose

@@ -21,7 +21,7 @@ const RISE_TIME = 1.6;
 /** F27: faster than this (m/s) he runs to close in, spear carried upright; slower, on guard facing his foe. */
 const STRAFE_MAX = 2.8;
 /** F29 (7): the states that show in his body (reactions.js MOODS), the first that holds wins. */
-const MOOD_ORDER = ['surrendered', 'tamed', 'panicked', 'disarmed', 'lost', 'raging', 'controlled', 'rioted', 'greedy', 'lured', 'disheartened', 'soothed'];
+const MOOD_ORDER = ['asleep', 'controlled', 'surrendered', 'tamed', 'panicked', 'disarmed', 'lost', 'raging', 'rioted', 'greedy', 'lured', 'disheartened', 'soothed'];
 /** F29: from this push (m/s) a blow is heavy: a finisher (4 × 1.1, about 2 m) or a blow with pewter, not a plain jab (1 to 1.8). */
 const HEAVY_PUSH = 4;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -31,6 +31,8 @@ export const EMOTION = { REACH: 2.2, DAMAGE: 12, STRIKE_EVERY: 1.4, RIOTED_EVERY
 /** L36: el Sosiego del jugador (latón, brass_powers.gd): cuánto se achica la distancia a la que te ven (concealment) y
  *  cuánto más tarda en pegarte quien está cerca (attack_delay_scale). Lo llena brass-skills.js. L37: el cobre suma el
  *  Fantasma (concealment 0) y lo que multiplica tu golpe (strike_bonus: a traición, desde las sombras). */
+/** L87: si ves la sospecha de los guardias a través de las paredes (el estaño encendido, hasta SIGHT_VIEW.range m); lo pone main.js. */
+export const SIGHT_VIEW = { through: () => false, range: 45, camera: null };
 export const PLAYER_AURA = { concealment: () => 1, attackDelay: () => 1, strikeBonus: () => 1 };
 /** Todos los NPC vivos (para que el domado encuentre a quién pegarle: _tame_foe). */
 /** FL5: cuánto más dura la recuperación del que erró contra una esquiva perfecta (s). */
@@ -85,7 +87,7 @@ export function setDifficulty(npc, level = 'medio') {
   return npc;
 }
 /** El cartel provisional de cada estado (hasta los efectos de Gabi), del más al menos importante. */
-const STATE_LABELS = [['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado', '#7fd17f'], ['panicked', 'Huyendo', '#f0c040'],
+const STATE_LABELS = [['asleep', 'Dormido', '#8fb4e0'], ['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado', '#7fd17f'], ['panicked', 'Huyendo', '#f0c040'],
   ['lost', 'Te perdió', '#9aa8c0'], ['rioted', 'Enardecido', '#e85a3a'], ['soothed', 'Aplacado', '#5aa0e8'],
   ['disheartened', 'Desalentado', '#8a7ac8'], ['greedy', 'Avaricia', '#e0c050'], ['lured', 'Distraído', '#d98a4a'], ['controlled', 'Controlado', '#c04aa8'], ['raging', 'Furia', '#e85a3a'], ['disarmed', 'Desarmado', '#b0b0b0']];
 
@@ -129,7 +131,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   // L35: Avaricia (va a la moneda), la Tormenta (pelea contra `rageFoe`) y a quién le da experiencia lo que mate
   let greedUntil = -1, rageUntil = -1, rageFoe = null, xpTo = null, xpShare = 0, xpUntil = -1;
   const greedPoint = new THREE.Vector3();
-  let luredUntil = -1, controlUntil = -1, slowUntil = -1, slowK = 1;   // (L84: la Zona de sosiego lo hace lento)   // (L83: Discordia, el cinc que lo controla)
+  let luredUntil = -1, controlUntil = -1, slowUntil = -1, slowK = 1, sleepUntil = -1;   // (L84: la Zona de sosiego lo hace lento)   // (L83: Discordia, el cinc que lo controla)
     // L81: el Señuelo de cobre lo manda hacia `luredPoint` (no es avaricia)
   const luredPoint = new THREE.Vector3();
 
@@ -235,12 +237,15 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     get stuckCount() { return stuckTotal; },
     /** Empujón alomántico o de un golpe (apply_allomantic_impulse). */
     applyImpulse(dv) { velocity.add(dv); knockback = KNOCKBACK; if (dv.y > 0.5) onFloor = false; },
-    /** Aturdido `time` s por un golpe que vino de `from` (0: solo el tambaleo). */
-    stun(time, from) {
+    /** LF3: un gesto del cuerpo entero sin golpe (reactions.js: 'shout'), si no está en otra cosa. */
+    react(name, dur) { if (!npc.down && !reaction && !npc.attack) reaction = { name, t: 0, dur, mirror: false }; },
+    /** Aturdido `time` s por un golpe que vino de `from` (0: solo el tambaleo). LF6, LF7: `pose`, cómo se lo ve
+     *  mientras (reactions.js: 'parried', 'guardBroken', 'asleep', 'controlled'). */
+    stun(time, from, pose = 'parried') {
       stunUntil = time > 0 ? npc.time + time : -1;
       npc.planVelocity(o.set(0, 0, 0)); desired.set(0, 0, 0);
       // (a parry: reeling, then dazed for as long as it lasts; a critical's stun(0) keeps the blow it came with)
-      if (!npc.down && time > 0) reaction = { name: 'parried', t: 0, dur: time, mirror: false, amp: npc.flinch };
+      if (!npc.down && time > 0) reaction = { name: pose, t: 0, dur: time, mirror: false, amp: npc.flinch };
     },
     /** Golpe cuerpo a cuerpo o de moneda: empujón, daño y, sin vida, noqueado (take_hit). attacker: 'player', otro npc o null. */
     takeHit(impulse, damage, attacker = null, kind = null, point = null) {   // (FL4: kind 'melee' para los puños, que el soldado puede bloquear; F32: point, dónde entró una moneda)
@@ -304,7 +309,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       return true;
     },
     riot(time) { if (!npc.feelsEmotions) return false; riotedUntil = Math.max(riotedUntil, npc.time + time); soothedUntil = -1; return true; },
-    soothe(time) { if (!npc.feelsEmotions) return false; soothedUntil = Math.max(soothedUntil, npc.time + time); riotedUntil = rageUntil = -1; return true; },
+    /** F34: `sleep` (Aplacar, L84): además se duerme; lo despierta un golpe o lo que le saque la calma. */
+    get asleep() { return npc.time < sleepUntil && npc.soothed; },
+    soothe(time, sleep = false) { if (!npc.feelsEmotions) return false; if (sleep) sleepUntil = npc.time + time; soothedUntil = Math.max(soothedUntil, npc.time + time); riotedUntil = rageUntil = -1; return true; },
     /** L70: reconocido (Pulso, Sondeo): se sabe qué es (tipo, metales, nivel) `time` s. `by` = quién lo reconoció. */
     recognize(time = 30, by = null) { recognizedUntil = npc.time + time; recognizedBy = by; return true; },
     get recognized() { return npc.time < recognizedUntil; },
@@ -483,8 +490,9 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
         gesture: (gesture ?? emotionGesture()) && !impact && !reaction && !body?.phased ? { kind: 'push', clip: 'push2', ...(gesture ?? emotionGesture()) } : null });
       bar.update();
       label.update();
+      sus.update();
     },
-    dispose() { scene.remove(man.object); bar.dispose(); label.dispose(); NPCS.delete(npc); if (npc.item) registry?.remove(npc.item); },
+    dispose() { scene.remove(man.object); bar.dispose(); label.dispose(); sus.dispose(); NPCS.delete(npc); if (npc.item) registry?.remove(npc.item); },
   };
   NPCS.add(npc);
 
@@ -496,6 +504,7 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
   }
   /** Lo que manda lo emocional en vez de pensar (_emotion_think). False si no hay nada en marcha. */
   function emotionThink() {
+    if (npc.asleep) { emotionMove(o.set(0, 0, 0)); npc.facePoint = null; return true; }
     if (npc.surrendered || (npc.lost && !npc.tamed)) { emotionMove(o.set(0, 0, 0)); npc.facePoint = null; return true; }
     if (npc.panicked) {
       const away = o.subVectors(position, panicFrom).setY(0);
@@ -598,6 +607,49 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
         tex.needsUpdate = true;
       },
       dispose() { scene.remove(s); s.material.map.dispose(); s.material.dispose(); },
+    };
+  })();
+
+  // L87: la sospecha sobre la cabeza (de los guardias: `npc.susp = { level 0-1, stage 'suspect' | 'search' | 'alarm' }`): un signo y una barra fina
+  const sus = (() => {
+    const SIGNS = { suspect: ['?', '#d6dae0'], search: ['…', '#e0c860'], alarm: ['!', '#d9473a'] };
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
+    sign.scale.set(0.34, 0.34, 1); sign.renderOrder = 13; sign.visible = false; scene.add(sign);
+    const mk = (color, order) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ color, transparent: true, depthTest: true })); m.renderOrder = order; m.visible = false; scene.add(m); return m; };
+    const W = 0.5, back = mk(0x0d0c10, 13), fill = mk(0xd6dae0, 14);
+    back.scale.set(W, 0.045, 1);
+    let shown = null;
+    return {
+      update() {
+        const st = npc.down || !npc.susp ? null : npc.susp.stage;
+        const lvl = npc.susp?.level ?? 0;
+        const on = !!st && (st !== 'suspect' || lvl > 0.05);
+        sign.visible = back.visible = fill.visible = on;
+        if (!on) return;
+        const far = SIGHT_VIEW.camera && position.distanceTo(SIGHT_VIEW.camera.position) > SIGHT_VIEW.range;
+        const through = SIGHT_VIEW.through();
+        if (far && through) { sign.visible = back.visible = fill.visible = false; return; }
+        sign.material.depthTest = back.material.depthTest = fill.material.depthTest = !through;
+        sign.position.set(position.x, position.y + height + 0.92, position.z);
+        back.position.set(position.x, position.y + height + 0.74, position.z);
+        fill.position.copy(back.position);
+        const k = Math.max(st === 'alarm' ? 1 : lvl, 1e-3);
+        fill.scale.set(W * k, 0.045, 1); fill.center.set(0.5 / k, 0.5);
+        fill.material.color.set(st === 'alarm' ? 0xd9473a : st === 'search' ? 0xe0c860 : 0xd6dae0);
+        if (st !== shown) {
+          shown = st;
+          const [text, color] = SIGNS[st];
+          g.clearRect(0, 0, 64, 64);
+          g.font = 'bold 50px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,0.8)'; g.strokeText(text, 32, 34);
+          g.fillStyle = color; g.fillText(text, 32, 34);
+          tex.needsUpdate = true;
+        }
+      },
+      dispose() { for (const o of [sign, back, fill]) { scene.remove(o); o.material.dispose(); } tex.dispose(); },
     };
   })();
 

@@ -76,6 +76,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     },
     /** L73: costo de reserva y recarga (s) con el nivel de ahora, para el HUD. */
     costOf, cooldownOf, levelOf,
+    /** L90: recarga a medida (la del Imán: lo que lo mantuviste). */
+    setCooldown(id, seconds) { if (seconds > 0 && !api.noCooldown) { cdLen[id] = seconds; readyAt[id] = now() + seconds; } },
     /** L45: los segundos que le faltan a la recarga (0 si está lista o no tiene), para el número de la barra. */
     secondsLeft: (id) => (cdLen[id] && !handlers[id]?.cooldown ? Math.max((readyAt[id] ?? 0) - now(), 0) : 0),
     /** Usa la habilidad de esa tecla. Devuelve si se usó. */
@@ -125,6 +127,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
       if (api.downed()) api.releaseAll();
       for (const m in started) if (now() >= started[m]) burnOff(m);
     },
+    /** F35: every power ready again (a station of a level that starts over). */
+    resetCooldowns() { for (const id in readyAt) { delete readyAt[id]; delete cdLen[id]; } },
     releaseAll() { for (const code of [...held.keys()]) api.release(code); },
     /** L43: termina la habilidad `id` aunque su tecla siga apretada (se cortó el lazo): como soltarla. */
     end(id) { for (const [code, h] of [...held]) if (h.id === id) api.release(code); },

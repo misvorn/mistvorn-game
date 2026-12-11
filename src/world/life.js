@@ -97,9 +97,12 @@ export function createLife({ scene, heightAt, region, weather, player, kredik = 
   }
 
   // --- ashmounts: conos oscuros a lo lejos con un penacho de humo, que siguen a la cámara (como el cielo) ---
-  const mountGroup = new THREE.Group(), puffs = [];
+  const mountGroup = new THREE.Group(), puffs = [], cones = [];
   for (const m of MOUNTS) {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(m.r, m.h, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#2c2a2c', fog: false }));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(m.r, m.h, 14, 6, true), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+    // F34: the foot of the mountain sinks into the haze (white: the colour of the haze, put below), the top stays dark
+    cone.geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: cone.geometry.attributes.position.count }, (_, i) => { const up = cone.geometry.attributes.position.getY(i) / m.h + 0.5; return Array(3).fill(THREE.MathUtils.lerp(1, 0.3, THREE.MathUtils.smoothstep(up, 0.12, 0.8))); }).flat(), 3));
+    cones.push(cone);
     cone.position.set(Math.cos(m.bearing) * m.dist, m.h / 2 - 12, Math.sin(m.bearing) * m.dist);
     mountGroup.add(cone);
     for (let k = 0; k < 7; k++) {
@@ -218,6 +221,7 @@ export function createLife({ scene, heightAt, region, weather, player, kredik = 
     update(dt, time, camera) {
       const c = camera.position, pp = player?.ctl?.position ?? c;
       mountGroup.position.set(c.x, 0, c.z);
+      if (scene.fog) { for (const m of cones) m.material.color.copy(scene.fog.color); for (const p of puffs) p.mesh.material.color.copy(scene.fog.color).multiplyScalar(0.55); }
       puffs.forEach((p) => { const k = (time * 0.02 + p.seed) % 1; p.mesh.position.set(p.base.x + k * 40, p.base.y + k * p.h * 0.9, p.base.z + k * 25); p.mesh.scale.setScalar(14 + k * 36); p.mesh.material.opacity = 0.42 * (1 - k); });
       updateAnimals(dt, pp); updateWraiths(dt, pp); updateAudio(time, pp);
     },

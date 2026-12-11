@@ -14,7 +14,9 @@ export const DESCRIPTIONS = {
   copper_vanish: "Un toque: 8 s invisible para los enemigos; los que te tenían de objetivo (hasta 35 m) te pierden y se quedan buscando. Se rompe si atacás, lanzás otra habilidad, te golpean o alguien se te pega. El golpe que la rompe es a traición: +50 % de daño.\nRecarga: 20 s. Gasta 5 de reserva.",
   copper_decoy: "Un toque: dejás un clon quieto de cobre delante tuyo, 10 s. Los enemigos a 25 m lo ven como si fueras vos (Distraído) y van a pegarle; a los 3 golpes, o al acabarse, explota: los de alrededor te pierden 3 s y quedan aturdidos 1,5 s.\nRecarga: 18 s. Gasta 10 de reserva.",
   bronze_pulse: "Un toque: reconoce a los enemigos a 40 m (a los que están en una nube de cobre, no). 30 s: arriba de la cabeza ves su tipo, su nivel y los metales que queman, a través de las paredes. No baja su resistencia.\nQuemando bronce, además, sentís sus pulsos y lees sus metales de cerca.\nRecarga: 12 s. Gasta 5 de reserva.",
-  steel_shotgun: "Mantené la tecla apuntando y soltá: lanzás 5 monedas en un abanico angosto, a corto alcance (unos 8 m; después caen y se recogen), con un empujón corto a quien alcanzan. Necesita 5 monedas en el monedero. Más nivel: más daño y más alcance.",
+  steel_shotgun: "Mantené la tecla apuntando y soltá: lanzás 5 monedas que se abren en cono: a quemarropa entran todas y el enemigo sale volando; de lejos pegan pocas y más flojo (unos 9 m; después caen y se recogen). El empujón te lleva hacia atrás. Necesita 5 monedas en el monedero. Más nivel: más daño y más alcance.",
+  steel_coin_rain: "Mantené la tecla y apuntá (hasta 40 m): ves el círculo donde va a caer. Al soltar, salen monedas de tus manos al aire (20 por nivel: 100 en el 5), se juntan y a los 2 s caen en cono: durante 4 s la zona (5 m) hiere cada medio segundo y frena al 60 % a los de adentro. La mitad se pierde al tocar el piso; la otra mitad queda para recoger (a mano o con el Imán). Con el nivel, más monedas y una zona más grande.\nRecarga: 15 s. Gasta las monedas que tira y 10 de reserva.",
+  iron_coin_magnet: "Mantené la tecla: las monedas del piso a menos de 15 m vuelan hacia vos y se guardan al tocarte. Cada segundo que lo mantenés (hasta 10) suma 1 s de recarga, que corre al soltar.",
   iron_swing: "Te anclás a algo fijo, mantenés el tirón y conservás el impulso; al soltar salís disparado. Soltás y apuntás a otra para encadenar.",
   iron_claw: "Tirás de un enemigo que lleve metal hasta tu puño y lo aturdís un instante. Solo agarra a quien lleve algo de metal encima.",
   iron_snatch: "Le sacás el arma metálica de la mano; con un empuje de acero la sostenés 2 s en el aire y se lanza sola hacia él: lo hiere y la recupera. Si antes le tirás un empuje de acero, sale con ese empuje.",
@@ -69,8 +71,7 @@ const BODIES = {
 function numbers(id, eq, levels) {
   switch (id) {
     case 'steel_light_push': case 'iron_pull':
-      return `mueves objetos de hasta ${Math.round(powerMass(eq))} kg, con ${Math.round(3 * Math.max(eq - 1, 0))} % más de fuerza; lo más pesado o fijo te mueve a ti.`;
-    case 'steel_combat_coin': return `el empuje de la moneda tiene ${Math.round(3 * Math.max(eq - 1, 0))} % más de fuerza.`;
+      return `mueves objetos de hasta ${Math.round(powerMass(eq))} kg; lo más pesado o fijo te mueve a ti.`;
     case 'steel_coin_shield': return `${shieldCount(eq)} monedas, ${Math.round(shieldBlockChance(shieldCount(eq)) * 100)} % de probabilidad de desviar un golpe.`;
   }
   return '';

@@ -24,6 +24,7 @@
 import { createRagdoll } from './ragdoll.js';
 import { REACTIONS, MOODS, ATTACK_POSES, REST, poseAt, weightAt } from './reactions.js';
 import * as THREE from 'three';
+import { nearFade } from '../paint.js';
 import { JOINTS, CLIPS, POSE_SIZE, addSample } from './clips.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -48,7 +49,7 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
   const BALLS = [['head', HEAD / h], ['handL', 0.024], ['handR', 0.024], ['kneeL', 0.026], ['kneeR', 0.026], ['elbowL', 0.022],
     ['elbowR', 0.022], ['shoulderL', 0.026], ['shoulderR', 0.026], ['hipL', 0.028], ['hipR', 0.028], ['ankleL', 0.022],
     ['ankleR', 0.022], ['pelvis', 0.036], ['chest', 0.034], ['neck', 0.022]];
-  const material = new THREE.MeshLambertMaterial({ color });
+  const material = nearFade(new THREE.MeshLambertMaterial({ color }));
   const sticks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8), material, SEGMENTS.length);
   const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), material, BALLS.length);
   const object = new THREE.Group().add(sticks, balls);
@@ -369,11 +370,19 @@ export function createStickman({ height = 1.7, color = 0xd9d2c5, groundAt = () =
       const ground = groundAt(toe.x, toe.z);
       const contact = onW > 0.9 && toe.y - ground < (p.locked ? 0.06 : 0.04) * h && (backward || pace < 0.2);
       if (p.locked && (!contact || Math.hypot(p.anchor.x - toe.x, p.anchor.z - toe.z) > 0.2 * h)) p.locked = false;
-      else if (!p.locked && contact) { p.locked = true; p.anchor.copy(toe).add(p.off); }
+      else if (!p.locked && contact && !p.round) { p.locked = true; p.yaw = heading; p.anchor.copy(toe).add(p.off); }
+      // F34: turned where he stands, each foot steps round to its place, one and then the other (they stayed crossed)
+      const twisted = p.locked ? Math.abs(Math.atan2(Math.sin(heading - p.yaw), Math.cos(heading - p.yaw))) : 0;
+      if (twisted > 1.1 || (twisted > 0.45 && !plant.some((o) => o.round))) { p.locked = false; p.round = true; }
+      if (p.round && (Math.hypot(p.off.x, p.off.z) < 0.015 || !contact)) p.round = false;
       if (p.locked) {
         p.off.x = p.anchor.x - toe.x; p.off.z = p.anchor.z - toe.z;
         p.off.y = approach(p.off.y, ground + 0.018 * h - toe.y, 16, dt);
-      } else p.off.multiplyScalar(Math.exp(-9 * dt));
+      } else {
+        const y = p.off.y;
+        p.off.multiplyScalar(Math.exp(-9 * dt));
+        if (p.round) p.off.y = approach(y, Math.min(Math.hypot(p.off.x, p.off.z) * 0.35, 0.06), 14, dt);
+      }
       if (p.off.lengthSq() < 1e-7) continue;
       const thigh = hip.distanceTo(k), shin = k.distanceTo(a);
       a.add(p.off); toe.add(p.off);

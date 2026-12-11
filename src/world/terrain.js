@@ -98,6 +98,11 @@ export function createTerrain(scene) {
       const a = heights[i] + (heights[i + 1] - heights[i]) * tx, b = heights[i + N] + (heights[i + N + 1] - heights[i + N]) * tx;
       return a + (b - a) * tz;
     },
+    /** F34: si se pisa empedrado (una calle o una plaza) y no tierra. */
+    paved(x, z) {
+      const i = Math.round((x + HALF) / SPACING), k = Math.round((z + HALF) / SPACING);
+      return i >= 0 && k >= 0 && i < N && k < N && city[k * N + i] > 170;
+    },
     inHole: (x, z) => holes.some((h) => x > h[0] && x < h[2] && z > h[1] && z < h[3]),
     /** Un hueco rectangular en el suelo (sótano): no se dibuja y el piso queda a `y`. Hasta 4. */
     hole(x0, z0, x1, z1, y) {

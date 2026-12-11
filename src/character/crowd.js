@@ -89,7 +89,7 @@ function createCrowd(P) {
     /** Una vez por cuadro: la corre el primero del grupo que puede (así no hace falta un bucle aparte). */
     tick(npc, dt, yaw = null) {
       let head = null;
-      for (const n of members.keys()) if (!n.down && !n.stunned) { head = n; break; }
+      for (const n of members.keys()) if (!n.down && !n.stunned && NPCS.has(n)) { head = n; break; }   // (F35: not one taken out of the world: it never ticks, and the rest would wait for a turn forever)
       if (npc !== head) return;
       time += dt;
       for (const n of [...members.keys()]) if (!NPCS.has(n)) { members.delete(n); holders.delete(n); if (flanker === n) flanker = null; }

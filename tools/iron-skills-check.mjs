@@ -95,6 +95,17 @@ export async function ironSkillsCheck() {
       res.pozo.lejos = Math.hypot(B.position.x - 40, B.position.z - 40) < 3;
       A.gear = A.gear.filter((g) => g.slot !== 'cuerpo');
       await step(60 * 6); res.pozo.seApaga = !K.wellOn;
+      // L90: Imán: mantenido trae las monedas del piso a menos de 15 m y las guarda; no las de 30 m; al soltar deja recarga = lo mantenido
+      progress.skills.iron_coin_magnet = 1; progress.assignToSlot('iron_coin_magnet', 4); keys.iron_coin_magnet = 'Digit5'; slots.noCooldown = false;
+      await put(7); coins.collect(); p.ctl.position.set(0, terrain.heightAt(0, 90), 90);
+      const piso = [[-6, 80], [5, 82], [0, 78]].map(([x, z]) => coins.scatter(new V(x, terrain.heightAt(x, z) + 0.2, z), new V(0, 0, 0)));
+      const lejos = coins.scatter(new V(0, terrain.heightAt(0, 55) + 0.2, 55), new V(0, 0, 0));
+      await step(120);
+            res.iman = { usa: slots.press('Digit5') };
+      await step(120);
+      res.iman.guardo = piso.filter((c) => !coins.coins.includes(c)).length; res.iman.lejana = coins.coins.includes(lejos);
+      slots.release('Digit5');
+      res.iman.recarga = +slots.secondsLeft('iron_coin_magnet').toFixed(1);
       return res;
     });
     console.log(JSON.stringify(r));
@@ -105,6 +116,7 @@ export async function ironSkillsCheck() {
     t('sin empuje: flota ~2 s, se lanza sola, lo hiere y él recupera el arma', r.sola.flotaAun && r.sola.desarmado && r.sola.pego && r.sola.recupera && r.sola.quedan === 0, JSON.stringify(r.sola));
     t('Ancla de vuelo: te colgás, seguís colgado y al soltar salís disparado', r.columpio.usa && r.columpio.cuelga && r.columpio.sigue && r.columpio.suelta && r.columpio.sale > 8, JSON.stringify(r.columpio));
     t('Pozo: junta monedas sueltas y al soldado con armadura; no a lo lejano; se apaga', r.pozo.usa && r.pozo.activo && r.pozo.monedas >= 3 && r.pozo.lejana && r.pozo.soldado && r.pozo.lejos && r.pozo.seApaga, JSON.stringify(r.pozo));
+    t('Imán: guarda las 4 del piso a menos de 15 m (no la de 35 m) y deja ~2 s de recarga', r.iman.usa && r.iman.guardo === 3 && r.iman.lejana && r.iman.recarga > 1.5 && r.iman.recarga < 2.5, JSON.stringify(r.iman));
     for (const e of lab.errors) t('sin errores en la página', false, e);
   } finally { await lab.close(); }
   console.log(`hierro: ${fails.length ? `${fails.length} fallas` : 'OK'}`);

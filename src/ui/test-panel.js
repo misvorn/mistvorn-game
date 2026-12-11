@@ -5,6 +5,7 @@
 //  - Metales: la reserva de cada metal y atajos.  - Progreso: nivel y experiencia.
 //  - Enemigos (L53): crear los de cada tipo (de a 1, 3 o 5) y de dificultad fácil, media o difícil, siempre cerca de donde
 //    estás, ver los que hay y sacarlos a todos.
+//  - Gestos (LF5-LF8): hacer el gesto de cualquier habilidad, tenga lógica o no, y ponerle una pose al enemigo más cerca.
 // Abierto, suelta el mouse y las teclas no usan habilidades.
 //   const panel = createTestPanel({ vitals, coins, metals, progress, slots, enemies });   cada cuadro: panel.update()
 import { METALS, METAL_IDS } from '../allomancy/metals.js';
@@ -51,7 +52,7 @@ const CSS = `
 .tp-checks{display:grid;gap:5px;margin-top:8px}
 `;
 
-export function createTestPanel({ vitals, coins, metals, progress, slots, enemies = null, party = null }) {
+export function createTestPanel({ vitals, coins, metals, progress, slots, enemies = null, party = null, gestures = null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -83,7 +84,7 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
 
   // pestañas
   const tabs = root.querySelector('.tp-tabs'), pages = {};
-  const tabNames = [['pj', 'Personaje'], ['metales', 'Metales'], ['progreso', 'Progreso'], ...(enemies ? [['enemigos', 'Enemigos']] : [])];
+  const tabNames = [['pj', 'Personaje'], ['metales', 'Metales'], ['progreso', 'Progreso'], ...(enemies ? [['enemigos', 'Enemigos']] : []), ...(gestures ? [['gestos', 'Gestos']] : [])];
   const show = (id) => {
     for (const [k, p] of Object.entries(pages)) { p.classList.toggle('on', k === id); p.tab.classList.toggle('on', k === id); }
     put('panelPruebaTab', id);
@@ -212,6 +213,21 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
     [...segBtns, ...lvBtns].forEach((b) => b.addEventListener('click', paintAmount));
   }
 
+  // --- Gestos ---
+  if (gestures) {
+    const ge = pages.gestos;
+    let front = true;
+    const opts = document.createElement('div'); opts.className = 'tp-checks'; ge.appendChild(opts);
+    opts.innerHTML = '<label><input type="checkbox" checked> Que mire a la cámara (si no, hacia donde mirás)</label>';
+    opts.querySelector('input').addEventListener('change', (e) => { front = e.target.checked; });
+    for (const [name, list] of gestures.metals) {
+      section(ge, name);
+      buttons(ge, list.map(([id, label]) => [label, () => gestures.play(id, front)]));
+    }
+    section(ge, 'Poses del enemigo más cercano (6 s)');
+    buttons(ge, gestures.poses.map(([id, label]) => [label, () => gestures.pose(id)]));
+  }
+
   function refresh() {
     for (const { val, shown, input, lock } of rows) {
       shown.textContent = Math.round(val.get());
@@ -220,7 +236,7 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
     }
     if (foes) {
       foes.innerHTML = `<span>Enemigos vivos o caídos</span><b>${enemies.count}</b>`;
-      list.innerHTML = enemies.list().map((e) => `<div class="${e.down ? 'tp-down' : ''}"><span>${e.name}</span><span>${e.down ? 'caído' : `${e.health}/${e.max}`}</span></div>`).join('');
+      list.innerHTML = enemies.list().map((e) => `<div class="${e.down ? 'tp-down' : ''}"><span>${e.name}</span><span>${e.down ? 'caído' : e.text ?? `${e.health}/${e.max}`}</span></div>`).join('');
     }
     if (near) {
       const n = enemies.nearest();

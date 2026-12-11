@@ -20,7 +20,10 @@
     "jump": "node tools/jump-check.mjs",
     "feel": "node tools/feel-check.mjs",
     "agile": "node tools/agile-check.mjs",
+    "mira": "node tools/aim-check.mjs",
     "rooms": "node tools/rooms-check.mjs",
+    "levels": "node tools/levels-check.mjs",
+    "desafios": "node tools/challenges-check.mjs",
     "sfx": "node tools/sfx-check.mjs",
     "skin": "node tools/skin-check.mjs",
     "route": "node tools/route-check.mjs",
@@ -65,7 +68,8 @@
   "dependencies": {
     "navcat": "^0.4.1",
     "three": "0.187.0",
-    "three-mesh-bvh": "^0.10.0"
+    "three-mesh-bvh": "^0.10.0",
+    "three.quarks": "^0.18.0"
   },
   "devDependencies": {
     "playwright-core": "^1.65.2",

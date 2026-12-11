@@ -30,13 +30,17 @@ integración:
 
 Sí (L34, `src/allomancy/tin-skills.js`). Un toque (el estaño arde 15 s): el enemigo más cerca de la mira (9°, hasta 80 m, sin necesidad de verlo) queda marcado 15 s: tus golpes le hacen ×1,25 (`npc.playerHurt`) y el estaño lo muestra a 80 m (borde fuerte dorado de frente; tras una pared, humo denso con 0,2 s de retraso). Recarga 25 s.
 
+Gesto, efecto y sonido (LF8, LF9): la lanza con dos dedos; sobre la presa queda un ojo de bruma dorada que se ve a través de las
+paredes, y por donde camina deja un rastro de bruma (la referencia es el Track de Bounty Hunter). Arpa. El efecto
+es provisional hasta que Gabi lo vea (LG6).
+
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L34 | hecha |
-| Gesto (F) | F16 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
-| VFX (G) | | pendiente |
+| Gesto (F) | F16, LF8 | Rehecho en LF8 (`src/character/skill-poses.js`) |
+| VFX (G) | LG6 | provisional, hecho en LF8 |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
 por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.

@@ -7,10 +7,12 @@ import * as THREE from 'three';
 
 export const EMOTIONS = { REACH: 25, SELECT: 0.15, CONE_RANGE: 20, CONE_ANGLE: THREE.MathUtils.degToRad(35) };
 
-export function createEmotions({ player, camera, allomancy, targets = () => [] }) {
+export function createEmotions({ player, camera, allomancy, aim = null, targets = () => [] }) {
   const E = EMOTIONS, c = new THREE.Vector3(), to = new THREE.Vector3(), fwd = new THREE.Vector3();
 
   function underAim() {
+    const held = aim?.lockedWithin(E.REACH);   // F34: the one you locked
+    if (held) return [held];
     let best = null, bestOff = E.SELECT;
     for (const npc of targets()) {
       c.copy(npc.position).setY(npc.position.y + npc.height * 0.55);
