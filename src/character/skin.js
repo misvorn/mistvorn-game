@@ -7,6 +7,7 @@
 // Fingers are posed by hands.js.
 // shortcut: forearm twist and dash after-images still follow the rest pose / the stickman; fix when art asks.
 import * as THREE from 'three';
+import { rimLight } from '../paint.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import url from './vin.glb?url';
 import cloakUrl from './mistcloak.glb?url';
@@ -72,7 +73,7 @@ export function createSkin({ scene, man, height, on = false }) {
     const bones = [];
     model.traverse((o) => {
       if (o.isBone) bones.push(o);
-      if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; }
+      if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; rimLight(o.material); }
     });
     const byName = Object.fromEntries(bones.map((b) => [b.name, b]));
     const need = [...Object.values(REST), ...Object.keys(TORSO), 'Head', 'HeadTop_End'];
@@ -134,6 +135,7 @@ export function createSkin({ scene, man, height, on = false }) {
         body.parent.add(o);
         o.bind(new THREE.Skeleton(o.skeleton.bones.map((b) => byName[b.name]), o.skeleton.boneInverses), o.bindMatrix);
         cloak.useFabric(o.material.map);
+        rimLight(o.material, 0.5);
         cloak.collar.push(o);
       }
       show();
@@ -741,7 +743,7 @@ export function createSkin({ scene, man, height, on = false }) {
     }
   }
 
-  const feet = ['Left', 'Right'].map((side) => ({ side, down: false, spent: false, lock: new THREE.Vector3(), off: new THREE.Vector3(), ahead: 0, step: 0, hip: new THREE.Vector3(), foot: new THREE.Vector3(), reach: 0 }));
+  const feet = ['Left', 'Right'].map((side) => ({ side, down: false, spent: false, round: false, lift: 0, yaw: 0, lock: new THREE.Vector3(), off: new THREE.Vector3(), ahead: 0, step: 0, hip: new THREE.Vector3(), foot: new THREE.Vector3(), reach: 0 }));
   const PLANT = 0.04, LIFT_OFF = 0.07, DRAG = 0.4, SOFT = 0.985, SWING = 0.4;   // toe height, metres a pinned foot may lag, m/s
   let sunk = 0, guard = 0;
   const thud = { t: 1, amp: 0, air: 0, vy: 0 };
@@ -772,7 +774,7 @@ export function createSkin({ scene, man, height, on = false }) {
    * far behind): her clips' strides never match the controller's speed exactly, and without this the soles skate.
    * Her hips sink as much as needed so the pinned leg never locks straight. Each foot also follows the real ground
    * under it (steps, slopes, edges) and `dip` bends her knees on landing. */
-  function plant(dt, body, grounded, ground, dip) {
+  function plant(dt, body, grounded, ground, dip, still) {
     let drop = 0;
     ahead.set(0, 0, 1).applyAxisAngle(UP, smooth.yaw);
     for (const f of feet) {
@@ -789,7 +791,11 @@ export function createSkin({ scene, man, height, on = false }) {
       const along = spot.subVectors(toe, body).dot(ahead), swing = dt > 0 && (along - f.ahead) / dt > SWING;
       f.ahead = along;
       if (!grounded || high > LIFT_OFF || swing) f.down = f.spent = false;
-      else if (!f.down && !f.spent && high < PLANT) { f.down = true; f.lock.copy(toe).add(f.off).setY(body.y + rig.floor); }
+      else if (!f.down && !f.spent && high < PLANT) { f.down = true; f.yaw = smooth.yaw; f.lock.copy(toe).add(f.off).setY(body.y + rig.floor); }
+      // F34: she turned where she stands: the foot steps round to its place, one and then the other (they stayed crossed)
+      const twisted = still && grounded && f.down ? Math.abs(wrap(smooth.yaw - f.yaw)) : 0;
+      if (twisted > 1.1 || (twisted > 0.45 && !feet.some((o) => o.round))) { f.down = false; f.spent = f.round = true; }
+      if (f.round && (f.off.length() < 0.015 || !grounded)) f.round = f.spent = false;
       if (f.down) {
         const rise = f.off.y + (f.lock.y - toe.y - f.off.y) * (1 - Math.exp(-30 * dt));
         f.off.subVectors(f.lock, toe).setY(rise);
@@ -798,17 +804,18 @@ export function createSkin({ scene, man, height, on = false }) {
         else drop = Math.max(drop, f.hip.y - goal.y - Math.sqrt(f.reach * f.reach - flat * flat));
       }
       if (!f.down) f.off.multiplyScalar(Math.exp(-7 * dt));
+      f.lift += ((f.round ? Math.min(Math.hypot(f.off.x, f.off.z) * 0.4, 0.07) : 0) - f.lift) * (1 - Math.exp(-14 * dt));
     }
     sunk += (Math.min(drop, 0.3) - sunk) * (1 - Math.exp(-(drop > sunk ? 25 : 8) * dt));
     root.position.y -= sunk + dip;
     root.updateMatrixWorld(true);
     for (const f of feet) {
-      if (f.off.lengthSq() < 1e-6 && sunk + dip < 1e-3 && Math.abs(f.step) < 5e-3) continue;
+      if (f.off.lengthSq() < 1e-6 && f.lift < 1e-3 && sunk + dip < 1e-3 && Math.abs(f.step) < 5e-3) continue;
       const upper = `${f.side}UpLeg`, lower = `${f.side}Leg`, tip = `${f.side}Foot`;
       const where = (n) => rig.byName[n].getWorldPosition(new THREE.Vector3()), flat = rig.byName[tip].getWorldQuaternion(new THREE.Quaternion());
       const hip = where(upper);
       aimed.wrist.copy(f.foot).add(f.off).sub(hip);   // from where the foot was before the hips sank
-      aimed.wrist.y += f.step;
+      aimed.wrist.y += f.step + f.lift;
       if (aimed.wrist.length() > f.reach) aimed.wrist.setLength(f.reach);
       aimed.wrist.add(hip);
       aimed.elbow.copy(where(lower)).addScaledVector(ahead, 0.03);   // keeps the knee's own plane, only breaking a dead straight leg
@@ -953,8 +960,9 @@ export function createSkin({ scene, man, height, on = false }) {
     const [name, from, to] = MOVES.flinch.list[hit.n % MOVES.flinch.list.length];
     // hard in at once, eased out; a scratch (a blocked blow) barely moves her
     const w = THREE.MathUtils.smoothstep(hit.t, 0, 0.07) * (1 - THREE.MathUtils.smoothstep(hit.t, 0.25, 0.55)) * THREE.MathUtils.clamp(hit.amount / 12, 0.3, 1);
-    // the clips hunch her over, which from the front would cancel the blow: there they give way to the push alone
-    const frontal = hit.from ? Math.max(0, -(hit.from.x * Math.sin(smooth.yaw) + hit.from.z * Math.cos(smooth.yaw))) : 0;
+    // the clips hunch her over and to one side, which from the front or from her left would cancel the blow: only from
+    // behind do they play whole, the rest give way to the push alone
+    const frontal = hit.from ? 1 - Math.max(0, hit.from.x * Math.sin(smooth.yaw) + hit.from.z * Math.cos(smooth.yaw)) : 0;
     layer(name, THREE.MathUtils.lerp(from, to, Math.min(hit.t / 0.55, 1)), w * (1 - 0.8 * frontal), /^(Spine|Neck|Head)/);
     // and it goes the way the blow goes: backwards from the front, aside from the side, forwards from behind
     if (hit.from) side.crossVectors(UP, hit.from).normalize(); else side.set(-Math.cos(smooth.yaw), 0, Math.sin(smooth.yaw));
@@ -1182,7 +1190,7 @@ export function createSkin({ scene, man, height, on = false }) {
     if (over > 0) tuck(dt, state); else lifted.fill(0);
     lean(dt, state, move?.kind === 'ground' && !state.contact);
     const standing = (move?.kind === 'ground' || move?.kind === 'stop') && !state.contact, dip = absorb(dt, state);
-    plant(dt, body, standing, state.ground, standing ? dip + gather + 0.045 * (state.guard ?? 0) : 0);   // (F32: a little lower in guard)   // after the blend, so a pinned leg never feeds the next one
+    plant(dt, body, standing, state.ground, standing ? dip + gather + 0.045 * (state.guard ?? 0) : 0, state.speed < 0.3);   // (F32: a little lower in guard)   // after the blend, so a pinned leg never feeds the next one
     aboveGround(dt, body, !!move && state.onFloor && move.anchor !== 'path' && move.anchor !== 'hands' && !state.swim);
     stance = lead();
     sip(dt, state);

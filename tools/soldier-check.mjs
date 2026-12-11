@@ -39,6 +39,11 @@ export async function soldierCheck() {
       };
       const chest = () => S.position.clone().setY(S.position.y + 1.2);
 
+      // 0 (L87): a 10 m y a la vista no te persigue de una: primero sospecha (se queda mirando), y recién con la barra llena da la alarma
+      await put(0, 90, 10); await step(25);
+      res.sospecha = { al0_4: S.mode(), nivel: +(S.susp?.level ?? 0).toFixed(2), signo: S.susp?.stage ?? null };
+      await step(60 * 4);
+      res.sospecha.alFinal = S.mode();
       // 1: sin provocar, cerca: se acerca y te mira, pero no pega
       await put(0, 90, 8);
       hurt = 0; await step(240);
@@ -188,6 +193,7 @@ export async function soldierCheck() {
     t(`FL4: si te sacás del golpe, falla y no hace daño (${JSON.stringify(r.fallo)})`, !!r.fallo.ataque && r.fallo.pego === false && r.fallo.daño === 0);
     t(`FL4: pegado a él, el barrido te alcanza (${JSON.stringify(r.barrido)})`, r.barrido.ataque === 'sweep' && r.barrido.pego && r.barrido.daño > 0);
     t(`FL4: para tu golpe con la lanza: poco daño (${JSON.stringify(r.bloqueo)})`, r.bloqueo.evento === 'block' && r.bloqueo.daño > 0 && r.bloqueo.daño < 3);
+    t(`L87: a la vista no te persigue de golpe: sospecha primero y alarma después (${JSON.stringify(r.sospecha)})`, r.sospecha.al0_4 !== 'chase' && r.sospecha.nivel > 0 && r.sospecha.alFinal === 'chase');
     t(`FL4: detrás de una pared no te ve, pero oye una pelea cerca (${JSON.stringify(r.vista)})`, r.vista.pared != null && !r.vista.loVio && r.vista.loOyo);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);

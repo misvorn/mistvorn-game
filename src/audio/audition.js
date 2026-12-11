@@ -2,18 +2,18 @@
 // Por categoría, cada grabación con ▶ (suena sola, tal cual) y "usar" (la que suena en el juego, guardada en
 // localStorage); abajo, "▶ en juego": el evento completo con todas sus capas, y las pruebas de spam.
 import { sfx, SAMPLES, sampleChoice, chooseSample } from './sfx.js';
+import { MOTIFS } from './notes.js';
 
 const later = (s, f) => setTimeout(f, s * 1000);
 const CATS = { fire: 'Disparo (la moneda)', stone: 'Contra piedra', metal: 'Contra metal', coinbody: 'Moneda en cuerpo: la moneda',
-  confirm: 'Moneda en cuerpo: el impacto', ricochet: 'Rebote', spearfire: 'Lanza: el zumbido al salir', spearhit: 'Lanza: impacto',
-  spill: 'Lanza: monedas al impactar', lasso: 'Balanceo: lazo', swingmetal: 'Balanceo: metal', punch: 'Puño (golpe cuerpo a cuerpo)', swing: 'Puño: el aire al tirarlo' };
+  confirm: 'Moneda en cuerpo: el impacto', shotgun: 'Escopetazo: el tiro', guardshout: 'Alarma: el grito del soldado', horn: 'Alarma: el cuerno del Ojo y el Buscador', ricochet: 'Rebote',
+  lasso: 'Balanceo: lazo', swingmetal: 'Balanceo: metal', punch: 'Puño (golpe cuerpo a cuerpo)', swing: 'Puño: el aire al tirarlo' };
 const GAME = [
   ['Disparo', () => sfx.play('coin_fire')],
-  ['Lanza (disparo)', () => sfx.play('coin_fire', null, { power: 2 })],
-  ['Lanza contra pared', () => sfx.play('coin_stone', null, { speed: 60, spear: true })],
-  ['Lanza contra metal', () => sfx.play('coin_metal', null, { speed: 60, spear: true })],
-  ['Lanza contra cuerpo', () => sfx.play('coin_hit', null, { speed: 60, strong: true })],
-  ['Ráfaga de 40', () => {   // 40 disparos en un cuadro y sus golpes repartidos en ~0,3 s (como en el juego)
+  ['Escopetazo', () => sfx.play('shotgun')],
+  ['Alarma: el soldado', () => sfx.play('alarm')],
+  ['Alarma: el Ojo o el Buscador', () => sfx.play('alarm', null, { horn: true })],
+  ['40 monedas juntas (el escudo que revienta)', () => {   // 40 disparos en un cuadro y sus golpes repartidos en ~0,3 s (como en el juego)
     for (let i = 0; i < 40; i++) sfx.play('coin_fire', null, { light: true });
     for (let f = 0; f < 6; f++) later(0.15 + f * 0.05, () => {
       for (let i = 0; i < 7; i++) sfx.play(i % 3 ? 'coin_stone' : 'coin_hit', null, { speed: 30 + Math.random() * 30 });
@@ -34,6 +34,9 @@ const GAME = [
     later(1.6, () => sfx.play('release'));
   }],
   ['Balanceo: 3 enganches seguidos', () => { for (let i = 0; i < 3; i++) later(i * 0.25, () => sfx.play('latch')); }],
+  ...[['steel', 'Acero'], ['iron', 'Hierro'], ['pewter', 'Peltre'], ['tin', 'Estaño'], ['zinc', 'Cinc'], ['brass', 'Latón'], ['copper', 'Cobre'], ['bronze', 'Bronce']]
+    .map(([metal, name]) => [`${name}: sus habilidades, una por una`, () => Object.keys(MOTIFS).filter((id) => id.startsWith(`${metal}_`))
+      .forEach((skill, i) => later(i * 1.3, () => (skill === 'steel_shotgun' ? sfx.play('shotgun') : sfx.play('cast', null, { metal, skill }))))]),
   ['Empujar', () => sfx.play('steel_push')],
   ['Tirar (hierro)', () => sfx.play('iron_pull')],
   ['Disparo ×10 en 1 s', () => { for (let i = 0; i < 10; i++) later(i * 0.1, () => sfx.play('coin_fire')); }],

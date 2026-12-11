@@ -26,6 +26,8 @@ export const MELEE = {
   /** FL5: qué ataques no se paran. 'slam' (el golpe en área del koloss) ni se para ni se bloquea, solo se esquiva; el 'lunge'
    *  rompe la guardia si no se esquiva (el parry a tiempo sí lo frena). */
   UNBLOCKABLE: ['slam'], BREAKS_GUARD: ['lunge'],
+  // F34: a blow carries you to the one it goes for: from how far (m), where you stop and at most how fast (m/s)
+  LUNGE: 3.2, LUNGE_STOP: 1.15, LUNGE_SPEED: 8,
 };
 
 export function createMelee({ player, vitals, targets = () => [], scene = null }) {
@@ -71,7 +73,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
         npc.stun(0, ctl.position);   // el crítico lo saca del aturdimiento y lo tira para atrás
         popup(npc.position.clone().setY(npc.position.y + npc.height + 0.5), '¡Crítico!', '#ffd95a');
       }
-      events.push({ type: 'hit', npc, damage: damage * (crit ? M.CRIT_MULT : 1), crit, finisher, guarded });
+      events.push({ type: 'hit', npc, damage: damage * (crit ? M.CRIT_MULT : 1), crit, finisher, guarded, behind: !!behind });
       melee.onHit?.(npc);   // L79: Frenesí cuenta los golpes seguidos
       // F30: the weight of it: both bodies hold an instant, the camera kicks the way the blow goes, a finisher punches the FOV
       const kind = guarded ? 'guarded' : crit ? 'crit' : finisher ? 'finisher' : 'light';
@@ -81,17 +83,23 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     }
   }
 
-  /** F30: a blow turns to the nearest standing target within reach and HIT_FEEL.SNAP of where you aim. */
+  /** F30: a blow turns to the nearest standing target within HIT_FEEL.SNAP of where you aim and M.LUNGE (F34: `prey`). */
+  let prey = null;
   function snap(forward) {
+    prey = null;
     const locked = melee.lockTarget();   // F31: locked on, every blow goes to him
-    if (locked && !locked.down && to.subVectors(locked.position, ctl.position).setY(0).lengthSq() > 1e-4) return forward.copy(to).normalize();
-    let best = null, bestD = M.REACH + 0.6;
+    if (locked && !locked.down && to.subVectors(locked.position, ctl.position).setY(0).lengthSq() > 1e-4) {
+      if (to.length() <= M.LUNGE) prey = locked;
+      return forward.copy(to).normalize();
+    }
+    let best = null, bestD = M.LUNGE;
     for (const npc of targets()) {
       if (npc.down) continue;
       to.subVectors(npc.position, ctl.position).setY(0);
       const d = to.length();
       if (d < bestD && d > 0.05 && forward.angleTo(to) <= HIT_FEEL.SNAP) { bestD = d; best = npc; }
     }
+    prey = best;
     return best ? forward.subVectors(best.position, ctl.position).setY(0).normalize() : forward;
   }
 
@@ -101,6 +109,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
   const popups = [];
   function popup(at, text, color) {
     if (!scene) return;
+    for (const p of popups) if (p.text === text) p.t = Math.max(p.t, 1.2);   // (F34: the same word again takes the place of the last one, not a pile)
     const c = document.createElement('canvas');
     c.width = 256; c.height = 64;
     const g = c.getContext('2d');
@@ -109,7 +118,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
     g.fillStyle = color; g.fillText(text, 128, 32);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
     s.scale.set(1.4, 0.35, 1); s.renderOrder = 20; s.position.copy(at); scene.add(s);
-    popups.push({ s, t: 0 });
+    popups.push({ s, text, t: 0 });
   }
 
   const melee = {
@@ -150,7 +159,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       const forward = snap(aim(new THREE.Vector3()));
       if (finisher && ctl.onFloor) { ctl.velocity.x = forward.x * M.FINISHER_STEP; ctl.velocity.z = forward.z * M.FINISHER_STEP; }
       player.gesture('strike', ctl.position.clone().addScaledVector(forward, 2).setY(ctl.position.y + 1.2), null, duration, combo);
-      pending = { t: impact, forward, finisher, damage: M.DAMAGE * dmgMult * (1 + 0.75 * pw) * melee.fury() * (melee.rioted() ? 1.15 : 1),
+      pending = { t: impact, prey, forward, finisher, damage: M.DAMAGE * dmgMult * (1 + 0.75 * pw) * melee.fury() * (melee.rioted() ? 1.15 : 1),
         knockback: M.KNOCKBACK * knockMult * (1 + pw) * (finisher ? 1 : M.COMBO_KNOCK) };
       events.push({ type: 'swing', combo, finisher });
       return true;
@@ -211,7 +220,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       else if (damage >= P.LIGHT || guardBroken) { if (!pending?.finisher) cancel(); ctl.stagger?.(P.STAGGER); }
       vitals.hurt(damage);
       sinceDamage = 0;
-      events.push({ type: 'hurt', attacker, damage });
+      events.push({ type: 'hurt', attacker, damage, broke: guardBroken });
       player.kick?.(...HIT_FEEL.KICK.hurt, impulse); attacker?.hitstop?.(HIT_FEEL.STOP.light);
       return 'hurt';
     },
@@ -220,6 +229,13 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
       player.blocking = melee.blocking;
       if (player.down && (pending || buffered)) cancel();   // L48: el golpe que tiraba se corta al caer
       cd = Math.max(cd - dt, 0); commit = Math.max(commit - dt, 0); comboWindow = Math.max(comboWindow - dt, 0);
+      if (pending?.prey && !pending.prey.down && ctl.onFloor) {   // F34: she closes in as the blow flies, and it follows him
+        to.subVectors(pending.prey.position, ctl.position).setY(0);
+        const d = to.length();
+        if (d > 0.05 && d < M.LUNGE + 1) pending.forward.copy(to).divideScalar(d);
+        const v = Math.min((d - M.LUNGE_STOP) / Math.max(pending.t, dt), M.LUNGE_SPEED);
+        if (v > 0) { ctl.velocity.x = pending.forward.x * v; ctl.velocity.z = pending.forward.z * v; }
+      }
       if (pending && (pending.t -= dt) <= 0) { const p = pending; pending = null; if (!vitals.dead) resolveHit(p); }
       if (buffered && cd <= 0 && commit <= 0) { buffered = false; melee.attack(); }
       for (let i = popups.length - 1; i >= 0; i--) {

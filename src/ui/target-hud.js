@@ -1,8 +1,9 @@
-// La mira de la alomancia: un punto al centro, un anillo de bruma sobre el metal que vas a agarrar (con su nombre, la distancia,
-// qué pasa si lo agarrás y qué tecla usar), una mota tenue sobre los pocos metales más cercanos y, sin nada apuntado, un círculo
-// donde pegaría la moneda (lleno si se clava al instante). HTML encima del lienzo; el color es el del metal que lo puede agarrar.
-// El panel de Escape muestra u oculta el texto (la I quedó para el inventario, L20); se recuerda.
-//   const hud = createTargetHud({ camera, steel, coins });   cada cuadro, después de player.update: hud.update()
+// La mira (F34, rediseñada). Al centro, tres trazos finos que se cierran cuando hay un blanco a tiro. El blanco (aim.js: el fijado o el
+// más cerca de la mira) queda entre cuatro esquinas: hueso si es solo el de la mira, rojas si lo fijaste. El rombo chico marca dónde va a
+// pegar la moneda, ya adelantado si él se mueve; si no llega, no está. Para los metales, un rombo del color del que lo puede
+// agarrar (los dos, si podés empujar y tirar), una mota en los pocos más cercanos y, sin nada apuntado, un aro donde pegaría la moneda
+// (lleno si se clava al instante). HTML encima del lienzo. El panel de Escape muestra u oculta el texto; se recuerda.
+//   const hud = createTargetHud({ camera, steel, coins, aim });   cada cuadro, después de player.update: hud.update()
 import * as THREE from 'three';
 import { MIST } from '../allomancy/mist.js';
 
@@ -10,30 +11,41 @@ const MAX_MARKS = 6;   // the nearest few, barely there: only what you aim at st
 const CSS = `
 .th,.th *{position:fixed;pointer-events:none;z-index:4;font:600 12px system-ui,sans-serif}
 .th [hidden]{display:none}
-.th-dot{left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#f0e6d8;box-shadow:0 0 0 1px #000}
-.th-ring{width:54px;height:54px;margin:-27px;border-radius:50%;--c:#59a0ff;--d:#59a0ff;opacity:.56;box-shadow:0 0 12px 4px rgba(10,14,22,.22),inset 0 0 12px rgba(10,14,22,.22)}
-.th-ring::before,.th-ring::after{content:'';position:absolute;inset:0;border-radius:50%;filter:blur(2px);
-  -webkit-mask:radial-gradient(closest-side,transparent 45%,#000 70%,transparent 100%);mask:radial-gradient(closest-side,transparent 45%,#000 70%,transparent 100%);
-  background:conic-gradient(var(--c),transparent 22%,var(--d) 50%,transparent 72%,var(--c));animation:th-mist 3.2s linear infinite}
-.th-ring::after{inset:4px;filter:blur(4px);animation:th-mist 5s linear infinite reverse}
-.th-ring.on{width:42px;height:42px;margin:-21px;opacity:.7}   /* G12: el anillo un 30 % más tenue */
-@keyframes th-mist{to{transform:rotate(360deg)}}
+.th-dot{left:50%;top:50%;width:0;height:0;--gap:11px;--c:#efe6d6;opacity:.6;transition:opacity .12s}
+.th-dot::before{content:'';position:absolute;left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.65)}
+.th-dot i{position:absolute;left:-1px;top:-8px;width:2px;height:8px;background:linear-gradient(var(--c),transparent);box-shadow:0 0 0 1px rgba(0,0,0,.28);transform-origin:1px 8px;transition:transform .12s ease-out}
+.th-dot i:nth-child(1){transform:rotate(180deg) translateY(calc(-1*var(--gap)))}
+.th-dot i:nth-child(2){transform:rotate(60deg) translateY(calc(-1*var(--gap)))}
+.th-dot i:nth-child(3){transform:rotate(-60deg) translateY(calc(-1*var(--gap)))}
+.th-dot.on{--gap:5px;--c:#ffe2a6;opacity:1}
+.th-dot.held{--gap:5px;--c:#ff8f74;opacity:.85}
+.th-foe{--c:rgba(239,226,200,.72);--w:1.5px;--l:9px;border-radius:1px;filter:drop-shadow(0 0 1px #000);
+  background:linear-gradient(var(--c) 0 0) 0 0/var(--l) var(--w),linear-gradient(var(--c) 0 0) 0 0/var(--w) var(--l),linear-gradient(var(--c) 0 0) 100% 0/var(--l) var(--w),linear-gradient(var(--c) 0 0) 100% 0/var(--w) var(--l),
+    linear-gradient(var(--c) 0 0) 0 100%/var(--l) var(--w),linear-gradient(var(--c) 0 0) 0 100%/var(--w) var(--l),linear-gradient(var(--c) 0 0) 100% 100%/var(--l) var(--w),linear-gradient(var(--c) 0 0) 100% 100%/var(--w) var(--l);
+  background-repeat:no-repeat}
+.th-foe.held{--c:#f2573f;--w:2.5px;--l:13px;animation:th-lock .2s ease-out}
+@keyframes th-lock{from{transform:scale(1.45);opacity:0}to{transform:none;opacity:1}}
+.th-lead{width:9px;height:9px;margin:-4.5px;transform:rotate(45deg);border:1.5px solid #ffe2a6;background:rgba(255,226,166,.25);box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+.th-ring{width:24px;height:24px;margin:-12px;--c:#59a0ff;--d:#59a0ff;transform:rotate(45deg);filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 5px var(--c));
+  background:linear-gradient(135deg,var(--c) 50%,var(--d) 50%);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);padding:2px;
+  transition:width .1s,height .1s,margin .1s}
+.th-ring.on{width:14px;height:14px;margin:-7px;padding:3px}
 .th-tag{white-space:pre;transform:translate(-50%,0);color:#e8f4ff;background:rgba(8,14,24,.62);padding:4px 8px;border-radius:4px;text-align:center;line-height:1.35}
-.th-mark{width:12px;height:12px;margin:-6px;border-radius:50%;background:radial-gradient(closest-side,var(--c,#59a0ff),transparent);opacity:.45}
-.th-coin{width:22px;height:22px;margin:-11px;border-radius:50%;background:radial-gradient(closest-side,transparent 30%,rgba(255,210,122,.65) 62%,transparent);opacity:.7}
+.th-mark{width:5px;height:5px;margin:-2.5px;transform:rotate(45deg);background:var(--c,#59a0ff);opacity:.4;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.th-coin{width:14px;height:14px;margin:-7px;border-radius:50%;border:1.5px solid rgba(255,210,122,.75);box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.35)}
 .th-hit{left:50%;top:50%;width:22px;height:22px;margin:-11px;--h:#fff;opacity:0}
 .th-hit::before,.th-hit::after{content:'';position:absolute;inset:0;background:linear-gradient(45deg,transparent 46%,var(--h) 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,var(--h) 46% 54%,transparent 54%);
   -webkit-mask:radial-gradient(closest-side,transparent 42%,#000 44%);mask:radial-gradient(closest-side,transparent 42%,#000 44%);filter:drop-shadow(0 0 1px #000)}
 .th-hit.kill{--h:#ff6a55}
 .th-hit.on{animation:th-hit var(--t,.12s) ease-out}
 @keyframes th-hit{from{opacity:1;transform:scale(1.25)}to{opacity:0;transform:scale(.9)}}
-.th-coin.now{background:radial-gradient(closest-side,rgba(255,210,122,.9),rgba(255,210,122,.4) 55%,transparent);opacity:1}`;
+.th-coin.now{background:radial-gradient(closest-side,#ffd27a 45%,transparent 50%)}`;
 
 const rgb = (metal) => `rgb(${MIST[metal].map((v) => Math.round(v * 255))})`;
 
 const NAMES = { fixed: 'Ancla', coin: 'Moneda', body: 'Pieza' };
 
-export function createTargetHud({ camera, steel, coins }) {
+export function createTargetHud({ camera, steel, coins, aim = null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -41,7 +53,8 @@ export function createTargetHud({ camera, steel, coins }) {
   root.className = 'th';
   document.body.appendChild(root);
   const make = (name) => { const el = document.createElement('div'); el.className = name; el.hidden = true; root.appendChild(el); return el; };
-  const dot = make('th-dot'), ring = make('th-ring'), tag = make('th-tag'), coin = make('th-coin'), hit = make('th-hit');
+  const dot = make('th-dot'), ring = make('th-ring'), tag = make('th-tag'), coin = make('th-coin'), hit = make('th-hit'), foe = make('th-foe'), lead = make('th-lead');
+  dot.innerHTML = '<i></i><i></i><i></i>';
   hit.hidden = false;
   const marks = Array.from({ length: MAX_MARKS }, () => make('th-mark'));
   dot.hidden = false;
@@ -58,6 +71,30 @@ export function createTargetHud({ camera, steel, coins }) {
     if (seen) { el.style.left = `${(p.x + 1) / 2 * innerWidth}px`; el.style.top = `${(1 - p.y) / 2 * innerHeight + dy}px`; }
   }
 
+  const head = new THREE.Vector3(), chest = new THREE.Vector3();
+  let framed = null;
+  /** The four corners around the target and where the coin will land on him. */
+  function frame() {
+    const npc = aim?.update() ?? null, held = !!npc && aim.locked;
+    let shown = false;
+    if (npc) {
+      p.copy(npc.position).project(camera);
+      head.copy(npc.position).setY(npc.position.y + (npc.height ?? 1.8) + 0.12).project(camera);
+      if ((shown = p.z < 1 && Math.abs(head.x) < 1.1 && Math.abs(p.x) < 1.1)) {
+        const y0 = (1 - head.y) / 2 * innerHeight, h = Math.max((1 - p.y) / 2 * innerHeight - y0, 26), w = Math.max(h * 0.5, 22);
+        Object.assign(foe.style, { left: `${(p.x + 1) / 2 * innerWidth - w / 2}px`, top: `${y0}px`, width: `${w}px`, height: `${h}px` });
+      }
+    }
+    foe.hidden = !shown;
+    if (npc !== framed) { foe.classList.remove('held'); void foe.offsetWidth; framed = npc; }   // (the corners close again on the new one)
+    foe.classList.toggle('held', held);
+    const start = npc && coins?.held > 0 ? coins.chest(chest) : null, shot = start && aim.shot(start);
+    const lands = !!shot && shot.point.distanceTo(start) <= coins.COIN.SHOT_RANGE;
+    if (lands) place(lead, shot.point); else lead.hidden = true;
+    dot.classList.toggle('on', lands && !held); dot.classList.toggle('held', held);
+    return npc;
+  }
+
   const label = (item) => (item.label && item.label !== item.kind ? item.label[0].toUpperCase() + item.label.slice(1) : NAMES[item.kind]);
 
   return {
@@ -72,29 +109,29 @@ export function createTargetHud({ camera, steel, coins }) {
     set text(v) { setText(v); },
     update() {
       camera.updateMatrixWorld();
-      const aim = steel.aimed;
-      if (aim) {
-        place(ring, aim.item.position);
-        ring.classList.toggle('on', aim.gripping);
+      const target = frame(), metal = steel.aimed;
+      if (metal) {
+        place(ring, metal.item.position);
+        ring.classList.toggle('on', metal.gripping);
         // the colour of the power that can take it; both burning, both colours swirl
-        ring.style.setProperty('--c', rgb(aim.pull ? 'iron' : 'steel'));
-        ring.style.setProperty('--d', rgb(aim.push ? 'steel' : 'iron'));
-        if (!showText) tag.hidden = true; else place(tag, aim.item.position, -68);   // (arriba: abajo tapaba al personaje)
-        const keys = [aim.push && 'Q: empujar', aim.pull && 'E: tirar'].filter(Boolean).join(' · ');
-        const effect = aim.anchored ? 'te mueve a vos' : aim.item.kind === 'coin' ? 'sale ella' : 'se mueven los dos';
-        const text = `${label(aim.item)} · ${Math.round(aim.distance)} m · ${effect}\n${keys}`;
+        ring.style.setProperty('--c', rgb(metal.pull ? 'iron' : 'steel'));
+        ring.style.setProperty('--d', rgb(metal.push ? 'steel' : 'iron'));
+        if (!showText) tag.hidden = true; else place(tag, metal.item.position, -68);   // (arriba: abajo tapaba al personaje)
+        const keys = [metal.push && 'Q: empujar', metal.pull && 'E: tirar'].filter(Boolean).join(' · ');
+        const effect = metal.anchored ? 'te mueve a vos' : metal.item.kind === 'coin' ? 'sale ella' : 'se mueven los dos';
+        const text = `${label(metal.item)} · ${Math.round(metal.distance)} m · ${effect}\n${keys}`;
         if (tag.textContent !== text) tag.textContent = text;
       } else ring.hidden = tag.hidden = true;
       // (only the nearest few others, in the colour of what is burning)
-      const items = steel.reachable().filter((i) => i !== aim?.item)
+      const items = steel.reachable().filter((i) => i !== metal?.item)
         .sort((a, b) => a.position.distanceToSquared(camera.position) - b.position.distanceToSquared(camera.position));
-      const burning = rgb(aim && !aim.push ? 'iron' : 'steel');
+      const burning = rgb(metal && !metal.push ? 'iron' : 'steel');
       marks.forEach((m, i) => {
-        if (i >= items.length || aim?.gripping) { m.hidden = true; return; }   // holding one: nothing else
+        if (i >= items.length || metal?.gripping) { m.hidden = true; return; }   // holding one: nothing else
         place(m, items[i].position);
         m.style.setProperty('--c', burning);
       });
-      const fall = aim ? null : coins.preview();
+      const fall = metal || target ? null : coins.preview();
       if (fall) { place(coin, fall.point); coin.classList.toggle('now', fall.instant); } else coin.hidden = true;
     },
   };

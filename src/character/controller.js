@@ -112,13 +112,14 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
 
   // --- los cuerpos de la física: cajas orientadas { body, size, nudge } ---
   let solids = [], boxes = [];
+  const ghosts = new Map();   // GL2: cuerpos que la Embestida ya rompió: no te chocan unos segundos (si no, te sacan volando)
   const lp0 = new THREE.Vector3(), lp1 = new THREE.Vector3(), sp = new THREE.Vector3(), bp = new THREE.Vector3(), seg3 = new THREE.Line3();
   const lo3 = new THREE.Vector3(), ld3 = new THREE.Vector3(), bn = new THREE.Vector3();
   /** Una vez por cuadro: las cajas cercanas, con su lugar de la última lectura. */
   function gather() {
     boxes = [];
     for (const s of solids) {
-      if (!s.body.alive) continue;
+      if (!s.body.alive || ghosts.has(s.body)) continue;
       const p = s.body.position, half = new THREE.Vector3(...s.size).multiplyScalar(0.5);
       if (Math.hypot(p[0] - position.x, p[2] - position.z) > 9 + half.length()) continue;
       const center = new THREE.Vector3().fromArray(p), q = new THREE.Quaternion().fromArray(s.body.rotation);
@@ -649,6 +650,10 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     get impact() { return blow ? { kind: blow.kind, t: blow.t / IMPACTS[blow.kind].dur } : null; },
     /** Los cuerpos de la física que son sólidos: [{ body, size, nudge? (kg, si es liviano y se corre) }]. */
     setSolids(list) { solids = list; },
+    /** GL2: los cuerpos de la física que chocás (la Embestida los rompe). */
+    get solids() { return solids; },
+    /** GL2: `body` deja de chocarte `seconds` s. */
+    ghost(body, seconds) { ghosts.set(body, seconds); },
     get onFloor() { return onFloor; },
     /** Saltando un obstáculo o trepando corriendo: { kind: 'vault'|'climb', t 0 a 1 }, o null. */
     get traverse() { return trav; },
@@ -698,6 +703,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       hanging = false; climbT = -1; rollT = 0; crouched = false; jumped = false; trav = null;
     },
     update(dt, input, yaw) {
+      for (const [b, t] of ghosts) if (t - dt <= 0) ghosts.delete(b); else ghosts.set(b, t - dt);
       gather();
       if (position.distanceTo(last) > 3) { blow = rope = trav = skid = null; hanging = false; climbT = slipT = flipT = -1; }   // lo movieron de lugar
       last.copy(position);

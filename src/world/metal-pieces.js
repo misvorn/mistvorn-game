@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { Builder } from '../physics/structure/builder.ts';
 import { Structure } from '../physics/structure/structure.ts';
 import { createBodyDraw } from '../physics/draw.js';
+import { oneMesh } from './one-mesh.js';
 
 /** Dónde va todo (x, z): en la parte plana de la plaza, al este del patio de prueba (lejos de los chequeos de movimiento). */
 export const PIECES_AT = [22, 36];
@@ -94,8 +95,9 @@ export function createMetalPieces({ world, scene, heightAt, registry, at = PIECE
   }
   const puertaG = new THREE.Group();
   puertaG.add(new THREE.Mesh(new THREE.BoxGeometry(...P.size), iron));
+  const dark = new THREE.MeshStandardMaterial({ color: 0x24221f, metalness: 0.7, roughness: 0.4 });
   for (const y of [-0.7, 0, 0.7]) {
-    const band = new THREE.Mesh(new THREE.BoxGeometry(P.size[0], 0.07, P.size[2] + 0.03), new THREE.MeshStandardMaterial({ color: 0x24221f, metalness: 0.7, roughness: 0.4 }));
+    const band = new THREE.Mesh(new THREE.BoxGeometry(P.size[0], 0.07, P.size[2] + 0.03), dark);
     band.position.y = y;
     puertaG.add(band);
   }
@@ -112,7 +114,7 @@ export function createMetalPieces({ world, scene, heightAt, registry, at = PIECE
     carroG.add(wheel);
   }
   const groups = new Map([[reja, rejaG], [puerta, puertaG], [carro, carroG]]);
-  for (const g of groups.values()) { g.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); scene.add(g); }
+  for (const g of groups.values()) { g.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); oneMesh(g); scene.add(g); }
 
   const v = new THREE.Vector3();
   const api = {

@@ -42,7 +42,7 @@ export async function tinSkillsCheck() {
       res.marca = { usa: await tap('tin_mark') };
       await step(20);
       res.marca.marcado = K.marked === A; res.marca.visto = modes();
-      A.position.set(0, terrain.heightAt(0, 88.9), 88.9); A.velocity.set(0, 0, 0); A.stun(0);   // (aturdido sería crítico)
+      A.position.set(0, terrain.heightAt(0, 88.9), 88.9); A.velocity.set(0, 0, 0); A.stun(0); A.alert?.();   // (aturdido sería crítico; y desde L87 uno que no te vio de frente recibe el golpe de sorpresa: que ya esté en alerta)
       p.look.set(-0.1, 0, 0); await step(2);
       melee.attack(); await step(40);
       res.marca.daño = melee.events.find((e) => e.type === 'hit') && +(A.maxHealth - A.health).toFixed(1);

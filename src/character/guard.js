@@ -22,11 +22,16 @@
 //   const guard = createGuard({ scene, heightAt, cast, at: [x, z], registry, hostile,
 //                               player: { position(), down(), hit(impulso, daño, atacante) → resultado, invulnerable?(), facing?() → yaw } })
 import * as THREE from 'three';
+import { nearFade } from '../paint.js';
 import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED, announceIncoming } from './npc.js';
 import { crowdFor } from './crowd.js';
 
 export const GUARD = {
   STRIKE_REST: 0.6, PROVOKED_TIME: 12, NOTICE: 14, LOSE: 24, HEAR: 12, ALARM: 24,
+  // L87: la sospecha. SUS_RATE: lo que sube por s (0-1) viéndote (×0,5 a ×2 según la cercanía); SUS_DECAY: lo que baja por s; SUS_LOOK: desde ahí se queda mirando;
+  // CROUCH_NOTICE: parte del alcance de vista que te ve agachado (9 de 14 m); HEARD/LOUD: lo que sube oyendo una pelea o corriendo a menos de LOUD_RANGE m (a más de LOUD_SPEED m/s);
+  // SEARCH_TIME: s que revisa donde te vio; ALERT_TIME: s que queda alerta (sube al doble) después de perderte
+  SUS_RATE: 0.8, SUS_DECAY: 0.25, SUS_LOOK: 0.3, CROUCH_NOTICE: 0.65, SUS_HEARD: 0.5, SUS_LOUD: 0.45, LOUD_RANGE: 9, LOUD_SPEED: 6.5, SEARCH_TIME: 6, ALERT_TIME: 20, ALARM_SIGN: 1.5,
   ROAM: 12, MASS: 95, XP: 180, LOOT: [4, 8],
   // FL4 (hipótesis para el encuentro y el balance de L54): tiempos en s, alcance en m, ancho de la estocada, arco del barrido
   BLOCK_CHANCE: 0.35, BLOCK_TIME: 0.6, BLOCK_DAMAGE: 0.2, BLOCK_PUSH: 0.5, BACKSTEP_NEAR: 1.3, BACKSTEP_SPEED: 4, BACKSTEP_TIME: 0.35,
@@ -42,13 +47,16 @@ export const ATTACKS = {
   lunge: { windup: 0.5, active: 0.15, recover: 0.9, reach: 2.6, width: 0.7, damage: 12, from: 3, to: 4.5, step: 9 },
 };
 
-export function createGuard({ scene, heightAt, cast, at, registry, player, onDefeat = null, hostile = false }) {
+export function createGuard({ scene, heightAt, cast, at, registry, player, onDefeat = null, hostile = false, route = null }) {
   const G = GUARD;
   let mode = 'wait', wp = 0, until = 0.5 + Math.random() * 1.5, replanAt = 0, provokedUntil = -1, nextStrike = 0;
   let attack = null, blockUntil = -1, last = [], alertUntil = -1;
+  let sus = 0, searchUntil = -1, alertedUntil = -1, alarmAt = -Infinity;   // L87
+  const lastSeen = new THREE.Vector3();
   const crowd = crowdFor(player.position());
   const home = new THREE.Vector3(at[0], 0, at[1]);
-  const waypoints = Array.from({ length: 3 }, () => home.clone().add(new THREE.Vector3((Math.random() * 2 - 1) * G.ROAM, 0, (Math.random() * 2 - 1) * G.ROAM)));
+  // (F35: `route`, his rounds as [x, z] points; one point is a post he does not leave)
+  const waypoints = route?.map(([x, z]) => new THREE.Vector3(x, 0, z)) ?? Array.from({ length: 3 }, () => home.clone().add(new THREE.Vector3((Math.random() * 2 - 1) * G.ROAM, 0, (Math.random() * 2 - 1) * G.ROAM)));
   const to = new THREE.Vector3(), v = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3();
 
   /** Te ve: cerca y sin nada en el medio (de sus ojos a tu pecho). */
@@ -114,14 +122,28 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       npc.planVelocity(v.set(-r.z, 0, r.x).multiplyScalar(npc.circleTest).addScaledVector(r, (d - 2.5) * 1.5));
       return;
     }
+    if (npc.training) { mode = 'wait'; npc.pursue = null; crowd.leave(npc); npc.planVelocity(v.set(0, 0, 0)); return; }   // el monigote de entrenamiento (panel º): quieto, no pelea
     const foe = !player.down() && !npc.soothed && (hostile || npc.time < provokedUntil || npc.rioted);
-    const notice = npc.rioted ? G.LOSE : G.NOTICE * npc.sight * PLAYER_AURA.concealment();
-    if (mode !== 'chase' && !npc.knockedBack && !npc.soothed && ((d < notice && sees(npc, target, d)) || (d < G.LOSE && hears(npc)))) {
-      mode = 'chase'; replanAt = 0;
+    // L87: no pasa de "no te ve" a "te persigue": la sospecha sube mientras te ve (más rápido cuanto más cerca, quieto o con el estaño de él) y baja sola
+    const crouch = !!player.crouched?.(), hidden = PLAYER_AURA.concealment() <= 0, speed = player.speed?.() ?? 0;
+    const notice = npc.rioted ? G.LOSE : G.NOTICE * npc.sight * PLAYER_AURA.concealment() * (crouch ? G.CROUCH_NOTICE : 1);
+    const canSee = !npc.knockedBack && !npc.soothed && d < notice && sees(npc, target, d);
+    let rate = 0;
+    if (canSee) rate = G.SUS_RATE * (0.5 + 1.5 * (1 - d / notice)) * (crouch ? 0.5 : 1) * (npc.time < alertedUntil ? 2 : 1) * (speed < 0.5 ? 0.7 : 1);
+    const heard = !npc.soothed && d < G.LOSE && hears(npc);   // una pelea cerca: viene a mirar de una (como antes de L87)
+    if (heard) rate = Math.max(rate, G.SUS_HEARD);
+    if (!npc.soothed && !hidden && d < G.LOUD_RANGE && speed > G.LOUD_SPEED) rate = Math.max(rate, G.SUS_LOUD);   // correr hace ruido
+    if (rate > 0) lastSeen.copy(target);
+    if (mode !== 'chase') sus = heard || ((foe || npc.rioted) && canSee) ? 1 : Math.min(Math.max(sus + (rate > 0 ? rate : -G.SUS_DECAY) * dt, 0), 1);
+    if (mode !== 'chase' && !npc.knockedBack && !npc.soothed && sus >= 1) {
+      mode = 'chase'; replanAt = 0; alarmAt = npc.time;
       // da la voz de alarma: avisa a los soldados de alrededor (los vecinos y, más lejos, los que oyen el grito)
       NPC_EVENTS.emit('alarm', { npc, kind: 'soldado', radius: G.ALARM });
       for (const o of NPCS) if (o !== npc && !o.down && o.position.distanceTo(npc.position) < G.ALARM && o.kind !== 'koloss') o.alert?.();
-    } else if (mode === 'chase' && ((d > G.LOSE && npc.time > alertUntil) || npc.soothed)) { mode = 'wait'; until = npc.time + 2; npc.planVelocity(v.set(0, 0, 0)); crowd.leave(npc); }
+    } else if (mode === 'chase' && ((d > G.LOSE && npc.time > alertUntil) || npc.soothed)) { mode = 'wait'; until = npc.time + 2; sus = 0; alertedUntil = npc.time + G.ALERT_TIME; npc.planVelocity(v.set(0, 0, 0)); crowd.leave(npc); }
+    else if (mode !== 'chase' && rate > 0 && sus > G.SUS_LOOK) mode = 'suspect';
+    else if (mode === 'suspect' && rate <= 0) { mode = 'search'; searchUntil = npc.time + G.SEARCH_TIME; }
+    npc.susp = mode === 'chase' ? (npc.time - alarmAt < G.ALARM_SIGN ? { level: 1, stage: 'alarm' } : null) : mode === 'suspect' ? { level: sus, stage: 'suspect' } : mode === 'search' ? { level: sus, stage: 'search' } : sus > 0.05 ? { level: sus, stage: 'suspect' } : null;
 
     npc.pursue = mode === 'chase' ? target : null;   // FL2: rodea las paredes por la navmesh
     if (mode === 'chase') {
@@ -157,6 +179,13 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
         const gap = d - (foe ? 2 : 2.8);
         npc.planVelocity(gap > 0.1 ? v.copy(to).normalize().multiplyScalar(Math.min(npc.runSpeed * (npc.rioted ? 1.3 : 1), gap / 1.2)) : v.set(0, 0, 0));
       }
+    } else if (mode === 'suspect') {   // L87: se queda mirando hacia vos
+      npc.facePoint = target; npc.planVelocity(v.set(0, 0, 0));
+    } else if (mode === 'search') {   // L87: va a donde te vio, mira alrededor y vuelve a su ronda
+      const way = new THREE.Vector3().subVectors(lastSeen, npc.position).setY(0);
+      if (way.length() > 1.5) { npc.facePoint = null; npc.pursue = lastSeen; if (npc.time >= replanAt) { replanAt = npc.time + 0.5; npc.planVelocity(way.normalize().multiplyScalar(npc.walkSpeed * 1.5)); } }
+      else { npc.pursue = null; npc.planVelocity(v.set(0, 0, 0)); npc.facePoint = facing.copy(npc.position).add(new THREE.Vector3(Math.cos(npc.time * 0.9) * 3, 0, Math.sin(npc.time * 0.9) * 3)); }
+      if (npc.time >= searchUntil) { mode = 'wait'; until = npc.time + 1; npc.facePoint = null; npc.pursue = null; sus = 0; alertedUntil = npc.time + G.ALERT_TIME; }
     } else if (mode === 'wait') {
       npc.facePoint = null;
       if (npc.time >= until) { mode = 'patrol'; wp = (wp + 1) % waypoints.length; replanAt = 0; }
@@ -211,9 +240,9 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
   // F28: the spear in his hands: in both while a pose holds it (man.grip), else carried in the right hand, upright
   const spear = new THREE.Group(), spearDir = new THREE.Vector3(), facing = new THREE.Vector3();
   {
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, SPEAR.LENGTH, 6), new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 }));
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, SPEAR.LENGTH, 6), nearFade(new THREE.MeshStandardMaterial({ color: 0x4a3524, roughness: 0.9 })));
     shaft.position.y = SPEAR.LENGTH / 2;
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.035, SPEAR.HEAD, 6), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.8, roughness: 0.35 }));
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.035, SPEAR.HEAD, 6), nearFade(new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.8, roughness: 0.35 })));
     head.position.y = SPEAR.LENGTH + SPEAR.HEAD / 2;
     spear.add(shaft, head);
     spear.traverse((o) => { o.castShadow = true; });

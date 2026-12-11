@@ -3,6 +3,9 @@
 Hoja de referencia del kit de alomancia del juego (lo acordado e implementado).
 El oro y el electro quedan fuera.
 
+Son **42 habilidades** en 8 metales: 5 por metal y 6 en acero y en hierro (lista en `habilidades/INDICE.md`). El atium está
+pausado: lo que dice esta hoja de él queda como referencia.
+
 ## Controles
 
 - **Tocar** la tecla de un metal: lo enciende o lo apaga.

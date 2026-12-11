@@ -22,6 +22,10 @@ export function outDir(name) {
   return dir;
 }
 
+/** Los navegadores abiertos: check.mjs los cierra si un chequeo se corta a la mitad. */
+const open = new Set();
+export async function closeLabs() { for (const lab of [...open]) await lab.close().catch(() => {}); }
+
 export async function openLab({ width = 1280, height = 720 } = {}) {
   if (!existsSync('dist/index.html')) throw new Error('falta dist/: correr `npm run build` antes');
   const executablePath = BROWSERS.find((p) => p && existsSync(p));
@@ -35,9 +39,10 @@ export async function openLab({ width = 1280, height = 720 } = {}) {
     args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--enable-unsafe-webgpu'],
   });
   const context = await browser.newContext({ viewport: { width, height } });
+  context.setDefaultTimeout(90_000);   // (F38: con la PC cargada, 30 s no alcanzaban para abrir una página)
   const errors = [];
 
-  return {
+  const lab = {
     errors,
     /** Abre el juego con esas banderas y espera a que `window.lab` exista. Junta los errores de la página. */
     async open(query = '') {
@@ -48,6 +53,13 @@ export async function openLab({ width = 1280, height = 720 } = {}) {
       await page.waitForFunction(() => window.lab);
       return page;
     },
+    /** Abre la página sin esperar a `window.lab` (para lo que impide que el juego arranque, como la pantalla sin WebGPU). */
+    async raw(query = '') {
+      const page = await context.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(base + query);
+      return page;
+    },
     /** Qué dibuja: la placa que ve el navegador (para saber si los tiempos son de GPU o de software). */
     async gpu(page) {
       return page.evaluate(() => {
@@ -55,6 +67,11 @@ export async function openLab({ width = 1280, height = 720 } = {}) {
         return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
       });
     },
-    async close() { await browser.close(); await new Promise((r) => server.httpServer.close(r)); },
+    async close() {
+      if (!open.delete(lab)) return;
+      await browser.close(); await new Promise((r) => server.httpServer.close(r));
+    },
   };
+  open.add(lab);
+  return lab;
 }

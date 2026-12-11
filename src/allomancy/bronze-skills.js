@@ -21,11 +21,11 @@ import { DIFFICULTY, NPC_EVENTS } from '../character/npc.js';
 import { KINDS } from '../character/allomancer.js';
 
 export const BRONZE = {
-  PULSE_RANGE: 40, RECOGNIZE: 30, PROBE_RANGE: 40, PROBE_CONE: 0.985, PROBE_CUT: 0.3, PROBE_TIME: 60, SHARE_TIME: 60, ARROW_TIME: 1.6,
+  PULSE_RANGE: 40, RECOGNIZE: 30, PROBE_RANGE: 40, PROBE_CUT: 0.3, PROBE_TIME: 60, SHARE_TIME: 60, ARROW_TIME: 1.6,
 };
 const capital = (k) => k.charAt(0).toUpperCase() + k.slice(1);
 
-export function createBronzeSkills({ player, camera, scene, senses, slots, allomancy, progress = null, party = null, targets = () => [], now }) {
+export function createBronzeSkills({ player, camera, scene, senses, slots, allomancy, progress = null, party = null, aim = null, targets = () => [], now }) {
   const B = BRONZE, events = [], labels = new Map(), shared = new Map();
   const scale = (id) => skillStat(id, 'power', slots.levelOf(id));
   const body = () => player.ctl.position;
@@ -42,16 +42,7 @@ export function createBronzeSkills({ player, camera, scene, senses, slots, allom
     events.push({ type: 'pulseCount', count: hit.length });
     return done('bronze_pulse');
   } });
-  const aimed = () => {
-    const fwd = camera.getWorldDirection(new THREE.Vector3()), to = new THREE.Vector3();
-    let best = null, bestDot = B.PROBE_CONE;
-    for (const n of live(B.PROBE_RANGE)) {
-      to.copy(n.position).setY(n.position.y + 1).sub(camera.position);
-      const d = to.normalize().dot(fwd);
-      if (d > bestDot && !inCloud(n)) { bestDot = d; best = n; }
-    }
-    return best;
-  };
+  const aimed = () => aim?.take(B.PROBE_RANGE, (n) => !inCloud(n)) ?? null;   // (the one marked on screen: aim.js)
   slots.handle('bronze_probe', { press: () => {
     const n = aimed();
     if (!n) return false;
@@ -109,6 +100,8 @@ export function createBronzeSkills({ player, camera, scene, senses, slots, allom
   }
   return {
     events, BRONZE, labels, shared,
+    /** F34: tu gente, para el Latido (vfx.js). */
+    companions: () => (party ? party.members().filter((m) => m.kind !== 'player' && m.ref?.position).map((m) => m.ref) : []),
     get arrow() { return now() < arrowUntil; },
     update() {
       const seen = new Set();

@@ -17,28 +17,19 @@ import { skillStat } from '../progression/skill-stats.js';
 import { casteoContra, resiste } from './resistance.js';
 
 export const BRASS = {
-  RANGE: 25, AIM_CONE: THREE.MathUtils.degToRad(9),
+  RANGE: 25,
   CALM_TIME: 10, CALM_CAST: 3, KEEP_CONE: THREE.MathUtils.degToRad(25), DISHEARTEN_TIME: 10, YIELD_XP: 0.5,
   FIELD_TIME: 8, FIELD_RADIUS: 6, FIELD_AHEAD: 8, FIELD_SLOW: 0.5, RELIEF_RADIUS: 15,
 };
 
-export function createBrassSkills({ player, camera, slots, scene = null, vitals = null, party = null, allomancy = null, progress = null, now = () => 0, cleanse = () => [], targets = () => [] }) {
+export function createBrassSkills({ player, camera, slots, vitals = null, party = null, allomancy = null, progress = null, now = () => 0, cleanse = () => [], aim = null, targets = () => [] }) {
   const B = BRASS, events = [], zones = [];
   let cast = null;
   const mine = (n) => !!party?.isMember(n);
   const scale = (id) => skillStat(id, 'power', slots.levelOf(id));
 
-  /** El NPC más cerca de la mira, hasta `range` m (_aim_npc). */
-  function aimNpc(range) {
-    const dir = camera.getWorldDirection(new THREE.Vector3()), to = new THREE.Vector3();
-    let best = null, bestA = B.AIM_CONE;
-    for (const npc of targets()) {
-      if (npc.down || npc.position.distanceTo(player.ctl.position) > range) continue;
-      const a = dir.angleTo(to.copy(npc.position).setY(npc.position.y + 1).sub(camera.position));
-      if (a < bestA) { best = npc; bestA = a; }
-    }
-    return best;
-  }
+  /** El marcado en pantalla (aim.js), si está a tiro. */
+  const aimNpc = (range) => aim?.take(range) ?? null;
   const done = (id, target = null) => {
     events.push({ type: id, target });
     slots.emit('cast:hit', id);
@@ -52,20 +43,12 @@ export function createBrassSkills({ player, camera, slots, scene = null, vitals 
   } });
 
   // --- Aplacar: la barra de calma ---
-  const bar = typeof document === 'undefined' ? null : Object.assign(document.createElement('div'), { id: 'brass-cast' });
-  if (bar) {
-    Object.assign(bar.style, { position: 'fixed', left: '50%', bottom: '24vh', width: '220px', height: '10px', transform: 'translateX(-50%)', background: 'rgba(0,0,0,0.6)',
-      border: '1px solid #a8c8d8', pointerEvents: 'none', zIndex: 20, display: 'none' });
-    bar.innerHTML = '<div style="height:100%;width:0;background:#7ab8e0"></div>';
-    document.body.appendChild(bar);
-  }
-  const stopCast = (why) => { if (!cast) return; events.push({ type: 'calmCancel', why, npc: cast.npc }); cast = null; if (bar) bar.style.display = 'none'; };
+  const stopCast = (why) => { if (!cast) return; events.push({ type: 'calmCancel', why, npc: cast.npc }); cast = null; };
   slots.handle('brass_calm', { press: () => {
     const n = aimNpc(B.RANGE);
     if (!n || cast || mine(n)) return false;
     cast = { npc: n, t: 0, dur: casteoContra(n, B.CALM_CAST) };
     events.push({ type: 'calmStart', npc: n, dur: cast.dur });
-    if (bar) bar.style.display = 'block';
     return done('brass_calm');
   } });
   vitals?.on?.((e) => { if (e.type === 'hurt') stopCast('hurt'); });
@@ -76,28 +59,24 @@ export function createBrassSkills({ player, camera, slots, scene = null, vitals 
       && dir.angleTo(new THREE.Vector3().copy(n.position).setY(n.position.y + 1).sub(camera.position)) <= B.KEEP_CONE;
     if (!seen) { stopCast('lost'); return; }
     cast.t += dt;
-    if (bar) bar.firstChild.style.width = `${Math.min(cast.t / cast.dur, 1) * 100}%`;
     if (cast.t < cast.dur) return;
-    cast = null; if (bar) bar.style.display = 'none';
+    cast = null;
     if (resiste(n, { level: progress?.level ?? 1 })) { events.push({ type: 'resisted', npc: n }); return; }
-    if (n.soothe(B.CALM_TIME * scale('brass_calm'))) { events.push({ type: 'calmed', npc: n }); slots.emit('impact', 'brass_calm', { target: n, damage: 0 }); }
+    if (n.soothe(B.CALM_TIME * scale('brass_calm'), true)) { events.push({ type: 'calmed', npc: n }); slots.emit('impact', 'brass_calm', { target: n, damage: 0 }); }
   }
 
   // --- Zona de sosiego ---
   slots.handle('brass_field', { press: () => {
     const at = player.ctl.position.clone().addScaledVector(new THREE.Vector3(-Math.sin(player.look.y), 0, -Math.cos(player.look.y)), B.FIELD_AHEAD);
-    let mesh = null;
-    if (scene) {
-      mesh = new THREE.Mesh(new THREE.CylinderGeometry(B.FIELD_RADIUS, B.FIELD_RADIUS, 0.15, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0x7ab8e0, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide }));
-      mesh.position.copy(at).setY(player.ctl.position.y + 0.1); scene.add(mesh);
-    }
-    zones.push({ at, until: now() + B.FIELD_TIME * scale('brass_field'), mesh });
+    const held = aim?.lockedWithin(B.FIELD_AHEAD * 2);   // F34: on the one you locked
+    if (held) at.copy(held.position);
+    zones.push({ at, until: now() + B.FIELD_TIME * scale('brass_field') });
     return done('brass_field');
   } });
   function updateZones() {
     for (let i = zones.length - 1; i >= 0; i--) {
       const z = zones[i];
-      if (now() >= z.until) { if (z.mesh) { scene.remove(z.mesh); z.mesh.geometry.dispose(); z.mesh.material.dispose(); } zones.splice(i, 1); continue; }
+      if (now() >= z.until) { zones.splice(i, 1); continue; }
       for (const n of targets()) if (!n.down && !mine(n) && n.slow && Math.hypot(n.position.x - z.at.x, n.position.z - z.at.z) <= B.FIELD_RADIUS) n.slow(B.FIELD_SLOW, 0.4);
     }
   }
@@ -108,7 +87,7 @@ export function createBrassSkills({ player, camera, slots, scene = null, vitals 
     if (allomancy) allomancy.flareBlocked = false;
     const crew = party ? party.near(player.ctl.position, B.RELIEF_RADIUS).filter((m) => m.kind !== 'player') : [];
     for (const m of crew) m.ref?.clearMoods?.();
-    events.push({ type: 'relief', count: crew.length + 1 });
+    events.push({ type: 'relief', count: crew.length + 1, allies: crew.map((m) => m.ref).filter((n) => n?.position) });
     return done('brass_relief');
   } });
 
@@ -116,8 +95,13 @@ export function createBrassSkills({ player, camera, slots, scene = null, vitals 
   slots.handle('brass_yield', onTarget('brass_yield', (n) => n.yieldTo(B.YIELD_XP)));
   return {
     events, BRASS,
+    /** F35: everything off at once (a station of a level that starts over). */
+    reset() { cast = null; zones.length = 0; },
     get casting() { return !!cast; },
     get zones() { return zones.length; },
+    /** F34, for vfx.js: the bar being filled ({ npc, t, dur }) and the zones ({ at, until }). */
+    get cast() { return cast; },
+    get zoneList() { return zones; },
     update(dt = 0) { updateCast(dt); updateZones(); },
   };
 }

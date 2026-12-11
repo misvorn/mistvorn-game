@@ -154,6 +154,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         if (coin.passed?.has(b) || coin.owner === b || (b.isPlayer && !coin.owner)) continue;   // (las tuyas no te pegan)
         const strong = coin.power > 1;   // la lanza (coin.gd hit_power)
         let damage = strong ? 45 : THREE.MathUtils.clamp((speed - 10) * 0.25, 3, COIN.MAX_DAMAGE);   // (L43: antes ×1,1 hasta 25)
+        if (coin.fade && coin.range) damage *= 1 - (1 - coin.fade[1]) * THREE.MathUtils.clamp((coin.flown - coin.fade[0]) / (coin.range - coin.fade[0]), 0, 1);   // (LF5: la Metralla pierde con la distancia)
         damage *= coin.damageMult ?? 1;   // (L76: la Metralla, por nivel)
         if (coin.owner?.power != null) damage *= COIN.ENEMY_DAMAGE * coin.owner.power;   // (L54: las de un enemigo pegan menos que las tuyas, y según su dificultad)
         b.takeHit(v3.copy(dir).multiplyScalar(strong ? 30 : coin.knock || speed * 0.06), damage, coin.owner ?? 'player', strong ? 'spear' : 'coin', hitAt.clone());   // (F32: 'spear', the Lance: it already sounds as coin_hit; hitAt: where it went in)
@@ -191,17 +192,19 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
 
   const api = world;
   Object.assign(api, {
+    /** F34: aim.shot, si hay (main.js). */
+    assist: null,
     /** L27: a quiénes lastiman las monedas rápidas. */
     bodies: [],
     /** L27: una moneda suelta que no sale del monedero (el botín de un soldado). */
     scatter(pos, vel) { const coin = spawn(pos, vel, 'falling'); world.held++; coin.left = true; return coin; },
     coins, events, castWorld, terrainHit, COIN, chest, aim,
     /** L31: dispara una del monedero derecho, sin caer (ver arriba). Null sin monedas. */
-    launch(pos, vel, { pierce = 0, power = 1, life = 0, onHit = null, owner = null, range = 0, damageMult = 1, knock = 0 } = {}) {
+    launch(pos, vel, { pierce = 0, power = 1, life = 0, onHit = null, owner = null, range = 0, damageMult = 1, knock = 0, fade = null, pellet = false } = {}) {
       if (!owner && api.held <= 0) return null;
       const coin = spawn(pos, vel, 'flying');
       if (owner) { world.held++; coin.left = true; }   // (L30: la de un enemigo sale de su bolsa, no de la tuya)
-      Object.assign(coin, { straight: true, pierce, power, life, onHit, owner, range, damageMult, knock });
+      Object.assign(coin, { straight: true, pierce, power, life, onHit, owner, range, damageMult, knock, fade, pellet });
       events.push({ type: 'launch', coin });
       return coin;
     },
@@ -219,7 +222,9 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         start = camera.position.clone().addScaledVector(look, Math.max(v1.copy(start).sub(camera.position).dot(look), 0));
         dir = look.clone();
       }
-      if (time >= anchorAt) {
+      const helped = dirOverride ? null : api.assist?.(start);   // F34: onto the target (aim.js), leading him if he moves
+      if (helped) dir = helped.dir;
+      else if (time >= anchorAt) {
         const fixed = castWorld(start, dir, COIN.ANCHOR_RANGE);
         if (fixed && !bodyBefore(start, dir, fixed.distance)) {   // algo fijo al alcance y nadie en el medio: llega al instante
           anchorAt = time + COIN.ANCHOR_COOLDOWN;
@@ -230,6 +235,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
         }
       }
       const coin = spawn(start.addScaledVector(dir, 0.35), dir.clone().multiplyScalar(COIN.HAND_SPEED), 'flying');
+      coin.sure = !!helped?.locked;   // F34: at the one you locked a tap is enough: the steel takes it all the way
       coin.boost = coin.shot = true;   // (L43: el acero la acelera mientras mantenés el clic)
       events.push({ type: 'throw', coin, instant: false });
       return coin;
@@ -257,7 +263,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
     },
     /** L43: soltaste el clic: deja de acelerarla y, si seguía volando, cae. */
     release(coin) {
-      if (!coin?.boost) return;
+      if (!coin?.boost || coin.sure) return;
       coin.boost = false;
       if (coin.state === 'flying') coin.state = 'falling';
     },
@@ -303,6 +309,7 @@ export function createCoins({ camera, player, heightAt, registry, scene = null, 
             const sp = coin.vel.length();
             if (sp < COIN.SPEED) coin.vel.multiplyScalar(Math.min(sp + COIN.SHOT_ACCEL * dt, COIN.SPEED) / sp);
           }
+          if (coin.sure && coin.flown >= COIN.SHOT_RANGE) { coin.sure = false; api.release(coin); }
           const step = coin.vel.length() * dt;
           if (step > 0) {
             v2.copy(coin.vel).normalize();

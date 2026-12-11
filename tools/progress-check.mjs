@@ -54,7 +54,7 @@ function rules() {
   const shown = [...MAIN_SLOTS, ...LOW_SLOTS, ...BASIC_SLOTS].sort((a, b) => a - b);
   t('la barra muestra las 12 ranuras, cada una una vez (L16)', shown.join() === Array.from({ length: 12 }, (_, i) => i).join());
   const mem = () => ({ d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } });
-  t('catálogo: 46 de alomancia (las 40 del plan v2 y 6 de atium)', SKILLS.length === 46 && SKILLS.every((s) => s.tree === 'allomancy'));
+  t('catálogo: 48 de alomancia (las 42 del plan v2 y 6 de atium)', SKILLS.length === 48 && SKILLS.every((s) => s.tree === 'allomancy'));
   t('cada poder del árbol tiene rama y sus padres existen', SKILLS.every((s) => parents(s.id).every((p) => SKILLS.some((q) => q.id === p))));
   t('atium pausado', isPaused('atium_shadows') && !isPaused('tin_senses'));
   t('curva de experiencia: 85 del 1 al 2, 168 del 4 al 5', xpForNext(1) === 85 && xpForNext(4) === 168);
@@ -86,7 +86,7 @@ function rules() {
   st.setItem('mistvorn.progreso', JSON.stringify({ v: 1, level: 1, xp: 0, skills: { steel_light_push: 5, steel_magnetic_field: 5 } }));
   t('un guardado imposible vuelve al inicio recomendado', createProgression({ storage: st }).pointsSpent() === 3);
   p.fillAll();
-  t('todo al máximo: nivel 100, de las 40 con lógica a 5 (200 puntos) entran 100 (el tope de puntos) y es válido', p.level === 100 && p.pointsSpent() === 100 && p.isValid());
+  t('todo al máximo: nivel 100, de las 42 con lógica a 5 (210 puntos) entran 100 (el tope de puntos) y es válido', p.level === 100 && p.pointsSpent() === 100 && p.isValid());
   return fails;
 }
 
