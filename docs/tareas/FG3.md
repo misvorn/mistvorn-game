@@ -29,3 +29,7 @@ Gabi aprobó o rehízo cada punto, y dejó de decir "provisional" en `vfx.js`.
 ## Notas
 - 2026-12-10 — Fabri — Creada.
 - 2026-12-11 — Fabri — F34 ya está en `develop`.
+- 2026-12-11 — Fabri — **Propuesta de respuesta** (la tarea la cierra Gabi): revisarlo por partes, no todo junto. Primero luz y niebla (afecta todo, y ahora la bruma va
+  solo de noche, blanca y gris como en los libros); después los efectos por metal en LG4 a LG9, para no tener dos tareas sobre lo mismo. Para rehacer
+  seguro: Escopetazo y Sentidos extremos, que a Fabri no le gustan. La mira nueva y la Marca del cazador le gustan. Las ramas `G16` a `G19`
+  son para habilidades viejas: tomar de ahí los colores, no mergearlas.

@@ -24,3 +24,6 @@ Lucho lo prueba y aprueba los números o los ajusta, y `npm run check -- acero` 
 ## Notas
 - 2026-12-10 — Fabri — Creada por Fabri para Lucho. Conviene verla antes de mergear LF5, porque cambia lo que aprobó L76.
 - 2026-12-11 — Fabri — LF5 ya está en `develop`: se puede probar ahí (`?sala=metal-acero`).
+- 2026-12-11 — Fabri — **Propuesta de respuesta** (la tarea la cierra Lucho): queda como está. A 3 m hace 55 y un soldado medio tiene 60, así que no mata de
+  un tiro, gasta 5 monedas y recarga en 6 s. Con unas 100 monedas en la historia son 20 tiros: el costo pesa solo. Si a Lucho le parece mucho,
+  tocar primero el aturdido (`STUN` 0,9 a 0,6 s), no el daño, que es lo que lo hace sentir escopeta.

@@ -33,3 +33,6 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 - 2026-12-10 — Gabi — Aviso desde LG5: ya hay un chispazo en el cuerpo a cuerpo del jugador (`vfx.js` `action()`, lee
   `melee.events`): blanco cálido al pegar, gris bloqueado o desviado, blanco grande en el parry, rojizo al recibir.
   Reutilizarlo acá en vez de hacer otro.
+- 2026-12-11 — Fabri — **Propuesta de respuesta** (la tarea la cierra Gabi): usar **three.quarks** y no sumar Effekseer: ya está en el proyecto, dibuja la bruma de F34 y
+  evita una segunda herramienta con su propio orden de transparencias. El chispazo de LG5 ya cubre el golpe que entra, el bloqueado y el parry. Falta lo que
+  avisa: brillo del arma en la anticipación (`attack:start`), estela de estocada y barrido, y la esquiva perfecta (`attack:dodge`).
