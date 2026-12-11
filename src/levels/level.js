@@ -152,7 +152,7 @@ export function createLevel(def, game) {
       time += dt; quiet += dt;
       read();
       const st = station();
-      if (!mem.seen && foes.some((f) => !f.ally && !f.down && f.inCombat)) { mem.seen = true; mem.seenAt = time; }
+      if (!mem.seen && foes.some((f) => !f.ally && !f.down && (f.inCombat || f.mode?.() === 'chase'))) { mem.seen = true; mem.seenAt = time; }   // (FE1: el que dio la alarma te vio, aunque no pelee)
       if (foes.some((f) => f.inCombat)) quiet = Math.min(quiet, REST - 1);
       st.tick?.(S, dt);
       for (const f of foes) if (!f.down) {
