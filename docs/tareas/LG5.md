@@ -32,7 +32,17 @@ Cada una con su efecto, legible y sin tapar la pantalla. Gabi lo prueba.
 - 2026-12-10 — Gabi — Primera parte mergeada en develop (`67fac2a`): Embestida, contorno del peltre (Furia, avivar,
   quemar), chispazos de poderes y golpes y burbuja de estaño. Checks `peltre estaño golpe acero anim skin coins steel` OK.
   La tarea sigue abierta: faltan `pewter_dash`, `pewter_riposte`, `pewter_postpone` y el contador de `pewter_frenzy`.
+- 2026-12-10 — Gabi — Paso de peltre: la silueta naranja del cuerpo, quieta donde arrancó, 0,2 s (`aura.ghost`: la
+  pose de ese cuadro horneada, encima de todo). Frenesí: ya no prende el contorno; lleva bruma de peltre en las manos que
+  va de 10 % a 70 % de nitidez con 6 golpes seguidos (+10 % por golpe, sigue a `frenzyStacks`), y cada golpe hace la
+  silueta naranja, más grande y fuerte con cada golpe seguido, con su chispazo. Postergar no se ve con `?test`: ahí la
+  vida es fija y no entra daño; para probarlo, sin `?test` y con `?hostiles`.
 - 2026-12-11 — Fabri — Lo tuyo se juntó con F34 en `vfx.js`. El contorno leía `pewter.furious`, que se fue con L79: ahora lee `frenzyOn`, así que sale con el
   Frenesí, y se apaga con Desvanecerse. La burbuja del marcado queda sobre la Marca nueva de LF8. Paso, Contragolpe, Postergar y Frenesí tienen
   un efecto provisional (FG3). Mi parte (LF6) ya está en `develop`.
 - 2026-12-11 — Lucho — Revisión: Fabri y la Embestida: GL2 (hecha) emite `impact` con el punto y el evento `chargeBreak` cuando rompe algo; el efecto de choque puede engancharse ahí en vez de mirar por su cuenta (ver GL2). Los provisionales de Paso, Contragolpe, Postergar y Frenesí se cierran acá.
+- 2026-12-11 — Gabi — En `develop`: Paso (silueta naranja de 0,2 s) y Frenesí (bruma en las manos del 10 % al 70 % en 6 golpes
+  y la silueta naranja que crece en cada golpe; el contorno ya no se prende en Frenesí). Reemplazan los provisionales de
+  F34 (`dash` y `frenzy` de partículas). Postergar sigue con el provisional de F34 y el Contragolpe con el de develop:
+  son lo que falta de esta tarea. `mistPuff` (bruma de shader, para lo que se mueve a mano) vuelve a `vfx.js` junto a la
+  de partículas.

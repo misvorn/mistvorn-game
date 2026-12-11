@@ -1,6 +1,6 @@
 # Primera misión de H3: tres opciones (F40)
 
-Propuesta para elegir; no hay nada implementado. Lo que H3 pide está en `PLANIFICACION_DESARROLLO.md` (24.6): una misión chica y completa, de la entrada al cierre,
+Elegida: **C. El registro** (ver el final). No hay nada implementado. Lo que H3 pide está en `PLANIFICACION_DESARROLLO.md` (24.6): una misión chica y completa, de la entrada al cierre,
 sola o de a cuatro, con alturas, interior, pelea, algo que se rompe, una decisión con consecuencia, recompensa y guardado.
 
 Las tres son de noche, con bruma blanca y gris, y reintento desde el último punto. Los desafíos por metal (F39) van antes: cuando empieza la misión, quien juega ya sabe
@@ -76,3 +76,5 @@ primera de Kelsier.
 ## Qué hay que decidir
 
 Cuál de las tres. La elección es de los tres (cambia en qué trabaja cada uno); con eso se parte en tareas.
+
+**Elegida (2026-12-11, los tres): C. El registro.** Lo siguiente es partirla en tareas a partir de "Lo que falta en las tres".
