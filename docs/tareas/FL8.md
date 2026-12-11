@@ -3,7 +3,7 @@ id: FL8
 dueño: Lucho
 tipo: lógica
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [F35, F36, FL7]
 ---
 ## Qué hay que hacer
@@ -33,3 +33,4 @@ Lucho revisó los cambios y respondió las tres decisiones.
 ## Notas
 - 2026-12-10 — Fabri — creada al terminar F35 y F36.
 - 2026-12-11 — Fabri — F35 y F36 ya están en `develop`.
+- 2026-12-11 — Lucho — Aprobada por Lucho: los cambios de Fabri quedan. Las tres decisiones (ritmo de Violento y Nacido, lanzamonedas que se escapa, texto de +X % de fuerza) no se resolvieron: siguen abiertas.
