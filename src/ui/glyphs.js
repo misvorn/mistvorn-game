@@ -1,7 +1,7 @@
 // Dibujo del HUD en canvas 2D, migrado de Godot (L16): los colores y el aro dorado de hud_kit.gd, los símbolos de los
 // metales de metal_glyph.gd y los iconos de las habilidades de skill_icon.gd (el símbolo de su metal y una marca que la
 // distingue). Colores: [r, g, b, a?] de 0 a 1, como Color de Godot. Los usan la barra inferior y, después, el árbol (K).
-//   const g = pen(ctx);  metalGlyph(g, 'steel', [x, y], r, color);  skillIcon(g, [x, y], half, 'steel_spear', color)
+//   const g = pen(ctx);  metalGlyph(g, 'steel', [x, y], r, color);  skillIcon(g, [x, y], half, 'steel_shotgun', color)
 const TAU = Math.PI * 2;
 export const GOLD = [0.72, 0.62, 0.45], GOLD_LIGHT = [0.95, 0.86, 0.66];
 
@@ -142,7 +142,7 @@ export function skillIcon(g, c, half, skill, metal, col) {
       g.circle(P(0.45, 0.45), half * 0.2, COIN);
       g.arc(P(0.45, 0.45), half * 0.2, 0, TAU, [0.4, 0.26, 0.14], 1.2);
       break;
-    case 'steel_coin_burst':
+    case 'steel_shotgun':   // (LG3: era steel_coin_burst)
       for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + (k - 1) * 0.55; g.circle(P(Math.cos(a) * 0.78, Math.sin(a) * 0.78), half * 0.1, COIN); }
       break;
     case 'steel_coin_shield':
@@ -152,33 +152,27 @@ export function skillIcon(g, c, half, skill, metal, col) {
     case 'steel_magnetic_field':
       for (let k = 0; k < 6; k++) { const a = TAU * k / 6; g.arc(c, half * 0.85, a, a + 0.55, light, 1.6); }
       break;
-    case 'steel_spear': g.line(P(-0.7, 0.7), P(0.7, -0.7), BONE, 2.6); break;
-    case 'iron_coin_magnet': g.arc(P(0, 0.1), half * 0.55, 0, Math.PI, RED, 3); break;
-    case 'iron_drag':
+    case 'iron_swing':   // (era iron_drag)
       for (const s of [-1, 1]) { g.line(P(s * 0.85, 0.55), P(s * 0.4, 0.55), RED, 2); g.line(P(s * 0.4, 0.55), P(s * 0.55, 0.42), RED, 2); }
       break;
-    case 'iron_hook': g.arc(P(0.45, 0.4), half * 0.28, -Math.PI * 0.2, Math.PI * 1.3, RED, 2.4); break;
-    case 'iron_disarm': g.line(P(-0.85, 0.8), P(-0.3, 0.5), BONE, 2.4); g.line(P(-0.55, 0.38), P(-0.55, 0.8), BONE, 1.6); break;
+    case 'iron_claw':   // (era iron_hook) g.arc(P(0.45, 0.4), half * 0.28, -Math.PI * 0.2, Math.PI * 1.3, RED, 2.4); break;
+    case 'iron_snatch':   // (era iron_disarm) g.line(P(-0.85, 0.8), P(-0.3, 0.5), BONE, 2.4); g.line(P(-0.55, 0.38), P(-0.55, 0.8), BONE, 1.6); break;
     case 'pewter_charge':
       for (let k = 0; k < 3; k++) { const x = -0.2 + k * 0.38; g.line(P(x, -0.35), P(x + 0.22, 0), ORANGE, 2); g.line(P(x + 0.22, 0), P(x, 0.35), ORANGE, 2); }
       break;
-    case 'pewter_slam':
-      g.arc(P(0, 0.55), half * 0.55, Math.PI, TAU, ORANGE, 2.4);
-      g.arc(P(0, 0.55), half * 0.85, Math.PI * 1.1, Math.PI * 1.9, alpha(ORANGE, 0.7), 1.6);
-      break;
-    case 'pewter_fury':
+    case 'pewter_frenzy':   // (era pewter_fury)
       for (let k = 0; k < 8; k++) { const a = TAU * k / 8; g.line(P(Math.cos(a) * 0.7, Math.sin(a) * 0.7), P(Math.cos(a) * 0.95, Math.sin(a) * 0.95), [0.95, 0.5, 0.2], 2); }
       break;
-    case 'iron_mass_yank':
+    case 'iron_well':   // (era iron_mass_yank)
       g.arc(c, half * 0.85, 0, TAU, alpha(RED, 0.9), 1.6);
       for (let k = 0; k < 4; k++) { const a = TAU * k / 4 + Math.PI / 4; g.circle(P(Math.cos(a) * 0.85, Math.sin(a) * 0.85), half * 0.1, RED); }
       break;
     case 'tin_senses': g.arc(c, half * 0.9, 0, TAU, alpha(TIN, 0.8), 1.4); break;
-    case 'tin_focus':
+    case 'tin_read':   // (era tin_focus)
       g.arc(c, half * 0.85, 0, TAU, TIN, 1.6);
       for (let k = 0; k < 4; k++) { const a = TAU * k / 4; g.line(P(Math.cos(a) * 0.62, Math.sin(a) * 0.62), P(Math.cos(a), Math.sin(a)), TIN, 1.6); }
       break;
-    case 'tin_ear': for (let k = 0; k < 2; k++) g.arc(P(0.2, 0), half * (0.75 + 0.25 * k), -0.9, 0.9, alpha(TIN, 0.8), 1.5); break;
+    case 'tin_trail':   // (era tin_ear) for (let k = 0; k < 2; k++) g.arc(P(0.2, 0), half * (0.75 + 0.25 * k), -0.9, 0.9, alpha(TIN, 0.8), 1.5); break;
     case 'tin_mark':
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
         const k = P(sx * 0.9, sy * 0.9);
@@ -186,7 +180,6 @@ export function skillIcon(g, c, half, skill, metal, col) {
         g.line(k, add(k, 0, -sy * half * 0.35), [0.95, 0.9, 0.7], 1.8);
       }
       break;
-    case 'tin_clear_mind': g.arc(c, half * 0.9, 0, TAU, [0.6, 0.85, 1, 0.8], 1.5); g.arc(c, half * 0.55, 0, TAU, [0.6, 0.85, 1, 0.5], 1.2); break;
     case 'tin_extreme':
       for (let k = 0; k < 3; k++) for (const s of [0, Math.PI]) g.arc(c, half * (0.55 + 0.22 * k), s - 0.7, s + 0.7, alpha(TIN, 0.9 - 0.2 * k), 1.5);
       break;

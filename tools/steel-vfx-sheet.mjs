@@ -1,12 +1,12 @@
-// Los efectos de las habilidades de acero (G12) en el juego, para revisarlos a ojo: Ráfaga, Escudo, Campo magnético,
-// Lanza y el reventón del escudo (Ráfaga con el Escudo puesto), contra dos soldados quietos. Cuadros contados desde que
+// Los efectos de las habilidades de acero (G12, LG3) en el juego, para revisarlos a ojo: Metralla, Escudo, Campo magnético
+// y el reventón del escudo (Metralla con el Escudo puesto), contra dos soldados quietos. Cuadros contados desde que
 // se suelta la tecla (el poder sale en el golpe del gesto: 0,45-0,77 s).
 // Uso: node tools/steel-vfx-sheet.mjs (después de npm run build). Deja out/acero-vfx/*.png.
 import { fileURLToPath } from 'node:url';
 import { openLab, outDir } from './lab.mjs';
 
-const FRAMES = { rafaga: [44, 48, 52, 58, 70], escudo: [26, 30, 36, 60, 200], campo: [38, 42, 48, 70, 200],
-  lanza: [30, 33, 36, 40, 50], reventon: [44, 48, 54, 62, 80] };
+const FRAMES = { metralla: [44, 48, 52, 58, 70], escudo: [26, 30, 36, 60, 200], campo: [38, 42, 48, 70, 200],
+  reventon: [44, 48, 54, 62, 80] };
 const lab = await openLab({ width: 960, height: 540 }), dir = outDir('acero-vfx');
 try {
   const page = await lab.open('?q=low&capture&debug&skin=vin&soldados=2');
@@ -15,7 +15,7 @@ try {
     await page.evaluate(async (name) => {
       const { player: p, terrain, coins, progress, slots, steelSkills: K, soldiers, camera, metals } = window.game;
       const step = (n) => window.lab.step(1 / 60, n);
-      const keys = { steel_coin_burst: 'Digit1', steel_coin_shield: 'Digit2', steel_magnetic_field: 'Digit3', steel_spear: 'Digit4' };
+      const keys = { steel_shotgun: 'Digit1', steel_coin_shield: 'Digit2', steel_magnetic_field: 'Digit3' };
       Object.keys(keys).forEach((id, i) => { progress.skills[id] = 3; progress.assignToSlot(id, i); });
       for (const s of soldiers) s.onHit = null;
       coins.collect(); coins.held = 60; K.update(0);
@@ -31,7 +31,7 @@ try {
       }
       const tap = async (id) => { slots.press(keys[id]); await step(2); slots.release(keys[id]); };
       if (name === 'reventon') { await tap('steel_coin_shield'); await step(60); }
-      await tap({ rafaga: 'steel_coin_burst', escudo: 'steel_coin_shield', campo: 'steel_magnetic_field', lanza: 'steel_spear', reventon: 'steel_coin_burst' }[name]);
+      await tap({ metralla: 'steel_shotgun', escudo: 'steel_coin_shield', campo: 'steel_magnetic_field', reventon: 'steel_shotgun' }[name]);
     }, name);
     let at = 0;
     for (const f of frames) {
