@@ -34,3 +34,4 @@ Lucho revisó los cambios y respondió las tres decisiones.
 - 2026-12-10 — Fabri — creada al terminar F35 y F36.
 - 2026-12-11 — Fabri — F35 y F36 ya están en `develop`.
 - 2026-12-11 — Lucho — Aprobada por Lucho: los cambios de Fabri quedan. Las tres decisiones (ritmo de Violento y Nacido, lanzamonedas que se escapa, texto de +X % de fuerza) no se resolvieron: siguen abiertas.
+- 2026-12-11 — Lucho — Decidido y aprobada por Lucho: Violento y Nacido pegan más lento (violento 9 cada 1,3 s; nacido 13 cada 1,2 s con espada y 8 cada 0,8 s a puño); el lanzamonedas salta menos y vuelve a pie si pasa 50 m de su puesto; se saca el "+X % de fuerza" del texto de Empuje, Tirón y Moneda de combate.
