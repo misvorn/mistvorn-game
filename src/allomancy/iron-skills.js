@@ -229,6 +229,9 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     get wellOn() { return !!well; },
     /** LG4: a quién agarraría la Garra ahora (para la mira); null si a nadie. Solo lee. */
     clawTarget: () => aimTarget(canYank),
+    /** LG4: las armas arrebatadas, para los efectos y la mira (solo lee): left = s hasta que se lance sola (0 si ya vuela). */
+    get held() { return weapons.map((w) => ({ pos: w.pos, mesh: w.mesh, owner: w.owner, flying: w.flying, thrown: w.thrown, velocity: w.velocity,
+      left: w.flying ? 0 : Math.max(w.born + I.SNATCH_FLIGHT + I.HOVER_TIME - now(), 0) })); },
     update(dt) {
       const c = chest();
       for (let i = drags.length - 1; i >= 0; i--) {

@@ -351,6 +351,8 @@ const tinSkills = steelSkills && senses ? createTinSkills({ camera, slots, sense
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 if (vfx && steelSkills) vfx.others({ pewter: pewterSkills, tin: tinSkills, iron: ironSkills, melee, slots, targets: () => people.filter((p) => p.takeHit) });
 // LG4: la mira de la Garra, solo con la Garra en una ranura y lista
+// LG4: Arrebatar: el anillo que se vacía hasta que el arma se lanza sola (con sus dos avisos, vfx.js SNATCH_WARN)
+if (targetHud && ironSkills && vfx) targetHud.timer = () => { const w = ironSkills.held.find((h) => !h.flying); return w ? { k: w.left / ironSkills.IRON.HOVER_TIME, warn: vfx.snatchWarn(w.left) } : null; };
 if (targetHud && ironSkills && slots) targetHud.claw = () => (progress.slotOf('iron_claw') < 0 || slots.cooldown('iron_claw') > 0 ? null : !!ironSkills.clawTarget());   // G14/G15: sus ondas y bruma
 // L36: Calma, Desaliento y Rendición de latón
 const brassSkills = steelSkills ? createBrassSkills({ player, camera, slots, scene, vitals, party, allomancy: metals, progress, now: () => clock.time,

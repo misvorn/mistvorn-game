@@ -15,7 +15,7 @@ import { METALS } from './metals.js';
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
 const BUBBLE = new Set(['tin']);
-const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing']);   // (LG4: el Ancla lo pone donde se clava)
+const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing', 'iron_snatch']);   // (LG4: el Ancla lo pone donde se clava)
 /** Las que ponen su propio chispazo grande donde pegan (crash.glint en su efecto). */
 const OWN_GLINT = new Set(['pewter_charge']);
 
@@ -106,6 +106,7 @@ export const VFX = {
   // LG4: hierro
   iron_claw: { 'cast:hit': claw },
   iron_swing: { 'cast:hit': anchor, 'cast:end': swingOut },
+  iron_snatch: { 'cast:hit': snatch, impact: () => {} },   // (el impacto lo pone weaponHit, fuerte)
 };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
@@ -256,6 +257,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       if (e.type === 'claw') emit('iron_claw', 'cast:hit', e);
       else if (e.type === 'arrived') fx.pulling?.delete(e.npc);
       else if (e.type === 'swing') emit('iron_swing', 'cast:hit', e);
+      else if (e.type === 'snatch') emit('iron_snatch', 'cast:hit', e);
+      else if (e.type === 'weaponHit' || e.type === 'weaponWall') fx.weaponEnd = e;   // (el arma ya no está: lo pone snatch, que sabe dónde estaba)
       else if (e.type === 'swingEnd') { fx.anchor = null; emit('iron_swing', 'cast:end', e); }
     });
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
@@ -287,6 +290,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   fx.chestAt = chest;
   return {
     emit, update, VFX, aura, crash, get live() { return live.length; },
+    /** LG4: si a un arma arrebatada que se lanza en `left` s le toca vibrar (uno de los dos avisos). */
+    snatchWarn: (left) => SNATCH_WARN.some((w) => left <= w && left > w - WARN_LEN),
     /** G12: las habilidades de acero (se crean después que los efectos, en main.js). */
     set steelSkills(v) { fx.skills = v; },
     /** G14/G15: peltre, estaño y el cuerpo a cuerpo; de la ranura, solo a quién pega cada poder (impact). */
@@ -524,25 +529,29 @@ function handAt(fx, left = false) {
 
 // --- LG4: hierro ---
 const IRON_GLINT = METALS.iron.color;
-const HOOK = (() => {   // el gancho: un arco abierto con su caña, en el plano XY, la punta hacia -Y
-  const arc = new THREE.TorusGeometry(0.15, 0.022, 6, 18, Math.PI * 1.35);
-  arc.rotateZ(Math.PI * 0.82);
-  const shaft = new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6);
-  shaft.translate(0.15, 0.17, 0);
-  const g = new THREE.BufferGeometry(), parts = [arc.toNonIndexed(), shaft.toNonIndexed()];
-  const n = parts.reduce((a, p) => a + p.attributes.position.count, 0), pos = new Float32Array(n * 3);
-  let o = 0;
-  for (const p of parts) { pos.set(p.attributes.position.array, o); o += p.attributes.position.array.length; }
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  return g;
-})();
-/** Garra: la hebra de hierro sale de la mano con un gancho en la punta, lo engancha y lo trae hasta que llega (arrived);
- *  al arrancarlo, un golpe de viento chico donde estaba parado. */
-/** La hebra de hierro con su gancho: sale de la mano, viaja `travel` s hasta to() y queda clavada mientras alive(). */
-function hookLine(fx, to, alive, travel) {
-  fx.hold(() => handAt(fx), to, MIST.iron, 0.55, alive, travel);
-  const hook = new THREE.Mesh(HOOK, new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...MIST.iron), transparent: true, opacity: 0, depthWrite: false }));
-  const back = new THREE.Vector3();
+/** LG4: el gancho, abstracto (Gabi): jirones de bruma que apenas dibujan un arco con su caña, distinto cada vez
+ *  (radio, abertura, cuántos, tamaños y temblor al azar). En el plano XY, la punta hacia -Y. */
+function hookShape() {
+  const r = 0.12 + Math.random() * 0.1, span = Math.PI * (0.9 + Math.random() * 0.7), from = Math.PI * (0.8 + Math.random() * 0.4);
+  const n = 6 + Math.floor(Math.random() * 5), pts = [];
+  for (let i = 0; i < n; i++) {
+    const k = i / (n - 1), ang = from + span * k;
+    pts.push({ at: new THREE.Vector3(Math.cos(ang) * r, Math.sin(ang) * r, 0), size: 0.07 + Math.random() * 0.09 });
+  }
+  const shaft = 2 + Math.floor(Math.random() * 3), top = pts[0].at;
+  for (let i = 1; i <= shaft; i++) pts.push({ at: top.clone().add(new THREE.Vector3(0, i * (0.08 + Math.random() * 0.05), 0)), size: 0.06 + Math.random() * 0.07 });
+  for (const p of pts) { p.at.x += (Math.random() - 0.5) * 0.05; p.at.y += (Math.random() - 0.5) * 0.05; p.at.z += (Math.random() - 0.5) * 0.06;
+    p.phase = Math.random() * 6.3; p.speed = 3 + Math.random() * 5; }
+  return pts;
+}
+/** La hebra con su gancho de bruma: sale de la mano, viaja `travel` s hasta to() y queda clavada mientras alive(). */
+function hookLine(fx, to, alive, travel, color = MIST.iron, strength = 1) {
+  fx.hold(() => handAt(fx), to, color, 0.55 * strength, alive, travel);
+  const pts = hookShape(), mat = mistPuff(fx.time, color, [Math.random() - 0.5, 0.6, Math.random() - 0.5]);
+  const hook = new THREE.Group();
+  hook.material = mat;   // (spawn la desecha al final)
+  for (const p of pts) { const m = new THREE.Mesh(SPHERE, mat); m.scale.setScalar(p.size); hook.add(m); }
+  const back = new THREE.Vector3(), tilt = (Math.random() - 0.5) * 0.8;
   let off = -1;
   fx.spawn(hook, false, Infinity, (k, m, t) => {
     if (off < 0 && !alive()) off = t;
@@ -553,8 +562,15 @@ function hookLine(fx, to, alive, travel) {
     m.position.lerpVectors(from, end, ease(reach));
     m.lookAt(back.copy(from).setY(m.position.y));
     m.rotateY(Math.PI / 2);
+    m.rotateZ(tilt);
     m.scale.setScalar(2 * (reach < 1 ? 0.7 + 0.3 * reach : 1));
-    m.material.opacity = 0.9 * reach * (1 - out);
+    m.children.forEach((c, i) => {   // cada jirón tiembla y respira a su ritmo
+      const p = pts[i], w = Math.sin(t * p.speed + p.phase);
+      c.position.copy(p.at).addScaledVector(UP, w * 0.02);
+      c.position.x += Math.cos(t * p.speed * 0.7 + p.phase) * 0.02;
+      c.scale.setScalar(p.size * (1 + 0.25 * w));
+    });
+    mat.uniforms.uDensity.value = 0.55 * strength * reach * (1 - out);
   });
 }
 /** Ancla de vuelo: la hebra con gancho de la Garra, más rápida (0,06 s), y al clavarse en el ancla un golpe blanco
@@ -593,6 +609,71 @@ function swingOut(fx) {
     const fade = 1 - t / 1.2, drift = v.clone().multiplyScalar(-0.12).add(side);
     puff(fx, lift(p.position, 1).add(side), 0.55 + 0.25 * fade, STEEL_GREY, 0.32 * fade, 0.5, drift);
   });
+}
+/** Arrebatar: el gancho rápido le arranca el arma con un golpe fuerte; el arma queda colgada del lazo de acero (la
+ *  hebra hasta tu mano y bruma alrededor, como movida con la mente); vibra dos veces antes de lanzarse sola (los avisos,
+ *  también en la mira); al volver pega fuerte (weaponHit) o, si choca una pared, revienta ahí. */
+const SNATCH_WARN = [0.7, 0.3], WARN_LEN = 0.16;
+function snatch(fx, { npc }) {
+  const iron = fx.iron;
+  if (!iron || !npc?.position) return;
+  const w = iron.held.find((h) => h.owner === npc && !h.flying);
+  if (!w) return;
+  const pos = w.pos, mesh = w.mesh, held = () => iron.held.some((h) => h.pos === pos && !h.flying);
+  hookLine(fx, () => pos, held, 0.06, MIST.steel, 0.6);   // (Gabi: un 40 % más tenue que el de la Garra)
+  // el arranque: golpe fuerte en su mano
+  const at = pos.clone();
+  fx.run((k, _, t) => {
+    if (t < 0.06) return true;
+    fx.crash.flash(fx.spawn, at, 1.3);
+    fx.crash.glint(fx.spawn, at, IRON_GLINT, 2, 9);
+    fx.crash.glint(fx.spawn, at, STEEL_FLASH, 1.1, 4);
+    wave(fx, at, 1.5, 0.04, 0.3);
+    npc.hitstop?.(0.1);
+    return false;
+  });
+  // sostenida: bruma alrededor, vibra en los avisos; al soltarse, se sigue para ver dónde pega
+  let wait = 0, last = 0;
+  const warned = new Set();
+  fx.run((k, _, t) => {
+    const now = iron.held.find((h) => h.pos === pos);
+    if (!now) {   // ya no está: pegó, chocó una pared o se le acabó el tiempo
+      const end = fx.weaponEnd;
+      fx.weaponEnd = null;
+      if (end?.type === 'weaponHit') weaponHit(fx, end.npc, pos.clone());
+      else if (end?.type === 'weaponWall') wallHit(fx, pos.clone(), lastVel);
+      return false;
+    }
+    lastVel.copy(now.velocity);
+    if (now.flying) return;
+    wait -= t - last; last = t;
+    if (wait <= 0) { wait = 0.12; puff(fx, pos.clone(), 0.75, MIST.steel, 0.09, 0.8, new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.3, (Math.random() - 0.5) * 0.4)); }
+    const warn = SNATCH_WARN.findIndex((s) => now.left <= s && now.left > s - WARN_LEN);
+    if (warn >= 0 && mesh) {   // vibra (después de que la lógica la ubicó en este cuadro)
+      mesh.position.x += (Math.random() - 0.5) * 0.09; mesh.position.y += (Math.random() - 0.5) * 0.09; mesh.position.z += (Math.random() - 0.5) * 0.09;
+      if (!warned.has(warn)) { warned.add(warn); fx.crash.glint(fx.spawn, pos.clone(), STEEL_FLASH, 0.6, 3); }
+    }
+  });
+  const lastVel = new THREE.Vector3();
+}
+/** El arma arrebatada le pega a alguien: fuerte (destello, chispazo grande, onda, freno). */
+function weaponHit(fx, npc, at) {
+  if (!npc?.position) return;
+  fx.crash.flash(fx.spawn, at, 1.4);
+  fx.crash.glint(fx.spawn, at, IRON_GLINT, 2.2, 11);
+  fx.crash.glint(fx.spawn, at, STEEL_FLASH, 1.2, 5);
+  blow(fx, npc, 1.2, STEEL_GREY, 1.4);
+  npc.hitstop?.(CRASH.STOP);
+  jolt(fx);
+}
+/** El arma arrebatada choca una pared: revienta ahí (destello, chispazo, esquirlas y polvo). */
+function wallHit(fx, at, vel) {
+  const normal = vel.lengthSq() > 0.01 ? vel.clone().normalize().negate() : UP.clone();
+  fx.crash.flash(fx.spawn, at, 1.2);
+  fx.crash.glint(fx.spawn, at, IRON_GLINT, 1.8, 9);
+  fx.crash.debris(at, normal, fx.player.position.y, 10);
+  wave(fx, at, 1.4, 0.04, 0.3);
+  cloud(fx, at.clone().addScaledVector(normal, 0.2), 0.8, ASH, 0.5, 1, 4, 1);
 }
 function claw(fx, { npc }) {
   if (!npc?.position) return;
