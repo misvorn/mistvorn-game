@@ -19,6 +19,7 @@ import { agileCheck } from './agile-check.mjs';
 import { aimCheck } from './aim-check.mjs';
 import { roomsCheck } from './rooms-check.mjs';
 import { levelsCheck } from './levels-check.mjs';
+import { challengesCheck } from './challenges-check.mjs';
 import { sfxCheck } from './sfx-check.mjs';
 import { cityCheck } from './city-check.mjs';
 import { wallCheck } from './wall-check.mjs';
@@ -65,7 +66,7 @@ const CHECKS = [
   ['steel', 'empujar y tirar', steelCheck], ['pieces', 'piezas despiertas', piecesCheck], ['senses', 'sentidos', sensesCheck],
   ['jump', 'salto que perdona', jumpCheck], ['houses', 'casas', houseCheck], ['city', 'ciudad', cityCheck],
   ['wall', 'muralla', wallCheck], ['kredik', 'Kredik Shaw', kredikCheck], ['halls', 'salones de baile', hallsCheck], ['region', 'afueras', regionCheck], ['life', 'vida y ambiente', lifeCheck], ['terris', 'Terris bloqueada', terrisCheck], ['buildings', 'edificios', buildingsCheck],
-  ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['mira', 'apuntado', aimCheck], ['rooms', 'salas de práctica', roomsCheck], ['niveles', 'niveles de metales y builds', levelsCheck], ['sfx', 'sonidos', sfxCheck],
+  ['feel', 'sensación', feelCheck], ['agile', 'parkour y apuntado', agileCheck], ['mira', 'apuntado', aimCheck], ['rooms', 'salas de práctica', roomsCheck], ['niveles', 'niveles de metales y builds', levelsCheck], ['desafios', 'datos de los desafíos', challengesCheck], ['sfx', 'sonidos', sfxCheck],
   ['red', 'red', netCheck], ['skin', 'personaje', skinCheck], ['route', 'recorrido de referencia', routeCheck], ['stats', 'stats y pozo de stat', statsCheck], ['recon', 'reconocido, resistencia e ítems', reconCheck], ['numeros', 'costo, recarga y daño por nivel', skillStatsCheck], ['party', 'grupo y aliados', partyCheck], ['aviso', 'aviso de ataque entrante', incomingCheck], ['hierro', 'habilidades de hierro', ironSkillsCheck],
   ['roofs', 'techos y paredes', roofCheck], ['brecha', 'brecha del barrio', breachCheck],
   ['progreso', 'progresión', progressCheck], ['soldado', 'soldado de prueba', soldierCheck], ['grupo', 'combate en grupo', crowdCheck], ['koloss', 'koloss', kolossCheck], ['inteligencia', 'enemigos inteligentes', aiCheck], ['encuentro', 'encuentro de referencia', encounterCheck], ['navmesh', 'navmesh de los NPC', navCheck], ['defensa', 'defensa del jugador', defenseCheck],
