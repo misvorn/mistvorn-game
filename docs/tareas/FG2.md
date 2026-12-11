@@ -30,3 +30,6 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 - 2026-12-08 — Fabri — Creada desde la investigación de combate de NPC (incluye la lista de repos de Fabri:
   Effekseer). Respeta el orden de prioridad de Gabi; no reemplaza G11-G19.
 - 2026-12-08 — Lucho — FL4 ya está en develop: `npc.attack = { kind, t, phase, windup, active, recover, at }` y `NPC_EVENTS.on(...)` (`src/character/npc.js`; `window.game.npcEvents` con `?debug`). Ataques del soldado en `ATTACKS` de `guard.js`: thrust, sweep, lunge, más block y backstep (sin fases de anticipación). `attack:hit` trae `hit` (pegó o no) y `result` (hurt, blocked, parry, deflected). Probar con `?soldados=1&hostiles`.
+- 2026-12-10 — Gabi — Aviso desde LG5: ya hay un chispazo en el cuerpo a cuerpo del jugador (`vfx.js` `action()`, lee
+  `melee.events`): blanco cálido al pegar, gris bloqueado o desviado, blanco grande en el parry, rojizo al recibir.
+  Reutilizarlo acá en vez de hacer otro.

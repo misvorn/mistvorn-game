@@ -3,7 +3,7 @@ id: LF3
 dueño: Fabri
 tipo: otra
 prioridad: baja
-estado: no hecho
+estado: hecho
 relacionadas: [L51]
 ---
 ## Qué hay que hacer
@@ -30,3 +30,4 @@ vos. Fabri lo aprueba jugando.
   ni grito; se borraron las grabaciones de silbido). Sobre el que toca el cuerno aparece 3,5 s un ojo rojo con un ! de pupila
   (`vfx.alert`, se ve a través de las paredes). Falta que Fabri la pruebe.
 - 2026-12-10 — Fabri — Probada y aprobada.
+- 2026-12-11 — Fabri — En `develop`.

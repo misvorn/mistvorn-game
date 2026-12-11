@@ -1310,6 +1310,7 @@ export function createSkin({ scene, man, height, on = false }) {
     get cloakSim() { return cloak; },
     /** G6: el cinturón con los frascos (vial-belt.js); null hasta que carga Vin. */
     get belt() { return belt; },
+    get root() { return root; },   // LG5: las mallas de Vin, para el aura
     wearCloak(on) {
       cloakOn = on;
       localStorage.setItem('capa', on ? '1' : '0');

@@ -3,7 +3,7 @@ id: LF4
 dueño: Fabri
 tipo: gesto
 prioridad: alta
-estado: no hecho
+estado: hecho
 relacionadas: [L71, LG3, F13, F14, F15, F16, F17, F18, F19, F20]
 ---
 ## Qué hay que hacer
@@ -21,3 +21,4 @@ Sin referencias a ids retirados en tus archivos, `npm run check -- move skin` (y
   Foco → `bronze_probe`. `skin` revisa que ningún gesto sea de un poder que no está en el árbol. Quedan ids retirados en
   `src/allomancy/vfx.js` y `tools/steel-vfx-sheet.mjs` (LG3, Gabi) y en `src/ui/glyphs.js` (íconos, LG10).
 - 2026-12-10 — Fabri — Probada y aprobada.
+- 2026-12-11 — Fabri — En `develop`.

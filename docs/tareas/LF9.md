@@ -3,7 +3,7 @@ id: LF9
 dueño: Fabri
 tipo: otra
 prioridad: baja
-estado: no hecho
+estado: hecho
 relacionadas: [L76, L79, L83]
 ---
 ## Qué hay que hacer
@@ -23,3 +23,4 @@ Cada familia suena y no se pisa con el ambiente. Fabri lo prueba.
   timbales, estaño arpa, cinc violines temblando, latón cornos, cobre marimba y bronce campana. Se sacó todo el sonido de la Lanza
   (recetas, grabaciones y `?sonidos`).
 - 2026-12-10 — Fabri — Probada: le gustaron los instrumentos de cada metal. Aprobado.
+- 2026-12-11 — Fabri — En `develop`.

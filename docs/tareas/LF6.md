@@ -3,7 +3,7 @@ id: LF6
 dueño: Fabri
 tipo: gesto
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [L79, LF4, LG5]
 ---
 ## Qué hay que hacer
@@ -19,3 +19,4 @@ Cada una con su gesto, legible en combate y sin pisar el controlador. Fabri lo p
   cuando termina el efecto). `pewter_charge` queda igual (el derribo del NPC es su caída o su golpe fuerte de siempre) y
   `pewter_frenzy` es la Furia. Pose del NPC con la guardia rota: `guardBroken`. Para L79: `npc.stun(s, desde, 'guardBroken')`;
   el paso, con `ctl.charge` (el gesto ya corre a toda velocidad, como la Embestida).
+- 2026-12-11 — Fabri — Probada y aprobada por Fabri. En `develop`.

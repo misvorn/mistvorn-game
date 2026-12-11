@@ -3,7 +3,7 @@ id: LF5
 dueño: Fabri
 tipo: gesto
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [L76, L77, L78, LF4, LG4, FL6]
 ---
 ## Qué hay que hacer
@@ -30,3 +30,4 @@ Cada una con su gesto (o anotado que reutiliza uno), pegando donde la lógica em
   golpe grave) y mandan cinco monedas que cantan, el soplo del empujón y las campanitas del acero, con eco. Las monedas que
   pegan ya no usan la grabación de bala en la carne. Falta que Fabri lo pruebe.
 - 2026-12-10 — Fabri — Escopetazo aceptado para seguir, pero el resultado no le gusta: queda como provisional, no como terminado a su gusto.
+- 2026-12-11 — Fabri — Probada y aprobada por Fabri. En `develop`. El Escopetazo, que había quedado provisional, también le gusta ahora (F34). El balance lo revisa Lucho en FL6 y el efecto, Gabi en LG4.

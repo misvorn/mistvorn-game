@@ -3,7 +3,7 @@ id: LF8
 dueño: Fabri
 tipo: gesto
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [L80, L81, L82, LF4, LG6, LG8, LG9]
 ---
 ## Qué hay que hacer
@@ -29,3 +29,4 @@ Cada habilidad activa tiene gesto (o anotado que reutiliza), y las pasivas dicen
   apenas y hebras finas y brillantes que suben; el estallido quedó más chico y se sacó la silueta que dejaba al correr (la cámara va
   detrás y la atravesaba). Falta que Fabri la pruebe.
 - 2026-12-10 — Fabri — Sentidos extremos aceptados para seguir, pero el resultado no le gusta: quedan como provisionales, no como terminados a su gusto.
+- 2026-12-11 — Fabri — Probada y aprobada por Fabri. En `develop`. Los Sentidos extremos, que habían quedado provisionales, también le gustan ahora (F34).

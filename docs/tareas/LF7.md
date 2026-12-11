@@ -3,7 +3,7 @@ id: LF7
 dueño: Fabri
 tipo: gesto
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [L83, L84, LF4, LG7]
 ---
 ## Qué hay que hacer
@@ -21,3 +21,4 @@ Cada habilidad tiene gesto (o anotado que reutiliza uno) y los NPC controlado y 
   `npc.controlled` o `npc.asleep` en verdadero (como `soothed`) y la pose sale sola; o `npc.stun(s, desde, 'asleep')`.
   Si el casteo de la Discordia se alarga por resistencia, pasarle el segundo del golpe:
   `player.skill('zinc_discord', hacia, segundos)`; si se corta, `player.dropGesture('skill')`.
+- 2026-12-11 — Fabri — Probada y aprobada por Fabri. En `develop`.
