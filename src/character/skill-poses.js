@@ -48,7 +48,29 @@ export const SKILL_POSES = {
     { at: 0.6, shake: 0 },
     { at: 0.8, R: [-0.36, 1.08, 0.2], L: [0.36, 1.08, 0.2], lean: 0.04, head: [0, 0], hips: [0, -0.08, 0.04] },
   ] },
+  // Lluvia de monedas (LF10): both hands scoop the coins from the pouches, dip with the knees and fling them straight up;
+  // then one finger shows her where they will fall. The coins leave at ~0.3 s (S.IMPACT.rain).
+  steel_coin_rain: { dur: 1.2, hit: 0.26, keys: [
+    { at: 0.1, R: ['hips', -0.14, 0, 0.14], L: ['hips', 0.14, 0, 0.14], Rp: [0, 1, 0], Lp: [0, 1, 0], Rh: CUP, Lh: CUP, lean: 0.2, head: [0, 0.3], hips: [0, -0.12, 0] },
+    { at: 0.2, R: [-0.1, 1.05, 0.34], L: [0.1, 1.05, 0.34], Rp: [0, 1, 0.2], Lp: [0, 1, 0.2], lean: 0.25, hips: [0, -0.2, 0], head: [0, 0.1],
+      Rf: [-0.2, 0.12, -0.06], Lf: [0.2, 0.12, 0.08] },
+    { at: 0.28, R: [-0.12, 1.78, 0.26], L: [0.12, 1.78, 0.26], Re: [-0.45, 1.4, 0.1], Le: [0.45, 1.4, 0.1], Rd: [0, 1, 0.2], Ld: [0, 1, 0.2], Rp: [0, 0.3, 1], Lp: [0, 0.3, 1],
+      Rh: FLUNG, Lh: FLUNG, lean: -0.15, head: [0, -0.6], hips: [0, 0.03, 0] },
+    { at: 0.42, R: [-0.2, 1.74, 0.2], L: [0.2, 1.72, 0.2], head: [0, -0.5] },
+    { at: 0.58, R: [-0.08, 1.38, 0.5], Re: [-0.4, 1.2, 0.2], Rd: [0, -0.2, 1], Rh: ONE, L: [0.3, 1.0, 0.08], Lh: REST, lean: 0.05, head: [0, 0.05], hips: [0, -0.06, 0] },
+    { at: 0.86, R: [-0.24, 1.06, 0.14], Rh: REST, lean: 0.02, head: [0, 0], hips: [0, -0.04, 0] },
+  ] },
   // --- iron -------------------------------------------------------------------------------------------------------
+  // Imán de monedas (LF10): held as long as the key (up to 10 s, I.MAGNET.MAX_HOLD; main.js drops it on cast:end).
+  // Down on her knees, the open palm low over the floor calling them in; the other hand braces the wrist, the arm hums.
+  iron_coin_magnet: { dur: 10, hit: 0.03, keys: [
+    { at: 0.015, R: [-0.2, 1.12, 0.3], Rp: [0, -1, 0.3], Rh: OPEN, lean: 0.12, head: [0, 0.3], hips: [0, -0.08, 0] },
+    { at: 0.035, R: [-0.12, 0.84, 0.44], Re: [-0.55, 1.05, 0.2], Rd: [0, -0.35, 1], Rp: [0, -1, 0], L: [-0.04, 0.98, 0.3], Le: [0.45, 1.0, 0.2], Lh: CLAW,
+      lean: 0.32, head: [0, 0.55], hips: [0, -0.2, 0], Rf: [-0.2, 0.12, -0.1], Lf: [0.2, 0.12, 0.14] },
+    { at: 0.06, shake: 0.008 },
+    { at: 0.5, R: [-0.12, 0.8, 0.46], hips: [0, -0.22, 0], lean: 0.34 },
+    { at: 1, R: [-0.12, 0.84, 0.44], hips: [0, -0.2, 0], lean: 0.32 },
+  ] },
   // Columpio: her hand goes up after the anchor, catches the line, the other joins it and she hangs her weight on it.
   // The swing itself is the body's own (ctl.swinging): this is only taking hold.
   iron_swing: { dur: 1, hit: 0.22, lands: 0.16, keys: [
