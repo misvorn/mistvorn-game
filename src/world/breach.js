@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { Builder } from '../physics/structure/builder.ts';
 import { Structure } from '../physics/structure/structure.ts';
 import { createBodyDraw } from '../physics/draw.js';
+import { oneMesh } from './one-mesh.js';
 
 export const BREACH = {
   // el callejón entre las casas (−24, 40) y (−36, 40) de test-zones.js: libre de x −31,15 a −27,85 (medido), de la calle
@@ -53,6 +54,7 @@ export function createBreach({ world, scene, heightAt, registry }) {
     const body = world.addBox({ size: def.size, position: position.toArray(), density: kg / 1000 / (def.size[0] * def.size[1] * def.size[2]), friction });
     const item = registry.add({ kind: 'body', metal: 'iron', position: position.clone(), mass: kg, label, ref: { body, mass: kg / 1000, size: def.size } });
     group.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; });
+    oneMesh(group);
     scene.add(group);
     items.push({ item, group });
     return item;

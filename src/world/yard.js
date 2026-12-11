@@ -4,6 +4,7 @@
 // Devuelve las mallas, para que el jugador no las atraviese.
 import * as THREE from 'three';
 import { createPaint, MAT } from '../paint.js';
+import { oneMesh } from './one-mesh.js';
 
 const SINK = 0.6;   // (m bajo el suelo, así no quedan huecos donde el terreno baja)
 
@@ -50,5 +51,6 @@ export function createYard(scene, heightAt, [cx, cz]) {
   box(0.3, 1.25, 0.4, MAT.WOOD, -10.85, 2);
   box(0.3, 1.25, 0.4, MAT.WOOD, -7.15, 2);
   box(3, 2.2, 3, MAT.STONE, -9, -5);                                   // una plataforma de 2,2 m: para colgarse y trepar
+  oneMesh(scene, meshes);
   return meshes;
 }

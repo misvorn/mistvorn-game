@@ -73,8 +73,10 @@ function capture(renderer, scene, city) {
   const rt = new THREE.WebGLRenderTarget(MAP_PX, MAP_PX);
   rt.texture.colorSpace = THREE.SRGBColorSpace;
   // sin niebla ni partículas, con todas las casas y una luz pareja para que se lea
-  const fog = scene.fog, bg = scene.background, hidden = [];
-  scene.fog = null; scene.background = new THREE.Color(0.1, 0.09, 0.08);
+  // (F42: la niebla se pone en cero, no se saca: sin ella three compila otra vez cada material de la ciudad)
+  const fog = scene.fog?.density, bg = scene.background, hidden = [];
+  if (scene.fog) scene.fog.density = 0;
+  scene.background = new THREE.Color(0.1, 0.09, 0.08);
   scene.traverse((o) => { if (o.visible && (o.isPoints || o.isSprite)) { hidden.push(o); o.visible = false; } });
   const undoCity = city?.showAll() ?? (() => {});
   const light = new THREE.AmbientLight(new THREE.Color(0.9, 0.84, 0.74), 1.3);
@@ -85,7 +87,8 @@ function capture(renderer, scene, city) {
   scene.remove(light);
   undoCity();
   for (const o of hidden) o.visible = true;
-  scene.fog = fog; scene.background = bg;
+  if (scene.fog) scene.fog.density = fog;
+  scene.background = bg;
   const px = new Uint8Array(MAP_PX * MAP_PX * 4);
   renderer.readRenderTargetPixels(rt, 0, 0, MAP_PX, MAP_PX, px);
   rt.dispose();
