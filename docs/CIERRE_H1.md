@@ -7,8 +7,8 @@ no cambie más. Cerrar H1 lo deciden los tres; esto es la evidencia.
 
 - **Acordado y en el código:** metros y kilos, gravedad 9,8, jugador de 70 kg, moneda de 0,01 kg, lo fijo en 1 000 000 kg, empuje de 1800 N y alcance de 40 m. Los números de
   `CONTRATO_DIMENSIONAL.md` se compararon con las constantes y coinciden.
-- **Cambió y faltaba escribirlo:** lo que podés mover sube con el nivel de Empuje y Tirón (70 kg en el 1, unos 270 en el 5; F35). La fuerza no sube, aunque el texto de la habilidad lo
-  promete (FL8).
+- **Cambió y faltaba escribirlo:** lo que podés mover sube con el nivel de Empuje y Tirón (70 kg en el 1, unos 270 en el 5; F35). La fuerza no sube, y el texto de la
+  habilidad ya no lo promete (FL8).
 - **Lo prueban:** `metals coins steel pieces brecha estructuras`.
 - **Límites:** de la física que se rompe, el jugador choca solo con los cuerpos que se registran como sólidos (muro, carro, pórtico y piezas); los demás escombros se dibujan.
 
@@ -53,12 +53,18 @@ Lo decidió el equipo el 2026-12-07. Lo que hay hoy:
 
 ## Chequeos
 
-**En la PC de Fabri (Ryzen 5 5500, Radeon RX 7600), sobre `e3e26c5`, a la mañana:** pasan todos menos `perf`. `niveles` se había cortado por tiempo y solo pasó (144 estaciones).
+**En la PC de Fabri (Ryzen 5 5500, Radeon RX 7600), 2026-12-11, sobre `dce371c` (con L88 a L90):** la lista completa y el recorrido tardaron 46 minutos. De 58 chequeos fallaron dos; el recorrido (`npm run route`)
+pasa entero.
 
-**`perf`:** el inicio usa 202 llamadas de dibujo y 78 programas contra un máximo de 200 y 64. En la línea base de diciembre eran 155 y 31 (`BASE.md`). No es de una tarea en particular: creció con cada efecto y
-material. Los programas pesan más que las llamadas, porque cada uno se compila al aparecer y puede dar un tirón.
+| Chequeo | Qué pasó | Estado |
+|---|---|---|
+| `niveles` | Escopetazo y Escudo de monedas, al mínimo, no se pasaban | **Arreglado; era el chequeo, no el juego.** El bot miraba al enemigo desde el cuerpo y no desde la cámara, que va sobre el hombro: la mira quedaba entre 8 y 17° al costado y lo tapaba la asistencia grande que L88 achicó. Ahora pone la mira encima. Además apagaba el escudo por apretar dos veces. El nivel de acero pasó cinco veces seguidas |
+| `perf` | Muchas llamadas y programas de dibujo | **Sigue fallando**, abajo |
 
-**Corrida completa sobre el `develop` de hoy (con L88 a L90):** pendiente.
+**`perf`:** el inicio usa 202 llamadas de dibujo y 78 programas contra un máximo de 200 y 64; la aldea es la peor (226 y 79). En la línea base de diciembre eran 155 y 31 (`BASE.md`). No es de una tarea en
+particular: creció con cada efecto y material. Los programas pesan más que las llamadas, porque cada uno se compila al aparecer y puede dar un tirón. Es una regresión para una tarea propia.
+
+Después de esa corrida entraron a `develop` GL2, FL8 y F37. Sobre eso pasaron `progreso steel coins jump` y el nivel de acero; no se repitió la lista completa.
 
 ## Arreglo en `check.mjs`
 
