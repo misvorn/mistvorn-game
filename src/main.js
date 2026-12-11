@@ -80,7 +80,7 @@ import { createEffects } from './ui/effects.js';
 import { createCityMap } from './ui/city-map.js';
 import { createRoom, ROOMS, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
-import { createGuard } from './character/guard.js';
+import { createGuard, VISION_VIEW } from './character/guard.js';
 import { createKoloss, randomSize } from './character/koloss.js';
 import { createArena, ARENA } from './world/arena.js';
 import { createEncounter } from './encounter.js';
@@ -312,7 +312,8 @@ const foes = () => people.filter((p) => p.takeHit && !p.tamed && !p.surrendered 
 const aim = player ? createAim({ camera, player, locked: () => lockOn?.target ?? null, wall: (from, dir, far) => (coins ? coins.castWorld(from, dir, far) : player.ctl.cast(from, dir, far)),
   targets: () => foes() }) : null;
 if (coins) coins.assist = (start, speed) => aim.shot(start, speed);
-SIGHT_VIEW.through = () => !!metals?.isBurning('tin'); SIGHT_VIEW.camera = camera;   // L87: con estaño ves la sospecha de los guardias a través de las paredes
+SIGHT_VIEW.through = () => !!metals?.isBurning('tin'); SIGHT_VIEW.camera = camera;
+VISION_VIEW.show = () => !!sala || !!metals?.isBurning('tin');   // FE1: hacia dónde ve cada guardia: en las salas, o con estaño   // L87: con estaño ves la sospecha de los guardias a través de las paredes
 const targetHud = player ? createTargetHud({ camera, steel, coins, aim }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
 const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
