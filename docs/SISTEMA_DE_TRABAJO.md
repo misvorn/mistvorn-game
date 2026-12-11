@@ -6,7 +6,8 @@ skill `tarea` (`.claude/skills/tarea/SKILL.md`) es el procedimiento de cada tare
 **Ramas (cambio del 2026-12-05, al empezar L1):** la rama de integración pasó a ser `develop`, con el código de
 la web. El juego en Godot vive en la rama `godot` (copia del `develop` anterior, congelada). `web-migration` y
 `gabi/g31-generador-habilidades` se borraron. Quien tenga un clon viejo: `git fetch --prune` y
-`git checkout develop && git reset --hard origin/develop` (el `develop` remoto se reescribió).
+`git checkout -B develop origin/develop`, sin cambios sin commitear (el `develop` remoto se reescribió).
+`reset --hard`, forzar un push, `branch -D` y `clean -f` están bloqueados para el agente en `.claude/settings.json` (F41).
 
 ## Contexto: cómo se llegó acá
 
