@@ -49,7 +49,7 @@ Lo decidió el equipo el 2026-12-07. Lo que hay hoy:
 | Una prenda o accesorio | Hecho; capa y cinturón de frascos |
 | Cambio de perfiles | Hecho; `V` cambia de cuerpo y Ctrl+F3 muestra métricas (L8) |
 | Riesgos de red | Escritos en `RED.md`; falta medir entre dos PC |
-| Presupuesto de dibujo | **No se cumple**: `perf` falla (más abajo) |
+| Presupuesto de dibujo | Se cumple desde F42: el inicio usa 132 llamadas y 51 programas (máximo 200 y 64) |
 
 ## Chequeos
 
@@ -59,10 +59,9 @@ pasa entero.
 | Chequeo | Qué pasó | Estado |
 |---|---|---|
 | `niveles` | Escopetazo y Escudo de monedas, al mínimo, no se pasaban | **Arreglado; era el chequeo, no el juego.** El bot miraba al enemigo desde el cuerpo y no desde la cámara, que va sobre el hombro: la mira quedaba entre 8 y 17° al costado y lo tapaba la asistencia grande que L88 achicó. Ahora pone la mira encima. Además apagaba el escudo por apretar dos veces. El nivel de acero pasó cinco veces seguidas |
-| `perf` | Muchas llamadas y programas de dibujo | **Sigue fallando**, abajo |
+| `perf` | Muchas llamadas y programas de dibujo | **Arreglado en F42** |
 
-**`perf`:** el inicio usa 202 llamadas de dibujo y 78 programas contra un máximo de 200 y 64; la aldea es la peor (226 y 79). En la línea base de diciembre eran 155 y 31 (`BASE.md`). No es de una tarea en
-particular: creció con cada efecto y material. Los programas pesan más que las llamadas, porque cada uno se compila al aparecer y puede dar un tirón. Es una regresión para una tarea propia.
+**`perf`:** usaba 202 llamadas y 78 programas. El mapa compilaba dos veces los materiales y muchas piezas chicas se dibujaban de a una. Detalle y medidas en `docs/tareas/F42.md`.
 
 Después de esa corrida entraron a `develop` GL2, FL8 y F37. Sobre eso pasaron `progreso steel coins jump` y el nivel de acero; no se repitió la lista completa.
 
