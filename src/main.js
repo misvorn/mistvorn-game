@@ -258,11 +258,11 @@ if (player) {
     : createAllomancy({ canBurn: (m) => progress.metalLevel(m) > 0, metalLevel: progress.metalLevel, burnScale, reserveScale });
   if (!sandbox) metals.refillAll();   // (la reserva arranca llena con la escala del nivel)
   // ?probar=peltre[,hierro…]: para probar a mano, sube de nivel, aprende todas las de esos metales y pone las activas en
-  // las ranuras (1-5, R, F, Z, X, C, en orden)
+  // las ranuras (1-5, R, F, Z, X, C, en orden). LG4: también una habilidad sola por su id (?probar=iron_well): solo esa.
   if (flags.get('probar')) {
     const ES = { acero: 'steel', hierro: 'iron', peltre: 'pewter', estaño: 'tin', cinc: 'zinc', zinc: 'zinc', latón: 'brass', cobre: 'copper', bronce: 'bronze' };
     const wanted = flags.get('probar').split(',').map((m) => ES[m.trim().toLowerCase()] ?? m.trim());
-    const learn = SKILLS.filter((s) => wanted.includes(s.metal) && !isPaused(s.id));
+    const learn = SKILLS.filter((s) => (wanted.includes(s.metal) || wanted.includes(s.id)) && !isPaused(s.id));
     progress.levelUp(learn.length + 10);
     for (const s of learn) progress.skills[s.id] = Math.max(progress.skillLevel(s.id), 1);
     learn.filter((s) => isAssignable(s.id)).slice(0, 10).forEach((s, i) => progress.assignToSlot(s.id, i));
@@ -384,6 +384,10 @@ const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metal
 // L34: Marca del cazador y Sentidos extremos de estaño
 const tinSkills = steelSkills && senses ? createTinSkills({ aim, camera, slots, senses, progress, allomancy: metals, player, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
+// LG4: la mira de la Garra, solo con la Garra en una ranura y lista
+// LG4: Arrebatar: el anillo que se vacía hasta que el arma se lanza sola (con sus dos avisos, vfx.js SNATCH_WARN)
+if (targetHud && ironSkills && vfx) targetHud.timer = () => { const w = ironSkills.held.find((h) => !h.flying); return w ? { k: w.left / ironSkills.IRON.HOVER_TIME, warn: vfx.snatchWarn(w.left) } : null; };
+if (targetHud && ironSkills && slots) targetHud.claw = () => (progress.slotOf('iron_claw') < 0 || slots.cooldown('iron_claw') > 0 ? null : !!ironSkills.clawTarget());
 // L36: Calma, Desaliento y Rendición de latón
 const brassSkills = steelSkills ? createBrassSkills({ aim, player, camera, slots, vitals, party, allomancy: metals, progress, now: () => clock.time,
   cleanse: () => copperSkills?.cleanse ?? [], targets: () => people.filter((p) => p.applyEmotion) }) : null;
@@ -397,7 +401,7 @@ const zincSkills = steelSkills ? createZincSkills({ aim, camera, slots, player, 
 const bronzeSkills = steelSkills ? createBronzeSkills({ aim, player, camera, scene, senses, slots, allomancy: metals, progress, party,
   targets: () => people, now: () => clock.time }) : null;
 // G14-G19: las ondas y la bruma de los poderes (F34: y las de hierro, cobre, bronce y latón de L77-L82)
-if (vfx && steelSkills) vfx.others({ iron: ironSkills, pewter: pewterSkills, tin: tinSkills, zinc: zincSkills, brass: brassSkills, copper: copperSkills, bronze: bronzeSkills, melee, slots });
+if (vfx && steelSkills) vfx.others({ iron: ironSkills, pewter: pewterSkills, tin: tinSkills, zinc: zincSkills, brass: brassSkills, copper: copperSkills, bronze: bronzeSkills, melee, slots, targets: () => people.filter((p) => p.takeHit) });   // (LG4: targets, para el círculo de aturdido)
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
 const emotions = player ? createEmotions({ aim, player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
 const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: experiencia y unas monedas (L35: o una parte, sin botín)

@@ -251,6 +251,13 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     get swinging() { return !!swing; },
     get swingItem() { return swing?.item ?? null; },
     get wellOn() { return !!well; },
+    /** LG4: segundos que le quedan al Pozo (0 si no hay), para que el efecto se cierre antes. Solo lee. */
+    get wellLeft() { return well ? Math.max(well.until - now(), 0) : 0; },
+    /** LG4: a quién agarraría la Garra ahora (para la mira); null si a nadie. Solo lee. */
+    clawTarget: () => aimTarget(canYank),
+    /** LG4: las armas arrebatadas, para los efectos y la mira (solo lee): left = s hasta que se lance sola (0 si ya vuela). */
+    get held() { return weapons.map((w) => ({ pos: w.pos, mesh: w.mesh, owner: w.owner, flying: w.flying, thrown: w.thrown, velocity: w.velocity,
+      left: w.flying ? 0 : Math.max(w.born + I.SNATCH_FLIGHT + I.HOVER_TIME - now(), 0) })); },
     get well() { return well; },   // ({ point }: lo dibuja vfx.js)
     update(dt) {
       const c = chest();

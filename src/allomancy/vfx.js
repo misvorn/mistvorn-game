@@ -15,8 +15,8 @@ import { METALS } from './metals.js';
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
 const BUBBLE = new Set(['tin']);
-/** LG5: los básicos (empujar, tirar, la moneda) salen muy seguido: sin chispazo. */
-const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin']);
+/** Sin chispazo en el pecho: los básicos (empujar, tirar, la moneda) salen muy seguido (LG5); las de LG4 lo ponen ellas donde va. */
+const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing', 'iron_snatch', 'iron_well', 'steel_shotgun']);   // (LG4: el Ancla lo pone donde se clava)
 /** Las que ponen su propio chispazo grande donde pegan (crash.glint en su efecto). */
 const OWN_GLINT = new Set(['pewter_charge']);
 
@@ -196,32 +196,27 @@ function gaugeSign(time, color) {
 /** Lo que hace cada habilidad en cada evento. ctx = { s (1 o avivando), target, from, to, ... } */
 export const VFX = {
   steel_light_push: { 'cast:hit': (fx, c) => shove(fx, c, +1) },
-  iron_pull: { 'cast:hit': (fx, c) => shove(fx, c, -1) },
+  iron_pull: { 'cast:hit': pull },   // LG4: como la hebra de la Garra, sin gancho
   // la moneda básica sale sin ondas de aire (G12: Gabi no quería el chasquido ni la estela); donde pega, bruma
   steel_combat_coin: { 'cast:start': () => {}, impact: ping },
   // G12: las de acero de L31 (steel-skills.js); sus eventos (steelSkills.events) y sus monedas (coins.events launch/hitBody)
-  steel_coin_burst: { 'cast:hit': burst, impact: coinHit },
-  steel_shotgun: { 'cast:hit': blast, impact: blasted },   // LF5: provisional (LG4)
+  steel_shotgun: { 'cast:hit': shotgun, impact: blasted },   // LG4 (el impacto de cada moneda lo pone shotgunHit; impact es el de a quemarropa, LF5)
   steel_coin_shield: { 'cast:hit': shieldUp, 'cast:end': shieldDown },
   steel_magnetic_field: { 'cast:hit': field, impact: deflect },
-  steel_spear: { 'cast:hit': spear, impact: spearHit },
   steel_shield_nova: { 'cast:hit': nova },
-  // G14: las de peltre de L33 (pewter-skills.js), como en Godot (player.gd start_charge, _slam_hit, start_fury, take_damage)
+  // G14/LG5: peltre (pewter-skills.js); el contorno de Frenesí, avivar y quemar lo pone aura.js
   pewter_charge: { 'cast:start': charge, impact: chargeHit },
-  pewter_strike: { impact: (fx, c) => blow(fx, c.target, 1.2, PEWTER_RED, c.size) },
-  pewter_slam: { 'cast:hit': slam, impact: (fx, c) => { blow(fx, c.target, 1, ASH, 1.1); c.target?.hitstop?.(CRASH.STOP); } },
-  pewter_fury: { 'cast:hit': fury },
-  pewter_last_stand: { 'cast:hit': lastStand },
-  // G15: las de estaño de L34 (tin-skills.js), como en Godot (player.gd start_focus, start_mark, start_clear_mind, start_extreme)
-  tin_focus: { 'cast:hit': focus },
+  // G15: las de estaño (tin-skills.js) que siguen, como en Godot (player.gd start_mark, start_extreme)
   tin_mark: { 'cast:hit': mark },
-  tin_clear_mind: { 'cast:hit': clearMind },
   tin_extreme: { 'cast:hit': extreme },
+  // LG4: hierro
+  iron_claw: { 'cast:hit': claw },
+  iron_swing: { 'cast:hit': anchor, 'cast:end': swingOut },
+  iron_well: { 'cast:hit': blackHole },
+  iron_snatch: { 'cast:hit': snatch, impact: () => {} },   // (el impacto lo pone weaponHit, fuerte)
   // F34 (provisional, FG3): the ones of L77-L82, with the names and the colours of Gabi's G16-G19
-  iron_swing: { 'cast:hit': swingRope },
   tin_read: { 'cast:hit': read, impact: haste },
-  iron_claw: { 'cast:hit': yank }, iron_snatch: { 'cast:hit': yank }, iron_well: { 'cast:hit': well },
-  pewter_dash: { 'cast:hit': dash }, pewter_frenzy: { 'cast:hit': frenzy },
+  pewter_dash: { 'cast:hit': dash },   // (LG5: el Frenesí lo dibuja frenzyMist, con el evento 'frenzy')
   pewter_postpone: { 'cast:hit': postpone },
   pewter_riposte: { impact: (fx, c) => { blow(fx, c.npc, 1.2, PEWTER_RED, 1.6); fx.smoke.streaks({ at: lift(c.npc.position, 1.2), dir: look(fx), color: PEWTER_RED, count: 18, speed: 13, spread: 0.8 }); } },
   zinc_provoke: { 'cast:hit': provoke }, zinc_rally: { 'cast:hit': rally }, zinc_burst: { 'cast:hit': zincBurst }, zinc_contagion: { 'cast:hit': contagion },
@@ -248,25 +243,26 @@ const OTHER_EVENTS = {
   decoyCount: ['copper_decoy', 'cast:hit'], copper_decoy: null, decoyBlast: ['copper_decoy', 'impact'], mirrored: ['copper_mirror', 'impact'] };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
-  charge: ['pewter_charge', 'cast:start'], slam: ['pewter_slam', 'cast:hit'], fury: ['pewter_fury', 'cast:hit'],
-  lastStand: ['pewter_last_stand', 'cast:hit'],
+  charge: ['pewter_charge', 'cast:start'],
   dash: ['pewter_dash', 'cast:hit'], frenzy: ['pewter_frenzy', 'cast:hit'], postpone: ['pewter_postpone', 'cast:hit'], riposte: ['pewter_riposte', 'impact'],
 };
 /** Qué efecto va con cada evento de steelSkills.events. */
 const STEEL_EVENTS = {
-  burst: ['steel_coin_burst', 'cast:hit'], shieldUp: ['steel_coin_shield', 'cast:hit'], shieldDown: ['steel_coin_shield', 'cast:end'],
+  shotgun: ['steel_shotgun', 'cast:hit'], shieldUp: ['steel_coin_shield', 'cast:hit'], shieldDown: ['steel_coin_shield', 'cast:end'],
   shieldOver: ['steel_coin_shield', 'cast:end'], field: ['steel_magnetic_field', 'cast:hit'], deflect: ['steel_magnetic_field', 'impact'],
-  spear: ['steel_spear', 'cast:hit'], nova: ['steel_shield_nova', 'cast:hit'],
+  nova: ['steel_shield_nova', 'cast:hit'],
   shotgun: ['steel_shotgun', 'cast:hit'], blast: ['steel_shotgun', 'impact'],
 };
 
 export function createVfx({ scene, air = null, camera, player, allomancy, steel, coins }) {
+  if (steel) steel.ownPull = true;   // LG4: la hebra del tirón agarrado la dibuja pull() (la de mirar sigue en steel-iron.js)
   const live = [];
   const time = { value: 0 };
   const threads = [];
-  // LG5: el contorno del peltre: quemando un 30 %, avivando un 50 % y con el Frenesí entero; desvanecida, nada
-  const aura = createAura(player, () => (fx.copper?.vanished ? 0 : fx.pewter?.frenzyOn ? 1 : allomancy?.isFlaring('pewter') ? 0.5 : allomancy?.isBurning('pewter') ? 0.3 : 0)), crash = createCrash({ scene });   // LG5
-  const fx = { scene, time, spawn, thread, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, melee: null };
+  // LG5: el contorno del peltre: quemando un 30 % y avivando un 50 %; desvanecida, nada
+  // (el Frenesí no lo prende: lleva la bruma en las manos, frenzyMist)
+  const aura = createAura(player, () => (fx.copper?.vanished ? 0 : allomancy?.isFlaring('pewter') ? 0.5 : allomancy?.isBurning('pewter') ? 0.3 : 0), scene), crash = createCrash({ scene });   // LG5
+  const fx = { scene, steel, coins, time, spawn, thread, hold, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, iron: null, melee: null, targets: () => [], dazed: new Set() };
 
   /** Agrega una malla por `life` s (en el aire si `inAir`); tick(k 0→1, mesh) la anima. Se saca sola al terminar. */
   function spawn(mesh, inAir, life, tick, delay = 0) {
@@ -313,6 +309,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     const front = () => fx.chestAt().clone().add(new THREE.Vector3(-Math.sin(player.look.y), 0, -Math.cos(player.look.y)).multiplyScalar(0.6));
     if (e.type === 'hit' && e.npc?.position) {
       const at = lift(e.npc.position, 1.2);
+      if (fx.frenzyOn && !e.guarded) return frenzyHit(fx, at);
       if (e.guarded) crash.glint(spawn, at, BLOCK_GLINT, 0.6, 3);
       else crash.glint(spawn, at, HIT_GLINT, e.crit ? 1.4 : e.finisher ? 1.1 : 0.75, e.crit ? 8 : e.finisher ? 6 : 4);
     } else if (e.type === 'parry') crash.glint(spawn, front(), [1, 1, 1], 1.5, 9);
@@ -340,6 +337,19 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   const chest = () => fx.chest.copy(player.position).setY(player.position.y + (steel?.STEEL.CHEST ?? 1.2));
   fx.chest = new THREE.Vector3();
 
+  /** LG4: una hebra sostenida: se enciende en `travel` s, sigue a from()/to() mientras alive() y se apaga en 0,2 s. */
+  function hold(from, to, color, strength, alive, travel = 0.12) {
+    let th = threads.find((t) => !t.busy);
+    if (!th) threads.push(th = { mist: createMistThread(scene), busy: false });
+    th.busy = true;
+    let off = -1;
+    live.push({ t: 0, life: Infinity, tick: (k, _, t) => {
+      if (off < 0 && !alive()) off = t;
+      const fade = off < 0 ? 1 : 1 - (t - off) / 0.2;
+      if (fade <= 0) return false;
+      th.mist.show(from(), to(), color, color, strength * fade, time.value, camera, Math.min(t / travel, 1) * 1.1 - 0.05);
+    }, done: () => { th.mist.hide(); th.busy = false; } });
+  }
   fx.smoke = createSmoke(scene);
 
   function update(dt) {
@@ -385,21 +395,32 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       for (const e of coins.events) {
         if (e.fx2) continue;
         e.fx2 = true;
-        if (e.type === 'launch' && e.coin.power > 1) spearTrail(fx, e.coin, Math.max(allomancy?.strength('steel') ?? 1, 1));
+        if (e.type === 'launch' && !e.coin.owner && e.coin.range > 0 && e.coin.knock > 0) shotgunCoin(fx, e.coin);   // LG4: Metralla
         else if (e.type === 'launch' && !e.coin.owner && trails++ < 12) coinTrail(fx, e.coin);   // (el reventón tira 40: solo algunas)
-        else if (e.type === 'hitBody' && e.coin.power > 1) emit('steel_spear', 'impact', { coin: e.coin, target: e.body });
-        else if (e.type === 'hitBody' && e.coin.onHit) emit('steel_coin_burst', 'impact', { coin: e.coin, target: e.body });
+        else if (e.type === 'hitBody' && fx.shotgunCoins?.has(e.coin)) shotgunHit(fx, e.coin, e.body);
       }
     }
-    // G14: el peltre (sus eventos, a quién pega por su ranura y el Golpe reforzado en los golpes de cuerpo a cuerpo)
-    fresh(fx.pewter?.events, (e) => { const to = PEWTER_EVENTS[e.type]; if (to) emit(to[0], to[1], e); });
+    // G14: el peltre (sus eventos y, por su ranura, a quién pega); los golpes de cuerpo a cuerpo, su chispazo (LG5)
+    fresh(fx.pewter?.events, (e) => {
+      if (e.type === 'frenzy') frenzyMist(fx);
+      else if (e.type === 'frenzyEnd') fx.frenzyOn = false;
+      const to = PEWTER_EVENTS[e.type]; if (to) emit(to[0], to[1], e);
+    });
     for (const k of ['iron', 'tin', 'zinc', 'brass', 'copper', 'bronze']) fresh(fx[k]?.events, (e) => {
+      if (k === 'iron') {   // LG4: los avisos del hierro que cierran un efecto (no tienen uno propio)
+        if (e.type === 'arrived') fx.pulling?.delete(e.npc);
+        else if (e.type === 'wellEnd') fx.wellOn = false;
+        else if (e.type === 'weaponHit' || e.type === 'weaponWall') fx.weaponEnd = e;   // (el arma ya no está: lo pone snatch, que sabe dónde estaba)
+        else if (e.type === 'swingEnd') { fx.anchor = null; emit('iron_swing', 'cast:end', e); }
+      }
       const to = e.type in OTHER_EVENTS ? OTHER_EVENTS[e.type] : VFX[e.type]?.['cast:hit'] && [e.type, 'cast:hit'];
       if (to) emit(to[0], to[1], e);
       else if (e.type === 'charge') charged(fx, e);
       else if (e.type === 'resisted') shrug(fx, e.npc);
     });
+    for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     fresh(fx.melee?.events, (e) => {
+      if (fx.frenzyOn && e.type === 'hit') return action(e);   // (LG5: en Frenesí, la silueta de cada golpe)
       const p = e.type === 'hit' ? fx.melee.pewter?.() ?? 0 : 0;
       if (p > 0) emit('pewter_strike', 'impact', { target: e.npc, size: 1 + p * 0.5 + (e.finisher ? 0.5 : 0) });   // (con su chispazo de peltre)
       else action(e);
@@ -427,13 +448,16 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   fx.chestAt = chest;
   return {
     emit, update, VFX, aura, crash, get live() { return live.length; },
+    /** LG4: si a un arma arrebatada que se lanza en `left` s le toca vibrar (uno de los dos avisos). */
+    snatchWarn: (left) => SNATCH_WARN.some((w) => left <= w && left > w - WARN_LEN),
     /** LF3: `npc` dio la alarma. */
     alert: (npc) => alertSign(fx, npc),
     /** G12: las habilidades de acero (se crean después que los efectos, en main.js). */
     set steelSkills(v) { fx.skills = v; },
     /** G14/G15: peltre, estaño y el cuerpo a cuerpo; de la ranura, solo a quién pega cada poder (impact). */
-    others({ iron = null, pewter = null, tin = null, zinc = null, brass = null, copper = null, bronze = null, melee = null, slots = null }) {
+    others({ iron = null, pewter = null, tin = null, zinc = null, brass = null, copper = null, bronze = null, melee = null, slots = null, targets = null }) {
       Object.assign(fx, { iron, pewter, tin, zinc, brass, copper, bronze, melee });
+      if (targets) fx.targets = targets;   // (LG4: a quién mirar si queda aturdido)
       fx.hits = {};
       slots?.on('cast:hit', ({ skill_id }) => { fx.hits[skill_id] = fx.time.value; });
       slots?.on('cast:start', ({ skill_id }) => { if (skill_id !== 'steel_combat_coin') gather(fx, skill_id); });   // (the plain coin, thrown all the time, leaves clean)
@@ -508,7 +532,7 @@ function flash(fx, { s }) {
   });
 }
 
-// --- G12: Ráfaga, Escudo, Campo magnético, Lanza de acero y el reventón del escudo -----------------------------------
+// --- G12: Metralla, Escudo, Campo magnético y el reventón del escudo -----------------------------------
 const STEEL_GREY = [0.66, 0.7, 0.78];
 const look = (fx) => fx.camera.getWorldDirection(new THREE.Vector3());
 
@@ -528,37 +552,9 @@ function mist(fx, at, size, density, life, wind, delay = 0, flat = 1, color = ST
 /** Now, or `delay` s later. */
 function after(fx, delay, f) { if (delay > 0) fx.run(() => { f(); return false; }, delay); else f(); }
 
-/** Ráfaga: el abanico sale del pecho como una onda ancha y chata hacia la mira, y empuja la bruma de adelante. */
-function burst(fx, { s, count = 1 }) {
-  const dir = look(fx), at = fx.chestAt().clone().addScaledVector(dir, 0.5);
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-  const wide = Math.min(0.5 + 0.12 * count, 2.4);   // más monedas, más abierto el abanico
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.035 * s)), true, 0.35, (k, m) => {
-    m.position.copy(at).addScaledVector(dir, 1.6 * ease(k));
-    m.quaternion.copy(q);
-    m.scale.set(wide, 0.35, 0.5).multiplyScalar(0.3 + 0.9 * ease(k));
-    m.material.uniforms.uAmp.value = 0.035 * s * (1 - k);
-  });
-  mist(fx, at.clone().addScaledVector(dir, 0.8), 0.9 + 0.3 * wide, 0.4 * s, 0.9, dir.clone().multiplyScalar(4).toArray());
-}
-/** LF5: Escopetazo: el fogonazo es bruma que sale de golpe en cono, un golpe de aire adelante y el polvo a sus pies. */
-function blast(fx, { s, dir = look(fx) }) {
-  const at = fx.chestAt().clone().addScaledVector(dir, 0.6);
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.07 * s)), true, 0.22, (k, m) => {
-    m.position.copy(at).addScaledVector(dir, 2.4 * ease(k));
-    m.quaternion.copy(q);
-    m.scale.set(1, 1, 0.45).multiplyScalar(0.25 + 1.3 * ease(k));
-    m.material.uniforms.uAmp.value = 0.07 * s * (1 - k);
-  });
-  fx.smoke.streaks({ at, dir, color: MIST.steel, count: 46, speed: 34, spread: 0.36, life: 0.3, length: 2, width: 0.05 });
-  fx.smoke.puff({ at, color: STEEL_GREY, size: 0.42, density: 0.8 * s, life: 0.6, drift: dir.clone().multiplyScalar(13), spread: 0.34, count: 26 });   // the jet
-  fx.smoke.puff({ at, color: STEEL_GREY, size: 0.7, density: 0.4 * s, life: 1.5, drift: dir.clone().multiplyScalar(5), spread: 0.5, count: 14 });   // what hangs in the air
-  fx.smoke.ring({ at: lift(fx.player.position, 0.12), radius: 2.2, color: ASH, size: 0.45, density: 0.6, life: 0.9, count: 26 });
-}
 /** LF5: a quemarropa: el aire revienta en el pecho del que sale volando. */
 function blasted(fx, { target }) { blow(fx, target, 1.2, STEEL_GREY, 1.7); }
-/** Cada moneda que sale disparada (Ráfaga, reventón): aire doblado detrás mientras vuela. */
+/** Cada moneda que sale disparada (Metralla, reventón): aire doblado detrás mientras vuela. */
 function coinTrail(fx, coin) {
   const dir = coin.vel.clone().normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
   let fade = 1;
@@ -569,11 +565,6 @@ function coinTrail(fx, coin) {
     m.scale.set(0.06, 0.06, 0.5);
     m.material.uniforms.uAmp.value = 0.01 * fade * (1 - k);
   });
-}
-/** Una moneda de la Ráfaga (o del reventón) le pega a alguien: la bruma se levanta de donde pegó. */
-function coinHit(fx, { s, coin }) {
-  const back = coin.vel.clone().normalize().negate();
-  mist(fx, coin.pos.clone(), 0.45, 0.55 * s, 0.7, back.multiplyScalar(1.5).toArray());
 }
 
 /** Escudo: las monedas se levantan en un remolino de bruma, y mientras giran el aire se dobla apenas a su alrededor. */
@@ -625,40 +616,6 @@ function deflect(fx, { s, coin }) {
   wave(fx, coin.pos.clone(), 0.45, 0.025 * s, 0.25);
 }
 
-/** Lanza: un anillo de aire en la boca del tiro y un retroceso en el pecho; la estela la pone spearTrail. */
-function spear(fx, { s }) {
-  const dir = look(fx), at = fx.chestAt().clone().addScaledVector(dir, 0.7);
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.045 * s)), true, 0.3, (k, m) => {
-    m.position.copy(at).addScaledVector(dir, 0.5 * ease(k));
-    m.quaternion.copy(q);
-    m.scale.set(1, 1, 0.25).multiplyScalar(0.15 + 0.7 * ease(k));
-    m.material.uniforms.uAmp.value = 0.045 * s * (1 - k);
-  });
-  wave(fx, fx.chestAt().clone().addScaledVector(dir, -0.3), 0.6, 0.015 * s, 0.3);
-  mist(fx, at, 0.8, 0.35 * s, 0.8, dir.clone().multiplyScalar(5).toArray());
-}
-/** La moneda de la lanza en vuelo: la hebra de acero la sigue y el aire se abre detrás, largo y fuerte. */
-function spearTrail(fx, coin, s) {
-  const from = coin.pos.clone(), dir = coin.vel.clone().normalize();
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-  fx.thread(() => from, () => coin.pos, MIST.steel, 0.3, s);
-  let fade = 1;
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.03 * s)), true, 1.2, (k, m) => {
-    if (coin.state !== 'flying') fade = Math.max(0, fade - 0.2);
-    m.position.copy(coin.pos).addScaledVector(dir, -1);
-    m.quaternion.copy(q);
-    m.scale.set(0.14, 0.14, 1.3);
-    m.material.uniforms.uAmp.value = 0.03 * s * fade;
-  });
-}
-/** La lanza atraviesa a alguien: onda fuerte y la bruma sale para adelante. */
-function spearHit(fx, { s, coin }) {
-  const dir = coin.vel.clone().normalize();
-  wave(fx, coin.pos.clone(), 0.9, 0.05 * s, 0.35);
-  mist(fx, coin.pos.clone().addScaledVector(dir, 0.3), 0.8, 0.6 * s, 0.9, dir.multiplyScalar(4).toArray());
-}
-
 /** Reventón del escudo: una onda grande hasta donde llega el golpe (8 m) y un anillo de bruma barrido del piso. */
 function nova(fx, { s, steel }) {
   const R = steel.NOVA_RADIUS, at = fx.chestAt().clone();
@@ -674,6 +631,375 @@ function nova(fx, { s, steel }) {
 const PEWTER_RED = [0.6, 0.17, 0.08], ASH = [0.42, 0.38, 0.35], TIN_GOLD = [0.9, 0.84, 0.66];
 const MARK_GOLD = [0.98, 0.78, 0.36], TIN_SILVER = [0.86, 0.91, 0.97];
 const lift = (v, y) => v.clone().setY(v.y + y);
+/** Dónde está la mano (la derecha si no se dice): la de Vin o la del monigote; si no, el pecho. */
+function handAt(fx, left = false) {
+  const p = fx.player;
+  if (p.skin?.on && p.skin.ready) { const b = p.skin.bone(left ? 'LeftHand' : 'RightHand'); if (b) return b.clone(); }
+  if (p.man?.joints) return (left ? p.man.joints.handL : p.man.joints.handR).clone();
+  return fx.chestAt();
+}
+
+// --- LG4: hierro ---
+const IRON_GLINT = METALS.iron.color;
+/** LG4: el gancho, abstracto (Gabi): jirones de bruma que apenas dibujan un arco con su caña, distinto cada vez
+ *  (radio, abertura, cuántos, tamaños y temblor al azar). En el plano XY, la punta hacia -Y. */
+function hookShape() {
+  const r = 0.12 + Math.random() * 0.1, span = Math.PI * (0.9 + Math.random() * 0.7), from = Math.PI * (0.8 + Math.random() * 0.4);
+  const n = 6 + Math.floor(Math.random() * 5), pts = [];
+  for (let i = 0; i < n; i++) {
+    const k = i / (n - 1), ang = from + span * k;
+    pts.push({ at: new THREE.Vector3(Math.cos(ang) * r, Math.sin(ang) * r, 0), size: 0.07 + Math.random() * 0.09 });
+  }
+  const shaft = 2 + Math.floor(Math.random() * 3), top = pts[0].at;
+  for (let i = 1; i <= shaft; i++) pts.push({ at: top.clone().add(new THREE.Vector3(0, i * (0.08 + Math.random() * 0.05), 0)), size: 0.06 + Math.random() * 0.07 });
+  for (const p of pts) { p.at.x += (Math.random() - 0.5) * 0.05; p.at.y += (Math.random() - 0.5) * 0.05; p.at.z += (Math.random() - 0.5) * 0.06;
+    p.phase = Math.random() * 6.3; p.speed = 3 + Math.random() * 5; }
+  return pts;
+}
+/** La hebra con su gancho de bruma: sale de la mano, viaja `travel` s hasta to() y queda clavada mientras alive(). */
+function hookLine(fx, to, alive, travel, color = MIST.iron, strength = 1) {
+  fx.hold(() => handAt(fx), to, color, 0.55 * strength, alive, travel);
+  const pts = hookShape(), mat = mistPuff(fx.time, color, [Math.random() - 0.5, 0.6, Math.random() - 0.5]);
+  const hook = new THREE.Group();
+  hook.material = mat;   // (spawn la desecha al final)
+  for (const p of pts) { const m = new THREE.Mesh(SPHERE, mat); m.scale.setScalar(p.size); hook.add(m); }
+  const back = new THREE.Vector3(), tilt = (Math.random() - 0.5) * 0.8;
+  let off = -1;
+  fx.spawn(hook, false, Infinity, (k, m, t) => {
+    if (off < 0 && !alive()) off = t;
+    const out = off < 0 ? 0 : (t - off) / 0.2;
+    if (out >= 1) return false;
+    const reach = Math.min(t / travel, 1);   // viaja con la hebra y se clava
+    const from = handAt(fx), end = to();
+    m.position.lerpVectors(from, end, ease(reach));
+    m.lookAt(back.copy(from).setY(m.position.y));
+    m.rotateY(Math.PI / 2);
+    m.rotateZ(tilt);
+    m.scale.setScalar(2 * (reach < 1 ? 0.7 + 0.3 * reach : 1));
+    m.children.forEach((c, i) => {   // cada jirón tiembla y respira a su ritmo
+      const p = pts[i], w = Math.sin(t * p.speed + p.phase);
+      c.position.copy(p.at).addScaledVector(UP, w * 0.02);
+      c.position.x += Math.cos(t * p.speed * 0.7 + p.phase) * 0.02;
+      c.scale.setScalar(p.size * (1 + 0.25 * w));
+    });
+    mat.uniforms.uDensity.value = 0.55 * strength * reach * (1 - out);
+  });
+}
+/** Ancla de vuelo: la hebra con gancho de la Garra, más rápida (0,06 s), y al clavarse en el ancla un golpe blanco
+ *  azulado y gris, los colores del acero. Se suelta con swingEnd. */
+const STEEL_GLINT = METALS.steel.color, STEEL_FLASH = [0.82, 0.88, 1];
+function anchor(fx, { item }) {
+  if (!item?.position) return;
+  const key = {};
+  fx.anchor = key;
+  const born = fx.time.value, at = () => item.position, alive = () => fx.anchor === key && fx.time.value - born < 9;
+  hookLine(fx, at, alive, 0.06);
+  fx.run((k, _, t) => {
+    if (t < 0.06) return true;
+    const p = at().clone();
+    fx.crash.flash(fx.spawn, p, 1.2);
+    fx.crash.glint(fx.spawn, p, STEEL_GLINT, 1.8, 7);
+    fx.crash.glint(fx.spawn, p, STEEL_FLASH, 1, 4);
+    puff(fx, p, 0.8, STEEL_GREY, 0.4, 0.4);
+    return false;
+  });
+}
+/** La salida del Ancla: si salís volando, una estela de bruma que aletea detrás tuyo mientras vas rápido (hasta 1,2 s). */
+function swingOut(fx) {
+  const p = fx.player, ctl = p.ctl;
+  if (!ctl || ctl.onFloor || ctl.velocity.length() < 6) return;
+  const side = new THREE.Vector3();
+  let wait = 0, last = 0, n = 0;
+  wave(fx, lift(p.position, 1), 1.2, 0.025, 0.3);
+  fx.run((k, _, t) => {
+    const v = ctl.velocity, speed = v.length();
+    if (t > 1.2 || ctl.onFloor || speed < 5) return false;
+    wait -= t - last; last = t;
+    if (wait > 0) return;
+    wait = 0.035;
+    side.set(-v.z, 0, v.x).normalize().multiplyScalar(Math.sin(n++ * 1.9) * 0.35);   // (aletea: de un lado al otro)
+    const fade = 1 - t / 1.2, drift = v.clone().multiplyScalar(-0.12).add(side);
+    puff(fx, lift(p.position, 1).add(side), 0.55 + 0.25 * fade, STEEL_GREY, 0.32 * fade, 0.5, drift);
+  });
+}
+/** Arrebatar: el gancho rápido le arranca el arma con un golpe fuerte; el arma queda colgada del lazo de acero (la
+ *  hebra hasta tu mano y bruma alrededor, como movida con la mente); vibra dos veces antes de lanzarse sola (los avisos,
+ *  también en la mira); al volver pega fuerte (weaponHit) o, si choca una pared, revienta ahí. */
+const SNATCH_WARN = [0.7, 0.3], WARN_LEN = 0.16;
+function snatch(fx, { npc }) {
+  const iron = fx.iron;
+  if (!iron || !npc?.position) return;
+  const w = iron.held.find((h) => h.owner === npc && !h.flying);
+  if (!w) return;
+  const pos = w.pos, mesh = w.mesh, held = () => iron.held.some((h) => h.pos === pos && !h.flying);
+  hookLine(fx, () => pos, held, 0.06, MIST.steel, 0.6);   // (Gabi: un 40 % más tenue que el de la Garra)
+  // el arranque: golpe fuerte en su mano
+  const at = pos.clone();
+  fx.run((k, _, t) => {
+    if (t < 0.06) return true;
+    fx.crash.flash(fx.spawn, at, 1.3);
+    fx.crash.glint(fx.spawn, at, IRON_GLINT, 2, 9);
+    fx.crash.glint(fx.spawn, at, STEEL_FLASH, 1.1, 4);
+    wave(fx, at, 1.5, 0.04, 0.3);
+    npc.hitstop?.(0.1);
+    return false;
+  });
+  // sostenida: bruma alrededor, vibra en los avisos; al soltarse, se sigue para ver dónde pega
+  let wait = 0, last = 0;
+  const warned = new Set();
+  fx.run((k, _, t) => {
+    const now = iron.held.find((h) => h.pos === pos);
+    if (!now) {   // ya no está: pegó, chocó una pared o se le acabó el tiempo
+      const end = fx.weaponEnd;
+      fx.weaponEnd = null;
+      if (end?.type === 'weaponHit') weaponHit(fx, end.npc, pos.clone());
+      else if (end?.type === 'weaponWall') wallHit(fx, pos.clone(), lastVel);
+      return false;
+    }
+    lastVel.copy(now.velocity);
+    if (now.flying) return;
+    wait -= t - last; last = t;
+    if (wait <= 0) { wait = 0.12; puff(fx, pos.clone(), 0.75, MIST.steel, 0.09, 0.8, new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.3, (Math.random() - 0.5) * 0.4)); }
+    const warn = SNATCH_WARN.findIndex((s) => now.left <= s && now.left > s - WARN_LEN);
+    if (warn >= 0 && mesh) {   // vibra (después de que la lógica la ubicó en este cuadro)
+      mesh.position.x += (Math.random() - 0.5) * 0.09; mesh.position.y += (Math.random() - 0.5) * 0.09; mesh.position.z += (Math.random() - 0.5) * 0.09;
+      if (!warned.has(warn)) { warned.add(warn); fx.crash.glint(fx.spawn, pos.clone(), STEEL_FLASH, 0.6, 3); }
+    }
+  });
+  const lastVel = new THREE.Vector3();
+}
+/** El arma arrebatada le pega a alguien: fuerte (destello, chispazo grande, onda, freno). */
+function weaponHit(fx, npc, at) {
+  if (!npc?.position) return;
+  fx.crash.flash(fx.spawn, at, 1.4);
+  fx.crash.glint(fx.spawn, at, IRON_GLINT, 2.2, 11);
+  fx.crash.glint(fx.spawn, at, STEEL_FLASH, 1.2, 5);
+  blow(fx, npc, 1.2, STEEL_GREY, 1.4);
+  npc.hitstop?.(CRASH.STOP);
+  jolt(fx);
+}
+/** El arma arrebatada choca una pared: revienta ahí (destello, chispazo, esquirlas y polvo). */
+function wallHit(fx, at, vel) {
+  const normal = vel.lengthSq() > 0.01 ? vel.clone().normalize().negate() : UP.clone();
+  fx.crash.flash(fx.spawn, at, 1.2);
+  fx.crash.glint(fx.spawn, at, IRON_GLINT, 1.8, 9);
+  fx.crash.debris(at, normal, fx.player.position.y, 10);
+  wave(fx, at, 1.4, 0.04, 0.3);
+  cloud(fx, at.clone().addScaledVector(normal, 0.2), 0.8, ASH, 0.5, 1, 4, 1);
+}
+/** Pozo gravitatorio: un agujero de bruma. Tentáculos de bruma llegan de lejos y con fuerza, se enroscan y lo arman (de 0,5 a 1,5 s); el núcleo es
+ *  bruma comprimida en capas que giran, y la bruma sigue cayendo en espiral. Lo que llega al
+ *  centro revienta en chispas de metal. Al apagarse la bruma sale despedida. El aire solo late al instante (al formarse,
+ *  en cada choque y al cerrarse), chico y dentro de la bruma. Definitivo, sin tapar. */
+const SPARK = [1, 0.72, 0.38], SPARK_HOT = [1, 0.93, 0.8];
+/** Un tentáculo de bruma: una cinta que viaja por una espiral desde `far` m hasta `at` (arranca lento, se acelera), se
+ *  afina en las puntas y se enrosca al llegar. Cara a la cámara, con la bruma corriendo a lo largo. */
+const TENDRIL_N = 28;
+const tendrilMat = (time, color) => new THREE.ShaderMaterial({
+  uniforms: { uTime: time, uDensity: { value: 0 }, uColor: { value: new THREE.Color().setRGB(...color, THREE.SRGBColorSpace) }, uSeed: { value: Math.random() * 50 } },
+  vertexShader: /* glsl */`
+    varying vec2 vUv; varying vec3 vWorld;
+    void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: NOISE + /* glsl */`
+    uniform float uTime, uDensity, uSeed; uniform vec3 uColor; varying vec2 vUv; varying vec3 vWorld;
+    void main() {
+      float across = 1.0 - abs(vUv.y);
+      float n = vnoise(vec3(vUv.x * 7.0 - uTime * 2.5, vUv.y * 2.0, uSeed)) * 0.6 + vnoise(vWorld * 2.2 + uTime * 0.6) * 0.4;
+      float ends = smoothstep(0.0, 0.25, vUv.x) * smoothstep(1.0, 0.75, vUv.x);
+      gl_FragColor = vec4(uColor, uDensity * pow(across, 1.6) * ends * smoothstep(0.25, 0.75, n));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+});
+function tendril(fx, at, { delay = 0, far = 7, life = 1.2, width = 0.55, density = 0.5 } = {}) {
+  const pos = new Float32Array(TENDRIL_N * 2 * 3), uv = new Float32Array(TENDRIL_N * 2 * 2), index = [];
+  for (let i = 0; i < TENDRIL_N; i++) { const x = i / (TENDRIL_N - 1); uv.set([x, -1, x, 1], i * 4); }
+  for (let i = 0; i < TENDRIL_N - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  const mat = tendrilMat(fx.time, STEEL_GREY);
+  const dispose = mat.dispose.bind(mat);
+  mat.dispose = () => { dispose(); geo.dispose(); };
+  const a0 = Math.random() * Math.PI * 2, y0 = (Math.random() * 1.6 - 0.5) * far * 0.5, turns = (0.6 + Math.random() * 0.7) * (Math.random() < 0.5 ? -1 : 1);
+  const point = (u, t, out) => {   // u: 0 afuera, 1 en el centro
+    const r = far * (1 - u) ** 1.25, ang = a0 + turns * Math.PI * 2 * u + t * 0.8 * Math.sign(turns);
+    return out.set(at.x + Math.cos(ang) * r, at.y + y0 * (1 - u) ** 1.5, at.z + Math.sin(ang) * r);
+  };
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), tan = new THREE.Vector3(), view = new THREE.Vector3(), side = new THREE.Vector3();
+  const mesh = new THREE.Mesh(geo, mat);
+  fx.spawn(mesh, false, life, (k, m, t) => {
+    const head = Math.min(1, 1.15 * k ** 1.7), tail = Math.max(0, head - 0.6);   // se acelera hacia el centro
+    for (let i = 0; i < TENDRIL_N; i++) {
+      const x = i / (TENDRIL_N - 1), u = tail + (head - tail) * x;
+      point(u, t, p); point(Math.min(u + 0.01, 1), t, q);
+      tan.subVectors(q, p).normalize();
+      view.subVectors(fx.camera.position, p).normalize();
+      side.crossVectors(tan, view).normalize().multiplyScalar(width * (1 - 0.7 * u) * 0.5);
+      pos.set([p.x - side.x, p.y - side.y, p.z - side.z, p.x + side.x, p.y + side.y, p.z + side.z], i * 6);
+    }
+    geo.attributes.position.needsUpdate = true;
+    mat.uniforms.uDensity.value = density * THREE.MathUtils.smoothstep(k, 0, 0.15) * (1 - THREE.MathUtils.smoothstep(k, 0.85, 1));
+  }, delay);
+}
+function blackHole(fx, { point }) {
+  if (!point) return;
+  fx.wellOn = true;
+  const at = point.clone(), RADIUS = 0.85, hit = new Set(), coinsIn = new WeakSet();
+  const FORM = [0.5, 1.5], CLOSE = 1;   // se empieza a formar a los 0,5 s, completo al 1,5 s; se deshace despacio en el último segundo
+  let closeAt = -1, last = 0, wait = 0, coinWait = 0;
+  const closing = () => !fx.wellOn || (fx.iron?.wellOn && fx.iron.wellLeft <= CLOSE);
+  // se arma: tentáculos de bruma que llegan de lejos (6-10 m) y de todas direcciones, cada vez más rápido, y se enroscan
+  // en el centro
+  for (let i = 0; i < 18; i++) tendril(fx, at, { delay: Math.random() * 1.1, far: 6 + Math.random() * 4, life: 1 + Math.random() * 0.5 });
+  // el núcleo: bruma comprimida (capas que giran a distinto ritmo)
+  const core = new THREE.Group(), layers = [];
+  for (const [r, d, spin] of [[1, 0.55, 0.5], [0.8, 0.8, -0.8], [0.58, 1.1, 1.2], [0.38, 1.4, -1.6]]) {
+    const mat = mistPuff(fx.time, [0.78, 0.82, 0.9], [Math.random() - 0.5, 0.3, Math.random() - 0.5]);
+    const m = new THREE.Mesh(SPHERE, mat);
+    core.add(m);
+    layers.push({ m, mat, r, d, spin, tilt: Math.random() * 6 });
+  }
+  core.material = { dispose: () => layers.forEach((l) => l.mat.dispose()) };   // (spawn lo desecha al final)
+  fx.spawn(core, false, Infinity, (k, m, t) => {
+    if (closeAt < 0 && closing()) closeAt = t;
+    const grow = THREE.MathUtils.smoothstep(t, ...FORM), close = closeAt < 0 ? 0 : (t - closeAt) / CLOSE;
+    if (close >= 1) return false;
+    m.position.copy(at);
+    m.scale.setScalar(RADIUS * grow * (1 + 0.05 * Math.sin(t * 3.5)) * (1 - THREE.MathUtils.smoothstep(close, 0, 1)));
+    for (const l of layers) {
+      l.m.scale.setScalar(l.r);
+      l.m.rotation.set(l.tilt, t * l.spin, t * l.spin * 0.4);
+      l.mat.uniforms.uDensity.value = l.d * grow * (1 - close);
+    }
+  });
+  // el aire solo late al instante, chico y dentro de la bruma (Gabi): cuando el núcleo termina de comprimirse
+  fx.run((k, _, t) => { if (t < FORM[1]) return true; if (closeAt < 0) wave(fx, at, RADIUS * 1.8, 0.018, 0.18); return false; });
+  // mientras dura: tentáculos que caen en espiral y los choques
+  fx.run((k, _, t) => {
+    const dt = t - last; last = t;
+    if (closeAt >= 0) {   // se deshace: la bruma comprimida sale despedida, un chispazo y el aire apenas
+      wave(fx, at, 2.2, 0.015, 0.2);
+      fx.crash.glint(fx.spawn, at, STEEL_FLASH, 1.2, 6);
+      cloud(fx, at, 1.3, STEEL_GREY, 0.4, 2.6, 12, 1.6);   // (lenta y larga)
+      return false;
+    }
+    if (t < FORM[1]) return;
+    wait -= dt;
+    if (wait <= 0) {   // siguen cayendo tentáculos más cortos, enroscándose
+      wait = 0.17;
+      tendril(fx, at, { far: 3 + Math.random() * 2.5, life: 1.2 + Math.random() * 0.4, width: 0.35, density: 0.3 });
+    }
+    for (const npc of fx.targets()) {   // un enemigo que llega al centro revienta en chispas de metal
+      if (!npc?.position || npc.down || hit.has(npc)) continue;
+      if (Math.hypot(npc.position.x - at.x, npc.position.z - at.z) > 1.7 || Math.abs(npc.position.y + 1 - at.y) > 3) continue;
+      hit.add(npc);
+      wellImpact(fx, lift(npc.position, 1.1).lerp(at, 0.35), npc);
+    }
+    coinWait -= dt;
+    for (const c of fx.coins?.coins ?? []) {   // las monedas que llegan: chispitas (de a una cada tanto)
+      if (coinsIn.has(c) || c.pos.distanceTo(at) > 0.4) continue;
+      coinsIn.add(c);
+      if (coinWait <= 0) { coinWait = 0.06; fx.crash.glint(fx.spawn, c.pos.clone(), SPARK, 0.6, 5); }
+    }
+  });
+}
+/** El choque en el Pozo: destello, dos tandas de chispas de metal (la segunda un instante después), esquirlas, polvo,
+ *  un pulso de aire, el freno en él y un sacudón leve de cámara. */
+function wellImpact(fx, p, npc) {
+  fx.crash.flash(fx.spawn, p, 1.6);
+  fx.crash.glint(fx.spawn, p, SPARK, 2.4, 13);
+  fx.crash.glint(fx.spawn, p, SPARK_HOT, 1.3, 7);
+  fx.crash.debris(p, UP, npc.position.y, 16);
+  cloud(fx, p, 0.9, ASH, 0.45, 0.9, 4, 1.4);
+  wave(fx, p, 1.4, 0.02, 0.15);
+  npc.hitstop?.(0.14);
+  fx.player.kick?.(0.05, 0.18);
+  fx.run((k, _, t) => { if (t < 0.07) return true; fx.crash.glint(fx.spawn, p, SPARK, 1.6, 9); return false; });
+}
+/** Tirón básico (LG4, también LG1): mientras lo agarrás, la hebra de la Garra (sale de la mano, llega rápido y queda
+ *  tendida), sin gancho; al llegar, un pulso chico en el metal. Mirando, la hebra tenue de siempre: así se distinguen. */
+function pull(fx, { target }) {
+  const grip = fx.steel?.grips.pull;
+  if (!target?.position || !grip) return;
+  fx.hold(() => handAt(fx), () => target.position, MIST.iron, 0.55, () => grip.target === target, 0.08);
+  fx.run((k, _, t) => { if (t < 0.08) return true; if (grip.target === target) wave(fx, target.position.clone(), 0.7, 0.02, 0.2); return false; });
+}
+/** Metralla (LG4): poco en el disparo, un cúmulo breve de bruma azul delante que se dispersa con las monedas; cada moneda
+ *  se lleva un poco y la arrastra como la cola de una estrella, que se apaga cuando pierde fuerza y cae; el impacto, obvio. */
+function shotgun(fx) {
+  const dir = look(fx), at = fx.chestAt().clone().addScaledVector(dir, 0.7);
+  puff(fx, at, 0.6, MIST.steel, 0.38, 0.35, dir.clone().multiplyScalar(2.5));
+  cloud(fx, at, 0.45, MIST.steel, 0.25, 0.4, 3, 1.2);
+}
+function shotgunCoin(fx, coin) {
+  (fx.shotgunCoins ??= new WeakSet()).add(coin);
+  const top = Math.max(coin.vel.length(), 1);
+  let wait = 0, last = 0, force = 1;
+  fx.run((k, _, t) => {
+    const dt = t - last; last = t;
+    const flying = coin.state === 'flying' && coin.straight;
+    force = flying ? Math.min(coin.vel.length() / top, 1) : force - dt * 4;   // sin fuerza: la cola se apaga
+    if (force <= 0 || t > 3) return false;
+    wait -= dt;
+    if (wait > 0) return;
+    wait = 0.02;
+    const back = coin.vel.lengthSq() > 0.01 ? coin.vel.clone().normalize().multiplyScalar(-1.2) : null;
+    puff(fx, coin.pos.clone(), 0.18 + 0.14 * force, MIST.steel, 0.42 * force, 0.32, back);
+  });
+}
+function shotgunHit(fx, coin, body) {
+  const at = coin.pos.clone();
+  fx.crash.flash(fx.spawn, at, 0.7);
+  fx.crash.glint(fx.spawn, at, METALS.steel.color, 1.3, 7);
+  fx.crash.glint(fx.spawn, at, STEEL_FLASH, 0.7, 3);
+  wave(fx, at, 0.9, 0.025, 0.2);
+  puff(fx, at, 0.6, MIST.steel, 0.4, 0.5, coin.vel.clone().normalize().multiplyScalar(-1));
+  body?.hitstop?.(0.05);
+}
+function claw(fx, { npc }) {
+  if (!npc?.position) return;
+  fx.pulling ??= new Set();
+  fx.pulling.add(npc);
+  const born = fx.time.value, alive = () => fx.pulling.has(npc) && !npc.down && fx.time.value - born < 2.2;
+  const chestOf = () => lift(npc.position, (npc.height ?? 1.8) * 0.62);
+  hookLine(fx, chestOf, alive, 0.12);
+  // se despega del lugar: anillo de aire chico, polvo a los pies y el chispazo de hierro
+  const feet = npc.position.clone();
+  fx.run((k, _, t) => {
+    if (t < 0.12) return true;
+    wave(fx, lift(feet, 1), 1.3, 0.028, 0.3);
+    ground(fx, feet, 1.1, ASH, 0.3, 0.45);
+    fx.crash.glint(fx.spawn, chestOf(), IRON_GLINT, 0.8, 4);
+    return false;
+  });
+}
+/** LG4: aturdido (de cualquier poder o golpe): un anillo blanco fino que gira sobre la cabeza, con tres motas, mientras dura. */
+const DAZE_RING = new THREE.TorusGeometry(0.27, 0.02, 6, 48), DAZE_EDGE = new THREE.TorusGeometry(0.27, 0.034, 6, 48), DAZE_MOTE = new THREE.SphereGeometry(0.05, 10, 8);
+function dazed(fx, npc) {
+  fx.dazed.add(npc);
+  const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  const ring = new THREE.Mesh(DAZE_RING, mat);
+  const dark = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false });   // (un borde oscuro: se lee contra la bruma clara)
+  const edge = new THREE.Mesh(DAZE_EDGE, dark);
+  ring.rotation.x = edge.rotation.x = Math.PI / 2;
+  ring.renderOrder = 6; edge.renderOrder = 5;
+  g.add(edge, ring);
+  for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(DAZE_MOTE, mat); const a = (i / 3) * Math.PI * 2; m.position.set(Math.cos(a) * 0.27, 0, Math.sin(a) * 0.27); m.renderOrder = 6; g.add(m); }
+  g.material = mat;   // (spawn la desecha al final)
+  let off = -1;
+  fx.spawn(g, false, Infinity, (k, m, t) => {
+    if (off < 0 && (!npc.stunned || npc.down)) off = t;
+    const out = off < 0 ? 0 : (t - off) / 0.15;
+    if (out >= 1) { fx.dazed.delete(npc); dark.dispose(); return false; }
+    m.position.copy(npc.position).setY(npc.position.y + (npc.height ?? 1.8) + 0.28 + 0.03 * Math.sin(t * 5));
+    m.rotation.y = t * 4;
+    m.rotation.z = 0.15 * Math.sin(t * 3);
+    mat.opacity = 0.95 * Math.min(t / 0.1, 1) * (1 - out);
+    dark.opacity = 0.3 * mat.opacity;
+  });
+}
 /** LG5, a ajustar jugando: freno del golpe (s, lo que dura el chispazo grande), temblor [m, s], tirón de cámara [grados, s] y alcance del choque (m). */
 const PEWTER_GLINT = [0.95, 0.55, 0.25];   // (el peltre de metals.js)
 const CRASH = { STOP: 0.18, KICK: [0.11, 0.28], PUNCH: [-5, 0.26], REACH: 1.3 };
@@ -684,6 +1010,25 @@ function waveIn(fx, at, radius, amp, life) {
     m.position.copy(at);
     m.scale.setScalar(0.1 + radius * (1 - k * k));
     m.material.uniforms.uAmp.value = amp * bell(k);
+  });
+}
+/** Un copo de bruma de shader (una malla que se puede mover a mano: la bruma de las manos, el gancho, el Pozo); la de
+ *  partículas (fx.smoke) es para lo que sale y se va. */
+function mistPuff(time, color, wind) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: time, uDensity: { value: 0 }, uColor: { value: new THREE.Color().setRGB(...color, THREE.SRGBColorSpace) },
+      uWind: { value: new THREE.Vector3(...wind) } },
+    vertexShader: VERT,
+    fragmentShader: NOISE + /* glsl */`
+      uniform float uTime, uDensity; uniform vec3 uColor, uWind; varying vec3 vN, vV, vWorld;
+      void main() {
+        vec3 p = vWorld * 2.6 - uWind * uTime;
+        float n = vnoise(p) * 0.6 + vnoise(p * 2.3 + 5.1) * 0.4;
+        float face = pow(abs(dot(normalize(vN), normalize(vV))), 1.5);
+        gl_FragColor = vec4(uColor, smoothstep(0.35, 0.8, n) * face * uDensity);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false,
   });
 }
 /** Un jirón que crece, se corre `drift` m/s y se deshace (AirFx.mist). */
@@ -814,34 +1159,48 @@ function slamInto(fx, at, normal, size, along = null) {
   cloud(fx, at.clone().addScaledVector(normal, 0.3), 1.1 * size, ASH, 0.6, 1.3, 5, 1.2);
   jolt(fx, along);
 }
+/** LG5: Paso de peltre: la silueta naranja queda donde arrancó, 0,2 s, y un poco de ceniza a los pies. */
+function dash(fx) {
+  fx.aura.ghost({ life: 0.2, opacity: 0.75 });
+  puff(fx, lift(fx.player.position, 0.2), 1.1, ASH, 0.35, 0.6);
+}
+/** LG5: Frenesí: la bruma del peltre en las manos (y lo que tengan), del 10 % al 70 % de nitidez en 6 golpes seguidos. */
+function frenzyMist(fx) {
+  fx.frenzyOn = true;
+  const p = fx.player, hands = [new THREE.Vector3(), new THREE.Vector3()], puffs = [];
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Mesh(SPHERE, mistPuff(fx.time, PEWTER_GLINT, [0, 1.2, 0]));
+    puffs.push(m);
+    fx.spawn(m, false, Infinity, () => fx.frenzyOn || level > 0);
+  }
+  let level = 0, last = 0;
+  fx.run((k, _, t) => {
+    const dt = t - last; last = t;
+    const goal = fx.frenzyOn ? Math.min(0.1 + 0.1 * (fx.pewter?.frenzyStacks ?? 0), 0.7) : 0;
+    level = goal > level ? Math.min(level + dt * 3, goal) : Math.max(level - dt * 1.5, goal);
+    if (p.skin?.on && p.skin.ready) { hands[0].copy(p.skin.bone('LeftHand') ?? p.position); hands[1].copy(p.skin.bone('RightHand') ?? p.position); }
+    else if (p.man?.joints) { hands[0].copy(p.man.joints.handL); hands[1].copy(p.man.joints.handR); }
+    const sharp = (level - 0.1) / 0.6;   // 0 brumosa y suelta, 1 nítida y pegada a la mano
+    puffs.forEach((m, i) => {
+      const wob = Math.sin(t * 7 + i * 2.3) * 0.05;
+      m.position.copy(hands[i % 2]).addScaledVector(UP, (i < 2 ? 0 : 0.12) + wob);
+      m.scale.setScalar((i < 2 ? 0.3 : 0.22) * (1.25 - 0.45 * sharp));
+      m.material.uniforms.uDensity.value = level * (i < 2 ? 1.3 : 0.9);
+    });
+    return fx.frenzyOn || level > 0;
+  });
+}
+/** LG5: cada golpe del Frenesí: la silueta naranja, más grande y más fuerte con cada golpe seguido, y su chispazo. */
+function frenzyHit(fx, at) {
+  const n = fx.pewter?.frenzyStacks ?? 1;
+  fx.aura.ghost({ life: 0.2, opacity: 0.45 + 0.08 * n, scale: 1 + 0.035 * n });
+  fx.crash.glint(fx.spawn, at, PEWTER_GLINT, 0.9 + 0.18 * n, 4 + n);
+}
 /** El freno del golpe de F30 (hit-feel.js): la animación se congela un instante, el tiempo no; y la cámara acusa. */
 function jolt(fx, along = null) {
   fx.player.hitstop?.(CRASH.STOP);
   fx.player.kick?.(...CRASH.KICK, along);
   fx.player.punch?.(...CRASH.PUNCH);
-}
-/** Martillazo: dos ondas por el piso, una de ceniza más ancha y una rojiza hasta donde pega. */
-function slam(fx, { s }) {
-  const R = fx.pewter?.PEWTER.SLAM_RADIUS ?? 6, feet = fx.player.position;
-  ground(fx, feet, R * 1.3, ASH, 0.5, 0.8);
-  ground(fx, feet, R, PEWTER_RED, 0.4 * Math.min(s, 1.5), 0.5);
-  const front = new THREE.Vector3(-Math.sin(fx.player.look.y), 0, -Math.cos(fx.player.look.y));
-  slamInto(fx, lift(feet, 0.2).addScaledVector(front, 0.9), UP, 1.5);
-}
-/** Furia: una onda roja desde el pecho y el contorno rojizo alrededor del cuerpo mientras dura (LG5). */
-function fury(fx, { s }) {
-  wave(fx, fx.chestAt().clone(), 4.5, 0.05 * Math.min(s, 1.5), 0.6);
-}
-/** Último aliento: lo mismo, más fuerte de entrada, mientras sos intocable. */
-function lastStand(fx) {
-  wave(fx, fx.chestAt().clone(), 5, 0.05, 0.7);
-  shell(fx, fx.player, PEWTER_RED, 1.5, () => fx.pewter.lastStand, { count: 5, density: 0.32 });
-}
-
-/** Foco: el aire se cierra sobre la cabeza y un poco de bruma dorada queda alrededor mientras dura. */
-function focus(fx) {
-  waveIn(fx, lift(fx.chestAt(), 0.4), 1.8, 0.03, 0.45);
-  shell(fx, fx.player, TIN_GOLD, 0.8, () => fx.tin.focused, { count: 3, density: 0.3, height: 1.5 });
 }
 /** Una señal de bruma sobre la cabeza de alguien mientras on(): cae al aparecer y queda flotando, siempre de frente y legible de lejos. */
 function sign(fx, npc, material, on, delay = 0, size = 1, above = 0) {
@@ -886,11 +1245,6 @@ function mark(fx) {
     } else if (wait <= 0) { wait = 0.5; puff(fx, lift(npc.position, 0.3), 0.45, MARK_GOLD, 0.4, 1.6, new THREE.Vector3(0, 0.5, 0)); }
   }, 0.25);
   fx.crash.bubble(fx.spawn, lift(npc.position, 1.2), TIN_GOLD, 1.6);   // LG5: la burbuja sobre el marcado
-}
-/** Mente despejada: una onda que se abre desde la cabeza y la bruma que se va para afuera, como sacudiéndose algo. */
-function clearMind(fx) {
-  wave(fx, lift(fx.chestAt(), 0.4), 3.5, 0.04, 0.6);
-  cloud(fx, fx.chestAt().clone(), 1.2, TIN_GOLD, 0.4, 1, 4, 2.5);
 }
 /** LF8 (pedido de Fabri, provisional hasta LG6): los Sentidos extremos como el Ultra Instinto: primero todo se calla y el
  *  aire se junta en ella; después revienta en bruma de plata y queda un aura que sube pegada al cuerpo, con volutas que
@@ -958,71 +1312,7 @@ function every(fx, wait, alive, step) {
 }
 const within = () => Math.random() * 2 - 1;
 
-/** Claw and Snatch: the thread lights up towards you and what it grabs leaves its mist behind on the way. */
-function yank(fx, { s, npc }) {
-  if (!npc?.position) return;
-  shove(fx, { s: 1.6 * s, target: { position: lift(npc.position, 1.2) } }, -1);
-  const back = fx.chestAt().clone().sub(npc.position).normalize();
-  fx.smoke.streaks({ at: lift(npc.position, 1.2), dir: back, color: MIST.iron, count: 16, speed: 18, spread: 0.25, life: 0.35, length: 1.4 });
-  const w = fx.iron.weaponList.find((x) => x.owner === npc), held = () => (w ? fx.iron.weaponList.includes(w) && !w.flying : fx.iron.drags(npc));
-  const it = () => (w ? w.pos : lift(npc.position, 1.2));
-  let n = 0;
-  // the line that pulls, for as long as it pulls (the weapon's goes out when it reaches her)
-  every(fx, 0.16, () => held() && n++ < (w ? 4 : 12), () => fx.thread(it, () => fx.chestAt(), MIST.iron, 0.14, 2 * s));
-  if (w) every(fx, 0.025, () => held() && n < 5, () => fx.smoke.puff({ at: w.pos.clone(), color: WELL_DARK, size: 0.2, density: 0.8, life: 0.6, count: 1 }));
-  else every(fx, 0.05, held, () => fx.smoke.puff({ at: lift(npc.position, 0.9), color: STEEL_GREY, size: 0.35, density: 0.4, life: 0.8, drift: back.clone().multiplyScalar(-1), count: 1 }));
-}
 const WELL_DARK = [0.26, 0.28, 0.34];
-/** Gravity well: the mist around falls in, turning, and the air bends in the middle like through a lens. */
-function well(fx, { s }) {
-  const on = () => fx.iron.well, at = fx.iron.well.point.clone();
-  waveIn(fx, at, 5, 0.03 * s, 0.6);
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.04)), true, Infinity, (k, m, t) => {
-    m.position.copy(at);
-    m.scale.setScalar((1.5 + 0.12 * Math.sin(t * 6)) * Math.min(t * 4, 1));
-    return !!on();
-  });
-  let level = 0, last = 0;
-  fx.spawn(new THREE.Mesh(DISC, whirlMist(fx.time)), false, Infinity, (k, m, t) => {
-    const dt = t - last; last = t;
-    level = THREE.MathUtils.clamp(level + dt * (on() ? 3 : -3), 0, 1);
-    m.position.copy(at); m.position.y += 0.9;
-    m.quaternion.copy(fx.camera.quaternion);
-    m.scale.setScalar(2.6 * (0.4 + 0.6 * ease(level)));
-    m.material.uniforms.uDensity.value = level;
-    return !!on() || level > 0;
-  });
-  every(fx, 0.03, on, () => {
-    const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 4, out = new THREE.Vector3(Math.cos(a), 0.15 + within() * 0.3, Math.sin(a));
-    const side = new THREE.Vector3(-out.z, 0, out.x);
-    fx.smoke.puff({ at: at.clone().addScaledVector(out, r), color: WELL_DARK, size: 1.1, density: 0.9, life: 1, drift: out.clone().multiplyScalar(-r * 2).addScaledVector(side, r), spread: 0.05, count: 2 });
-    fx.smoke.streaks({ at: at.clone().addScaledVector(out, r * 0.9), dir: out.negate().addScaledVector(side, 0.35), color: MIST.iron, count: 1, speed: r * 4, spread: 0.02, life: 0.4, length: 2.4, width: 0.09 });
-  });
-}
-/** Dash: the floor kicks up where she stood and she leaves a tail of ash. */
-function dash(fx) {
-  const p = fx.player, from = p.position.clone();
-  fx.smoke.ring({ at: lift(from, 0.12), radius: 1.6, color: ASH, size: 0.4, density: 0.55, life: 0.7, count: 14 });
-  let n = 0;
-  every(fx, 0.03, () => n++ < 9, () => {
-    fx.smoke.puff({ at: lift(p.position, 0.25), color: ASH, size: 0.4, density: 0.5, life: 0.8, count: 1 });
-    fx.smoke.puff({ at: lift(p.position, 1), color: PEWTER_RED, size: 0.28, density: 0.35, life: 0.5, count: 1 });
-  });
-}
-/** Frenzy: a red breath at the start and, with every link of the chain, more and faster mist around her. */
-function frenzy(fx) {
-  const p = fx.player;
-  wave(fx, fx.chestAt().clone(), 3, 0.045, 0.45);
-  cloud(fx, fx.chestAt().clone(), 0.9, PEWTER_RED, 0.45, 0.7, 5, 1.6);
-  let then = 0;
-  fx.run((k, _, t) => {
-    if (t > 0.3 && !fx.pewter.frenzyOn) return false;
-    const n = fx.pewter.frenzyStacks;
-    if (t < then) return;
-    then = t + 0.2 / (1 + n);
-    fx.smoke.puff({ at: lift(p.position, 0.3 + Math.random()).add(new THREE.Vector3(within(), 0, within()).normalize().multiplyScalar(0.5)), color: PEWTER_RED, size: 0.2 + 0.04 * n, density: 0.4, life: 0.6, drift: new THREE.Vector3(0, 1 + 0.4 * n, 0), count: 1 });
-  });
-}
 const COPPER_MIST = [0.52, 0.36, 0.28];   // (a bank of METALS.copper looked like fire)
 /** Coppercloud: a bank of copper mist that fills what it covers and turns slowly; you can see where it ends. */
 function copperCloud(fx) {
@@ -1265,15 +1555,6 @@ function yieldDown(fx, { target: npc }) {
   aimed(fx, npc, BRASS_MIST);
   sweep(fx, npc.position.clone(), 3, BRASS_MIST, 0.9, 1, 0.6);
   for (let i = 0; i < 10; i++) fx.smoke.puff({ at: lift(npc.position, 1.5).add(around(0.4)), color: BRASS_MIST, size: 0.3, density: 0.7, life: 1.3, drift: around(0.8).setY(-1.3), count: 1 });
-}
-/** Fly anchor: the rope of mist from her hands to the anchor, tight while she hangs, and the pull at both ends. */
-function swingRope(fx, { item, s }) {
-  if (!item) return;
-  const on = () => fx.iron.swingItem === item, J = () => fx.player.man?.joints, hands = () => (J() ? new THREE.Vector3().copy(J().handL).add(J().handR).multiplyScalar(0.5) : fx.chestAt());
-  shove(fx, { s: 1.2 * s, target: item }, -1);
-  fx.hold(hands, () => item.position, MIST.iron, 1, on);
-  let n = 0;
-  every(fx, 0.04, () => on() || n++ < 5, () => { if (!on()) fx.smoke.streaks({ at: fx.chestAt().clone(), dir: (fx.player.ctl?.velocity ?? UP).clone().normalize().negate(), color: MIST.iron, count: 4, speed: 5, spread: 0.4, life: 0.3 }); });
 }
 /** Combat reading: an arc over the one who attacks that closes just when the blow lands. */
 function read(fx, { npc }) {
