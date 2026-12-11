@@ -1,5 +1,5 @@
 // F39: the challenges, one per metal: the first loop of the game and how it teaches to play (design: docs/DESAFIOS.md).
-// Only data: the mode that runs them is L91 and how they look, G23. Each one is a station of metals.js (its place, its enemies
+// Only data: the mode that runs them is L92 and how they look, G23. Each one is a station of metals.js (its place, its enemies
 // and its hard goal), played at the minimum level against the clock.
 //   const c = findChallenge('metal-acero');   won(c, S) · lost(c, S) · medal(c, seconds)     (S: level.S, after level.go(c.station))
 import { burst, METAL_LEVELS } from './metals.js';
