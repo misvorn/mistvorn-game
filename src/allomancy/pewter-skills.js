@@ -18,6 +18,8 @@ import { skillStat } from '../progression/skill-stats.js';
 
 export const PEWTER = {
   CHARGE_SPEED: 19, CHARGE_TIME: 0.4, CHARGE_DAMAGE: 18, CHARGE_PUSH: 14, CHARGE_STUN: 1.5, CHARGE_REACH: 1.8,
+  /** GL2: la Embestida rompe lo destructible: a cada cuerpo de la física que lleva por delante le da BREAK_DV m/s (como una bala de cañón) a menos de BREAK_REACH m de la cápsula; BREAK_DENSITY: t/m³ para estimar su masa. */
+  BREAK_DV: 5, BREAK_REACH: 1.4, BREAK_DENSITY: 2.4,
   DASH_SPEED: 15, DASH_TIME: 0.25, DASH_INVULN: 0.4,
   RIPOSTE_WINDOW: 0.7, RIPOSTE_DAMAGE: 26, RIPOSTE_PUSH: 10, RIPOSTE_STUN: 2.5,
   POSTPONE_TIME: 5, POSTPONE_PAYMENTS: 5, POSTPONE_STEP: 1,
@@ -115,12 +117,31 @@ export function createPewterSkills({ player, allomancy, slots, vitals, melee = n
     };
   }
 
+  /** GL2: contra lo que se rompe (paredes, cajas, piezas): un empujón a cada cuerpo de la física que va por delante. */
+  function ramScenery() {
+    for (const s of ctl.solids) {
+      const b = s.body;
+      if (!b?.alive || charge.broke.has(b)) continue;
+      const to = new THREE.Vector3(b.position[0] - ctl.position.x, 0, b.position[2] - ctl.position.z), d = to.length();
+      const half = Math.hypot(...s.size) / 2;
+      if (d > half + P.BREAK_REACH || Math.abs(b.position[1] - ctl.position.y - 1) > half + 1.6 || (d > half && charge.dir.dot(to.normalize()) < 0.3)) continue;
+      const m = s.size[0] * s.size[1] * s.size[2] * P.BREAK_DENSITY;
+      b.applyImpulse([charge.dir.x * m * P.BREAK_DV, 0, charge.dir.z * m * P.BREAK_DV]);
+      charge.broke.add(b); ctl.ghost(b, 1.5);
+      if (charge.broke.size === 1) {
+        const point = new THREE.Vector3().fromArray(b.position);
+        if (!charge.hit.size) slots.emit('cast:hit', 'pewter_charge');
+        slots.emit('impact', 'pewter_charge', { target: null, point, damage: 0 });
+        events.push({ type: 'chargeBreak', point });
+      }
+    }
+  }
   slots.handle('pewter_charge', {
     press: () => {
       if (vitals.dead || ctl.swimming || ctl.hanging) return false;
       const dir = new THREE.Vector3(-Math.sin(player.look.y), 0, -Math.cos(player.look.y));
       ctl.charge(dir, P.CHARGE_SPEED * (1 + 0.3 * allomancy.strength('pewter')), P.CHARGE_TIME);
-      charge = { dir, hit: new Set() };
+      charge = { dir, hit: new Set(), broke: new Set() };
       events.push({ type: 'charge' });
       return true;
     },
@@ -162,7 +183,8 @@ export function createPewterSkills({ player, allomancy, slots, vitals, melee = n
       if (frenzyStacks && t - lastHit > P.FRENZY_CHAIN) frenzyStacks = 0;
       if (frenzyUntil > 0 && t >= frenzyUntil) { frenzyUntil = -1; frenzyStacks = 0; events.push({ type: 'frenzyEnd' }); }
       if (!charge) return;
-      if (!ctl.charging) { if (!charge.hit.size) slots.emit('cast:hit', 'pewter_charge'); charge = null; return; }
+      if (!ctl.charging) { if (!charge.hit.size && !charge.broke.size) slots.emit('cast:hit', 'pewter_charge'); charge = null; return; }
+      ramScenery();
       for (const npc of targets()) {
         if (npc.down || charge.hit.has(npc) || Math.abs(npc.position.y - ctl.position.y) > 2) continue;
         const to = flat(npc), d = to.length();

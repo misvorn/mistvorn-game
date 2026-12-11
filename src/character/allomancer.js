@@ -167,9 +167,9 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
   }
   /** Salto con acero (_steel_jump): una moneda a los pies, empujada contra el piso, y un envión hacia `d`. */
   function steelJump(d) {
-    jumpCd = A.JUMP_COOLDOWN;
+    jumpCd = A.JUMP_COOLDOWN * (kind === 'lanzamonedas' ? 1.6 : 1);
     const coin = coins.scatter(npc.position.clone().setY(npc.position.y + 0.05), new THREE.Vector3());
-    npc.applyImpulse(v.copy(d).multiplyScalar(5));
+    npc.applyImpulse(v.copy(d).multiplyScalar(kind === 'lanzamonedas' ? 3.2 : 5));   // FL8: el lanzamonedas salta menos
     grip({ center: coin.pos, mass: 0 }, 1, 'steel', 0.45);   // (apoyada en el piso: no se mueve, lo mueve a él)
   }
   const foeTarget = { center: new THREE.Vector3(), mass: 70, velocity: null, impulse: (dv) => foeDv.add(dv) };
@@ -209,7 +209,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     const d = toFoe().length();
     set('pewter', d < 6 ? FLARE : BURN);
     steer(d > 1.8 ? to.normalize().multiplyScalar(npc.runSpeed * (1 + 0.4 * metals.strength('pewter'))) : v.set(0, 0, 0));
-    if (d < 2.5 && meleeCd <= 0 && !attack) melee(11, 5, 2.7, 1);
+    if (d < 2.5 && meleeCd <= 0 && !attack) melee(9, 5, 2.7, 1.3);   // FL8: con peltre avivado eran 20 cada 0,5 s
   }
   /** Una moneda tuya que va hacia él (rápida, a menos de 14 m, casi de frente), o null. */
   function incomingCoin() {
@@ -249,12 +249,15 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
     if (npc.time >= strafeAt) { strafe = -strafe; strafeAt = npc.time + 1.5 + Math.random() * 2; }
     if (dodgeCoin()) return;
     const side = dd.set(-to.z, 0, to.x).multiplyScalar(strafe);
-    if (d < 6 && !npc.rioted) {   // enardecido no retrocede
+    const homeD = Math.hypot(npc.position.x - home.x, npc.position.z - home.z);
+    if (homeD > 50) {   // FL8: no se aleja más de ~50 m de su puesto: si pasa, vuelve a pie y sin saltar
+      steer(v.set(home.x - npc.position.x, 0, home.z - npc.position.z).normalize().multiplyScalar(npc.runSpeed));
+    } else if (d < 6 && !npc.rioted) {   // enardecido no retrocede
       steer(v.copy(to).multiplyScalar(-npc.runSpeed));
       if (jumpCd <= 0) steelJump(v.copy(to).negate());
     } else if (d > 18) {
       steer(v.copy(to).multiplyScalar(npc.runSpeed * 0.9));
-      if (jumpCd <= 0 && Math.random() < 0.03) steelJump(v.set(to.x * 0.6, 1.6, to.z * 0.6));   // salto alto: se acerca y gana altura
+      if (jumpCd <= 0 && Math.random() < 0.01) steelJump(v.set(to.x * 0.6, 1.0, to.z * 0.6));   // salto alto: se acerca y gana altura
     } else steer(v.copy(side).multiplyScalar(npc.runSpeed * 0.75).addScaledVector(to, (d - 12) * 0.3));
     if (cooldown <= 0 && d < 24 && lineOfSight()) {
       shootCoin(); volley++;
@@ -336,7 +339,7 @@ export function createAllomancer({ kind = 'violento', scene, heightAt, cast, at,
       }
     } else {
       steer(v.set(0, 0, 0));
-      if (meleeCd <= 0 && !attack) { if (sword) melee(17, 6, 2.9, 0.95); else melee(11, 4, 2.4, 0.6); }
+      if (meleeCd <= 0 && !attack) { if (sword) melee(13, 6, 2.9, 1.2); else melee(8, 4, 2.4, 0.8); }   // FL8: más lento
     }
   }
 
