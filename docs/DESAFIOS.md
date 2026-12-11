@@ -20,7 +20,7 @@ Cada uno usa una estación de F35, con su lugar, sus enemigos y su objetivo dif�
 | # | Metal | Dónde | Objetivo | Se pierde si | Qué enseña | Oro / plata / bronce |
 |---|---|---|---|---|---|---|
 | 1 | Acero | La fundición | Subí al techo empujando los lingotes | — | Lo fijo te mueve a vos | 6 / 10 / 20 s |
-| 2 | Hierro | La cantera | Cruzá los pórticos sin tocar el piso | Tocás el piso | Enganchar, soltar, volver a enganchar | 14 / 19 / 30 s |
+| 2 | Hierro | La cantera | Cruzá los pórticos sin tocar el piso | Tocás el piso | Enganchar, soltar, volver a enganchar | 8 / 12 / 20 s |
 | 3 | Peltre | El cuartel | Llevate a tres de una sola embestida | Embestís y son menos | Primero la línea, después la fuerza | 4 / 7 / 15 s |
 | 4 | Estaño | Los callejones | Llegá al aro sin que te vean | Te ven | Mirar antes de moverse | 16 / 24 / 40 s |
 | 5 | Cinc | La revuelta | Contagiá la furia a tres de una vez | Contagiás a menos | Una emoción en el lugar justo | 5 / 9 / 18 s |
@@ -31,6 +31,11 @@ Cada uno usa una estación de F35, con su lugar, sus enemigos y su objetivo dif�
 Morir siempre pierde. El orden va de moverse (1 y 2) a pegar, mirar, manejar a otros, esconderse y leer.
 
 **Los tiempos son provisorios.** Se fijan jugando: oro, lo que hace Fabri en una buena después de unos 20 intentos; plata, 1,5 veces eso; bronce, 2,5.
+
+**Medido en el juego** (`node tools/challenges-check.mjs --jugar`, 2026-12-11, PC de Fabri): los ocho se pueden ganar al primer intento, ninguno empieza ganado ni perdido, y volver a
+empezar tarda entre 7 y 244 ms; con el aviso de 0,35 s, 0,6 s en el peor caso. El bot salta de lugar para llegar a los enemigos, así que sus tiempos no sirven para las medallas, salvo en hierro,
+donde hace todo el camino con las teclas: 5,7 s. Por eso hierro bajó de 14 / 19 / 30 a 8 / 12 / 20. En estaño el bot esperó cada ronda y tardó 140 s: los 16 s del oro son lo más dudoso de la
+tabla, hay que ver jugando si se llega.
 
 **El bronce mezcla a los enemigos de lugar en cada intento.** Si no, al segundo intento ya sabés dónde está el Nacido y el metal sobra.
 

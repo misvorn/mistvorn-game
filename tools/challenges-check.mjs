@@ -1,4 +1,6 @@
 // F39: the data of the challenges and the ghost, without a browser. Usage: node tools/challenges-check.mjs (npm run desafios).
+// With --jugar it also plays them in the game (the bot of levels-check): each one starts neither won nor lost, can be won, and starting
+// again takes less than RULES.RETRY. The bot jumps to its enemies, so its times are a floor for a person's, not a reference.
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 import { createRecorder, ghostAt, LONGEST } from '../src/levels/ghost.js';
@@ -53,4 +55,48 @@ export async function challengesCheck() {
   return fails === 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) process.exit((await challengesCheck()) ? 0 : 1);
+export async function playChallenges() {
+  const { openLab } = await import('./lab.mjs'), { setup } = await import('./levels-check.mjs');
+  const lab = await openLab({ width: 1280, height: 720 });
+  // (from the sources, not from dist: the game does not import challenges.js yet and the page has to)
+  const vite = await createServer({ server: { port: 0, ws: false, hmr: false }, logLevel: 'error' }); await vite.listen();
+  const base = vite.resolvedUrls.local[0];
+  let fails = 0;
+  try {
+    const page = await lab.open('?capture&debug');
+    for (const id of ['acero', 'hierro', 'peltre', 'estano', 'cinc', 'laton', 'cobre', 'bronce']) {
+      await page.goto(`${base}?capture&debug&sala=metal-${id}&poder=min`); await page.waitForFunction(() => window.lab && window.game?.stage, null, { timeout: 120_000 });
+      await page.evaluate(setup);
+      const r = await page.evaluate(async (id) => {
+        const { findChallenge, won, lost, RULES, stationOf } = await import('/src/levels/challenges.js');
+        const { stage } = window.game, h = window.h, c = findChallenge(id), out = { tries: 0, why: c.why, times: c.times, retry: RULES.RETRY + 0, fade: RULES.FADE };
+        const step = window.lab.step, st = stationOf(c), placed = st.foes; let end = null, from = 0;
+        if (c.foes) st.foes = c.foes(placed);
+        window.lab.step = async (...a) => { const x = await step(...a); end ??= won(c, stage.S) ? { how: 'won', at: stage.S.time - from } : lost(c, stage.S) ? { how: 'lost', at: stage.S.time - from } : null; return x; };
+        // standing still for a second: nothing is over
+        stage.go(c.station); await h.wait(60); out.idle = end?.how ?? 'ok';
+        const all = [];
+        for (; out.tries < 6 && end?.how !== 'won'; out.tries++) {
+          end = null; stage.go(c.station); await h.wait(20); end = null; from = stage.S.time;
+          try { await window.play[st.skill](); } catch (e) { out.error = e.message; }
+          await h.wait(3); all.push(end ? `${end.how} ${end.at.toFixed(1)}` : `${'sin terminar'}`);
+        }
+        out.all = all; out.end = end;
+        // starting again: the call and its first frame, drawn
+        out.ms = []; for (let i = 0; i < 8; i++) { const t = performance.now(); stage.restart(); await step(1 / 60, 1); await new Promise(requestAnimationFrame); out.ms.push(Math.round(performance.now() - t)); }
+        st.foes = placed;
+        return out;
+      }, `metal-${id}`);
+      const slow = Math.max(...r.ms) / 1000 + r.fade, ok = r.idle === 'ok' && r.end?.how === 'won' && slow < r.retry && !r.error;
+      if (!ok) fails++;
+      console.log(`${ok ? 'OK   ' : 'FALLA'} ${id}: quieta ${r.idle}; ${r.all.join(', ')} (oro ${r.times[0]} s); reiniciar ${Math.min(...r.ms)}-${Math.max(...r.ms)} ms${r.error ? `; ERROR ${r.error}` : ''}`);
+    }
+    for (const e of new Set(lab.errors)) if (!/vite|websocket/i.test(e)) console.log(`  aviso, error en la página: ${e}`);
+  } finally { await vite.close(); await lab.close(); }
+  return fails === 0;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const data = await challengesCheck(), play = process.argv.includes('--jugar') ? await playChallenges() : true;
+  process.exit(data && play ? 0 : 1);
+}

@@ -22,7 +22,7 @@ const mixed = (foes, random = Math.random) => {
  *  is), with `why` said in a few words; times: seconds for gold, silver and bronze, to be tuned by playing; ghost: her best try runs with her. */
 export const CHALLENGES = [
   { level: 'metal-acero', station: 0, text: 'Subí al techo de la fundición', teaches: 'Lo fijo no se mueve: te mueve a vos.', times: [6, 10, 20], ghost: true },
-  { level: 'metal-hierro', station: 0, text: 'Cruzá los pórticos sin tocar el piso', teaches: 'El hierro es tu soga: enganchar, soltar y volver a enganchar.', times: [14, 19, 30], ghost: true,
+  { level: 'metal-hierro', station: 0, text: 'Cruzá los pórticos sin tocar el piso', teaches: 'El hierro es tu soga: enganchar, soltar y volver a enganchar.', times: [8, 12, 20], ghost: true,
     why: 'Tocaste el piso', lose: (S) => S.ctl.onFloor && S.ctl.position.y < 1 },
   { level: 'metal-peltre', station: 1, text: 'Llevate a tres de una sola embestida', teaches: 'Primero la línea, después la fuerza.', times: [4, 7, 15], ghost: true,
     why: 'No llegaste a tres', lose: (S) => S.all('cast', (e) => e.id === 'pewter_charge').some((e) => S.time - e.t > 1.5) && burst(S.all('impact', (e) => e.id === 'pewter_charge'), 0.7) < 3 },
