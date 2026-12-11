@@ -1,7 +1,7 @@
 // LG5: el aura del cuerpo potenciado por el peltre. Un contorno rojizo, fino y traslúcido alrededor del cuerpo, que se
 // desvanece hacia afuera: las mismas mallas dibujadas otra vez con las caras de atrás empujadas hacia afuera un
 // ancho fijo en pantalla (como el contorno de tinta de silhouette.js). Sirve para el monigote (instancias) y para Vin (piel).
-//   const aura = createAura(player, () => cuánta);  (0 nada, 1 la Furia entera)  cada cuadro: aura.update(dt)
+//   const aura = createAura(player, () => cuánta);  (0 nada, 1 el Frenesí entero)  cada cuadro: aura.update(dt)
 import * as THREE from 'three';
 
 const COLOR = new THREE.Color().setRGB(0.95, 0.3, 0.16, THREE.SRGBColorSpace);
