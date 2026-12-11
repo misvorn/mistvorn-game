@@ -1,3 +1,20 @@
 {
-  "agent": "mistvorn"
+  "agent": "mistvorn",
+  "permissions": {
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push * --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git reset --hard*)",
+      "Bash(git reset * --hard*)",
+      "Bash(git branch -D*)",
+      "Bash(git branch * -D*)",
+      "Bash(git clean -f*)",
+      "Bash(git clean -*f*)",
+      "Bash(git clean * -f*)",
+      "Bash(git clean --force*)"
+    ]
+  }
 }
