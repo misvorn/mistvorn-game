@@ -18,3 +18,4 @@ El halo se lee de pasado a futuro y se difumina, sin ocultar al NPC. Gabi lo pru
 - 2026-12-10 — Fabri — También es provisional el ojo de alerta del vigía que toca el cuerno (`vfx.js`: `alertSign`, sale de `markSign`; LF3).
 - 2026-12-10 — Fabri — Los Sentidos extremos provisionales no le gustan a Fabri: conviene rehacer el efecto, no partir de este. La Marca del cazador sí le gustó.
 - 2026-12-11 — Fabri — Mi parte (LF8) ya está en `develop`.
+- 2026-12-11 — Lucho — Revisión: se cierran acá los provisionales de estaño (Marca, Sentidos extremos, ojo de alerta, Lectura de combate y Rastro). Recordatorio: los Sentidos extremos hay que rehacerlos; la Marca del cazador gustó.

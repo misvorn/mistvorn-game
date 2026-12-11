@@ -35,3 +35,4 @@ Cada una con su efecto, legible y sin tapar la pantalla. Gabi lo prueba.
 - 2026-12-11 — Fabri — Lo tuyo se juntó con F34 en `vfx.js`. El contorno leía `pewter.furious`, que se fue con L79: ahora lee `frenzyOn`, así que sale con el
   Frenesí, y se apaga con Desvanecerse. La burbuja del marcado queda sobre la Marca nueva de LF8. Paso, Contragolpe, Postergar y Frenesí tienen
   un efecto provisional (FG3). Mi parte (LF6) ya está en `develop`.
+- 2026-12-11 — Lucho — Revisión: Fabri y la Embestida: GL2 (hecha) emite `impact` con el punto y el evento `chargeBreak` cuando rompe algo; el efecto de choque puede engancharse ahí en vez de mirar por su cuenta (ver GL2). Los provisionales de Paso, Contragolpe, Postergar y Frenesí se cierran acá.
