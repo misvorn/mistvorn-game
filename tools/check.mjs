@@ -1,4 +1,5 @@
 // Los chequeos sin pantalla, en orden (npm run check: primero arma dist/). Sale con 1 si alguno falla.
+import { closeLabs } from './lab.mjs';
 import { screens } from './screens.mjs';
 import { perf } from './perf.mjs';
 import { gaps } from './gaps.mjs';
@@ -79,7 +80,8 @@ const CHECKS = [
 
 // Sin nombres corren todos (integraciones y cierre de hito). Con nombres, solo esos: npm run check -- move steel
 // (antes de mergear una tarea: lo que se implementó y lo que afecta directamente; ver SISTEMA_DE_TRABAJO.md).
-// npm run check -- --lista muestra los nombres.
+// npm run check -- --lista muestra los nombres. Un chequeo que se rompe o se cuelga cuenta como FALLA y sigue el próximo (F38):
+// CHECK_TIMEOUT=<segundos> cambia cuánto se espera a cada uno (900 si no).
 const args = process.argv.slice(2);
 if (args.includes('--lista')) {
   for (const [id, label] of CHECKS) console.log(`${id.padEnd(12)} ${label}`);
@@ -90,11 +92,22 @@ if (unknown.length) {
   console.log(`no existe: ${unknown.join(', ')} (npm run check -- --lista)`);
   process.exit(1);
 }
-let ok = true;
+const LIMIT = Number(process.env.CHECK_TIMEOUT) || 900;
+async function attempt(run) {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`no terminó en ${LIMIT} s (CHECK_TIMEOUT)`)), LIMIT * 1000); });
+  try { return await Promise.race([run(), late]); } catch (e) {
+    console.log(`ERROR ${e?.stack ?? e}`);
+    await closeLabs();
+    return false;
+  } finally { clearTimeout(timer); }
+}
+const failed = [];
 for (const [id, name, run] of CHECKS) {
   if (args.length && !args.includes(id)) continue;
-  const passed = await run();
-  console.log(`${passed ? 'OK   ' : 'FALLA'} ${name}`);
-  ok &&= passed;
+  const from = Date.now(), passed = await attempt(run);
+  console.log(`${passed ? 'OK   ' : 'FALLA'} ${name} (${Math.round((Date.now() - from) / 1000)} s)`);
+  if (!passed) failed.push(id);
 }
-process.exit(ok ? 0 : 1);
+console.log(failed.length ? `\nFallan ${failed.length}: ${failed.join(', ')}` : '\nTodo OK');
+process.exit(failed.length ? 1 : 0);
