@@ -71,8 +71,7 @@ const BODIES = {
 function numbers(id, eq, levels) {
   switch (id) {
     case 'steel_light_push': case 'iron_pull':
-      return `mueves objetos de hasta ${Math.round(powerMass(eq))} kg, con ${Math.round(3 * Math.max(eq - 1, 0))} % más de fuerza; lo más pesado o fijo te mueve a ti.`;
-    case 'steel_combat_coin': return `el empuje de la moneda tiene ${Math.round(3 * Math.max(eq - 1, 0))} % más de fuerza.`;
+      return `mueves objetos de hasta ${Math.round(powerMass(eq))} kg; lo más pesado o fijo te mueve a ti.`;
     case 'steel_coin_shield': return `${shieldCount(eq)} monedas, ${Math.round(shieldBlockChance(shieldCount(eq)) * 100)} % de probabilidad de desviar un golpe.`;
   }
   return '';
