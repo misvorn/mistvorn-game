@@ -305,7 +305,7 @@ if (player) {
     const at = AT_ONE.has(skill_id) ? aim.target : null;   // (F34: at the one it goes to)
     player.skill(skill_id, at ? at.position.clone().setY(at.position.y + 1.2) : player.position.clone().add({ x: -Math.sin(player.look.y) * 5, y: 1.3, z: -Math.cos(player.look.y) * 5 }));
   });
-  slots.on('cast:end', ({ skill_id }) => { if (skill_id === 'iron_coin_magnet') player?.dropGesture('skill', skill_id); });   // (LF10: held as long as the key)
+  slots.on('cast:end', ({ skill_id }) => { if (skill_id === 'iron_coin_magnet') player?.releaseGesture(skill_id); });   // (LF10: held as long as the key)
 }
 // F34: un solo apuntado para la moneda, los poderes y la mira (aim.js); lo que se ve marcado es a quién va
 // (nunca los tuyos, los domados ni los que se rindieron)
