@@ -3,7 +3,7 @@ id: FL8
 dueño: Lucho
 tipo: lógica
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [F35, F36, FL7]
 ---
 ## Qué hay que hacer
@@ -33,9 +33,5 @@ Lucho revisó los cambios y respondió las tres decisiones.
 ## Notas
 - 2026-12-10 — Fabri — creada al terminar F35 y F36.
 - 2026-12-11 — Fabri — F35 y F36 ya están en `develop`.
-- 2026-12-11 — Fabri — **Propuesta de respuesta** (la tarea la cierra Lucho): aprobar los cambios chicos y, en las tres decisiones:
-  1. **Violento y Nacido de cerca:** bajar el ritmo, no el daño (que pegue fuerte pero deje leer y responder: exigente y justo). Un golpe cada
-     ~0,9 s en medio y el ritmo de hoy en difícil.
-  2. **Lanzamonedas que se va:** ponerle un límite desde donde apareció (unos 60 m) y que vuelva; hoy `allomancer.js` no tiene ninguno.
-  3. **"+X % de fuerza":** sacarlo del texto de Empuje y Tirón. Comprobado en `steel-iron.js`: lo que sube con el nivel es la masa que movés, la
-     fuerza no. Sumar fuerza cambiaría los saltos y habría que rehacer las distancias.
+- 2026-12-11 — Lucho — Aprobada por Lucho: los cambios de Fabri quedan. Las tres decisiones (ritmo de Violento y Nacido, lanzamonedas que se escapa, texto de +X % de fuerza) no se resolvieron: siguen abiertas.
+- 2026-12-11 — Lucho — Decidido y aprobada por Lucho: Violento y Nacido pegan más lento (violento 9 cada 1,3 s; nacido 13 cada 1,2 s con espada y 8 cada 0,8 s a puño); el lanzamonedas salta menos y vuelve a pie si pasa 50 m de su puesto; se saca el "+X % de fuerza" del texto de Empuje, Tirón y Moneda de combate.

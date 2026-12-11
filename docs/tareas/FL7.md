@@ -3,7 +3,7 @@ id: FL7
 dueño: Lucho
 tipo: lógica
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [F34, FL5, FL6]
 ---
 ## Qué hay que hacer
@@ -38,6 +38,4 @@ Lucho probó el combo contra soldados y contra el koloss, y aprobó o corrigió 
 - 2026-12-11 — Fabri — F34 ya está en `develop`. Decisión de Fabri: si Lucho tiene o quiere un sistema de apuntado propio, manda el de Lucho. En `develop` no
   había uno común (cada poder tenía su cono), por eso entró `aim.js`; empujar y tirar siguen con tu selección de L41. Si preferís el tuyo, se
   cambia en `aim.js` (`take` y `shot`) y lo toman todos.
-- 2026-12-11 — Fabri — **Propuesta de respuesta** (la tarea la cierra Lucho): el apuntado ya está resuelto, quedan los valores de L88 (`BEND` 1,5°, `BEND_LOCKED` 6°,
-  `SOFT` 4°) y la cámara libre con el fijado. Del resto, aprobar los golpes que avanzan (`LUNGE` 3,2 m), que es lo único que cambia cómo se juega:
-  falta que Lucho lo pruebe contra el koloss. Lo demás (efectos que salieron de la lógica, dormido de verdad, sonido único) no cambia reglas.
+- 2026-12-11 — Lucho — Aprobada por Lucho (todo lo de F34 queda como está en develop).
