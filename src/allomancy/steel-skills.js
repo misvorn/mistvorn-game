@@ -16,6 +16,8 @@ import * as THREE from 'three';
 import { equivLevel } from '../progression/skill-tree.js';
 import { shieldCount, shieldBlockChance } from '../progression/skill-text.js';
 import { skillStat } from '../progression/skill-stats.js';
+import { METALS } from './metals.js';
+import { createMistThread, MIST } from './mist.js';
 
 export const STEEL = {
   COIN_HAND_SPEED: 13, COIN_STEEL_SPEED: 14,
@@ -28,7 +30,10 @@ export const STEEL = {
    *  [m, parte]: hasta ahí pega entero y al final del alcance, esa parte; BLAST monedas en el mismo a menos de CLOSE m lo
    *  levantan (THROW m/s) y lo aturden STUN s; RECOIL: m/s hacia atrás, parada y en el aire; KICK [m, s] y PUNCH [grados, s]: la cámara. */
   SHOTGUN: { SPEED: 40, SPREAD: 0.05, RANGE: 9, KNOCK: 3, FADE: [2.5, 0.4], BLAST: 3, CLOSE: 4, THROW: 6, STUN: 0.9, RECOIL: [2.5, 5], KICK: [0.1, 0.24], PUNCH: [6, 0.2] },
-  IMPACT: { shield: 0.45, field: 0.67, shotgun: 0.18 },
+  /** L89: la Lluvia. PER_LEVEL: monedas que tira por nivel (20 en el 1, 100 en el 5); LOST: la parte que se pierde al tocar el piso (el resto queda para juntar); RANGE: m; RADIUS/TIME: la zona; TICK: s entre golpes; DAMAGE: por golpe; SLOW: velocidad de los de adentro;
+   *  RISE: s que suben las monedas; EXEC: s hasta que empieza la zona; HEIGHT: m sobre la zona donde se juntan. A ajustar jugando. */
+  RAIN: { PER_LEVEL: 20, LOST: 0.5, RANGE: 40, RADIUS: 5, TIME: 4, TICK: 0.5, DAMAGE: 5, SLOW: 0.6, RISE: 1.1, SHOWER: 2.2, EXEC: 2, HEIGHT: 10, UP_SPEED: 45, FALL_SPEED: 45 },
+  IMPACT: { shield: 0.45, field: 0.67, shotgun: 0.18, rain: 0.3 },
 };
 
 export function createSteelSkills({ player, camera, coins, allomancy, progress, slots, melee = null, targets = () => [], scene = null, now }) {
@@ -85,6 +90,64 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
     events.push({ type: 'shotgun', count: n, dir: base.clone() });
   }
 
+  // --- Lluvia de monedas (L89) ---
+  let rain = null, rainAim = null;   // rain: { center, apex, coins, fell, fallAt, start, until, next, lvl }; rainAim: el punto del círculo mientras se apunta
+  const rainPoint = (out) => {
+    const R = S.RAIN, look = camera.getWorldDirection(new THREE.Vector3()), from = coins.chest(new THREE.Vector3());
+    const hit = coins.castWorld(camera.position, look, R.RANGE + 10);
+    const p = hit ? hit.point.clone() : camera.position.clone().addScaledVector(look, R.RANGE);
+    const flat = p.clone().sub(from).setY(0), d = flat.length();
+    if (d > R.RANGE) p.copy(from).addScaledVector(flat.divideScalar(d), R.RANGE).setY(hit ? hit.point.y : from.y - 1.2);
+    return out.copy(p);
+  };
+  function fireRain() {
+    const R = S.RAIN, from = coins.chest(new THREE.Vector3()), center = rainPoint(new THREE.Vector3());
+    const lvl = slots.levelOf('steel_coin_rain'), n = Math.min(R.PER_LEVEL * lvl, coins.held);
+    if (n <= 0) return;
+    const apex = center.clone().setY(center.y + R.HEIGHT), toApex = apex.clone().sub(from), dist = toApex.length(), list = [];
+    for (let i = 0; i < n; i++) {   // salen de las manos en abanico y suben al punto de reunión
+      const jitter = new THREE.Vector3((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.12);
+      const dir = toApex.clone().normalize().add(jitter).normalize();
+      const c = coins.launch(from.clone().addScaledVector(dir, 0.5), dir.multiplyScalar(R.UP_SPEED), { range: dist + Math.random() * 1.5 });
+      if (c) { c.spot = new THREE.Vector3((Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 2.4); c.lost = Math.random() < R.LOST; list.push(c); }
+    }
+    const order = list.map((_, i) => i).sort(() => Math.random() - 0.5), t = now();   // una cada ~SHOWER/n s, en orden al azar y sin grupos
+    list.forEach((c, i) => { c.dropAt = t + R.RISE + (order[i] + Math.random() * 0.9) / list.length * R.SHOWER; c.seed = order[(i * 7 + 3) % list.length]; });
+    rain = { center, apex, coins: list, start: t + R.RISE + 0.5, until: t + R.RISE + 0.5 + R.TIME * skillStat('steel_coin_rain', 'power', lvl), next: t + R.RISE + 0.5, lvl };
+    events.push({ type: 'rain', center: center.clone(), count: list.length });
+  }
+  function updateRain() {
+    if (!rain) return;
+    const R = S.RAIN, t = now(), radius = R.RADIUS * skillStat('steel_coin_rain', 'power', rain.lvl);
+    for (const c of rain.coins) if (c.lost && c.dropped && c.state === 'rest') coins.discard(c);   // la mitad se pierde al tocar el piso
+    // las monedas esperan arriba (quietas junto al punto de reunión) y cada una cae a su hora: llueve, no cae todo junto
+    let waiting = 0;
+    for (const c of rain.coins) {
+      if (!coins.coins.includes(c) || c.dropped) continue;
+      if (t < c.dropAt) {
+        waiting++;
+        if (c.state === 'falling' || c.pos.distanceTo(rain.apex) < 1.6) { c.range = 0; c.pos.copy(rain.apex).add(c.spot); c.pinned = true; c.vel.set(0, 0, 0); c.state = 'flying'; }
+        continue;
+      }
+      const a = c.seed * 2.39996 + Math.random() * 0.5, r = Math.sqrt((c.seed + Math.random()) / rain.coins.length) * radius;   // repartidas parejo por la zona
+      const to = rain.center.clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+      c.pinned = false; c.dropped = true; c.state = 'flying'; c.straight = true; c.boost = false; c.range = 0; c.flown = 0;   // cae como bala
+      if (c.pos.distanceTo(rain.apex) > 3) c.pos.copy(rain.apex).add(c.spot);
+      c.vel.copy(to.sub(c.pos).setLength(R.FALL_SPEED));
+    }
+    if (t < rain.start) return;
+    if (t >= rain.until) { rain = null; events.push({ type: 'rainEnd' }); return; }
+    if (t < rain.next) return;
+    rain.next = t + R.TICK;
+    const dmg = R.DAMAGE * skillStat('steel_coin_rain', 'damage', rain.lvl), slow = Math.max(R.SLOW - 0.04 * (rain.lvl - 1), 0.3);
+    for (const npc of targets()) {
+      if (!npc || npc.down || Math.hypot(npc.position.x - rain.center.x, npc.position.z - rain.center.z) > radius || Math.abs(npc.position.y - rain.center.y) > 5) continue;
+      npc.takeHit(new THREE.Vector3(), dmg, 'player');
+      npc.slow?.(slow, R.TICK + 0.2);
+      slots.emit('impact', 'steel_coin_rain', { target: npc, damage: dmg });
+    }
+  }
+
   // --- Escudo y su reventón ---
   function dismissShield() { coins.held += shield; shield = 0; }
   function nova(id) {
@@ -131,7 +194,8 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
   const api = {
     events, STEEL,
     /** F35: everything off at once (a station of a level that starts over). */
-    reset() { dismissShield(); shieldUntil = fieldUntil = -1; pending.length = 0; },
+    reset() { dismissShield(); shieldUntil = fieldUntil = -1; pending.length = 0; rain = rainAim = null; },
+    get rain() { return rain; },
    
     get shield() { return shield; },
     get fieldOn() { return now() <= fieldUntil; },
@@ -142,6 +206,8 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
       for (let i = pending.length - 1; i >= 0; i--) if (now() >= pending[i].at) { const p = pending.splice(i, 1)[0]; p.fire(); }
       if (shield > 0 && now() > shieldUntil) { dismissShield(); events.push({ type: 'shieldOver' }); }
       updateField();
+      updateRain();
+      drawRain();
       spin += dt;
       draw();
     },
@@ -174,6 +240,12 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
     press: () => coins.held >= S.SHOTGUN_COINS,
     release: () => cast('steel_shotgun', S.IMPACT.shotgun, fireShotgun),
   });
+  slots.handle('steel_coin_rain', {
+    aimed: true,
+    press: () => { if (coins.held < S.RAIN.PER_LEVEL * slots.levelOf('steel_coin_rain')) return false; rainAim = new THREE.Vector3(); return true; },
+    release: () => { rainAim = null; cast('steel_coin_rain', S.IMPACT.rain, fireRain); },
+  });
+  slots.on('cast:end', ({ skill_id }) => { if (skill_id === 'steel_coin_rain') rainAim = null; });
   if (melee) melee.deflect = api.deflect;
 
   // --- las monedas del escudo girando (el campo y las ondas los dibuja vfx.js, G12) ---
@@ -207,6 +279,48 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
       transparent: true, depthWrite: false,
     }), 24);
     haze.count = 0; haze.frustumCulled = false; scene.add(haze);
+  }
+  // el telegraph de la Lluvia (provisorio, LG11): limpio y quieto, con las hebras de bruma de acero del empuje (mist.js): una sola línea
+  // suave de la mano al punto de reunión, un aro fino ahí, las generatrices rectas del cono y el borde de la zona con un disco tenue.
+  // Una onda de luz sube por la línea y baja por el cono para que se entienda el recorrido.
+  const GEN = 12;
+  let tele = null;
+  const pts = (n) => Array.from({ length: n + 1 }, () => new THREE.Vector3());
+  function drawRain() {
+    if (!scene) return;
+    if (!tele) {
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, uniforms: { uColor: { value: new THREE.Color(...MIST.steel) } },
+        vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform vec3 uColor; varying vec2 vP; void main() { float r = length(vP); gl_FragColor = vec4(uColor, 0.05 + 0.1 * smoothstep(0.55, 1.0, r));\n#include <colorspace_fragment>\n}',
+      }));
+      disc.renderOrder = 10; disc.visible = false; scene.add(disc);
+      tele = {
+        disc, arc: createMistThread(scene, 48, 0.22), halo: createMistThread(scene, 40, 0.09), ring: createMistThread(scene, 72, 0.2),
+        gen: Array.from({ length: GEN }, () => createMistThread(scene, 12, 0.07)),
+        P: { arc: pts(48), halo: pts(40), ring: pts(72), gen: Array.from({ length: GEN }, () => pts(12)) },
+      };
+    }
+    const all = () => [tele.arc, tele.halo, tele.ring, ...tele.gen];
+    const R = S.RAIN, center = rainAim ?? (rain && now() < rain.start + R.SHOWER ? rain.center : null);
+    if (!center) { for (const th of all()) th.hide(); tele.disc.visible = false; return; }
+    const radius = R.RADIUS * skillStat('steel_coin_rain', 'power', rain ? rain.lvl : slots.levelOf('steel_coin_rain'));
+    const c = center === rainAim ? rainPoint(rainAim) : center, hand = coins.chest(new THREE.Vector3()), apex = c.clone().setY(c.y + R.HEIGHT), T = now();
+    const mid = hand.clone().lerp(apex, 0.5).setY(Math.max(hand.y, apex.y) + 2.5), A = MIST.steel, B = [0.8, 0.9, 1];
+    const pulse = (T * 0.8) % 1.4, tilt = new THREE.Vector3();
+    tele.P.arc.forEach((p, i, P) => { const u = i / (P.length - 1); p.copy(hand).multiplyScalar((1 - u) ** 2).addScaledVector(mid, 2 * u * (1 - u)).addScaledVector(apex, u * u); });
+    tele.arc.path(tele.P.arc, A, B, 1, T, camera, pulse);
+    tele.P.halo.forEach((p, i, P) => { const a = i / (P.length - 1) * Math.PI * 2; p.set(apex.x + Math.cos(a) * 1.2, apex.y, apex.z + Math.sin(a) * 1.2); });
+    tele.halo.path(tele.P.halo, A, B, 0.9, T, camera, -9);
+    tele.gen.forEach((th, i) => {
+      const a = i / GEN * Math.PI * 2, P = tele.P.gen[i];
+      tilt.set(Math.cos(a), 0, Math.sin(a));
+      P.forEach((p, j) => { const u = j / (P.length - 1); p.set(apex.x + tilt.x * (1.2 + (radius - 1.2) * u), apex.y + (c.y + 0.08 - apex.y) * u, apex.z + tilt.z * (1.2 + (radius - 1.2) * u)); });
+      th.path(P, A, B, 0.55, T, camera, 1.4 - pulse);
+    });
+    tele.P.ring.forEach((p, i, P) => { const a = i / (P.length - 1) * Math.PI * 2; p.set(c.x + Math.cos(a) * radius, c.y + 0.08, c.z + Math.sin(a) * radius); });
+    tele.ring.path(tele.P.ring, A, B, 1, T, camera, -9);
+    tele.disc.position.set(c.x, c.y + 0.05, c.z); tele.disc.scale.setScalar(radius); tele.disc.visible = true;
   }
   const dummy = new THREE.Object3D(), tilt = new THREE.Euler(), along = new THREE.Vector3();
   function draw() {

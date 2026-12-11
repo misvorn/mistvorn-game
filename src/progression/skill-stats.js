@@ -14,6 +14,7 @@ const MIN_FACTOR = 0.5;
 export const SKILL_STATS = {
   // acero (el Empuje y la Moneda se sostienen; el Escudo gasta monedas)
   steel_magnetic_field: { cost: 10, cooldown: 14 },
+  steel_coin_rain: { cost: 10, cooldown: 15, damage: 1 },   // provisional (L89)
   steel_shotgun: { cost: 10, cooldown: 6, damage: 1 },   // provisional (L76)
   // hierro (el Tirón se sostiene)
   iron_claw: { cost: 5, cooldown: 4 }, iron_swing: { cost: 5, cooldown: 3 }, iron_snatch: { cost: 10, cooldown: 12, damage: 1 }, iron_well: { cost: 20, cooldown: 25 },   // provisional (L77, L78)

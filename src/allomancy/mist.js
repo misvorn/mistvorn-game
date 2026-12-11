@@ -7,7 +7,7 @@ const N = 32, WIDTH = 0.3;
 /** The colours as seen in the world: iron's own grey vanished into the grey sky, so it shows as bright silver. */
 export const MIST = { steel: [0.35, 0.6, 1.0], iron: [0.9, 0.95, 1.0] };
 
-export function createMistThread(scene) {
+export function createMistThread(scene, N = 32, WIDTH = 0.3) {   // (N tramos y WIDTH m de ancho: la Lluvia usa otros)
   const position = new Float32Array((N + 1) * 6), uv = new Float32Array((N + 1) * 4), index = [];
   for (let i = 0; i <= N; i++) uv.set([i / N, -1, i / N, 1], i * 4);
   for (let i = 0; i < N; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
@@ -59,6 +59,28 @@ export function createMistThread(scene) {
         position.set([at.x - side.x * half, at.y - side.y * half, at.z - side.z * half, at.x + side.x * half, at.y + side.y * half, at.z + side.z * half], i * 6);
       }
       geometry.attributes.position.needsUpdate = true;
+      uniforms.uA.value.setRGB(...colorA, THREE.SRGBColorSpace);
+      uniforms.uB.value.setRGB(...colorB, THREE.SRGBColorSpace);
+      uniforms.uTime.value = time; uniforms.uLength.value = length; uniforms.uStrength.value = strength; uniforms.uPulse.value = pulse;
+      mesh.visible = true;
+    },
+    /** La misma hebra siguiendo una poligonal de N + 1 puntos (la Lluvia: el trazo con forma). */
+    path(points, colorA, colorB, strength, time, camera, pulse = -9) {
+      let length = 0;
+      for (let i = 1; i <= N; i++) length += points[i].distanceTo(points[i - 1]);
+      if (length < 0.05) { mesh.visible = false; return; }
+      let run = 0;
+      for (let i = 0; i <= N; i++) {
+        if (i) run += points[i].distanceTo(points[i - 1]);
+        const u = run / length, loose = Math.sin(Math.min(Math.max(u, 0), 1) * Math.PI);
+        at.copy(points[i]);
+        dir.subVectors(points[Math.min(i + 1, N)], points[Math.max(i - 1, 0)]).normalize();
+        side.crossVectors(dir, eye.subVectors(camera.position, at)).normalize();
+        const half = WIDTH / 2 * (0.5 + 0.5 * loose);
+        position.set([at.x - side.x * half, at.y - side.y * half, at.z - side.z * half, at.x + side.x * half, at.y + side.y * half, at.z + side.z * half], i * 6);
+        uv[i * 4] = uv[i * 4 + 2] = u;
+      }
+      geometry.attributes.position.needsUpdate = true; geometry.attributes.uv.needsUpdate = true;
       uniforms.uA.value.setRGB(...colorA, THREE.SRGBColorSpace);
       uniforms.uB.value.setRGB(...colorB, THREE.SRGBColorSpace);
       uniforms.uTime.value = time; uniforms.uLength.value = length; uniforms.uStrength.value = strength; uniforms.uPulse.value = pulse;

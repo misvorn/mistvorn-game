@@ -76,6 +76,8 @@ export function createSlots({ progress, allomancy, canvas = null, now }) {
     },
     /** L73: costo de reserva y recarga (s) con el nivel de ahora, para el HUD. */
     costOf, cooldownOf, levelOf,
+    /** L90: recarga a medida (la del Imán: lo que lo mantuviste). */
+    setCooldown(id, seconds) { if (seconds > 0 && !api.noCooldown) { cdLen[id] = seconds; readyAt[id] = now() + seconds; } },
     /** L45: los segundos que le faltan a la recarga (0 si está lista o no tiene), para el número de la barra. */
     secondsLeft: (id) => (cdLen[id] && !handlers[id]?.cooldown ? Math.max((readyAt[id] ?? 0) - now(), 0) : 0),
     /** Usa la habilidad de esa tecla. Devuelve si se usó. */

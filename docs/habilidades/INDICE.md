@@ -33,6 +33,8 @@ de `HeroClips.SKILLS` que usaba esa habilidad.
 | `atium_guided` | Monedas guiadas | atium | activa | 12 | `coin_wave` | — | pausada |
 | `atium_read` | Leer la pelea | atium | pasiva | 16 | — | — | pausada |
 | `atium_eternal` | Momento eterno | atium | activa | 20 | `burn_focus` | — | pausada |
+| `steel_coin_rain` | Lluvia de monedas | acero | activa | — | — | no | hecho (L89) |
+| `iron_coin_magnet` | Imán de monedas | hierro | activa | — | — | no | hecho (L90) |
 | `steel_shotgun` | Metralla de acero | acero | activa | — | — | no | hecho (plan v2, L76) |
 | `iron_swing` | Ancla de vuelo | hierro | activa | — | — | no | hecho (plan v2, L78) |
 | `iron_claw` | Garra | hierro | activa | — | — | no | hecho (plan v2, L77) |

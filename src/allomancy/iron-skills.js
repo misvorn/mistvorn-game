@@ -22,6 +22,8 @@ export const IRON = {
   SWING_REACH: 30, SWING_MAX_TIME: 8, SWING_CONE: THREE.MathUtils.degToRad(14), SWING_EXTRA_CAP: 28,
   WELL_RANGE: 30, WELL_RADIUS: 14, WELL_TIME: 6, WELL_PULL: 12, WELL_NPC_PULL: 7, WELL_HOLD: 1.2,
   MASS_FACTOR: 1.5,   // cuánto pesa lo que agarra: el poder de tirón del nivel de la habilidad × esto (un soldado, 95 kg, desde el nivel 1)
+  /** L90: el Imán. RADIUS: m; SPEED: m/s con que vuelan; CATCH: m a los que se guardan; MAX_HOLD: s sostenido (1 s de recarga por cada uno). */
+  MAGNET: { RADIUS: 15, SPEED: 16, CATCH: 1.1, MAX_HOLD: 10 },
   SNATCH_SECONDS: 8, SNATCH_FLIGHT: 0.35, HOVER_TIME: 2, THROW_SPEED: 24, HOMING: 8, HOVER_DIST: 2.4, WEAPON_MASS: 4, HIT_SPEED: 7, HIT_RADIUS: 0.9, WEAPON_DAMAGE: 22, WEAPON_KNOCK: 9,
 };
 
@@ -207,13 +209,39 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
   }
   slots.handle('iron_well', { press: startWell });
 
+  // --- Imán de monedas (L90) ---
+  let magnet = null;   // { since }
+  function updateMagnet(dt) {
+    if (!magnet) return;
+    const M = I.MAGNET, c = chest(), radius = M.RADIUS * skillStat('iron_coin_magnet', 'power', slots.levelOf('iron_coin_magnet'));
+    if (now() - magnet.since >= M.MAX_HOLD) { slots.end('iron_coin_magnet'); return; }
+    for (const coin of [...coins.coins]) {
+      if (coin.owner || (coin.state !== 'rest' && !coin.magnet)) continue;
+      const to = c.clone().sub(coin.pos), d = to.length();
+      if (d > radius) { if (coin.magnet) { coin.magnet = false; coin.state = 'falling'; } continue; }
+      if (d < M.CATCH) { coins.catch(coin); continue; }
+      coins.free(coin);
+      coin.magnet = true; coin.pulled = true; coin.left = true;
+      coin.vel.copy(to).setLength(Math.min(M.SPEED, d * 6 + 3));
+    }
+  }
+  slots.handle('iron_coin_magnet', {
+    press: () => { magnet = { since: now() }; events.push({ type: 'magnet' }); slots.emit('cast:hit', 'iron_coin_magnet'); return true; },
+    release: () => {
+      if (!magnet) return;
+      for (const coin of coins.coins) if (coin.magnet) { coin.magnet = false; coin.state = 'falling'; }
+      slots.setCooldown('iron_coin_magnet', Math.min(now() - magnet.since, I.MAGNET.MAX_HOLD));
+      magnet = null; events.push({ type: 'magnetEnd' });
+    },
+  });
+
   slots.handle('iron_claw', { press: claw });
   slots.handle('iron_snatch', { press: snatch });
 
   return {
     events, IRON,
     /** F35: everything off at once (a station of a level that starts over). */
-    reset() { swingEnd(false); well = null; drags = []; landing = []; for (const w of [...weapons]) dropWeapon(w); },
+    reset() { swingEnd(false); well = null; magnet = null; drags = []; landing = []; for (const w of [...weapons]) dropWeapon(w); },
    
     get dragging() { return drags.length; },
     get weapons() { return weapons.length; },
@@ -250,6 +278,7 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
       for (let i = weapons.length - 1; i >= 0; i--) updateWeapon(weapons[i], dt);
       if (swing && (now() >= swing.until || !ctl.swinging)) swingEnd(now() >= swing.until);   // saltó, se golpeó o se agotó
       updateWell(dt);
+      updateMagnet(dt);
     },
   };
 }

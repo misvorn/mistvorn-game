@@ -12,7 +12,7 @@ export async function skillStatsCheck() {
   t('daño y rendimiento: suben (×1,6 en el 5; ×1 sin entrada)', close(skillStat('pewter_charge', 'damage', 5), 1.6) && close(skillStat('brass_calm', 'power', 5), 1.6) && close(skillStat('tin_mark', 'damage', 3), 1.3));
   t('sin entrada: 0 de costo y recarga; nivel 0 cuenta como 1', skillStat('steel_light_push', 'cost', 3) === 0 && skillStat('steel_light_push', 'cooldown', 3) === 0 && skillStat('brass_calm', 'cost', 0) === 5);
   t('pasivas: consumo lento y solo un valor', skillStat('tin_read', 'drain', 5) === 0.5);
-  t('todas las activas del árbol sin ranura propia tienen costo o recarga, salvo las sostenidas', SKILLS.filter((s) => s.kind === 'activa' && s.metal !== 'atium' && !['steel_light_push', 'steel_combat_coin', 'steel_coin_shield', 'iron_pull'].includes(s.id)).every((s) => SKILL_STATS[s.id]?.cooldown > 0 && SKILL_STATS[s.id]?.cost > 0));
+  t('todas las activas del árbol sin ranura propia tienen costo o recarga, salvo las sostenidas', SKILLS.filter((s) => s.kind === 'activa' && s.metal !== 'atium' && !['steel_light_push', 'steel_combat_coin', 'steel_coin_shield', 'iron_coin_magnet', 'iron_pull'].includes(s.id)).every((s) => SKILL_STATS[s.id]?.cooldown > 0 && SKILL_STATS[s.id]?.cost > 0));
   const lab = await openLab();
   try {
     const page = await lab.open('?q=low&capture&debug&progreso&soldados=1');
