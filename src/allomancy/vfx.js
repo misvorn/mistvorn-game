@@ -83,7 +83,7 @@ function mistPuff(time, color, wind) {
 /** Lo que hace cada habilidad en cada evento. ctx = { s (1 o avivando), target, from, to, ... } */
 export const VFX = {
   steel_light_push: { 'cast:hit': (fx, c) => shove(fx, c, +1) },
-  iron_pull: { 'cast:hit': (fx, c) => shove(fx, c, -1) },
+  iron_pull: { 'cast:hit': pull },   // LG4: como la hebra de la Garra, sin gancho
   // la moneda básica sale sin ondas de aire (G12: Gabi no quería el chasquido ni la estela); donde pega, bruma
   steel_combat_coin: { 'cast:start': () => {}, impact: ping },
   // G12: las de acero de L31 (steel-skills.js); sus eventos (steelSkills.events) y sus monedas (coins.events launch/hitBody)
@@ -122,12 +122,13 @@ const STEEL_EVENTS = {
 };
 
 export function createVfx({ scene, air = null, camera, player, allomancy, steel, coins }) {
+  if (steel) steel.ownPull = true;   // LG4: la hebra del tirón agarrado la dibuja pull() (la de mirar sigue en steel-iron.js)
   const live = [];
   const time = { value: 0 };
   const threads = [];
   // LG5: el contorno del peltre: quemando un 30 %, avivando un 50 % y con la Furia entero
   const aura = createAura(player, () => (fx.pewter?.furious ? 1 : allomancy?.isFlaring('pewter') ? 0.5 : allomancy?.isBurning('pewter') ? 0.3 : 0)), crash = createCrash({ scene });   // LG5
-  const fx = { coins, time, spawn, thread, hold, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, iron: null, melee: null, targets: () => [], dazed: new Set() };
+  const fx = { steel, coins, time, spawn, thread, hold, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, iron: null, melee: null, targets: () => [], dazed: new Set() };
 
   /** Agrega una malla por `life` s (en el aire si `inAir`); tick(k 0→1, mesh) la anima. Se saca sola al terminar. */
   function spawn(mesh, inAir, life, tick, delay = 0) {
@@ -808,6 +809,14 @@ function wellImpact(fx, p, npc) {
   npc.hitstop?.(0.14);
   fx.player.kick?.(0.05, 0.18);
   fx.run((k, _, t) => { if (t < 0.07) return true; fx.crash.glint(fx.spawn, p, SPARK, 1.6, 9); return false; });
+}
+/** Tirón básico (LG4, también LG1): mientras lo agarrás, la hebra de la Garra (sale de la mano, llega rápido y queda
+ *  tendida), sin gancho; al llegar, un pulso chico en el metal. Mirando, la hebra tenue de siempre: así se distinguen. */
+function pull(fx, { target }) {
+  const grip = fx.steel?.grips.pull;
+  if (!target?.position || !grip) return;
+  fx.hold(() => handAt(fx), () => target.position, MIST.iron, 0.55, () => grip.target === target, 0.08);
+  fx.run((k, _, t) => { if (t < 0.08) return true; if (grip.target === target) wave(fx, target.position.clone(), 0.7, 0.02, 0.2); return false; });
 }
 function claw(fx, { npc }) {
   if (!npc?.position) return;
