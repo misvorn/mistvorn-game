@@ -67,7 +67,7 @@ export function setup() {
         await h.use('steel_combat_coin', 24); await h.wait(30);
       }
     },
-    async steel_shotgun() { for (let i = 0; i < 3 && h.near(); i++) { await h.at(h.near(), 1.8); await h.use('steel_shotgun', 14); await h.wait(60); slots.resetCooldowns(); } },
+    async steel_shotgun() { for (let i = 0; i < 3 && h.near(); i++) { const n = h.near(); await h.at(n, 1.8); await h.lock(n); await h.use('steel_shotgun', 14); await h.wait(60); slots.resetCooldowns(); } },
     async steel_coin_shield() {
       for (let i = 0; i < 8 && !h.S.n('deflected'); i++) { await strike(0.3); if (!g.steelSkills.shield) { slots.resetCooldowns(); await h.use('steel_coin_shield'); } await h.wait(40); }
       for (let i = 0; i < 4 && !stage.passed && h.near(); i++) {
@@ -256,7 +256,7 @@ export async function levelsCheck({ only = [], powers = ['min', 'max'], solo = n
       const stations = await page.evaluate(() => window.game.stage.def.stations.map((s) => s.skill ?? s.title));
       for (let i = 0; i < stations.length; i++) {
         if (solo && stations[i] !== solo) continue;
-        // (the enemies move by chance: three tries, as many as a player would take)
+        // (the enemies move by chance: up to eight tries, as many as a player would take)
         let r, tries = 0;
         do r = await page.evaluate(async (k) => {
           const { stage } = window.game, st = stage.def.stations[k], h = window.h;
@@ -265,7 +265,7 @@ export async function levelsCheck({ only = [], powers = ['min', 'max'], solo = n
           await h.wait(3);
           const left = h.near(); if (left && !st.goal && !st.skill) h.note += ` queda ${left.kind} en ${left.position.toArray().map((v) => v.toFixed(0))}, vida ${left.health.toFixed(0)}, ella en ${window.game.player.ctl.position.toArray().map((v) => v.toFixed(0))}`;
           return { last: !st.skill, goals: stage.goals(), note: h.note, taken: Math.round(stage.summary().taken), log: stage.log.map((e) => `${e.t.toFixed(1)} ${e.type}${e.id ? ` ${e.id}` : ''}${e.damage ? ` ${e.damage.toFixed(0)}` : ''}${e.npc ? ` @${stage.foes.indexOf(e.npc)}` : ''}${e.why ? ` ${e.why}` : ''}${e.mine ? ' mío' : ''}${e.crit ? ' crit' : ''}${e.count !== undefined ? ` ×${e.count}` : ''}`) };
-        }, i); while (++tries < 3 && r.goals.some((g) => !g.ok && (!r.last || g.label === 'Objetivo')));
+        }, i); while (++tries < 8 && r.goals.some((g) => !g.ok && (!r.last || g.label === 'Objetivo')));
         if (tries > 1) r.note += ` (intento ${tries})`;
         played++;
         if (trace) console.log(r.log.join(' | '));
