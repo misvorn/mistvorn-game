@@ -33,3 +33,7 @@ textures.rar
 node_modules/
 dist/
 out/
+# Locales de cada PC
+.atl/
+.playwright-mcp/
+.claude/settings.local.json

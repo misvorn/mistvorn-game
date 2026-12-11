@@ -15,17 +15,19 @@ import * as THREE from 'three';
 import { powerMass } from '../progression/skill-tree.js';
 import { skillStat } from '../progression/skill-stats.js';
 import { metalItems } from '../character/gear.js';
-import { STEEL as GRIP, senseRange } from './steel-iron.js';
+import { senseRange } from './steel-iron.js';
 
 export const IRON = {
-  DRAG_SPEED: 16, DRAG_TIME: 1.5, DRAG_STOP: 2, DRAG_STUN: 1, BODY_CONTACT: 0.7,
+  DRAG_SPEED: 16, DRAG_TIME: 1.5, DRAG_STOP: 2, DRAG_STUN: 1, BODY_CONTACT: 1.5,
   SWING_REACH: 30, SWING_MAX_TIME: 8, SWING_CONE: THREE.MathUtils.degToRad(14), SWING_EXTRA_CAP: 28,
   WELL_RANGE: 30, WELL_RADIUS: 14, WELL_TIME: 6, WELL_PULL: 12, WELL_NPC_PULL: 7, WELL_HOLD: 1.2,
   MASS_FACTOR: 1.5,   // cuánto pesa lo que agarra: el poder de tirón del nivel de la habilidad × esto (un soldado, 95 kg, desde el nivel 1)
+  /** L90: el Imán. RADIUS: m; SPEED: m/s con que vuelan; CATCH: m a los que se guardan; MAX_HOLD: s sostenido (1 s de recarga por cada uno). */
+  MAGNET: { RADIUS: 15, SPEED: 16, CATCH: 1.1, MAX_HOLD: 10 },
   SNATCH_SECONDS: 8, SNATCH_FLIGHT: 0.35, HOVER_TIME: 2, THROW_SPEED: 24, HOMING: 8, HOVER_DIST: 2.4, WEAPON_MASS: 4, HIT_SPEED: 7, HIT_RADIUS: 0.9, WEAPON_DAMAGE: 22, WEAPON_KNOCK: 9,
 };
 
-export function createIronSkills({ player, camera, coins, allomancy, slots, registry, targets = () => [], scene = null, now }) {
+export function createIronSkills({ player, camera, coins, allomancy, slots, registry, aim = null, targets = () => [], scene = null, now }) {
   const I = IRON, ctl = player.ctl;
   const chest = () => coins.chest(new THREE.Vector3());
   const look = () => camera.getWorldDirection(new THREE.Vector3());
@@ -40,17 +42,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     return !hit || hit.distance > d - 0.3;
   }
   /** El enemigo bajo la mira (el de menor ángulo en el cono) que cumpla `ok`, al alcance del hierro y a la vista. */
-  function aimTarget(ok) {
-    const dir = look(), reach = senseRange(Math.max(allomancy.strength('iron'), 1)), from = chest();
-    let best = null, bestA = GRIP.SELECT_CONE;
-    for (const npc of targets()) {
-      if (!npc || npc.down || npc.tamed || !ok(npc)) continue;
-      const at = npc.position.clone().setY(npc.position.y + 1);
-      if (from.distanceTo(at) > reach) continue;
-      const a = at.clone().sub(camera.position).angleTo(dir);
-      if (a < bestA && inSight(at)) { best = npc; bestA = a; }
-    }
-    return best;
+  function aimTarget(ok) {   // (the one marked on screen: aim.js)
+    return aim?.take(senseRange(Math.max(allomancy.strength('iron'), 1)), (npc) => ok(npc) && inSight(npc.position.clone().setY(npc.position.y + 1))) ?? null;
   }
   const armored = (npc) => (npc.gear ?? []).some((g) => g.metal && g.slot === 'cuerpo');
   const hasMetalOn = (npc) => metalItems(npc).length > 0;
@@ -185,11 +178,10 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
 
   // --- Pozo gravitatorio ---
   let well = null;   // { point, until, coins: Set }
-  const wellMark = null;   // (LG4: la esfera provisoria la reemplaza el efecto de vfx.js)
-  if (wellMark) { wellMark.visible = false; scene.add(wellMark); }
   function startWell() {
     const dir = look(), hit = coins.castWorld(camera.position, dir, I.WELL_RANGE + 4);
-    const point = hit ? hit.point.clone().addScaledVector(hit.normal, 0.8) : camera.position.clone().addScaledVector(dir, I.WELL_RANGE * 0.6);
+    const held = aim?.lockedWithin(I.WELL_RANGE);   // F34: on the one you locked, whatever is behind the crosshair
+    const point = held ? held.position.clone().setY(held.position.y + 0.8) : hit ? hit.point.clone().addScaledVector(hit.normal, 0.8) : camera.position.clone().addScaledVector(dir, I.WELL_RANGE * 0.6);
     if (point.distanceTo(chest()) > I.WELL_RANGE) return false;
     well = { point, until: now() + I.WELL_TIME * skillStat('iron_well', 'power', slots.levelOf('iron_well')) };
     events.push({ type: 'well', point });
@@ -197,9 +189,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     return true;
   }
   function updateWell(dt) {
-    if (!well) { if (wellMark) wellMark.visible = false; return; }
+    if (!well) return;
     if (now() >= well.until) { well = null; events.push({ type: 'wellEnd' }); return; }
-    if (wellMark) { wellMark.visible = true; wellMark.position.copy(well.point); wellMark.scale.setScalar(1 + 0.08 * Math.sin(now() * 6)); }
     for (const coin of coins.coins) {
       if (coin.owner || coin.state === 'held') continue;
       const to = well.point.clone().sub(coin.pos), d = to.length();
@@ -218,14 +209,47 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
   }
   slots.handle('iron_well', { press: startWell });
 
+  // --- Imán de monedas (L90) ---
+  let magnet = null;   // { since }
+  function updateMagnet(dt) {
+    if (!magnet) return;
+    const M = I.MAGNET, c = chest(), radius = M.RADIUS * skillStat('iron_coin_magnet', 'power', slots.levelOf('iron_coin_magnet'));
+    if (now() - magnet.since >= M.MAX_HOLD) { slots.end('iron_coin_magnet'); return; }
+    for (const coin of [...coins.coins]) {
+      if (coin.owner || (coin.state !== 'rest' && !coin.magnet)) continue;
+      const to = c.clone().sub(coin.pos), d = to.length();
+      if (d > radius) { if (coin.magnet) { coin.magnet = false; coin.state = 'falling'; } continue; }
+      if (d < M.CATCH) { coins.catch(coin); continue; }
+      coins.free(coin);
+      coin.magnet = true; coin.pulled = true; coin.left = true;
+      coin.vel.copy(to).setLength(Math.min(M.SPEED, d * 6 + 3));
+    }
+  }
+  slots.handle('iron_coin_magnet', {
+    press: () => { magnet = { since: now() }; events.push({ type: 'magnet' }); slots.emit('cast:hit', 'iron_coin_magnet'); return true; },
+    release: () => {
+      if (!magnet) return;
+      for (const coin of coins.coins) if (coin.magnet) { coin.magnet = false; coin.state = 'falling'; }
+      slots.setCooldown('iron_coin_magnet', Math.min(now() - magnet.since, I.MAGNET.MAX_HOLD));
+      magnet = null; events.push({ type: 'magnetEnd' });
+    },
+  });
+
   slots.handle('iron_claw', { press: claw });
   slots.handle('iron_snatch', { press: snatch });
 
   return {
     events, IRON,
+    /** F35: everything off at once (a station of a level that starts over). */
+    reset() { swingEnd(false); well = null; magnet = null; drags = []; landing = []; for (const w of [...weapons]) dropWeapon(w); },
+   
     get dragging() { return drags.length; },
     get weapons() { return weapons.length; },
+    /** Lo que dibuja vfx.js: las armas arrebatadas ({ pos, born }) y a quién arrastra la Garra. */
+    get weaponList() { return weapons; },
+    drags: (npc) => drags.some((d) => d.npc === npc),
     get swinging() { return !!swing; },
+    get swingItem() { return swing?.item ?? null; },
     get wellOn() { return !!well; },
     /** LG4: segundos que le quedan al Pozo (0 si no hay), para que el efecto se cierre antes. Solo lee. */
     get wellLeft() { return well ? Math.max(well.until - now(), 0) : 0; },
@@ -234,6 +258,7 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     /** LG4: las armas arrebatadas, para los efectos y la mira (solo lee): left = s hasta que se lance sola (0 si ya vuela). */
     get held() { return weapons.map((w) => ({ pos: w.pos, mesh: w.mesh, owner: w.owner, flying: w.flying, thrown: w.thrown, velocity: w.velocity,
       left: w.flying ? 0 : Math.max(w.born + I.SNATCH_FLIGHT + I.HOVER_TIME - now(), 0) })); },
+    get well() { return well; },   // ({ point }: lo dibuja vfx.js)
     update(dt) {
       const c = chest();
       for (let i = drags.length - 1; i >= 0; i--) {
@@ -260,6 +285,7 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
       for (let i = weapons.length - 1; i >= 0; i--) updateWeapon(weapons[i], dt);
       if (swing && (now() >= swing.until || !ctl.swinging)) swingEnd(now() >= swing.until);   // saltó, se golpeó o se agotó
       updateWell(dt);
+      updateMagnet(dt);
     },
   };
 }

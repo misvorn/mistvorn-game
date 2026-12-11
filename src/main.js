@@ -52,6 +52,8 @@ import { createTargetHud } from './ui/target-hud.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createVfx } from './allomancy/vfx.js';
 import { sfx } from './audio/sfx.js';
+import { createFootsteps } from './audio/footsteps.js';
+import { createCastSounds } from './audio/cast-sounds.js';
 import { createAudition } from './audio/audition.js';
 import { createSlots } from './progression/slots.js';
 import { guardBrowserKeys } from './ui/browser-keys.js';
@@ -59,7 +61,8 @@ import { createProgression, SKILL_USE_XP } from './progression/progression.js';
 import { createSave } from './progression/save.js';
 import { createStats as createCharStats, PLAYER_BASE } from './character/stats.js';
 import { createStatsWindow } from './ui/stats-window.js';
-import { burnScale, reserveScale, SKILLS, isPaused, isAssignable } from './progression/skill-tree.js';
+import { burnScale, reserveScale, SKILLS, isPaused, isAssignable, powerMass, equivLevel, find as findSkill } from './progression/skill-tree.js';
+import { SKILL_POSES } from './character/skill-poses.js';
 import { createMetalPieces } from './world/metal-pieces.js';
 import { createBreach } from './world/breach.js';
 import { createMetalProps, createSwingCourse, BARRIO_FAROLES } from './world/metal-props.js';
@@ -81,13 +84,23 @@ import { createGuard } from './character/guard.js';
 import { createKoloss, randomSize } from './character/koloss.js';
 import { createArena, ARENA } from './world/arena.js';
 import { createEncounter } from './encounter.js';
-import { DIFFICULTY, setDifficulty, setNavigator, NPCS } from './character/npc.js';
+import { findLevel, LEVELS } from './levels/index.js';
+import { createStage } from './levels/stage.js';
+import { SCENES } from './levels/scenes.js';
+import { createLevel } from './levels/level.js';
+import { findChallenge } from './levels/challenges.js';
+import { createChallengeMode, createRecords } from './levels/challenge-mode.js';
+import { createChallengeHud } from './ui/challenge-hud.js';
+import { showNoWebGPU } from './ui/no-webgpu.js';
+import { createLevelCard } from './ui/level-card.js';
+import { DIFFICULTY, setDifficulty, setNavigator, NPCS, SIGHT_VIEW } from './character/npc.js';
 import { createNavigator, NAV } from './world/navmesh.js';
 import { crowdFor } from './character/crowd.js';
 import { NPC_EVENTS, announceIncoming } from './character/npc.js';
 import { createHitPunch } from './character/hit-punch.js';
 import { createMelee } from './character/melee.js';
 import { createLockOn, blockSettings } from './character/lock-on.js';
+import { createAim } from './allomancy/aim.js';
 import { createSteelSkills } from './allomancy/steel-skills.js';
 import { createPewterSkills } from './allomancy/pewter-skills.js';
 import { createIronSkills } from './allomancy/iron-skills.js';
@@ -156,11 +169,16 @@ const demo = lab && flags.get('demo') === 'monigote' ? createMonigote(scene) : n
 const free = lab && flags.has('cam');
 const playing = !demo && !free;
 // La física de destrucción (three-avbd, WebGPU): las piezas de metal, el muro viejo y el pórtico
-const physics = playing ? await createPhysics() : null;
-if (playing && !physics) say(`Sin destrucción: ${missing}`);
+const noGpu = flags.has('sinwebgpu');   // L93: simula un navegador sin WebGPU, para ver la pantalla
+const physics = playing && !noGpu ? await createPhysics() : null;
+// L93: sin WebGPU no se juega (decidido el 2026-12-07): una pantalla dice qué hacer y el juego no arranca
+if (playing && !physics) { showNoWebGPU(noGpu ? 'simulado con ?sinwebgpu' : missing); await new Promise(() => {}); }
 
 // ?sala=<id>: una sala de práctica (world/rooms.js) sobre piso plano, en lugar de Luthadel
-const sala = playing && ROOMS.some(([id]) => id === flags.get('sala')) ? flags.get('sala') : null;
+// F35: o un nivel (levels/): ?sala=metal-acero&poder=min|max
+const challengeDef = playing && flags.has('desafio') ? findChallenge(flags.get('sala') ?? flags.get('desafio')) : null;   // L92: ?sala=metal-acero&desafio (o ?desafio=metal-acero)
+const levelDef = playing ? findLevel(challengeDef?.id ?? flags.get('sala')) : null;
+const sala = levelDef ? levelDef.id : (playing && ROOMS.some(([id]) => id === flags.get('sala'))) ? flags.get('sala') : null;
 // El suelo de Luthadel (W6) y el jugador al sur de la Plaza de la Fuente mirando a Kredik Shaw, entre las zonas de prueba
 const terrain = demo ? null : sala ? { heightAt: flat, follow() {} } : createTerrain(scene);
 const city = terrain && !sala ? createCity({ scene, reserved: [TEST_AREA] }) : null;   // W22: las casas de Luthadel, por barrio y calle
@@ -173,12 +191,18 @@ let houses = null, room = null;
 // chequeos) o en una prueba del panel P (?test=): en el juego no están
 const encounterOn = playing && flags.has('encuentro');   // L52: el encuentro de referencia (también activa lo de ?test: sin progresión guardada, todos los metales)
 const tests = flags.has('capture') || flags.has('test') || encounterOn;
-const sandbox = (tests || !!sala) && !flags.has('progreso');   // (L11: sin progresión guardada ni metales bloqueados; ?progreso la fuerza)
+const sandbox = (tests || !!sala) && (!flags.has('progreso') || !!levelDef);   // (L11: sin progresión guardada ni metales bloqueados; ?progreso la fuerza)
 let progress = null, charStats = null, nav = null, kredik = null, landmarks = null, manor = null, region = null, life = null, terris = null;
+/** F35: the place of a level, with the shape of a room. */
+function buildLevel(def) {
+  const s = createStage({ scene, registry, physics }), place = SCENES[def.scene](s, def.kind !== 'build'), built = s.build();
+  floor.position.set(0, -0.06, -90);   // (the far ground, under the paving)
+  return { ...built, ...place, meshes: [...built.meshes, ...(place.extra ?? [])], start: place.spots[0].from, people: [], update() {}, draw() {} };
+}
 if (playing) {
   let meshes, start;
   if (sala) {
-    room = createRoom(sala, { scene, registry, physics });
+    room = levelDef ? buildLevel(levelDef) : createRoom(sala, { scene, registry, physics });
     meshes = room.meshes;
     start = room.start;
   } else {
@@ -222,7 +246,7 @@ if (playing) {
   if (thrown) player.ctl.launch(new THREE.Vector3(0, 5, -thrown));
 }
 // en las salas, sin niebla ni bruma de entrada (se ve toda la sala; el panel las vuelve a poner)
-if (sala) { Object.assign(weather.state, { fog: flags.get('niebla') ?? 'ninguna', mist: false }); weather.apply(); }
+if (sala) { Object.assign(weather.state, { fog: flags.get('niebla') ?? 'ninguna', mist: false, ...room.weather }); weather.apply(); }
 // W16: los 8 metales del jugador (F1 a F8; doble toque y mantener aviva; N apaga todo) y su lista a la izquierda
 let metals = null, metalList = null;
 if (player) {
@@ -254,7 +278,8 @@ let coins = null, steel = null, slots = null, vfx = null;
 if (player) {
   coins = createCoins({ camera, player, heightAt: terrain.heightAt, registry, scene, canvas: renderer.domElement });
   // W18: empujar (acero, Q) y tirar (hierro, E) (L44: sin el salto de acero del doble Espacio)
-  steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement });
+  steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement,
+    powerOf: (name) => { const id = name === 'push' ? 'steel_light_push' : 'iron_pull'; return powerMass(equivLevel(id, Math.max(progress.effectiveLevel(id), 1))); } });
   vfx = createVfx({ scene, air: post.air, camera, player, allomancy: metals, steel, coins });   // G4: ondas y bruma de los poderes
   // L13: cada tecla usa la habilidad de su ranura (o la moneda, con su tecla). Usar una da un poco de experiencia
   // (L11, provisorio hasta que haya combate y misiones). Cada una enciende y apaga su metal sola (L14).
@@ -273,13 +298,22 @@ if (player) {
   slots.downed = () => player.down;   // L48: caído no usa habilidades ni monedas
   steel.onLost = (name) => { if (name === 'push') { slots.end('steel_combat_coin'); slots.end('steel_light_push'); } };
   slots.on('cast:start', () => progress.addXp(SKILL_USE_XP));
+  const AT_ONE = new Set(['tin_mark', 'iron_claw', 'iron_snatch', 'zinc_discord', 'zinc_contagion', 'zinc_burst', 'brass_calm', 'brass_dishearten', 'brass_yield', 'bronze_probe']);
   // F14-F20: the gesture of the powers of the other metals, once their logic casts them (steel times its own)
   slots.on('cast:start', ({ skill_id }) => {
     if (skill_id.startsWith('steel_') || !player) return;
-    player.skill(skill_id, player.position.clone().add({ x: -Math.sin(player.look.y) * 5, y: 1.3, z: -Math.cos(player.look.y) * 5 }));
+    const at = AT_ONE.has(skill_id) ? aim.target : null;   // (F34: at the one it goes to)
+    player.skill(skill_id, at ? at.position.clone().setY(at.position.y + 1.2) : player.position.clone().add({ x: -Math.sin(player.look.y) * 5, y: 1.3, z: -Math.cos(player.look.y) * 5 }));
   });
 }
-const targetHud = player ? createTargetHud({ camera, steel, coins }) : null;
+// F34: un solo apuntado para la moneda, los poderes y la mira (aim.js); lo que se ve marcado es a quién va
+// (nunca los tuyos, los domados ni los que se rindieron)
+const foes = () => people.filter((p) => p.takeHit && !p.tamed && !p.surrendered && !party?.isMember(p));
+const aim = player ? createAim({ camera, player, locked: () => lockOn?.target ?? null, wall: (from, dir, far) => (coins ? coins.castWorld(from, dir, far) : player.ctl.cast(from, dir, far)),
+  targets: () => foes() }) : null;
+if (coins) coins.assist = (start, speed) => aim.shot(start, speed);
+SIGHT_VIEW.through = () => !!metals?.isBurning('tin'); SIGHT_VIEW.camera = camera;   // L87: con estaño ves la sospecha de los guardias a través de las paredes
+const targetHud = player ? createTargetHud({ camera, steel, coins, aim }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
 const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces && !sala ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
@@ -334,40 +368,41 @@ if (melee) {
   addEventListener('blur', () => melee.block(false));
 }
 // F31: fijar un enemigo (G o la rueda del mouse); la cámara y el cuerpo lo siguen, los golpes salen hacia él
-const lockOn = melee ? createLockOn({ player, camera, canvas: renderer.domElement, targets: () => people.filter((p) => p.takeHit), hold: () => !!steel.aimed?.gripping }) : null;
+const lockOn = melee ? createLockOn({ player, camera, canvas: renderer.domElement, targets: foes, hold: () => !!steel.aimed?.gripping && !steel.aimed.item.ref?.shot }) : null;
 if (lockOn) melee.lockTarget = () => lockOn.target;
 // L31: Escudo de monedas y Campo magnético (por sus ranuras; L71: sin la Ráfaga ni la Lanza)
 const steelSkills = slots && melee ? createSteelSkills({ player, camera, coins, allomancy: metals, progress, slots, melee, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 if (vfx && steelSkills) vfx.steelSkills = steelSkills;   // G12: sus ondas y bruma
 // L77: Garra y Arrebatar de hierro
-const ironSkills = steelSkills ? createIronSkills({ player, camera, coins, allomancy: metals, slots, registry, scene,
+const ironSkills = steelSkills ? createIronSkills({ aim, player, camera, coins, allomancy: metals, slots, registry, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 // L33: Embestida de peltre (L71: las demás de peltre y las de hierro y cinc se retiraron; vuelven con L77-L79 y L83)
 const pewterSkills = steelSkills ? createPewterSkills({ player, allomancy: metals, slots, vitals, melee,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
 // L34: Marca del cazador y Sentidos extremos de estaño
-const tinSkills = steelSkills && senses ? createTinSkills({ camera, slots, senses, progress, allomancy: metals, player, scene,
+const tinSkills = steelSkills && senses ? createTinSkills({ aim, camera, slots, senses, progress, allomancy: metals, player, scene,
   targets: () => people.filter((p) => p.takeHit), now: () => clock.time }) : null;
-if (vfx && steelSkills) vfx.others({ pewter: pewterSkills, tin: tinSkills, iron: ironSkills, melee, slots, targets: () => people.filter((p) => p.takeHit) });
 // LG4: la mira de la Garra, solo con la Garra en una ranura y lista
 // LG4: Arrebatar: el anillo que se vacía hasta que el arma se lanza sola (con sus dos avisos, vfx.js SNATCH_WARN)
 if (targetHud && ironSkills && vfx) targetHud.timer = () => { const w = ironSkills.held.find((h) => !h.flying); return w ? { k: w.left / ironSkills.IRON.HOVER_TIME, warn: vfx.snatchWarn(w.left) } : null; };
-if (targetHud && ironSkills && slots) targetHud.claw = () => (progress.slotOf('iron_claw') < 0 || slots.cooldown('iron_claw') > 0 ? null : !!ironSkills.clawTarget());   // G14/G15: sus ondas y bruma
+if (targetHud && ironSkills && slots) targetHud.claw = () => (progress.slotOf('iron_claw') < 0 || slots.cooldown('iron_claw') > 0 ? null : !!ironSkills.clawTarget());
 // L36: Calma, Desaliento y Rendición de latón
-const brassSkills = steelSkills ? createBrassSkills({ player, camera, slots, scene, vitals, party, allomancy: metals, progress, now: () => clock.time,
+const brassSkills = steelSkills ? createBrassSkills({ aim, player, camera, slots, vitals, party, allomancy: metals, progress, now: () => clock.time,
   cleanse: () => copperSkills?.cleanse ?? [], targets: () => people.filter((p) => p.applyEmotion) }) : null;
 // L37: Desvanecerse y Señuelo de cobre
 const copperSkills = steelSkills ? createCopperSkills({ player, slots, allomancy: metals, melee, vitals, party, scene,
   targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
 // L83: las habilidades de cinc
-const zincSkills = steelSkills ? createZincSkills({ camera, slots, player, melee, vitals, party, progress,
+const zincSkills = steelSkills ? createZincSkills({ aim, camera, slots, player, melee, vitals, party, progress,
   targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
 // L38: el Pulso de bronce
-const bronzeSkills = steelSkills ? createBronzeSkills({ player, camera, scene, senses, slots, allomancy: metals, progress, party,
+const bronzeSkills = steelSkills ? createBronzeSkills({ aim, player, camera, scene, senses, slots, allomancy: metals, progress, party,
   targets: () => people, now: () => clock.time }) : null;
+// G14-G19: las ondas y la bruma de los poderes (F34: y las de hierro, cobre, bronce y latón de L77-L82)
+if (vfx && steelSkills) vfx.others({ iron: ironSkills, pewter: pewterSkills, tin: tinSkills, zinc: zincSkills, brass: brassSkills, copper: copperSkills, bronze: bronzeSkills, melee, slots, targets: () => people.filter((p) => p.takeHit) });   // (LG4: targets, para el círculo de aturdido)
 // L29: el cinc y el latón del jugador enardecen o aplacan a los NPC (emotions.gd)
-const emotions = player ? createEmotions({ player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
+const emotions = player ? createEmotions({ aim, player, camera, allomancy: metals, targets: () => people.filter((p) => p.applyEmotion) }) : null;
 const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: experiencia y unas monedas (L35: o una parte, sin botín)
   progress.addXp(Math.round(npc.xpReward * share));
   for (let i = lo + Math.floor(Math.random() * (hi - lo + 1)); i > 0; i--) {
@@ -378,11 +413,11 @@ const onDefeat = (npc, [lo, hi], share = 1) => {   // Npc._drop_loot_common: exp
 /** Un soldado (L27) en `at` [x, z]; L53: también lo pone el panel de prueba. */
 /** L51: la dificultad de los enemigos que no se piden desde el panel: ?dificultad=facil|medio|dificil (medio si no). */
 const levelFlag = DIFFICULTY[flags.get('dificultad')] ? flags.get('dificultad') : 'medio';
-function spawnSoldier(at, level = levelFlag, hostile = flags.has('hostiles')) {
+function spawnSoldier(at, level = levelFlag, hostile = flags.has('hostiles'), route = null) {
   const s = createGuard({ scene, heightAt: terrain.heightAt, cast: player.ctl.cast, at, registry, onDefeat,
-    hostile,   // FL4: pelean sin que los provoques (para los encuentros, L52)
+    route, hostile,   // FL4: pelean sin que los provoques (para los encuentros, L52)
     player: { position: () => player.position, down: () => vitals.dead, hit: melee.takeHit, invulnerable: () => !!player.ctl.iframes || !!pewterSkills?.dashing, dodge: () => player.ctl.iframes ?? (pewterSkills?.dashing ? { perfect: false } : null),
-      facing: () => player.look.y } });   // (FL3: hacia dónde mirás, para repartir el anillo de espera)
+      facing: () => player.look.y, crouched: () => !!player.ctl.crouched, speed: () => Math.hypot(player.ctl.velocity.x, player.ctl.velocity.z) } });   // (FL3: hacia dónde mirás, para repartir el anillo de espera)
   soldiers.push(s); people.push(s);   // (se mueven con la gente, y el estaño los ve)
   coins?.bodies.push(s);
   s.onRemove = forget;
@@ -472,9 +507,33 @@ function spawnSpot() {
   }
   return [p.x - Math.sin(yaw + 1.57) * 2.5, p.z - Math.cos(yaw + 1.57) * 2.5];
 }
+/** Monigote de entrenamiento (como los del LoL): un soldado quieto que no pelea y no muere. Con la vida en 0 (queda en 1) y 3 s sin
+ *  golpes, se cura rápido hasta 100 %. Guarda el último golpe y el mayor. */
+function spawnDummy(at) {
+  const s = spawnSoldier(at, 'medio', false);
+  s.training = true; s.dummyName = 'Monigote de práctica';
+  s.maxHealth = s.health = 1000; s.lastHit = 0; s.bestHit = 0;
+  let emptied = false, lastAt = -99;
+  const hit = s.takeHit, update = s.update;
+  s.takeHit = (impulse, damage, attacker, ...rest) => {
+    lastAt = clock.time; s.lastHit = Math.round(damage * 10) / 10; s.bestHit = Math.max(s.bestHit, s.lastHit);
+    const r = hit(impulse, Math.min(damage, Math.max(s.health - 1, 0)), null, ...rest);   // (sin atacante: no se enoja; nunca llega a morir)
+    if (s.health <= 1.0001) emptied = true;
+    return r;
+  };
+  s.update = (dt) => {
+    update(dt);
+    s.markCombat();   // (la barra de vida siempre a la vista)
+    if (emptied && clock.time - lastAt > 3) {   // sin golpes por 3 s: se cura rápido
+      s.health = Math.min(s.maxHealth, s.health + s.maxHealth * 1.5 * dt);
+      if (s.health >= s.maxHealth) emptied = false;
+    }
+  };
+  return s;
+}
 /** L53: para el panel de prueba: un enemigo cerca tuyo (soldado, koloss o un tipo de alomántico). */
 const enemies = player && vitals && coins && melee ? {
-  kinds: [['soldado', 'Soldado', 'Rodea en grupo y da la alarma'], ['koloss', 'Koloss', 'Bestia: va recto a pegarte'],
+  kinds: [['monigote', 'Monigote', 'De práctica: quieto, no muere ni te pega'], ['soldado', 'Soldado', 'Rodea en grupo y da la alarma'], ['koloss', 'Koloss', 'Bestia: va recto a pegarte'],
     ...Object.entries(KINDS).map(([k, v]) => [k, v.name, {
       violento: 'Bruto de peltre', lanzamonedas: 'Tirador móvil de acero', atraedor: 'Desvía monedas y se lanza', ojo: 'Vigía: da la alarma',
       humeador: 'Cubre a los suyos con humo', buscador: 'Te siente con bronce y avisa', nacido: 'El más completo',
@@ -483,10 +542,11 @@ const enemies = player && vitals && coins && melee ? {
   /** Uno nuevo cerca tuyo de ese tipo y dificultad ('facil', 'medio' o 'dificil'). */
   spawn(kind, level = 'medio') {
     const at = spawnSpot();
+    if (kind === 'monigote') return spawnDummy(at);
     return kind === 'soldado' ? spawnSoldier(at, level) : kind === 'koloss' ? spawnKoloss(at, undefined, level) : spawnAllomancer(kind, at, level);
   },
   /** Los que hay: tipo, dificultad y vida (para el panel). */
-  list: () => [...soldiers, ...kolosses, ...allomancers].map((e) => ({ name: e.item?.label ?? e.kind, level: e.level, health: Math.round(e.health), max: e.maxHealth, down: e.down })),
+  list: () => [...soldiers, ...kolosses, ...allomancers].map((e) => e.training ? ({ name: e.dummyName, level: 'medio', health: Math.round(e.health), max: e.maxHealth, down: false, text: `${Math.round(e.health)}/${e.maxHealth} · último ${e.lastHit} · mayor ${e.bestHit}` }) : ({ name: e.item?.label ?? e.kind, level: e.level, health: Math.round(e.health), max: e.maxHealth, down: e.down })),
   /** L70: el enemigo vivo más cerca tuyo (para probar el reconocido), o null. */
   nearest() {
     let best = null, d = Infinity;
@@ -515,17 +575,26 @@ const encounter = encounterOn && player && vitals && coins && melee ? createEnco
     },
   },
 }) : null;
+// F35: un nivel: una estación por poder, con sus enemigos y objetivos (levels/level.js)
+const stage = levelDef && vitals && coins && melee ? createLevel(levelDef, {
+  power: flags.get('poder') === 'max' ? 'max' : 'min', place: room, player, progress, slots, metals, coins, vitals, melee, steel, party, lockOn, senses, physics,
+  steelSkills, ironSkills, pewterSkills, copperSkills, zincSkills, powers: [steelSkills, ironSkills, pewterSkills, tinSkills, zincSkills, brassSkills, copperSkills, bronzeSkills],
+  spawn: ({ kind, at, hostile = false, route, size }, level) => (kind === 'soldado' ? spawnSoldier(at, level, hostile, route) : kind === 'koloss' ? spawnKoloss(at, size, level) : spawnAllomancer(kind, at, level)),
+  clear() { clearEnemies(); feel.rioted = feel.soothed = -1; metals.flareBlocked = metals.rioted = false; }, card: createLevelCard({ progress }),
+}) : null;
 // L29: un estado a un soldado (para probar). ?estado=domado se lo pone al primero (el de la izquierda) por 10 minutos
 function putState(npc, estado, segundos = 30) {
   const put = { enardecido: () => npc.riot(segundos), aplacado: () => npc.soothe(segundos), desalentado: () => npc.dishearten(segundos),
     huyendo: () => npc.panic(segundos, player.ctl.position), domado: () => npc.tame(segundos, { position: player.ctl.position }),
     perdido: () => { npc.riot(segundos); npc.loseTrack(segundos); },   // (enardecido: sin perderte, te vendría a pegar)
-    desarmado: () => npc.disarm(segundos), rendido: () => npc.surrender() }[estado];
-  return put ? (put(), npc.state) : 'estados: enardecido, aplacado, desalentado, huyendo, domado, perdido, desarmado, rendido';
+    desarmado: () => npc.disarm(segundos), rendido: () => npc.surrender(),
+    // (LF6, LF7: todavía sin lógica: quieto y con la pose)
+    dormido: () => npc.stun(segundos, null, 'asleep'), controlado: () => npc.stun(segundos, null, 'controlled'), guardiaRota: () => npc.stun(Math.min(segundos, 2), null, 'guardBroken') }[estado];
+  return put ? (put(), npc.state) : 'estados: enardecido, aplacado, desalentado, huyendo, domado, perdido, desarmado, rendido, dormido, controlado, guardiaRota';
 }
 if (flags.get('estado') && soldiers[0]) putState(soldiers[0], flags.get('estado'), 600);
 if (vitals) {
-  vitals.fixed = sandbox && !encounterOn;   // (en el encuentro (L52) sí te podés morir)
+  vitals.fixed = sandbox && !encounterOn && !stage;   // (en el encuentro (L52) sí te podés morir)
   // (en las salas y los chequeos, fijas: nadie se cansa ni se muere probando; Esc las cambia)
   const ctl = player.ctl, home = ctl.position.clone();
   ctl.spend = vitals.spend;
@@ -536,15 +605,38 @@ if (vitals) {
     else if (e.type === 'respawn') { ctl.position.copy(home); ctl.velocity.set(0, 0, 0); player.drive = null; player.revive(); }
   });
 }
+stage?.go(challengeDef?.station ?? 0);   // (F35; after the death and the respawn of above)
+// L92: un desafío (levels/challenge-mode.js): el reloj, ganar o perder y el mejor tiempo; la pantalla es mínima (ui/challenge-hud.js, G23)
+const challenge = stage && challengeDef ? createChallengeMode({ level: stage, challenge: challengeDef, player, vitals, records: createRecords(), hud: createChallengeHud() }) : null;
 // L16: la barra inferior de Godot; L22: con los efectos que te afectan encima
 const hurtVignette = vitals ? createDamageVignette({ vitals }) : null;   // G7: el rojo del daño
 const portrait = vitals && player ? createPortrait({ player }) : null;   // G8: Vin pintada en el retrato
-const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals }) }) : null;
+const abilityBar = vitals ? createAbilityBar({ progress, slots, vitals, portrait, effects: createEffects({ allomancy: metals, senses, vitals, skills: () => [...(pewterSkills?.status() ?? []), ...(zincSkills?.rallyLeft > 0 ? [{ id: 'rally', name: 'Arenga', buff: true, left: zincSkills.rallyLeft, total: zincSkills.ZINC.RALLY_TIME, metal: 'zinc' }] : [])] }) }) : null;
 const skillWindow = player ? createSkillWindow({ progress, slots, canvas: renderer.domElement }) : null;   // L17: el árbol (K)
 const statsWindow = player ? createStatsWindow({ progress, stats: charStats, slots, canvas: renderer.domElement }) : null;   // L69: stats (J)
 // L47: el panel de prueba del personaje (º), solo probando
+// LF3: la voz de alarma: el soldado grita; el Ojo y el Buscador tocan el cuerno, con un ojo de alerta encima. Al que la da se lo ve darla
+NPC_EVENTS.on('alarm', ({ npc, kind }) => {
+  const horn = kind !== 'soldado';
+  sfx.play('alarm', npc.position, { horn }); npc.react('shout', 1);
+  if (horn) vfx?.alert(npc);
+});
+const castSounds = player ? createCastSounds({ slots, sfx }) : null;   // LF9: cada habilidad suena según su metal
+// LF5-LF8: los gestos a mano (pestaña Gestos), para verlos sin esperar la lógica de cada habilidad
+const gestureTest = player && {
+  metals: METAL_IDS.map((m) => [METALS[m].label, Object.keys(SKILL_POSES).filter((id) => id.startsWith(`${m}_`))
+    .map((id) => [id, `${findSkill(id.replace(/_end$/, '')).name}${id.endsWith('_end') ? ' (al terminar)' : ''}`])]).filter(([, l]) => l.length),
+  play(id, front) {
+    const to = new THREE.Vector3(Math.sin(player.look.y), 0, Math.cos(player.look.y)).multiplyScalar(front ? 1 : -1);
+    if (SKILL_POSES[id].charges) player.ctl.charge(to, 19, id === 'pewter_charge' ? 0.4 : 0.25);   // (el envión es de la lógica)
+    castSounds.demo(id, SKILL_POSES[id].lands ?? SKILL_POSES[id].hit * SKILL_POSES[id].dur);
+    player.skill(id, player.position.clone().addScaledVector(to, 5).setY(player.position.y + 1.3));
+  },
+  poses: [['guardiaRota', 'Guardia rota'], ['controlado', 'Controlado'], ['dormido', 'Dormido']],
+  pose: (estado) => { const npc = enemies?.nearest(); if (npc) putState(npc, estado, 6); },
+};
 const testPanel = player && vitals ? createTestPanel(   // (º, también en el juego normal: Lucho, 2026-12-09)
-  { vitals, coins, metals, progress, slots, enemies, party }) : null;
+  { vitals, coins, metals, progress, slots, enemies, party, gestures: gestureTest }) : null;
 // L20: frascos (T bebe uno) y el inventario (I), por ahora solo con frascos y oro
 const vials = vitals ? createVials({ allomancy: metals, vitals }) : null;
 const inventory = vials ? createInventoryWindow({ vials, coins, slots, skin: player?.skin, canvas: renderer.domElement }) : null;
@@ -597,22 +689,24 @@ const hitPunch = player ? createHitPunch({ scene, clock, player, events: NPC_EVE
 sfx.attach();
 if (flags.has('sonidos')) createAudition();   // F12: un botón por sonido, para escucharlos sueltos
 const heard = { push: null, pull: null, rope: null }, thrownAt = new WeakMap();   // F12: the grip last heard and when each coin left her hand
+const steps = player ? createFootsteps({ player, people: () => people, play: (...a) => sfx.play(...a), ear: camera, surface: (p) => (terrain.paved?.(p.x, p.z) || p.y > terrain.heightAt(p.x, p.z) + 0.2 ? 'stone' : 'dirt') }) : null;   // F34
 function hearPowers() {
+  steps?.update();
   let i = coins.events.length;
   while (i > 0 && !coins.events[i - 1].snd) i--;
-  const volley = coins.events.slice(i).filter((e) => e.type === 'launch').length > 2;   // (la Ráfaga: cada una más liviana)
+  const volley = coins.events.slice(i).filter((e) => e.type === 'launch').length > 2;   // (el escudo que revienta: cada una más liviana)
   for (; i < coins.events.length; i++) {
     const e = coins.events[i];
     e.snd = true;
     const pos = e.coin.pos, speed = e.speed ?? 0;
     if (e.type === 'throw' || e.type === 'launch') {   // (las tuyas salen de tu mano: en 2D)
-      sfx.play('coin_fire', e.coin.owner ? pos : null, { power: e.coin.power ?? 1, light: volley });
+      if (!e.coin.pellet) sfx.play('coin_fire', e.coin.owner ? pos : null, { light: volley });   // (LF5: el Escopetazo suena entero, cast-sounds.js)
       thrownAt.set(e.coin.item, clock.time);
     } else if (e.type === 'wall' || e.type === 'land') {
       // shortcut: "metal" = un ancla fija o una pieza a menos de 1,2 m (no hay material en el choque); si hace falta, que el rayo lo diga
       const metal = registry.near(pos, 1.2).some((m) => m.kind === 'fixed' || m.kind === 'body');
-      sfx.play(metal ? 'coin_metal' : 'coin_stone', pos, { speed, land: e.type === 'land', spear: e.coin.power > 1 });
-    } else if (e.type === 'hitBody') sfx.play('coin_hit', pos, { speed, strong: e.coin.power > 1 });
+      sfx.play(metal ? 'coin_metal' : 'coin_stone', pos, { speed, land: e.type === 'land' });
+    } else if (e.type === 'hitBody') sfx.play('coin_hit', pos, { speed, pellet: e.coin.pellet });
   }
   // F12: el puño suena al pegar (el evento 'hit' sale en el impacto, no al tirar el golpe) y el aire al tirarlo
   const fist = melee?.events ?? [];
@@ -623,6 +717,11 @@ function hearPowers() {
     if (e.type === 'hit') sfx.play('punch', e.npc.position, { crit: e.crit, finisher: e.finisher, guarded: e.guarded });
     else if (e.type === 'swing') sfx.play('swing');
     else if (e.type === 'blocked' || e.type === 'parry') hitPunch?.clash(e);   // F32: your guard clashes (sparks, clang, freeze)
+    else if (e.type === 'deflected') sfx.play('coin_metal', null, { speed: 20 });   // F34: the coins of the shield stop it
+    else if (e.type === 'hurt') {   // F34: you feel what you take, and a broken guard over everything else
+      if (e.broke) { hitPunch?.clash(e); sfx.play('land', null, { speed: 12 }); }
+      else sfx.play('blow', null, { weight: Math.min(e.damage / 30, 1) });
+    }
   }
   // F12: el balanceo (steel-iron.js engancha con ctl.tether, no con el agarre de tirar: por eso no sonaba). Cada enganche
   // es una liana nueva (otro punto): suena el enganche; al soltar, el "fwip"; mientras cuelga, el viento según la velocidad.
@@ -655,6 +754,8 @@ function frame(real) {
     steel.update(clock.dt);   // (antes que el jugador: su aceleración entra en este cuadro)
     for (const p of people) p.update(clock.dt);
     encounter?.update(clock.dt);   // L52
+    stage?.update(clock.dt);       // F35
+    challenge?.update(clock.dt);   // L92
     if (nav && NPCS.size) nav.update(player.ctl.position);   // FL2
     kredik?.update(clock.dt, player.ctl.position);   // L64
     life?.update(clock.dt, clock.time, camera);      // L67
@@ -686,7 +787,6 @@ function frame(real) {
     hitPunch?.update();
     hearPowers();
     targetHud.update();
-    lockOn?.mark();
     room?.update(clock.dt, { player, metals, coins, registry });
     terrain.follow(camera.position);
   } else if (freecam) {
@@ -726,7 +826,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { brassSkills, zincSkills, copperSkills, tinSkills, ironSkills, npcEvents: NPC_EVENTS, announceIncoming, party, hitPunch, charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
+if (flags.has('debug')) window.game = { stage, challenge, levels: LEVELS, aim, brassSkills, zincSkills, copperSkills, tinSkills, ironSkills, npcEvents: NPC_EVENTS, announceIncoming, party, hitPunch, charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];

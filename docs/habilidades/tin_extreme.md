@@ -30,13 +30,17 @@ integración:
 
 Sí (L34, `src/allomancy/tin-skills.js`). Un toque (el estaño arde 12 s): 12 s viendo a todos a 45 m, en tiempo real (sin retraso) y con más humo que el Oído agudo. Recarga 35 s.
 
+Gesto, efecto y sonido (LF8, LF9): todo se calla, revienta en bruma de plata y queda un aura de hebras finas que suben mientras dura (la
+referencia es el Ultra Instinto), transparente para no tapar la vista. Arpa. No esquiva sola: es solo gesto y efecto. El efecto
+es provisional hasta que Gabi lo vea (LG6).
+
 ## Componentes
 
 | Parte | Tarea | Resolución |
 |---|---|---|
 | Lógica (L) | L34 | hecha |
-| Gesto (F) | F16 | Coreografía propia, animada a mano (`src/character/skill-poses.js`); aprobada por Fabri |
-| VFX (G) | | pendiente |
+| Gesto (F) | F16, LF8 | Rehecho en LF8 (`src/character/skill-poses.js`) |
+| VFX (G) | LG6 | provisional, hecho en LF8 |
 
 Una parte se resuelve con su tarea `hecho`, o anotando acá que reutiliza otra habilidad o que no aplica (acordado
 por su dueño). Con las tres resueltas, la skill `tarea` crea la integración.

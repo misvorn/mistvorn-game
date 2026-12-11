@@ -56,6 +56,9 @@ export function createProgression({ storage = globalThis.localStorage ?? null } 
     pointsFree: () => p.pointsTotal() - p.pointsSpent(),
     xpForNext,
 
+    /** F35: tells everyone after writing `skills`, `slots` or `level` by hand (the levels of src/levels). */
+    refresh: () => changed(),
+
     /** L69: el pozo de stat, aparte del de habilidad: un punto por nivel, gratis de reasignar. */
     statPointsTotal: () => p.level,
     statPointsSpent: () => STAT_IDS.reduce((n, id) => n + p.statLevel(id), 0),

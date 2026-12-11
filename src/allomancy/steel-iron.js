@@ -28,7 +28,7 @@ export function ramp(held) { return THREE.MathUtils.lerp(STEEL.RAMP_FROM, 1, THR
 /** Alcance de los sentidos: 40 m quemando, 60 avivando. */
 export const senseRange = (strength) => STEEL.SENSE_RANGE * (1 + 0.5 * Math.max(strength - 1, 0));
 
-export function createSteelIron({ player, camera, allomancy, registry, coins, heightAt, scene = null, canvas = null }) {
+export function createSteelIron({ player, camera, allomancy, registry, coins, heightAt, scene = null, canvas = null, powerOf = () => -1 }) {
   const grips = {
     push: { name: 'push', metal: 'steel', sign: 1, input: false, target: null, held: 0 },
     pull: { name: 'pull', metal: 'iron', sign: -1, input: false, target: null, held: 0 },
@@ -211,7 +211,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
         : pb ? (dv) => { pb.body.applyImpulse([dv.x * pb.mass, dv.y * pb.mass, dv.z * pb.mass]); stats.kicks++; }
         : np ? (dv) => np.applyImpulse(dv) : null,
     };
-    const a = pushPull(chest, STEEL.USER_MASS, target, s, grip.sign, dt, effectiveReach(target.mass, senseRange(strength)));
+    const a = pushPull(chest, STEEL.USER_MASS, target, s, grip.sign, dt, effectiveReach(target.mass, senseRange(strength)), undefined, powerOf(grip.name));   // (F35: what you can move grows with the level of the power)
     acc.x += a.x; acc.y += a.y; acc.z += a.z;
     if (c && frac > 0 && frac < 1) {
       const b = pushPull(chest, STEEL.USER_MASS, { center: item.position, mass: 0 }, s, grip.sign, dt, effectiveReach(0, senseRange(strength)));

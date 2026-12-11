@@ -7,6 +7,9 @@
 // lista de metales). "Volver al juego" vuelve a tomar el mouse.
 //   createWorldPanel({ weather, quality, hud, sala, progress, vitals, save, canvas })
 import { ROOMS } from '../world/rooms.js';
+import { LEVELS } from '../levels/index.js';
+import { CHALLENGES } from '../levels/challenges.js';
+import { createRecords, challengeUrl } from '../levels/challenge-mode.js';
 import { feelSettings } from '../character/hit-feel.js';
 import { sfxSettings } from '../audio/sfx.js';
 import { LOCK_BUTTONS, lockSettings, BLOCK_BUTTONS, blockSettings } from '../character/lock-on.js';
@@ -169,14 +172,39 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   }
 
   /** Recarga en esa sala ('' = Luthadel), sin arrastrar las banderas del lugar donde estabas. */
-  const go = (id) => {
+  const go = (id, power = null) => {
     const q = new URLSearchParams(location.search);
-    for (const k of ['sala', 'en', 'alto', 'lanzado', 'test']) q.delete(k);
+    for (const k of ['sala', 'poder', 'en', 'alto', 'lanzado', 'test', 'desafio']) q.delete(k);
     if (id) q.set('sala', id);
+    if (id && power) q.set('poder', power);
     location.href = location.pathname + (q.size ? `?${q}` : '');
   };
   const rooms = page('Salas');
+  // F35: each metal (and each build, F36) at its lowest and at its highest
+  const power = new URLSearchParams(location.search).get('poder') === 'max' ? 'max' : 'min';
+  for (const [kind, title, ...names] of [['metal', 'Metales', 'nivel mínimo', 'nivel máximo'], ['build', 'Builds', 'nivel 40', 'nivel 100']]) for (const [i, p] of ['min', 'max'].entries()) {
+    const list = LEVELS.filter((l) => l.kind === kind);
+    if (list.length) row(rooms, `${title}, ${names[i]}`, list.map((l) => [l.name, `${l.id} ${p}`]), () => `${sala} ${power}`, (v) => go(...v.split(' ')));
+  }
   row(rooms, 'Salas de práctica', [['Luthadel', ''], ...ROOMS.map(([id, name]) => [name, id])], () => sala ?? '', go);
+
+  // L92: the challenges (F39): one per metal, each one opens when the one before is won
+  const challenges = page('Desafíos'), records = createRecords(), medals = { oro: 'oro', plata: 'plata', bronce: 'bronce' };
+  const intro = document.createElement('div'); intro.className = 'wp-note';
+  intro.textContent = 'Ocho pruebas cortas, una por metal, al nivel mínimo. Ganar una abre la siguiente; las medallas son para volver. 8 reinicia.';
+  challenges.append(intro);
+  for (const [i, c] of CHALLENGES.entries()) {
+    const best = records.get(c), open = records.unlocked(c), r = line(challenges);
+    r.firstChild.textContent = `${i + 1}`;
+    const b = document.createElement('button');
+    b.textContent = `${c.text}`;
+    b.disabled = !open; b.style.opacity = open ? '' : '.4';
+    b.addEventListener('click', () => { location.href = challengeUrl(c, location.pathname) + (location.search.includes('silencio') ? '&silencio' : ''); });
+    const info = document.createElement('span');
+    info.style.cssText = 'margin-left:8px;opacity:.75';
+    info.textContent = !open ? 'cerrado: ganá el anterior' : best ? `${medals[best.medal] ?? 'hecho'} · mejor ${best.best} s` : `sin hacer · oro ${c.times[0]} s`;
+    r.lastChild.append(b, info);
+  }
 
   const options = page('Opciones');
   row(options, 'Temblor de cámara', [['Normal', 1], ['Bajo', 0.5], ['No', 0]], () => feelSettings.shake, (v) => { feelSettings.shake = v; });   // F30
@@ -184,6 +212,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   // (F31, F32: a button does one thing: choosing one already in use takes it from the other row)
   row(options, 'Guardia y parry', BLOCK_BUTTONS, () => blockSettings.button, (v) => { blockSettings.button = v; if (lockSettings.lock === v) lockSettings.lock = 'Mouse1'; if (lockSettings.release === v) lockSettings.release = null; });   // F32
   row(options, 'Fijar y cambiar de enemigo', LOCK_BUTTONS, () => lockSettings.lock, (v) => { lockSettings.lock = v; if (lockSettings.release === v) lockSettings.release = null; if (blockSettings.button === v) blockSettings.button = 'Mouse3'; });   // F31
+  row(options, 'La cámara sigue al fijado', [['Sí', true], ['No', false]], () => lockSettings.follow, (v) => { lockSettings.follow = v; });   // L88
   row(options, 'Soltar el enemigo fijado', [['Ninguno', null], ...LOCK_BUTTONS], () => lockSettings.release, (v) => { lockSettings.release = v === lockSettings.lock || v === blockSettings.button ? null : v; });
   if (hud) row(options, 'Texto de la mira', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
 
@@ -194,7 +223,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   back.addEventListener('click', () => { close(); canvas.click(); });   // (toma el mouse y vuelve a pantalla completa)
   const reset = document.createElement('button');
   reset.textContent = 'Reiniciar el mundo';
-  reset.addEventListener('click', () => go(sala));
+  reset.addEventListener('click', () => go(sala, new URLSearchParams(location.search).get('poder')));
   main.append(back, reset);
   box.appendChild(main);
   show(0);

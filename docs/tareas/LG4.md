@@ -27,3 +27,13 @@ Uno por poder, de a uno: Gabi describe el efecto, se confirma, se programa y lo 
 
 ## Notas
 - 2026-12-09 — Lucho — Creada por Lucho para Gabi, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar disparando el efecto a mano y engancharlo al integrar. Contrato: `skill_id → efecto por evento` (`cast:start`, `cast:hit`, `cast:end`, `impact`); sin entrada, destello genérico. Colores por metal: los de `metals.js`.
+- 2026-12-10 — Fabri — Hay un efecto provisional del Escopetazo en `vfx.js` (`blast`, `blasted`): cono de bruma, golpe de aire y polvo. Cambialo o dejalo, como prefieras (LF5).
+- 2026-12-10 — Fabri — El Escopetazo provisional no le gusta a Fabri: conviene rehacer el efecto, no partir de este.
+- 2026-12-11 — Fabri — Mi parte (LF5) ya está en `develop`.
+- 2026-12-11 — Lucho — Revisión: acá entran también los provisionales de hierro (Garra, Arrebatar, Pozo) y el Ancla de vuelo (`vfx.js`, F34/FG3). Nombres vigentes: Metralla de acero `steel_shotgun`, Ancla de vuelo `iron_swing`. La Lluvia de monedas y el Imán son de LG11.
+- 2026-12-11 — Gabi — Tickets 1-6 en `develop` (Garra, Ancla de vuelo, Arrebatar, Pozo, Tirón y Metralla); la tarea sigue
+  abierta con los tickets 7-10 (Empuje básico, Moneda de combate, Escudo y Campo magnético). Reemplazan los provisionales
+  de F34 y LF5 (`yank`, `well`, `swingRope`, `blast`); de LF5 queda `blasted` para el golpe a quemarropa de la Metralla
+  (evento `blast`). Ojo: desde F34, `puff` de `vfx.js` es de partículas, así que la estela de la Metralla, la salida del
+  Ancla y la bruma del arma arrebatada se ven algo distinto de lo aprobado: revisarlo en juego. Pedidos que salieron de
+  acá: GL3 (Lucho, el Pozo más cerca y su ritmo) y GF2 (Fabri, la cámara en el Ancla).

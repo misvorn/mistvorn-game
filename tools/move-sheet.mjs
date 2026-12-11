@@ -46,7 +46,7 @@ const SCENES = {
   hitBack: { blow: [0, -5], input: still, every: 3, count: 10, far: 2.6 },
   hitSide: { blow: [5, 0], input: still, every: 3, count: 10, front: true, far: 2.6 },
   hangPush: { sala: 'parkour', at: [18, 0.05, 2], before: [[sprint, 62], [fwd, 10], [still, 40]], gesture: 'push', input: still, every: 4, count: 10, behind: true },
-  hangSkill: { sala: 'parkour', at: [18, 0.05, 2], before: [[sprint, 62], [fwd, 10], [still, 40]], skill: 'steel_spear', input: still, every: 6, count: 10, behind: true },
+  hangSkill: { sala: 'parkour', at: [18, 0.05, 2], before: [[sprint, 62], [fwd, 10], [still, 40]], skill: 'steel_coin_shield', input: still, every: 6, count: 10, behind: true },
   rollPush: { before: [[fwd, 40]], gesture: 'push', input: { ...fwd, roll: true }, every: 4, count: 10 },
   alert: { punch: true, input: still, every: 20, count: 15, far: 2.6, front: true },
   longFall: { drop: 30, input: still, every: 3, count: 10 },

@@ -2,7 +2,7 @@
 //   guardBrowserKeys(canvas)
 // Clicking to play also goes fullscreen: only there Chrome and Edge let a page keep Ctrl+W, Ctrl+T and Ctrl+N (Keyboard
 // Lock API). Esc is locked too, so one press opens the menu without leaving fullscreen (holding it still leaves, the
-// browser's own way out). Other browsers get a "leave the page?" prompt.
+// browser's own way out). Other browsers get a "leave the page?" prompt, and so does Alt+F4 (F37): Alt is crouch and F4 is tin.
 // The corner button and O go in and out; whoever leaves that way is not put back by clicking to play (F26).
 const LOCKED = [
   ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c) => `Key${c}`),
@@ -13,13 +13,13 @@ const LOCKED = [
 
 export function guardBrowserKeys(canvas) {
   const playing = () => document.pointerLockElement === canvas;
-  let ctrl = false;
+  let combo = false;   // Ctrl or Alt is down: closing now is a shortcut pressed by mistake
   addEventListener('keydown', (e) => {
-    ctrl = e.ctrlKey;
+    combo = e.ctrlKey || e.altKey;
     if (playing() && e.code !== 'F11' && e.code !== 'F12') e.preventDefault();
   }, true);
-  addEventListener('keyup', (e) => { ctrl = e.ctrlKey; }, true);
-  addEventListener('beforeunload', (e) => { if (playing() && ctrl) e.preventDefault(); });
+  addEventListener('keyup', (e) => { combo = e.ctrlKey || e.altKey; }, true);
+  addEventListener('beforeunload', (e) => { if (playing() && combo) e.preventDefault(); });
   const CHOICE = 'mistborn.fullscreen';
   const wanted = () => localStorage.getItem(CHOICE) !== 'off';
   const enter = async () => {

@@ -18,6 +18,8 @@ import { skillStat } from '../progression/skill-stats.js';
 
 export const PEWTER = {
   CHARGE_SPEED: 19, CHARGE_TIME: 0.4, CHARGE_DAMAGE: 18, CHARGE_PUSH: 14, CHARGE_STUN: 1.5, CHARGE_REACH: 1.8,
+  /** GL2: la Embestida rompe lo destructible: a cada cuerpo de la física que lleva por delante le da BREAK_DV m/s (como una bala de cañón) a menos de BREAK_REACH m de la cápsula; BREAK_DENSITY: t/m³ para estimar su masa. */
+  BREAK_DV: 5, BREAK_REACH: 1.4, BREAK_DENSITY: 2.4,
   DASH_SPEED: 15, DASH_TIME: 0.25, DASH_INVULN: 0.4,
   RIPOSTE_WINDOW: 0.7, RIPOSTE_DAMAGE: 26, RIPOSTE_PUSH: 10, RIPOSTE_STUN: 2.5,
   POSTPONE_TIME: 5, POSTPONE_PAYMENTS: 5, POSTPONE_STEP: 1,
@@ -115,43 +117,58 @@ export function createPewterSkills({ player, allomancy, slots, vitals, melee = n
     };
   }
 
+  /** GL2: contra lo que se rompe (paredes, cajas, piezas): un empujón a cada cuerpo de la física que va por delante. */
+  function ramScenery() {
+    for (const s of ctl.solids) {
+      const b = s.body;
+      if (!b?.alive || charge.broke.has(b)) continue;
+      const to = new THREE.Vector3(b.position[0] - ctl.position.x, 0, b.position[2] - ctl.position.z), d = to.length();
+      const half = Math.hypot(...s.size) / 2;
+      if (d > half + P.BREAK_REACH || Math.abs(b.position[1] - ctl.position.y - 1) > half + 1.6 || (d > half && charge.dir.dot(to.normalize()) < 0.3)) continue;
+      const m = s.size[0] * s.size[1] * s.size[2] * P.BREAK_DENSITY;
+      b.applyImpulse([charge.dir.x * m * P.BREAK_DV, 0, charge.dir.z * m * P.BREAK_DV]);
+      charge.broke.add(b); ctl.ghost(b, 1.5);
+      if (charge.broke.size === 1) {
+        const point = new THREE.Vector3().fromArray(b.position);
+        if (!charge.hit.size) slots.emit('cast:hit', 'pewter_charge');
+        slots.emit('impact', 'pewter_charge', { target: null, point, damage: 0 });
+        events.push({ type: 'chargeBreak', point });
+      }
+    }
+  }
   slots.handle('pewter_charge', {
     press: () => {
       if (vitals.dead || ctl.swimming || ctl.hanging) return false;
       const dir = new THREE.Vector3(-Math.sin(player.look.y), 0, -Math.cos(player.look.y));
       ctl.charge(dir, P.CHARGE_SPEED * (1 + 0.3 * allomancy.strength('pewter')), P.CHARGE_TIME);
-      charge = { dir, hit: new Set() };
+      charge = { dir, hit: new Set(), broke: new Set() };
       events.push({ type: 'charge' });
       return true;
     },
   });
 
-  // Marcador de prueba (hasta que LG5 les haga el efecto): qué está activo y cuánto
-  const badge = document.createElement('div');
-  badge.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;font:600 14px system-ui,sans-serif;color:#d8dde6;text-shadow:0 1px 3px #000;text-align:center;display:none';
-  document.body.appendChild(badge);
-  let badgeText = '';
-  function paintBadge(t) {
-    const lines = [];
-    if (t < frenzyUntil) lines.push(`Frenesí ×${frenzyStacks} (${Math.ceil(frenzyUntil - t)} s)`);
-    if (postpone) lines.push(`Postergar: ${Math.ceil(postpone.until - t)} s, acumulado ${Math.round(postpone.debt)}`);
-    else if (paying) lines.push(`Pagando cuotas: ${Math.round(paying.left)}`);
-    if (t < riposteUntil) lines.push('Contragolpe listo');
-    const text = lines.join('\n');
-    if (text === badgeText) return;
-    badgeText = text; badge.textContent = text; badge.style.whiteSpace = 'pre'; badge.style.display = text ? 'block' : 'none';
+  /** F34: lo activo, para la barra de efectos (effects.js). */
+  function status() {
+    const t = now(), out = [], add = (id, name, left, total, buff = true) => out.push({ id, name, buff, left, total, metal: 'pewter' });
+    if (t < frenzyUntil) add('frenzy', `Frenesí ×${frenzyStacks}`, frenzyUntil - t, P.FRENZY_TIME);
+    if (postpone) add('postpone', `Postergar: debés ${Math.round(postpone.debt)}`, postpone.until - t, P.POSTPONE_TIME);
+    else if (paying) add('paying', `Pagando: faltan ${Math.round(paying.left)}`, -1, 0, false);
+    if (t < riposteUntil) add('riposte', 'Contragolpe listo', riposteUntil - t, P.RIPOSTE_WINDOW);
+    return out;
   }
 
   return {
-    events, PEWTER,
+    events, PEWTER, status,
+    /** F35: everything off at once (a station of a level that starts over). */
+    reset() { charge = postpone = paying = null; invulnUntil = riposteUntil = frenzyUntil = -1; frenzyStacks = 0; },
     get dashing() { return now() < invulnUntil; },
     get riposteOpen() { return now() < riposteUntil; },
     get postponing() { return !!postpone; },
     get owed() { return (postpone?.debt ?? 0) + (paying?.left ?? 0); },
+    get frenzyOn() { return now() < frenzyUntil; },
     get frenzyStacks() { return now() < frenzyUntil ? frenzyStacks : 0; },
     update(dt) {
       const t = now();
-      paintBadge(t);
       if (postpone && t >= postpone.until) {   // se acabó: lo acumulado se paga en cuotas
         if (postpone.debt > 0) paying = { left: postpone.debt, rate: postpone.debt / (P.POSTPONE_PAYMENTS * P.POSTPONE_STEP) };
         postpone = null;
@@ -166,7 +183,8 @@ export function createPewterSkills({ player, allomancy, slots, vitals, melee = n
       if (frenzyStacks && t - lastHit > P.FRENZY_CHAIN) frenzyStacks = 0;
       if (frenzyUntil > 0 && t >= frenzyUntil) { frenzyUntil = -1; frenzyStacks = 0; events.push({ type: 'frenzyEnd' }); }
       if (!charge) return;
-      if (!ctl.charging) { if (!charge.hit.size) slots.emit('cast:hit', 'pewter_charge'); charge = null; return; }
+      if (!ctl.charging) { if (!charge.hit.size && !charge.broke.size) slots.emit('cast:hit', 'pewter_charge'); charge = null; return; }
+      ramScenery();
       for (const npc of targets()) {
         if (npc.down || charge.hit.has(npc) || Math.abs(npc.position.y - ctl.position.y) > 2) continue;
         const to = flat(npc), d = to.length();
