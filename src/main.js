@@ -91,6 +91,7 @@ import { createLevel } from './levels/level.js';
 import { findChallenge } from './levels/challenges.js';
 import { createChallengeMode, createRecords } from './levels/challenge-mode.js';
 import { createChallengeHud } from './ui/challenge-hud.js';
+import { showNoWebGPU } from './ui/no-webgpu.js';
 import { createLevelCard } from './ui/level-card.js';
 import { DIFFICULTY, setDifficulty, setNavigator, NPCS, SIGHT_VIEW } from './character/npc.js';
 import { createNavigator, NAV } from './world/navmesh.js';
@@ -168,8 +169,10 @@ const demo = lab && flags.get('demo') === 'monigote' ? createMonigote(scene) : n
 const free = lab && flags.has('cam');
 const playing = !demo && !free;
 // La física de destrucción (three-avbd, WebGPU): las piezas de metal, el muro viejo y el pórtico
-const physics = playing ? await createPhysics() : null;
-if (playing && !physics) say(`Sin destrucción: ${missing}`);
+const noGpu = flags.has('sinwebgpu');   // L93: simula un navegador sin WebGPU, para ver la pantalla
+const physics = playing && !noGpu ? await createPhysics() : null;
+// L93: sin WebGPU no se juega (decidido el 2026-12-07): una pantalla dice qué hacer y el juego no arranca
+if (playing && !physics) { showNoWebGPU(noGpu ? 'simulado con ?sinwebgpu' : missing); await new Promise(() => {}); }
 
 // ?sala=<id>: una sala de práctica (world/rooms.js) sobre piso plano, en lugar de Luthadel
 // F35: o un nivel (levels/): ?sala=metal-acero&poder=min|max

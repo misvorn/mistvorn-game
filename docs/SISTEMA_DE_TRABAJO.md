@@ -96,6 +96,7 @@ mistvorn-game/            (develop; lo que hoy es web/ pasa a la raíz)
 | Física, estructuras, destrucción | `estructuras pieces brecha` |
 | Ciudad, casas, edificios, terreno | `suelo city houses buildings wall kredik gaps` |
 | Salas de práctica, niveles de metales y builds | `rooms niveles desafios modo-desafios` |
+| El arranque y la pantalla sin WebGPU | `webgpu rooms` |
 | Red | `red` |
 | Progresión, árbol, ranuras, teclas de poderes | `progreso steel coins` |
 | Render, calidad, rendimiento | `screens perf costos` |

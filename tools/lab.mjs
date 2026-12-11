@@ -53,6 +53,13 @@ export async function openLab({ width = 1280, height = 720 } = {}) {
       await page.waitForFunction(() => window.lab);
       return page;
     },
+    /** Abre la página sin esperar a `window.lab` (para lo que impide que el juego arranque, como la pantalla sin WebGPU). */
+    async raw(query = '') {
+      const page = await context.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(base + query);
+      return page;
+    },
     /** Qué dibuja: la placa que ve el navegador (para saber si los tiempos son de GPU o de software). */
     async gpu(page) {
       return page.evaluate(() => {

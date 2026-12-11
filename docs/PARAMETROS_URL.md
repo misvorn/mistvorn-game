@@ -10,6 +10,7 @@ Se combinan con `&`: `http://localhost:5173/?test&soldados=3`. Los que más se u
 - `?sala=metal-acero&desafio` (o `?desafio=metal-acero`): un desafío (L92, F39): la estación del metal al nivel mínimo, con reloj (arranca con la primera tecla),
   medalla y mejor tiempo guardados en el navegador. Perder reinicia solo; 8 reinicia; Enter, ganado, pasa al siguiente. Escape → Desafíos los lista (cada uno abre el siguiente).
   Chequeo: `npm run check -- modo-desafios`.
+- `?sinwebgpu`: simula un navegador sin WebGPU, para ver la pantalla que no deja jugar (L93). Chequeo: `npm run check -- webgpu`.
 - `?probar=peltre[,hierro…]`: sube de nivel, aprende todas las habilidades de esos metales y pone las activas en las
   ranuras (1-5, R, F, Z, X, C). Para probar a mano una tarea de habilidades.
 - `?estado=domado` (con `?soldados`): le pone ese estado al primer soldado 10 minutos (L29: enardecido, aplacado,
