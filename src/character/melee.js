@@ -73,7 +73,7 @@ export function createMelee({ player, vitals, targets = () => [], scene = null }
         npc.stun(0, ctl.position);   // el crítico lo saca del aturdimiento y lo tira para atrás
         popup(npc.position.clone().setY(npc.position.y + npc.height + 0.5), '¡Crítico!', '#ffd95a');
       }
-      events.push({ type: 'hit', npc, damage: damage * (crit ? M.CRIT_MULT : 1), crit, finisher, guarded });
+      events.push({ type: 'hit', npc, damage: damage * (crit ? M.CRIT_MULT : 1), crit, finisher, guarded, behind: !!behind });
       melee.onHit?.(npc);   // L79: Frenesí cuenta los golpes seguidos
       // F30: the weight of it: both bodies hold an instant, the camera kicks the way the blow goes, a finisher punches the FOV
       const kind = guarded ? 'guarded' : crit ? 'crit' : finisher ? 'finisher' : 'light';

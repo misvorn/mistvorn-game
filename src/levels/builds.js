@@ -3,7 +3,7 @@
 // its parents, and the reserves do not come back on their own (`dry`).
 // `kit`: { skill: [points at level 40, points at 100] }; `slots`, in the order they are used; `stats`, points of each one.
 import { PEWTER } from '../allomancy/pewter-skills.js';
-import { beaten, best, burst, frenzy, ROUNDS, soldier, style } from './metals.js';
+import { ambushes, beaten, best, burst, frenzy, ROUNDS, soldier, struck, style } from './metals.js';
 
 const LOW = 40, HIGH = 100;
 /** The ones that at their normal level take her life in three seconds up close (20 of damage, twice a second): one level easier. */
@@ -37,7 +37,7 @@ export const BUILD_LEVELS = [
       { title: 'Tres centinelas', spot: 2, burn: ['tin'], foes: [soldier(-5, 2, { face: [1, 0] }), soldier(5, -4, { face: [0, -1] }), soldier(0, -10, { face: [0, -1] })],
         what: 'Sacás a uno por vez sin que los demás se enteren. Pegás poco, pero cada golpe llega por la espalda: el doble, más lo de la marca y lo del golpe a traición.',
         how: ['{tin_mark} al más alejado y {copper_vanish} antes de acercarte.', '{clic} por la espalda: el golpe que rompe el Desvanecerse es a traición.', 'Salí con {pewter_dash} y esperá agachada ({Alt}) a que vuelva la recarga. El apuro te delata.'],
-        goals: [beaten(3, 'Sacá a los tres'), style('Dos golpes a traición', 2, (S) => S.n('vanishBreak', (e) => e.why === 'attack'))] },
+        goals: [beaten(3, 'Sacá a los tres'), style('Dos golpes a traición', 2, ambushes)] },
       { title: 'La ronda', spot: 3, burn: ['tin'], foes: ROUNDS, goal: 'far',
         what: 'A veces la mejor pelea es la que no das. Tres rondas cruzadas y vos del otro lado.',
         how: ['{tin_trail} desde el muro: te dice por dónde vuelven.', 'Si el hueco no alcanza, {copper_cloud} adelante y cruzá por adentro.', '{copper_decoy} los manda a mirar para otro lado.'],
@@ -79,7 +79,7 @@ export const BUILD_LEVELS = [
       { title: 'Seis contra una', spot: 0, alert: true, foes: [hostile(-5, 2), hostile(5, 2), hostile(-3, -3), hostile(3, -3), hostile(-1, -7), hostile(1.5, -8)],
         what: 'Cuantos más vienen, mejor te va: cada poder pega una vez por cada uno que agarra. Juntalos antes de gastar.',
         how: ['{steel_coin_shield} y dejalos venir.', '{iron_well} a tus pies los amontona; {steel_magnetic_field} con el escudo puesto los barre.', '{steel_shotgun} a los que queden en fila.'],
-        goals: [beaten(6, 'Vencé a los seis'), style('Cuatro golpeados con un solo poder', 4, (S) => burst(S.all('hit', (e) => e.mine), 0.2))] },
+        goals: [beaten(6, 'Vencé a los seis'), style('Cuatro golpeados con un solo poder', 4, struck)] },
       { title: 'La mecha', spot: 2, foes: [soldier(0, -1), soldier(-2.4, -3), soldier(2.4, -3), soldier(0, -5), soldier(-3.5, -6), soldier(3.5, -6)],
         what: 'El cinc carga de a uno y el Estallido cobra a todos. La cuenta es tres cargas en el del medio.',
         how: ['{zinc_provoke} le da una carga a cada uno; {zinc_contagion}, otra al del medio.', 'La tercera sale de {zinc_discord}, de lejos, o de otro {zinc_provoke} cuando vuelve.', 'Con tres, {zinc_burst}: alcanza a todos los que están pegados a él.'],
@@ -125,7 +125,7 @@ export const BUILD_LEVELS = [
         goals: [beaten(4, 'Sacá a los cuatro de la pelea'), style('Que uno se entregue', 1, (S) => S.foes.filter((f) => f.surrendered).length)] },
       { title: 'El guardaespaldas', spot: 2, foes: [foe('violento', 0, 2), soldier(-4, -5), soldier(4, -5), soldier(0, -8)],
         what: 'El más fuerte del salón puede ser tuyo un rato. Tiene resistencia: por eso el Sondeo va primero.',
-        how: ['{copper_vanish}: te pierde el rastro. Ahí {bronze_probe} y {zinc_discord}, que necesita 3 s sin que te toquen.', '{brass_dishearten} a los que lo ataquen: que dure.', 'Cuando se le pasa, {brass_calm} y vas por los otros.'],
+        how: ['{copper_vanish}: te pierde. Se corta con el próximo poder, pero tarda en encontrarte: alcanza para {bronze_probe} y los 3 s de {zinc_discord}.', '{brass_dishearten} a los que lo ataquen: que dure.', 'Cuando se le pasa, {brass_calm} y vas por los otros.'],
         goals: [beaten(4, 'Sacá a los cuatro de la pelea'), style('Controlá al violento', 1, (S) => S.n('controlled', (e) => e.npc.kind === 'violento'))] },
       { title: 'El baile', spot: 5, alert: true, foes: [hostile(-5, 2), hostile(5, 2), hostile(-2.5, -3), hostile(2.5, -3), foe('violento', 0, -7), foe('lanzamonedas', 7, -9)],
         what: 'Los seis ya te vieron. Control es ganar tiempo: menos enemigos a la vez, siempre.',

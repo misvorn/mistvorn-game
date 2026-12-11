@@ -146,6 +146,9 @@ export function createCopperSkills({ player, slots, allomancy = null, melee = nu
 
   return {
     events, COPPER, cleanse,
+    /** F35: everything off at once (a station of a level that starts over). */
+    reset() { vanishUntil = ambushUntil = mirrorUntil = -1; step = decoy = null; clouds.length = 0; },
+   
     get decoy() { return decoy ? decoy.pos : null; },
     get clouds() { return clouds.length; },
     /** Lo que dibuja vfx.js: las nubes ({ pos }) y la estela del Paso de humo ({ a, b }). */

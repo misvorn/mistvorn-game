@@ -95,6 +95,8 @@ export function createBrassSkills({ player, camera, slots, vitals = null, party 
   slots.handle('brass_yield', onTarget('brass_yield', (n) => n.yieldTo(B.YIELD_XP)));
   return {
     events, BRASS,
+    /** F35: everything off at once (a station of a level that starts over). */
+    reset() { cast = null; zones.length = 0; },
     get casting() { return !!cast; },
     get zones() { return zones.length; },
     /** F34, for vfx.js: the bar being filled ({ npc, t, dur }) and the zones ({ at, until }). */

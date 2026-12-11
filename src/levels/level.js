@@ -19,7 +19,7 @@ const KEYS = { Digit6: 'prev', Digit7: 'next', Digit8: 'restart', Digit9: 'power
 export function createLevel(def, game) {
   const { player, progress, slots, metals, coins, vitals, melee, steel, lockOn, spawn, clear, place, card } = game, ctl = player.ctl;
   const log = [], mem = {}, foes = [], cursors = new Map(), done = new Map();
-  let at = 0, power = game.power ?? 'min', time = 0, quiet = 0, passed = false, folded = false, pending = null;
+  let seq = 1, at = 0, power = game.power ?? 'min', time = 0, quiet = 0, passed = false, folded = false, pending = null;
   const totals = { dealt: 0, taken: 0, kills: 0, from: 0, used: new Map() };
   const spots = place.spots, station = () => def.stations[at];
 
@@ -39,7 +39,7 @@ export function createLevel(def, game) {
     reached: (goal) => Math.hypot(ctl.position.x - goal.at[0], ctl.position.z - goal.at[2]) < goal.r && Math.abs(ctl.position.y - goal.at[1]) < 1.2,
   };
   const push = (type, data = {}) => {
-    log.push({ ...data, type, t: time, air: !ctl.onFloor, speed: ctl.velocity.length(), vy: ctl.velocity.y });
+    log.push({ ...data, type, seq: seq++, t: time, air: !ctl.onFloor, speed: ctl.velocity.length(), vy: ctl.velocity.y });
     if (log.length > 2000) log.splice(0, 500);
   };
 
@@ -125,7 +125,7 @@ export function createLevel(def, game) {
       const st = station(), spot = S.spot();
       slots.releaseAll(); lockOn?.release(); coins.collect?.();
       learn(); populate(); place.resetCrates?.();
-      slots.resetCooldowns(); game.zincSkills.reset();
+      slots.resetCooldowns(); for (const p of game.powers) p?.reset?.();
       vitals.dead = false; vitals.health = vitals.maxHealth; vitals.stamina = vitals.max; vitals.exhausted = false; vitals.fixed = false;
       player.revive?.(); player.drive = null;
       const [x, z] = st.from ?? spot.from;

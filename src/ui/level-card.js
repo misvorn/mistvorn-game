@@ -7,13 +7,15 @@ import { keyName } from '../progression/progression.js';
 import { css, lightened, pen, skillIcon } from './glyphs.js';
 
 const CSS = `
-.lc{position:fixed;right:14px;top:14px;width:min(336px,calc(100vw - 28px));max-height:calc(100vh - 60px);overflow:hidden;z-index:6;
+.lc{position:fixed;right:14px;top:14px;width:min(336px,calc(100vw - 28px));max-height:calc(100vh - 150px);overflow:hidden;z-index:6;
   pointer-events:none;color:#e9dfcf;font:13px/1.42 system-ui,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.8);--m:#b89f73;
   background:linear-gradient(160deg,rgba(30,24,20,.88),rgba(14,11,10,.82));border:1px solid rgba(184,159,115,.55);
   box-shadow:0 0 0 1px rgba(0,0,0,.6),0 10px 30px rgba(0,0,0,.45),inset 0 0 40px rgba(0,0,0,.35);
   clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px),0 12px)}
 .lc::before{content:'';position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,transparent,var(--m),transparent)}
-.lc-in{padding:12px 16px 11px}
+.lc-in{display:flex;flex-direction:column;box-sizing:border-box;max-height:inherit;padding:12px 16px 11px}
+.lc-in>*{flex:none}
+.lc-in>.lc-more{flex:0 1 auto;min-height:0;overflow:hidden}   /* (a short window cuts the explanation, never the goals) */
 .lc-place{display:flex;justify-content:space-between;gap:8px;font:11px Georgia,serif;letter-spacing:.09em;text-transform:uppercase;color:#b8a88c}
 .lc-place b{font-weight:400;color:var(--m)}
 .lc-way{display:flex;gap:5px;margin:8px 0 9px}

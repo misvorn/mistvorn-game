@@ -184,7 +184,7 @@ let houses = null, room = null;
 // chequeos) o en una prueba del panel P (?test=): en el juego no están
 const encounterOn = playing && flags.has('encuentro');   // L52: el encuentro de referencia (también activa lo de ?test: sin progresión guardada, todos los metales)
 const tests = flags.has('capture') || flags.has('test') || encounterOn;
-const sandbox = (tests || !!sala) && !flags.has('progreso');   // (L11: sin progresión guardada ni metales bloqueados; ?progreso la fuerza)
+const sandbox = (tests || !!sala) && (!flags.has('progreso') || !!levelDef);   // (L11: sin progresión guardada ni metales bloqueados; ?progreso la fuerza)
 let progress = null, charStats = null, nav = null, kredik = null, landmarks = null, manor = null, region = null, life = null, terris = null;
 /** F35: the place of a level, with the shape of a room. */
 function buildLevel(def) {

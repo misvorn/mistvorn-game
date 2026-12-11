@@ -212,6 +212,9 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
 
   return {
     events, IRON,
+    /** F35: everything off at once (a station of a level that starts over). */
+    reset() { swingEnd(false); well = null; drags = []; landing = []; for (const w of [...weapons]) dropWeapon(w); },
+   
     get dragging() { return drags.length; },
     get weapons() { return weapons.length; },
     /** Lo que dibuja vfx.js: las armas arrebatadas ({ pos, born }) y a quién arrastra la Garra. */

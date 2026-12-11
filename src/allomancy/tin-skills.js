@@ -60,8 +60,9 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
   // --- Lectura de combate ---
   const reading = () => !!allomancy && !!progress && progress.skillLevel('tin_read') >= 1 && allomancy.isBurning('tin');
   const warns = [];   // marcas sobre la cabeza del que ataca: { npc, until, hitsAt, born }; las dibuja vfx.js
+  // (F35: a guard's block and backstep also start without a windup: those are not blows to warn about)
   NPC_EVENTS.on('attack:start', ({ npc, kind, windup, active }) => {
-    if (!reading() || npc.tamed || !player || npc.position.distanceTo(player.position) > T.READ_RANGE) return;
+    if (!(windup > 0) || !reading() || npc.tamed || !player || npc.position.distanceTo(player.position) > T.READ_RANGE) return;
     warns.push({ npc, until: now() + windup + active, hitsAt: now() + windup, born: now() });
     events.push({ type: 'read', npc, kind, windup });
   });
@@ -154,6 +155,9 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
 
   return {
     events, TIN,
+    /** F35: everything off at once (a station of a level that starts over). */
+    reset() { extremeUntil = markUntil = hasteUntil = -1; unmark(); if (trail) clearTrail(); warns.length = 0; },
+   
     get tracing() { return !!trail; },
     get trailPoints() { return trail?.points ?? []; },
     get hasteOn() { return now() < hasteUntil; },

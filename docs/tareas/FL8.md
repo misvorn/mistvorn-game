@@ -13,6 +13,11 @@ Revisar lo que toqué de tu código para los niveles de F35 y F36, y decidir tre
 - `steel-iron.js` y `main.js` (`powerOf`): el nivel del Empuje y del Tirón ahora sube la masa que movés (70 kg a nivel 1, unos 270 a
   nivel 5). El texto de la habilidad ya lo decía, pero no pasaba.
 - `guard.js`: `route` opcional (puntos de ronda; uno solo es un puesto fijo).
+- `crowd.js`: si sacabas del mundo a un soldado que peleaba (limpiar, reiniciar una estación o el encuentro), los que venían después se
+  quedaban esperando turno para siempre. Ahora el que ya no está no cuenta.
+- `tin-skills.js`: la Lectura ya no marca como ataque la guardia ni el paso atrás del soldado.
+- `melee.js`: el evento del golpe dice si entró por la espalda (`behind`).
+- `*-skills.js`: `reset()`, apaga todo lo que quedó activo (lo usa el nivel al reiniciar).
 - `slots.js`: `resetCooldowns()`. `progression.js`: `refresh()`.
 
 **Para decidir:**

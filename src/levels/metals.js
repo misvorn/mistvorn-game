@@ -29,10 +29,14 @@ export const best = (list) => Math.max(0, ...list.map((e) => e.count ?? 0));
 export const burst = (list, s) => list.reduce((most, e) => Math.max(most, list.filter((o) => o.t >= e.t && o.t - e.t <= s).length), 0);
 /** Adds to `mem[name]` the new events of `type` that pass `ok`, looked at in the frame they happen. */
 export function count(S, name, type, ok) {
-  const seen = `${name}:seen`, list = S.all(type);
-  for (const e of list.slice(S.mem[seen] ?? 0)) if (ok(e)) S.mem[name] = (S.mem[name] ?? 0) + 1;
-  S.mem[seen] = list.length;
+  const seen = `${name}:seen`, list = S.all(type, (e) => e.seq > (S.mem[seen] ?? 0));
+  for (const e of list) if (ok(e)) S.mem[name] = (S.mem[name] ?? 0) + 1;
+  S.mem[seen] = list.at(-1)?.seq ?? S.mem[seen];
 }
+/** Blows that broke the Vanish and landed. */
+export const ambushes = (S) => S.all('vanishBreak', (e) => e.why === 'attack').filter((b) => S.hits((e) => e.t - b.t >= -0.1 && e.t - b.t < 1)).length;
+/** The most enemies struck at once (with one power). */
+export const struck = (S) => S.all('hit', (e) => e.mine).reduce((most, e) => Math.max(most, distinct(S.all('hit', (o) => o.mine && o.t >= e.t && o.t - e.t <= 0.2).map((o) => o.npc))), 0);
 /** The last fight of each place: all of them out of it. */
 export const beaten = (need, text) => ({ label: 'Objetivo', text, need, count: (S) => S.foes.filter((f) => !f.ally && (f.down || f.surrendered)).length });
 export const style = (text, need, f) => ({ label: 'Con estilo', text, need, count: f });
@@ -45,16 +49,17 @@ const STEEL_LEVEL = [
       'Parate entre el lingote y la fundición, saltá con {Espacio} y, mirando el lingote, mantené {steel_light_push}: salís para el lado contrario.',
       'Soltá apenas pasás la altura del techo y caé encima. {Espacio} sostenido al caer te frena.'],
     goal: 'roof',
-    goals: [{ text: 'Mandá a volar una caja suelta', count: (S) => S.n('grip', (e) => e.which === 'push' && (e.kind === 'body' || !S.game.physics)) },
+    goals: [{ text: 'Mandá a volar una caja suelta', count: (S) => S.n('grip', (e) => e.which === 'push' && (e.kind === 'body' ? e.mass <= 60 : !S.game.physics)) },
       { text: 'Subí al techo de la fundición empujando los lingotes', count: (S) => S.reached(S.goals.roof) && S.ctl.onFloor }] },
   { skill: 'steel_combat_coin', foes: [soldier(-3, 0), soldier(3, -2), soldier(0, -7)],
     what: 'Una moneda a máxima velocidad. Contra un enemigo es un disparo; contra el piso o una pared cercana queda clavada y te impulsa.',
     stats: [['Daño máximo', same(num(COIN.MAX_DAMAGE))], ['Se ancla', same('hasta a 25 m')], ['Entre impulsos', same('1 s')]],
     how: ['Fijá a uno con la {rueda}: un toque de {steel_combat_coin} le llega hasta 30 m.',
-      'Mirá el piso un poco adelante tuyo y mantené {steel_combat_coin}: subís.',
-      'En el aire, mirá al soldado y tirá: desde arriba no te alcanzan.'],
+      'Mirá el piso un poco adelante tuyo y mantené {steel_combat_coin}: subís. Si tenés a uno fijado, hacelo en un solo movimiento: la cámara vuelve sola a él.',
+      'En el aire, mirá al soldado y mantené {steel_combat_coin}: desde arriba no te alcanzan.'],
     goals: [{ text: 'Acertale tres monedas', need: 3, count: (S) => S.hits((e) => e.kind === 'coin') },
-      { text: 'Impulsate con una moneda y acertá dos desde el aire', need: 2, count: (S) => S.hits((e) => e.kind === 'coin' && e.air) }] },
+      { text: 'Impulsate con una moneda y acertá dos desde el aire', need: 2, count: (S) => S.hits((e) => e.kind === 'coin' && e.air && e.t > (S.mem.up ?? Infinity)) }],
+    tick: (S) => { if (!S.ctl.onFloor && S.game.steel.grips.push.target?.kind === 'coin') S.mem.up ??= S.time; } },
   { skill: 'steel_shotgun', foes: [soldier(0, -1, { hostile: true }), soldier(-1.4, -5, { hostile: true }), soldier(1.4, -7, { hostile: true })],
     what: 'Cinco monedas en abanico al soltar la tecla. De cerca entran todas y lo levantan del piso; de lejos se abren y pegan flojo.',
     stats: [['Daño', (l) => `×${num(skillStat('steel_shotgun', 'damage', l))}`], ['Alcance', power('steel_shotgun', STEEL.SHOTGUN.RANGE, 'm')], ...use('steel_shotgun')],
@@ -72,7 +77,7 @@ const STEEL_LEVEL = [
     tick: (S) => count(S, 'shielded', 'punch', () => S.game.steelSkills.shield > 0) },
   { skill: 'steel_magnetic_field', alert: true, foes: [{ kind: 'lanzamonedas', at: [-5, -3] }, { kind: 'lanzamonedas', at: [5, -5] }, soldier(0, 8, { hostile: true })],
     what: 'Cinco segundos en que las monedas enemigas rebotan y vuelven a quien las tiró. Con el escudo puesto, además, revienta en una onda de monedas.',
-    stats: [['Radio', same('3,5 m')], ['Dura', same('5 s')], ['Onda con escudo', same('25 de daño en 8 m')], ...use('steel_magnetic_field')],
+    stats: [['Radio', same('3,5 m')], ['Dura', same('5 s')], ['Onda con escudo', same('hasta 25 de daño, en 8 m')], ...use('steel_magnetic_field')],
     how: ['Los lanzamonedas tiran ráfagas de tres: activalo cuando salga la primera.', 'Contra los que te rodean: {steel_coin_shield}, esperá a que se peguen y {steel_magnetic_field}. La onda les pega a todos.',
       'Mientras dura, avanzá hacia el tirador: él mismo se lastima.'],
     goals: [{ text: 'Devolvé tres monedas', need: 3, count: (S) => S.n('deflect') },
@@ -109,8 +114,8 @@ const IRON_LEVEL = [
       { text: 'Pegale el crítico antes de que se recupere', count: (S) => S.all('arrived').some((a) => S.n('punch', (e) => e.npc === a.npc && e.crit && e.t - a.t < 1.8)) }] },
   { skill: 'iron_snatch', foes: [soldier(0, -2, { hostile: true }), soldier(4, -5, { hostile: true })],
     what: 'Le sacás el arma de la mano. La sostenés en el aire y a los 2 s sale sola hacia él.',
-    stats: [['Daño del arma', hurt('iron_snatch', IRON.WEAPON_DAMAGE)], ['Desarmado', same('8 s')], ...use('iron_snatch')],
-    how: ['Usalo sobre el que más pega: sin la lanza golpea a puños y no te puede bloquear.', 'Con el arma en el aire, quedate a la vista de él: vuela sola y lo hiere.', 'Si no querés esperar, empujala con {steel_light_push}: sale en ese momento.'],
+    stats: [['Daño del arma', hurt('iron_snatch', IRON.WEAPON_DAMAGE * Math.min(IRON.THROW_SPEED / 20, 1.5))], ['Desarmado', same('8 s')], ...use('iron_snatch')],
+    how: ['Usalo sobre el que más pega: sin la lanza golpea a puños y no te puede bloquear.', 'El arma queda flotando delante tuyo. Cuando sale lo sigue aunque corra, y al herirlo la recupera: pegale antes.', 'Si no querés esperar, empujala con {steel_light_push}: sale en ese momento.'],
     goals: [{ text: 'Desarmá a un soldado', count: (S) => S.n('snatch') }, { text: 'Que su propia arma lo hiera', count: (S) => S.n('weaponHit') }] },
   { skill: 'iron_well', foes: [soldier(-6, -4, { hostile: true }), soldier(6, -4, { hostile: true }), soldier(-8, 2, { hostile: true }), soldier(8, 2, { hostile: true }), soldier(0, -8, { hostile: true })],
     what: 'Un punto que junta el metal suelto y a todos los que llevan armadura, aunque no quieran.',
@@ -121,7 +126,7 @@ const IRON_LEVEL = [
     tick: (S) => {
       const w = S.game.ironSkills.well;
       if (w) S.mem.held = Math.max(S.mem.held ?? 0, S.foes.filter((f) => !f.down && Math.hypot(f.position.x - w.point.x, f.position.z - w.point.z) < 3).length);
-      count(S, 'wellHits', 'punch', (e) => { if (w) (S.mem.inWell ??= new Set()).add(e.npc); return !!w; });
+      count(S, 'wellHits', 'punch', (e) => { const there = !!w && Math.hypot(e.npc.position.x - w.point.x, e.npc.position.z - w.point.z) < 4; if (there) (S.mem.inWell ??= new Set()).add(e.npc); return there; });
     } },
   { title: 'La cantera entera', alert: true, foes: [soldier(-5, 0, { hostile: true }), soldier(5, 0, { hostile: true }), soldier(-3, -6, { hostile: true }), soldier(3, -6, { hostile: true }), { kind: 'atraedor', at: [0, -12] }],
     what: 'Cuatro lanceros y un atraedor, que frena tus monedas. El hierro no hace mucho daño: te da la posición y el orden.',
@@ -175,8 +180,8 @@ const TIN_LEVEL = [
     stats: [['Se enciende con', same('F4')], ['Gasta', same('lo que quema el estaño')]],
     how: ['El estaño ya está encendido acá ({F4} lo apaga y lo prende). El humo claro detrás del muro es un soldado.', 'Fijate para qué lado camina y esperá a que te dé la espalda.', 'Rodeá el muro agachada ({Alt}) y {clic}: por la espalda siempre es crítico.'],
     goals: [{ text: 'Sentí a alguien a través del muro', count: (S) => S.mem.through ?? 0 },
-      { text: 'Pegale por la espalda', count: (S) => S.n('punch', (e) => e.crit) }],
-    tick: (S) => { if (S.game.senses.seen.some((s) => s.through)) S.mem.through = 1; } },
+      { text: 'Pegale por la espalda', count: (S) => S.mem.backs ?? 0 }],
+    tick: (S) => { count(S, 'backs', 'punch', (e) => e.behind); if (S.game.senses.seen.some((s) => s.through)) S.mem.through = 1; } },
   { skill: 'tin_read', burn: ['tin'], foes: [soldier(0, -1, { hostile: true })],
     what: 'Pasiva: con estaño encendido, el que va a atacarte se marca antes del golpe. Esquivar justo te hace más rápida.',
     stats: [['Velocidad', (l) => `+${num(TIN.HASTE * 100 * skillStat('tin_read', 'power', l))} %`], ['Dura', power('tin_read', TIN.HASTE_TIME)]],
@@ -193,13 +198,13 @@ const TIN_LEVEL = [
     stats: [['Dura', power('tin_trail', TIN.TRAIL_TIME)], ['Enemigos', same('3')], ['Pasos', same('10 atrás, 10 adelante')], ...use('tin_trail')],
     how: ['Usalo quieta y escondida: {tin_trail}. Las flechas van hacia donde caminan.', 'Elegí el hueco que queda atrás del que acaba de pasar.', 'De caja en caja hasta el aro. Si te ven, {8} y otra vez.'],
     goal: 'far',
-    goals: [{ text: 'Revelá las rondas', count: (S) => S.n('trail') }, { text: 'Llegá al aro sin que te vean', count: (S) => S.unseen && S.reached(S.goals.far) }] },
+    goals: [{ text: 'Revelá las rondas', count: (S) => S.n('trail') }, { text: 'Llegá al aro sin que te vean', count: (S) => S.n('trail') && S.unseen && S.reached(S.goals.far) }] },
   { skill: 'tin_extreme', foes: [[-9, 8], [9, 8], [-9, 0], [9, 0], [-9, -8], [9, -8]].map(([x, z]) => soldier(x, z, { face: [Math.sign(x), 0] })),
     what: 'Por un rato ves a todos a 45 m, en tiempo real y a través de todo.',
     stats: [['Dura', power('tin_extreme', TIN.EXTREME_TIME)], ['Radio', same('45 m')], ...use('tin_extreme')],
     how: ['Antes de entrar a un lugar cerrado, {tin_extreme}: contá cuántos hay y hacia dónde miran.', 'Entrá a los cuartos donde te dan la espalda.', 'Un crítico por la espalda y salí: los demás oyen la pelea, y vos los ves venir.'],
     goals: [{ text: 'Sentí a cinco a la vez', need: 5, count: (S) => S.mem.most ?? 0 }, { text: 'Sorprendé a uno por la espalda mientras dura', count: (S) => S.mem.backs ?? 0 }],
-    tick: (S) => { const on = S.game.senses.tin.extreme(); if (on) S.mem.most = Math.max(S.mem.most ?? 0, S.game.senses.seen.length); count(S, 'backs', 'punch', (e) => on && e.crit); } },
+    tick: (S) => { const on = S.game.senses.tin.extreme(); if (on) S.mem.most = Math.max(S.mem.most ?? 0, S.game.senses.seen.length); count(S, 'backs', 'punch', (e) => on && e.behind); } },
   { title: 'La noche entera', burn: ['tin'], foes: [...ROUNDS, { kind: 'ojo', at: [8, -10] }],
     what: 'Tres rondas y un Ojo de estaño, que da la alarma si te ve. Vos ves más que ellos: pegá primero.',
     how: ['{tin_trail} desde la entrada para saber por dónde pasan.', '{tin_mark} al Ojo: es el que llama a los demás.', 'Un golpe por la espalda y a la oscuridad antes de que lleguen.'],
@@ -208,9 +213,9 @@ const TIN_LEVEL = [
 
 const ZINC_LEVEL = [
   { skill: 'zinc_provoke', foes: [soldier(-4, 0), soldier(0, -3), soldier(4, 0)],
-    what: 'Enfurecés a todos los que tengas a 20 m: vienen a pegarte a vos, se descuidan y reciben más daño.',
+    what: 'Enfurecés a todos los que tengas a 20 m: vienen corriendo a pegarte a vos y reciben más daño.',
     stats: [['Dura', power('zinc_provoke', ZINC.PROVOKE_TIME)], ['Reciben', same('+25 % de daño')], ['Radio', same('20 m')], ...use('zinc_provoke')],
-    how: ['Elegí primero dónde pelear: {zinc_provoke} los trae a vos.', 'Enfurecidos pegan más seguido pero reciben un 25 % más: gastá ahí tu daño.', 'Cada uno queda con una carga de cinc. Con tres explota: ver Estallido.'],
+    how: ['Elegí primero dónde pelear: {zinc_provoke} los trae a vos.', 'Enfurecidos corren más, pero reciben un 25 % más: gastá ahí tu daño.', 'Cada uno queda con una carga de cinc. Con tres en uno podés usar el Estallido.'],
     goals: [{ text: 'Provocá a tres juntos', need: 3, count: (S) => best(S.all('provoked')) }, { text: 'Pegales cuatro veces mientras están furiosos', need: 4, count: (S) => S.hits((e) => e.rioted) }] },
   { skill: 'zinc_rally', alert: true, foes: [soldier(-2.5, 8, { ally: true }), soldier(2.5, 8, { ally: true }), soldier(-3, -4, { hostile: true }), soldier(3, -4, { hostile: true }), { kind: 'encendedor', at: [0, -11] }],
     what: 'Vos y los tuyos a 15 m pegan más fuerte y no sienten las emociones del enemigo.',
@@ -247,9 +252,9 @@ const BRASS_LEVEL = [
     goals: [{ text: 'Dormí a un soldado', count: (S) => S.n('calmed') },
       { text: 'Despertalo con un crítico', count: (S) => S.all('calmed').some((c) => S.n('punch', (e) => e.npc === c.npc && e.crit && e.t > c.t && e.t - c.t < 17)) }] },
   { skill: 'brass_dishearten', alert: true, foes: [{ kind: 'violento', at: [0, -3] }],
-    what: 'Le quitás las ganas: pega un 40 % menos, va más lento y deja de bloquear.',
+    what: 'Le quitás las ganas: pega un 40 % menos y va un 40 % más lento.',
     stats: [['Dura', power('brass_dishearten', BRASS.DISHEARTEN_TIME)], ['Su daño', same('−40 %')], ...use('brass_dishearten')],
-    how: ['Es instantáneo: {brass_dishearten} al que más pega, apenas empieza la pelea.', 'Mientras dura no bloquea ni esquiva: {clic} sin miedo.', 'Con Contagio de cinc se lo pasás a todo el grupo.'],
+    how: ['Es instantáneo: {brass_dishearten} al que más pega, apenas empieza la pelea.', 'Lento no te alcanza: entrá, {clic} dos veces y salí corriendo.', 'Con Contagio de cinc se lo pasás a todo el grupo.'],
     goals: [{ text: 'Desalentá al violento', count: (S) => S.mem.low ?? 0 }, { text: 'Hacele 35 de daño mientras está desalentado', need: 35, count: (S) => Math.round(S.damage((e) => e.disheartened)) }],
     tick: (S) => { if (S.foes.some((f) => f.disheartened)) S.mem.low = 1; } },
   { skill: 'brass_field', foes: [soldier(-3, 0, { hostile: true }), soldier(0, -2, { hostile: true }), soldier(3, 0, { hostile: true }), soldier(0, -6, { hostile: true })],
@@ -269,7 +274,7 @@ const BRASS_LEVEL = [
     how: ['El aplacador no te deja avivar y el encendedor te enfurece: mirá los efectos sobre tu barra.', 'Esperá a tener un efecto encima y {brass_relief}: si lo usás antes, se pierde.', 'Lo vuelven a poner si te siguen viendo: aprovechá para llegar al primero y {clic}.'],
     goals: [{ text: 'Dejate afectar', count: (S) => S.mem.felt ?? 0 }, { text: 'Limpiate con el efecto puesto', count: (S) => S.mem.clean ?? 0 }],
     tick: (S) => { const { metals } = S.game, on = !!(metals.flareBlocked || metals.rioted); if (on) S.mem.felt = 1; count(S, 'clean', 'relief', () => S.mem.was || on); S.mem.was = on; } },
-  { title: 'El salón entero', alert: true, foes: [{ kind: 'violento', at: [0, -4] }, soldier(-5, 0, { hostile: true }), soldier(5, 0, { hostile: true }), soldier(0, -9, { hostile: true })],
+  { title: 'El salón entero', alert: true, foes: [{ kind: 'violento', at: [0, -4], level: 'facil' }, soldier(-5, 0, { hostile: true }), soldier(5, 0, { hostile: true }), soldier(0, -9, { hostile: true })],
     what: 'Cuatro invitados que no quieren bailar. Con latón casi no hace falta pegar: gastalos, dormilos, rendilos.',
     how: ['{brass_field} en el medio y {brass_dishearten} al violento.', '{brass_calm} al último para pelear contra menos.', '{brass_yield} a cada uno que baje del cuarto de vida.'],
     goals: [beaten(4, 'Sacá a los cuatro de la pelea'), style('Rendí a uno', 1, (S) => S.foes.filter((f) => f.surrendered).length)] },
@@ -281,7 +286,7 @@ const COPPER_LEVEL = [
     stats: [['Dura', power('copper_vanish', COPPER.VANISH_TIME)], ['Traición', same('+50 % de daño')], ...use('copper_vanish')],
     how: ['Con los dos encima, {copper_vanish}: te pierden y se quedan buscando.', 'Rodealo sin tocarlo: a menos de 1,5 m te descubre.', 'Por la espalda, {clic}: traición y crítico juntos, el triple de un golpe común. Si vas a usar otra habilidad, que sea antes de desvanecerte.'],
     goals: [{ text: 'Desvanecete', count: (S) => S.casts('copper_vanish') },
-      { text: 'Rompelo con un golpe a traición', count: (S) => S.all('vanishBreak', (e) => e.why === 'attack').some((b) => S.hits((e) => e.t - b.t >= -0.1 && e.t - b.t < 1)) }] },
+      { text: 'Rompelo con un golpe a traición', count: ambushes }] },
   { skill: 'copper_decoy', foes: [soldier(-4, 0, { hostile: true }), soldier(0, -3, { hostile: true }), soldier(4, 0, { hostile: true })],
     what: 'Dejás una copia tuya de cobre. Van a pegarle a ella y al tercer golpe explota.',
     stats: [['Dura', power('copper_decoy', COPPER.DECOY_TIME)], ['Atrae', same('25 m')], ['Explosión', same('aturde 1,5 s en 6 m')], ...use('copper_decoy')],
@@ -293,7 +298,7 @@ const COPPER_LEVEL = [
     stats: [['Dura', power('copper_cloud', COPPER.CLOUD_TIME)], ['Radio', same('5 m')], ['A la vez', same('3 nubes')], ...use('copper_cloud')],
     how: ['Cae 6 m adelante: {copper_cloud} y entrá.', 'Desde adentro tirá la siguiente: con tres encadenadas cruzás la calle entera.', 'Con el cobre encendido ({F7}, ya está) los buscadores no te sienten, pero sí te ven: por eso el humo. Si te descubren, {8} y otra vez.'],
     goal: 'door',
-    goals: [{ text: 'Metete en una nube', count: (S) => S.mem.inside ?? 0 }, { text: 'Cruzá la calle sin que te vean', count: (S) => S.unseen && S.reached(S.goals.door) }],
+    goals: [{ text: 'Metete en una nube', count: (S) => S.mem.inside ?? 0 }, { text: 'Cruzá la calle por el humo sin que te vean', count: (S) => S.mem.inside && S.unseen && S.reached(S.goals.door) }],
     tick: (S) => { if (S.game.copperSkills.cloudList.some((c) => c.pos.distanceTo(S.ctl.position) < 5)) S.mem.inside = 1; } },
   { skill: 'copper_mirror', alert: true, foes: [{ kind: 'aplacador', at: [-4, -2] }, { kind: 'encendedor', at: [4, -2] }],
     what: 'Por un rato las emociones rebotan: el que te quiere calmar se calma, el que te quiere enfurecer se enfurece.',
@@ -310,7 +315,7 @@ const COPPER_LEVEL = [
   { title: 'El refugio entero', alert: true, foes: [soldier(-5, 0, { hostile: true }), soldier(5, 0, { hostile: true }), soldier(0, -4, { hostile: true }), { kind: 'buscador', at: [-6, -9] }, { kind: 'aplacador', at: [6, -9] }],
     what: 'Cinco te buscan. El cobre no pega: decide quién te ve y cuándo.',
     how: ['{copper_decoy} y al costado: que queden aturdidos juntos.', '{copper_vanish} y traición al que quede solo.', '{copper_cloud} para cortar la pelea y {copper_step} para volver a llenarte.'],
-    goals: [beaten(5, 'Vencé a los cinco'), style('Dos golpes a traición', 2, (S) => S.n('vanishBreak', (e) => e.why === 'attack'))] },
+    goals: [beaten(5, 'Vencé a los cinco'), style('Dos golpes a traición', 2, ambushes)] },
 ];
 
 const BRONZE_LEVEL = [
@@ -329,7 +334,7 @@ const BRONZE_LEVEL = [
     what: 'Pasiva: con bronce encendido, una flecha te dice de dónde viene un ataque que sale de lejos.',
     stats: [['Avisa desde', same('más de 20 m')], ['Color', same('el del metal que te ataca')]],
     how: ['Avanzá de cobertura en cobertura: las paredes bajas paran las monedas.', 'La flecha aparece cuando sale la primera de tres: rodá ({doble toque}) hacia el costado, no hacia atrás.', 'Si la flecha está a tu espalda, hay otro: date vuelta antes de seguir.'],
-    goals: [{ text: 'Sentí dos ataques lejanos', need: 2, count: (S) => S.n('warning') }, { text: 'Esquivá dos golpes que te avisó', need: 2, count: (S) => S.all('warning', (w) => S.time - w.t > 1 && !S.n('hurt', (e) => e.t >= w.t && e.t - w.t < 1)).length }] },
+    goals: [{ text: 'Sentí dos ataques lejanos', need: 2, count: (S) => S.n('warning') }, { text: 'Que dos golpes avisados no te den', need: 2, count: (S) => S.all('warning', (w) => S.time - w.t > 1 && !S.n('hurt', (e) => e.t >= w.t && e.t - w.t < 1)).length }] },
   { skill: 'bronze_reserves', burn: ['bronze'], alert: true, foes: [{ kind: 'violento', at: [-5, -3] }, { kind: 'lanzamonedas', at: [0, -8] }, { kind: 'atraedor', at: [5, -3] }],
     what: 'Pasiva: con bronce encendido ves cuánto le queda de cada metal a un alomántico y cuántos segundos le duran.',
     stats: [['Muestra', same('% y segundos de cada metal')], ['De quién', same('el reconocido o el cercano')]],
@@ -341,7 +346,7 @@ const BRONZE_LEVEL = [
     stats: [['Dura', power('bronze_heartbeat', BRONZE.SHARE_TIME)], ['Comparte', same('a los reconocidos')], ...use('bronze_heartbeat')],
     how: ['Comparte solo lo que ya reconociste: primero {bronze_pulse}, siempre.', 'Con los carteles a la vista, {bronze_heartbeat}. Además los deja reconocidos el doble de tiempo.', 'Está pensado para jugar en grupo: con aliados de la máquina se nota menos.'],
     goals: [{ text: 'Compartí lo que sentís', count: (S) => S.casts('bronze_heartbeat') }, { text: 'Compartí a tres con un solo latido', need: 3, count: (S) => best(S.all('shared')) }] },
-  { title: 'El cantón entero', burn: ['bronze'], alert: true, foes: [{ kind: 'lanzamonedas', at: [-8, -8] }, { kind: 'violento', at: [0, -4] }, { kind: 'humeador', at: [5, -9] }, soldier(-4, 0, { hostile: true })],
+  { title: 'El cantón entero', burn: ['bronze'], alert: true, foes: [{ kind: 'lanzamonedas', at: [-8, -8] }, { kind: 'violento', at: [0, -4], level: 'facil' }, { kind: 'humeador', at: [5, -9] }, soldier(-4, 0, { hostile: true })],
     what: 'Un grupo que se cubre entre sí: el humeador tapa a los suyos del bronce. Saber a quién pegarle primero es toda la pelea.',
     how: ['{bronze_pulse}: el que no aparece está en la nube del humeador.', 'Usá las flechas para esquivar al lanzamonedas mientras te acercás.', 'Humeador, lanzamonedas, violento: en ese orden.'],
     goals: [beaten(4, 'Vencé a los cuatro'), style('Que el violento caiga último', 1, (S) => S.foes.every((f) => f.down) && S.all('hit', (e) => e.killed).at(-1)?.npc.kind === 'violento')] },

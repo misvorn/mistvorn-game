@@ -130,6 +130,9 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
 
   const api = {
     events, STEEL,
+    /** F35: everything off at once (a station of a level that starts over). */
+    reset() { dismissShield(); shieldUntil = fieldUntil = -1; pending.length = 0; },
+   
     get shield() { return shield; },
     get fieldOn() { return now() <= fieldUntil; },
     magneticWave,

@@ -4,7 +4,7 @@
 import { openLab } from './lab.mjs';
 
 /** Runs in the page: what a player does in each station. */
-function setup() {
+export function setup() {
   const g = window.game, { stage, player, slots, progress, melee, vitals, metals, lockOn } = g, ctl = player.ctl;
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const V = (x, y, z) => ctl.position.clone().set(x, y, z);
@@ -61,9 +61,10 @@ function setup() {
     },
     async steel_combat_coin() {
       for (let i = 0; i < 9 && h.S.hits((e) => e.kind === 'coin') < 3; i++) { await h.lock(h.near()); await h.use('steel_combat_coin'); await h.wait(40); }
-      for (let i = 0; i < 6 && h.foes().length && !stage.passed; i++) {
-        const n = h.foes()[0]; await h.at(n, 9); ctl.position.y = 5; ctl.velocity.set(0, 3, 0); await h.wait(2); h.look(n.position);
-        await h.use('steel_combat_coin', 2); await h.wait(30);
+      for (let i = 0; i < 12 && h.foes().length && !stage.passed; i++) {
+        const n = h.foes()[0]; lockOn.release(); await h.at(n, 15);
+        player.look.x = -1.4; await h.wait(25); h.down('steel_combat_coin'); await h.until(() => ctl.position.y > 4, 90); h.up('steel_combat_coin'); h.look(n.position); await h.wait(6); h.look(n.position); await h.wait(3);
+        await h.use('steel_combat_coin', 24); await h.wait(30);
       }
     },
     async steel_shotgun() { for (let i = 0; i < 3 && h.near(); i++) { await h.at(h.near(), 1.8); await h.use('steel_shotgun', 14); await h.wait(60); slots.resetCooldowns(); } },
@@ -117,7 +118,7 @@ function setup() {
     },
     // --- tin ---
     async tin_senses() { await h.wait(120); await h.punch(h.near(), 2, true); },
-    async tin_read() { for (let i = 0; i < 24 && !stage.passed; i++) { await strike(0.13 + (i % 4) * 0.02); player.drive = { x: 1, y: 0, roll: true }; await h.wait(2); player.drive = null; await h.wait(50); } },
+    async tin_read() { for (let i = 0; i < 24 && !stage.passed; i++) { if (h.near().position.distanceTo(ctl.position) > 4) await h.at(h.near(), 2.5); await strike(0.13 + (i % 4) * 0.02); player.drive = { x: 1, y: 0, roll: true }; await h.wait(2); player.drive = null; await h.wait(50); } },
     async tin_mark() { const n = h.foes()[0]; await h.lock(n); await h.use('tin_mark'); for (let i = 0; i < 12 && !stage.passed && !n.down; i++) await h.punch(n, 1, true); },
     async tin_trail() {
       await h.wait(20); await h.use('tin_trail'); await h.wait(10);

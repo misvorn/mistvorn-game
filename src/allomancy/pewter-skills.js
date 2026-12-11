@@ -138,6 +138,8 @@ export function createPewterSkills({ player, allomancy, slots, vitals, melee = n
 
   return {
     events, PEWTER, status,
+    /** F35: everything off at once (a station of a level that starts over). */
+    reset() { charge = postpone = paying = null; invulnUntil = riposteUntil = frenzyUntil = -1; frenzyStacks = 0; },
     get dashing() { return now() < invulnUntil; },
     get riposteOpen() { return now() < riposteUntil; },
     get postponing() { return !!postpone; },
