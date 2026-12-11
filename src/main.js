@@ -495,9 +495,33 @@ function spawnSpot() {
   }
   return [p.x - Math.sin(yaw + 1.57) * 2.5, p.z - Math.cos(yaw + 1.57) * 2.5];
 }
+/** Monigote de entrenamiento (como los del LoL): un soldado quieto que no pelea y no muere. Con la vida en 0 (queda en 1) y 3 s sin
+ *  golpes, se cura rápido hasta 100 %. Guarda el último golpe y el mayor. */
+function spawnDummy(at) {
+  const s = spawnSoldier(at, 'medio', false);
+  s.training = true; s.dummyName = 'Monigote de práctica';
+  s.maxHealth = s.health = 1000; s.lastHit = 0; s.bestHit = 0;
+  let emptied = false, lastAt = -99;
+  const hit = s.takeHit, update = s.update;
+  s.takeHit = (impulse, damage, attacker, ...rest) => {
+    lastAt = clock.time; s.lastHit = Math.round(damage * 10) / 10; s.bestHit = Math.max(s.bestHit, s.lastHit);
+    const r = hit(impulse, Math.min(damage, Math.max(s.health - 1, 0)), null, ...rest);   // (sin atacante: no se enoja; nunca llega a morir)
+    if (s.health <= 1.0001) emptied = true;
+    return r;
+  };
+  s.update = (dt) => {
+    update(dt);
+    s.markCombat();   // (la barra de vida siempre a la vista)
+    if (emptied && clock.time - lastAt > 3) {   // sin golpes por 3 s: se cura rápido
+      s.health = Math.min(s.maxHealth, s.health + s.maxHealth * 1.5 * dt);
+      if (s.health >= s.maxHealth) emptied = false;
+    }
+  };
+  return s;
+}
 /** L53: para el panel de prueba: un enemigo cerca tuyo (soldado, koloss o un tipo de alomántico). */
 const enemies = player && vitals && coins && melee ? {
-  kinds: [['soldado', 'Soldado', 'Rodea en grupo y da la alarma'], ['koloss', 'Koloss', 'Bestia: va recto a pegarte'],
+  kinds: [['monigote', 'Monigote', 'De práctica: quieto, no muere ni te pega'], ['soldado', 'Soldado', 'Rodea en grupo y da la alarma'], ['koloss', 'Koloss', 'Bestia: va recto a pegarte'],
     ...Object.entries(KINDS).map(([k, v]) => [k, v.name, {
       violento: 'Bruto de peltre', lanzamonedas: 'Tirador móvil de acero', atraedor: 'Desvía monedas y se lanza', ojo: 'Vigía: da la alarma',
       humeador: 'Cubre a los suyos con humo', buscador: 'Te siente con bronce y avisa', nacido: 'El más completo',
@@ -506,10 +530,11 @@ const enemies = player && vitals && coins && melee ? {
   /** Uno nuevo cerca tuyo de ese tipo y dificultad ('facil', 'medio' o 'dificil'). */
   spawn(kind, level = 'medio') {
     const at = spawnSpot();
+    if (kind === 'monigote') return spawnDummy(at);
     return kind === 'soldado' ? spawnSoldier(at, level) : kind === 'koloss' ? spawnKoloss(at, undefined, level) : spawnAllomancer(kind, at, level);
   },
   /** Los que hay: tipo, dificultad y vida (para el panel). */
-  list: () => [...soldiers, ...kolosses, ...allomancers].map((e) => ({ name: e.item?.label ?? e.kind, level: e.level, health: Math.round(e.health), max: e.maxHealth, down: e.down })),
+  list: () => [...soldiers, ...kolosses, ...allomancers].map((e) => e.training ? ({ name: e.dummyName, level: 'medio', health: Math.round(e.health), max: e.maxHealth, down: false, text: `${Math.round(e.health)}/${e.maxHealth} · último ${e.lastHit} · mayor ${e.bestHit}` }) : ({ name: e.item?.label ?? e.kind, level: e.level, health: Math.round(e.health), max: e.maxHealth, down: e.down })),
   /** L70: el enemigo vivo más cerca tuyo (para probar el reconocido), o null. */
   nearest() {
     let best = null, d = Infinity;

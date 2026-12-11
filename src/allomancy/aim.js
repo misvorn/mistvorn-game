@@ -8,7 +8,7 @@ import * as THREE from 'three';
 
 const deg = THREE.MathUtils.degToRad;
 /** SOFT: how far from his edge he is still taken; KEEP: extra for the one you had; BEND, BEND_LOCKED: how much a coin corrects. */
-export const AIM = { RANGE: 80, SOFT: deg(7), KEEP: deg(2), BEND: deg(2.5), BEND_LOCKED: deg(16), NEAR: 0.0012 };
+export const AIM = { RANGE: 80, SOFT: deg(4), KEEP: deg(1), BEND: deg(1.5), BEND_LOCKED: deg(6), NEAR: 0.0012 };   // (L88: antes 7, 2, 2,5 y 16°: la asistencia era demasiado grande)
 
 /** Seconds a hand-thrown coin takes to fly `d` m: it leaves at 13 m/s and steel takes it to 60 at 150 m/s² (coins.js, L43). */
 export function coinTime(d, { HAND_SPEED: v, SHOT_ACCEL: a, SPEED: top } = { HAND_SPEED: 13, SHOT_ACCEL: 150, SPEED: 60 }) {

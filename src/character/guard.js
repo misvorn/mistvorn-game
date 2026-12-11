@@ -116,6 +116,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
       npc.planVelocity(v.set(-r.z, 0, r.x).multiplyScalar(npc.circleTest).addScaledVector(r, (d - 2.5) * 1.5));
       return;
     }
+    if (npc.training) { mode = 'wait'; npc.pursue = null; crowd.leave(npc); npc.planVelocity(v.set(0, 0, 0)); return; }   // el monigote de entrenamiento (panel º): quieto, no pelea
     const foe = !player.down() && !npc.soothed && (hostile || npc.time < provokedUntil || npc.rioted);
     const notice = npc.rioted ? G.LOSE : G.NOTICE * npc.sight * PLAYER_AURA.concealment();
     if (mode !== 'chase' && !npc.knockedBack && !npc.soothed && ((d < notice && sees(npc, target, d)) || (d < G.LOSE && hears(npc)))) {

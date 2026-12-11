@@ -50,16 +50,16 @@ export async function aimCheck() {
 
       // 1: the one next to the crosshair is the target; far from it, nobody
       await put([0, 46], [6, 46]);
-      await point(A, 4); res.cerca = { blanco: aim.target === A, marca: !el('.th-foe').hidden, fijado: el('.th-foe').classList.contains('held') };
+      await point(A, 2); res.cerca = { blanco: aim.target === A, marca: !el('.th-foe').hidden, fijado: el('.th-foe').classList.contains('held') };
       await point(A, -25); res.lejos = aim.target === null && el('.th-foe').hidden;
       // 2: a power takes the one that is marked
       await point(B, 2); res.poder = aim.take(25) === B && aim.take(5) === null;
       // 3: coins at 14 m, the crosshair a little off: standing and running sideways
       await put([0, 46]);
-      res.monedas = { quieto: await volley(A, 4, 0, 2.2), corre: await volley(A, 4, 4, 1), lejosDeLaMira: await volley(A, 2, 0, 12) };
+      res.monedas = { quieto: await volley(A, 4, 0, 1), corre: await volley(A, 4, 4, 1), lejosDeLaMira: await volley(A, 2, 0, 12) };
       // 4: locked: the camera brings him to the centre, and the coins go to him with the crosshair well off
       await put([3, 46], [-6, 48]);
-      await point(A, 9); lockOn.next();
+      await point(A, 4); lockOn.next();
       res.fijar = { es: lockOn.target === A, antes: offOf(A) };
       const thrown = []; { const c = coins.throw(); await step(40); thrown.push(!!c && coins.events.some((e) => e.type === 'hitBody' && e.body === A)); }
       await step(50);
@@ -91,8 +91,8 @@ export async function aimCheck() {
     t(`cerca de la mira es el blanco, sin fijar (${JSON.stringify(r.cerca)})`, r.cerca.blanco && r.cerca.marca && !r.cerca.fijado);
     t('lejos de la mira no hay blanco', r.lejos);
     t('un poder va al marcado, y a nadie fuera de su alcance', r.poder);
-    t(`sin fijar, la moneda entra con la mira apenas corrida y adelanta al que corre, pero no gira 12° (${JSON.stringify(m)})`, m.quieto === 4 && m.corre >= 3 && m.lejosDeLaMira === 0);
-    t(`fijado: la moneda va a él con la mira a 9°, la cámara lo centra (${JSON.stringify(f)})`, f.es && f.moneda && f.marca && f.despues < 1.5 && f.corre >= 3 && f.toque);
+    t(`sin fijar, la moneda entra con la mira apenas corrida y adelanta al que corre, pero no gira 12° (la ayuda es de 1,5°) (${JSON.stringify(m)})`, m.quieto === 4 && m.corre >= 3 && m.lejosDeLaMira === 0);
+    t(`fijado: la moneda va a él con la mira a 4° y la cámara no se mueve sola (L88) (${JSON.stringify(f)})`, f.es && f.moneda && f.marca && Math.abs(f.despues - f.antes) < 0.5 && f.corre >= 3 && f.toque);
     t('mirando de lleno a otro, el fijado pasa a ese', r.pasaAlOtro);
     t(`al caer, sigue con el próximo (${JSON.stringify(r.cae)})`, r.cae.abajo && r.cae.sigue);
     t(`un domado no se marca ni se fija (${JSON.stringify(r.domado)})`, !r.domado.marcado && !r.domado.fijado);

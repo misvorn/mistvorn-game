@@ -236,7 +236,7 @@ export function createTestPanel({ vitals, coins, metals, progress, slots, enemie
     }
     if (foes) {
       foes.innerHTML = `<span>Enemigos vivos o caídos</span><b>${enemies.count}</b>`;
-      list.innerHTML = enemies.list().map((e) => `<div class="${e.down ? 'tp-down' : ''}"><span>${e.name}</span><span>${e.down ? 'caído' : `${e.health}/${e.max}`}</span></div>`).join('');
+      list.innerHTML = enemies.list().map((e) => `<div class="${e.down ? 'tp-down' : ''}"><span>${e.name}</span><span>${e.down ? 'caído' : e.text ?? `${e.health}/${e.max}`}</span></div>`).join('');
     }
     if (near) {
       const n = enemies.nearest();

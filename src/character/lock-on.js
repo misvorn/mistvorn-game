@@ -23,6 +23,9 @@ export const lockSettings = {
   set lock(v) { localStorage.setItem('mistvorn.lock', v); },
   get release() { const v = localStorage.getItem('mistvorn.lockRelease'); return LOCK_BUTTONS.some(([, c]) => c === v) ? v : null; },
   set release(v) { localStorage.setItem('mistvorn.lockRelease', v ?? ''); },
+  /** L88: ¿la cámara gira sola hacia el fijado? No por defecto: la mira es tuya (el cuerpo sí lo mira). */
+  get follow() { return localStorage.getItem('mistvorn.lockCamara') === '1'; },
+  set follow(v) { localStorage.setItem('mistvorn.lockCamara', v ? '1' : '0'); },
 };
 
 /** F32: la guardia y el parry (antes Ctrl, que el navegador usa para sus atajos): por defecto el Lateral 1 del mouse. */
@@ -105,6 +108,7 @@ export function createLockOn({ player, camera, canvas, targets, hold = () => fal
         const other = around.find((c) => c.n !== target && bodyUnder(eye, dir, c.n, p).off < ON);
         if (other) { target = other.n; return; }
       }
+      if (!lockSettings.follow) return;   // L88: la cámara no se mueve sola
       // how far the crosshair is from his chest; up close the shoulder camera would turn too much: there, from her to him
       p.set(target.position.x, target.position.y + (target.height ?? 1.8) * 0.65, target.position.z).sub(eye);
       const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), far = THREE.MathUtils.smoothstep(target.position.distanceTo(ctl.position), ...CENTRE);

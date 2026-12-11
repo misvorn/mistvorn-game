@@ -192,6 +192,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   // (F31, F32: a button does one thing: choosing one already in use takes it from the other row)
   row(options, 'Guardia y parry', BLOCK_BUTTONS, () => blockSettings.button, (v) => { blockSettings.button = v; if (lockSettings.lock === v) lockSettings.lock = 'Mouse1'; if (lockSettings.release === v) lockSettings.release = null; });   // F32
   row(options, 'Fijar y cambiar de enemigo', LOCK_BUTTONS, () => lockSettings.lock, (v) => { lockSettings.lock = v; if (lockSettings.release === v) lockSettings.release = null; if (blockSettings.button === v) blockSettings.button = 'Mouse3'; });   // F31
+  row(options, 'La cámara sigue al fijado', [['Sí', true], ['No', false]], () => lockSettings.follow, (v) => { lockSettings.follow = v; });   // L88
   row(options, 'Soltar el enemigo fijado', [['Ninguno', null], ...LOCK_BUTTONS], () => lockSettings.release, (v) => { lockSettings.release = v === lockSettings.lock || v === blockSettings.button ? null : v; });
   if (hud) row(options, 'Texto de la mira', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
 
