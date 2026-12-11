@@ -15,7 +15,7 @@ import { METALS } from './metals.js';
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
 const BUBBLE = new Set(['tin']);
-const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin']);
+const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing']);   // (LG4: el Ancla lo pone donde se clava)
 /** Las que ponen su propio chispazo grande donde pegan (crash.glint en su efecto). */
 const OWN_GLINT = new Set(['pewter_charge']);
 
@@ -105,6 +105,7 @@ export const VFX = {
   tin_extreme: { 'cast:hit': extreme },
   // LG4: hierro
   iron_claw: { 'cast:hit': claw },
+  iron_swing: { 'cast:hit': anchor, 'cast:end': swingOut },
 };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
@@ -186,8 +187,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   const chest = () => fx.chest.copy(player.position).setY(player.position.y + (steel?.STEEL.CHEST ?? 1.2));
   fx.chest = new THREE.Vector3();
 
-  /** LG4: una hebra sostenida: se enciende en 0,12 s, sigue a from()/to() mientras alive() y se apaga en 0,2 s. */
-  function hold(from, to, color, strength, alive) {
+  /** LG4: una hebra sostenida: se enciende en `travel` s, sigue a from()/to() mientras alive() y se apaga en 0,2 s. */
+  function hold(from, to, color, strength, alive, travel = 0.12) {
     let th = threads.find((t) => !t.busy);
     if (!th) threads.push(th = { mist: createMistThread(scene), busy: false });
     th.busy = true;
@@ -196,7 +197,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       if (off < 0 && !alive()) off = t;
       const fade = off < 0 ? 1 : 1 - (t - off) / 0.2;
       if (fade <= 0) return false;
-      th.mist.show(from(), to(), color, color, strength * fade, time.value, camera, Math.min(t / 0.12, 1) * 1.1 - 0.05);
+      th.mist.show(from(), to(), color, color, strength * fade, time.value, camera, Math.min(t / travel, 1) * 1.1 - 0.05);
     }, done: () => { th.mist.hide(); th.busy = false; } });
   }
 
@@ -251,7 +252,12 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     // G14: el peltre (sus eventos, a quién pega por su ranura y el Golpe reforzado en los golpes de cuerpo a cuerpo)
     fresh(fx.pewter?.events, (e) => { const to = PEWTER_EVENTS[e.type]; if (to) emit(to[0], to[1], e); });
     fresh(fx.tin?.events, (e) => { if (VFX[e.type]) emit(e.type, 'cast:hit', e); });
-    fresh(fx.iron?.events, (e) => { if (e.type === 'claw') emit('iron_claw', 'cast:hit', e); else if (e.type === 'arrived') fx.pulling?.delete(e.npc); });
+    fresh(fx.iron?.events, (e) => {
+      if (e.type === 'claw') emit('iron_claw', 'cast:hit', e);
+      else if (e.type === 'arrived') fx.pulling?.delete(e.npc);
+      else if (e.type === 'swing') emit('iron_swing', 'cast:hit', e);
+      else if (e.type === 'swingEnd') { fx.anchor = null; emit('iron_swing', 'cast:end', e); }
+    });
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     fresh(fx.melee?.events, (e) => {
       const p = e.type === 'hit' ? fx.melee.pewter?.() ?? 0 : 0;
@@ -532,13 +538,9 @@ const HOOK = (() => {   // el gancho: un arco abierto con su caña, en el plano 
 })();
 /** Garra: la hebra de hierro sale de la mano con un gancho en la punta, lo engancha y lo trae hasta que llega (arrived);
  *  al arrancarlo, un golpe de viento chico donde estaba parado. */
-function claw(fx, { npc }) {
-  if (!npc?.position) return;
-  fx.pulling ??= new Set();
-  fx.pulling.add(npc);
-  const born = fx.time.value, alive = () => fx.pulling.has(npc) && !npc.down && fx.time.value - born < 2.2;
-  const chestOf = () => lift(npc.position, (npc.height ?? 1.8) * 0.62);
-  fx.hold(() => handAt(fx), chestOf, MIST.iron, 0.55, alive);
+/** La hebra de hierro con su gancho: sale de la mano, viaja `travel` s hasta to() y queda clavada mientras alive(). */
+function hookLine(fx, to, alive, travel) {
+  fx.hold(() => handAt(fx), to, MIST.iron, 0.55, alive, travel);
   const hook = new THREE.Mesh(HOOK, new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...MIST.iron), transparent: true, opacity: 0, depthWrite: false }));
   const back = new THREE.Vector3();
   let off = -1;
@@ -546,14 +548,59 @@ function claw(fx, { npc }) {
     if (off < 0 && !alive()) off = t;
     const out = off < 0 ? 0 : (t - off) / 0.2;
     if (out >= 1) return false;
-    const reach = Math.min(t / 0.12, 1);   // viaja con la hebra y se clava
-    const from = handAt(fx), to = chestOf();
-    m.position.lerpVectors(from, to, ease(reach));
+    const reach = Math.min(t / travel, 1);   // viaja con la hebra y se clava
+    const from = handAt(fx), end = to();
+    m.position.lerpVectors(from, end, ease(reach));
     m.lookAt(back.copy(from).setY(m.position.y));
     m.rotateY(Math.PI / 2);
     m.scale.setScalar(2 * (reach < 1 ? 0.7 + 0.3 * reach : 1));
     m.material.opacity = 0.9 * reach * (1 - out);
   });
+}
+/** Ancla de vuelo: la hebra con gancho de la Garra, más rápida (0,06 s), y al clavarse en el ancla un golpe blanco
+ *  azulado y gris, los colores del acero. Se suelta con swingEnd. */
+const STEEL_GLINT = METALS.steel.color, STEEL_FLASH = [0.82, 0.88, 1];
+function anchor(fx, { item }) {
+  if (!item?.position) return;
+  const key = {};
+  fx.anchor = key;
+  const born = fx.time.value, at = () => item.position, alive = () => fx.anchor === key && fx.time.value - born < 9;
+  hookLine(fx, at, alive, 0.06);
+  fx.run((k, _, t) => {
+    if (t < 0.06) return true;
+    const p = at().clone();
+    fx.crash.flash(fx.spawn, p, 1.2);
+    fx.crash.glint(fx.spawn, p, STEEL_GLINT, 1.8, 7);
+    fx.crash.glint(fx.spawn, p, STEEL_FLASH, 1, 4);
+    puff(fx, p, 0.8, STEEL_GREY, 0.4, 0.4);
+    return false;
+  });
+}
+/** La salida del Ancla: si salís volando, una estela de bruma que aletea detrás tuyo mientras vas rápido (hasta 1,2 s). */
+function swingOut(fx) {
+  const p = fx.player, ctl = p.ctl;
+  if (!ctl || ctl.onFloor || ctl.velocity.length() < 6) return;
+  const side = new THREE.Vector3();
+  let wait = 0, last = 0, n = 0;
+  wave(fx, lift(p.position, 1), 1.2, 0.025, 0.3);
+  fx.run((k, _, t) => {
+    const v = ctl.velocity, speed = v.length();
+    if (t > 1.2 || ctl.onFloor || speed < 5) return false;
+    wait -= t - last; last = t;
+    if (wait > 0) return;
+    wait = 0.035;
+    side.set(-v.z, 0, v.x).normalize().multiplyScalar(Math.sin(n++ * 1.9) * 0.35);   // (aletea: de un lado al otro)
+    const fade = 1 - t / 1.2, drift = v.clone().multiplyScalar(-0.12).add(side);
+    puff(fx, lift(p.position, 1).add(side), 0.55 + 0.25 * fade, STEEL_GREY, 0.32 * fade, 0.5, drift);
+  });
+}
+function claw(fx, { npc }) {
+  if (!npc?.position) return;
+  fx.pulling ??= new Set();
+  fx.pulling.add(npc);
+  const born = fx.time.value, alive = () => fx.pulling.has(npc) && !npc.down && fx.time.value - born < 2.2;
+  const chestOf = () => lift(npc.position, (npc.height ?? 1.8) * 0.62);
+  hookLine(fx, chestOf, alive, 0.12);
   // se despega del lugar: anillo de aire chico, polvo a los pies y el chispazo de hierro
   const feet = npc.position.clone();
   fx.run((k, _, t) => {

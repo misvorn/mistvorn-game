@@ -15,7 +15,7 @@ Cada una con su efecto (o anotado que reutiliza), legible en combate. Gabi lo pr
 ## Tickets
 Uno por poder, de a uno: Gabi describe el efecto, se confirma, se programa y lo aprueba jugando. Push recién con todos en `[x]`.
 - [x] 1. `iron_claw` (Garra): pedido de Gabi (2026-12-10): mira en el centro solo con la Garra en ranura y lista (círculo de línea blanca fina; con a quién agarrar en el rango real, punto blanco adentro con un anillo vacío 3 veces la línea); al usarla, hebra de hierro con un gancho que lo engancha y lo trae, se suelta al llegar; golpe de viento chico al arrancarlo; círculo blanco que gira sobre la cabeza de cualquier aturdido. Aprobado por Gabi el 2026-12-10. (Agrega `ironSkills.clawTarget()`, solo lectura, en el archivo de Lucho.)
-- [ ] 2. `iron_swing` (Ancla de vuelo): nuevo, sin efecto.
+- [x] 2. `iron_swing` (Ancla de vuelo): pedido de Gabi (2026-12-10): la hebra con gancho de la Garra, más rápida (0,06 s); al clavarse, golpe blanco azulado y gris (colores del acero) en el ancla, sin chispazo en el pecho; al salir volando, estela de bruma que aletea detrás (hasta 1,2 s). La cámara que ayude al balanceo va en GF2 (Fabri). Aprobado por Gabi el 2026-12-10.
 - [ ] 3. `iron_snatch` (Arrebatar): nuevo, sin efecto.
 - [ ] 4. `iron_well` (Pozo gravitatorio): nuevo, sin efecto.
 - [ ] 5. `iron_pull` (Tirón básico): tiene el hilo de bruma (G4, G20); revisar. Incluye LG1 (hilo al mirar vs. al tirar).
