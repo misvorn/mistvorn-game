@@ -240,6 +240,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
         other = MIST[aim.push ? 'steel' : 'iron'];
       }
       if (!item || !list.includes(item)) { thread.hide(); return; }
+      if (i === 1 && api.ownPull) { thread.hide(); n++; return; }   // (LG4: con ownPull, la hebra del tirón la dibuja vfx.js; cuenta igual)
       start.copy(player.position).y += STEEL.CHEST;
       const J = i === 3 && player.man?.joints;   // la liana sale de las manos
       if (J) start.copy(J.handL).add(J.handR).multiplyScalar(0.5);
@@ -251,7 +252,7 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
 
   coins.keep = (c) => !!c.item && (c.item === grips.push.target || c.item === grips.pull.target);
   const api = {
-    grips, stats, STEEL, lineCount: 0, aimed: null, reachable, swingHeld: false, brakeHeld: false,
+    grips, stats, STEEL, lineCount: 0, aimed: null, ownPull: false, reachable, swingHeld: false, brakeHeld: false,
     get fov() { return fov; },
     get trauma() { return trauma; },
     press(which) { grips[which].input = true; },

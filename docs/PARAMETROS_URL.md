@@ -12,7 +12,7 @@ Se combinan con `&`: `http://localhost:5173/?test&soldados=3`. Los que más se u
   Chequeo: `npm run check -- modo-desafios`.
 - `?sinwebgpu`: simula un navegador sin WebGPU, para ver la pantalla que no deja jugar (L93). Chequeo: `npm run check -- webgpu`.
 - `?probar=peltre[,hierro…]`: sube de nivel, aprende todas las habilidades de esos metales y pone las activas en las
-  ranuras (1-5, R, F, Z, X, C). Para probar a mano una tarea de habilidades.
+  ranuras (1-5, R, F, Z, X, C). Para probar a mano una tarea de habilidades. También por id, solo esa: `?probar=iron_well`.
 - `?estado=domado` (con `?soldados`): le pone ese estado al primer soldado 10 minutos (L29: enardecido, aplacado,
   desalentado, huyendo, domado, perdido, desarmado, rendido). Con `?debug`, `game.poner('domado')` al más cerca.
 - `?hostiles` (con `?soldados`): los soldados pelean sin que los provoques (FL4, para encuentros).
