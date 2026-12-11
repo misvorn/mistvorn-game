@@ -171,7 +171,7 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
       return true;
     },
     /** FL1: suelta el gesto `kind` si es el que está haciendo (el trago cortado). */
-    dropGesture(kind) { if (gesture?.kind === kind) gesture = null; },
+    dropGesture(kind, clip = null) { if (gesture?.kind === kind && (!clip || gesture.clip === clip)) gesture = null; },
     gesture(kind, at, clip = null, dur = null, n = 0) {   // n: which blow of the combo
       if (gesture?.kind === 'throw' && kind !== 'throw' && gesture.t < ONE_SHOT.throw * 0.7) return;
       if (kind === 'throw' || dur || gesture?.kind !== kind) {
