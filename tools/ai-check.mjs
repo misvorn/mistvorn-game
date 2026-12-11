@@ -47,7 +47,7 @@ export async function aiCheck() {
       // 3: un soldado que te ve da la alarma y avisa al de 20 m
       await reset(); alarms.length = 0;
       const s1 = enemies.spawn('soldado', 'medio'), s2 = enemies.spawn('soldado', 'medio');
-      place(s1, 0, -10); place(s2, 12, -26);
+      place(s1, 0, -10); place(s2, 12, -26); s1.standFacing(window.game.player.ctl.position, 5);   // (FE1: he only sees ahead)
       await step(120);
       res.soldado = { alarmas: alarms.filter((k) => k === 'soldado').length, vecino: s2.mode() };
       // 4: el Lanzamonedas: de costado a distancia, ráfagas y esquiva

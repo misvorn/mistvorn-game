@@ -49,10 +49,11 @@ export const VISION_VIEW = { show: () => true };
 function createVisionCone(scene) {
   const G = GUARD, group = new THREE.Group(), mat = (o) => new THREE.MeshBasicMaterial({ color: 0xe8dcc0, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
   const fan = (r0, r1, from, len) => new THREE.RingGeometry(r0, r1, 32, 1, -Math.PI / 2 + from, len).rotateX(-Math.PI / 2);
-  const front = new THREE.Mesh(fan(0, 1, -G.FOV, 2 * G.FOV), mat(0.13));
-  const sides = [-1, 1].map((k) => new THREE.Mesh(fan(0, G.SIDE_REACH, k > 0 ? G.FOV : -G.SIDE, G.SIDE - G.FOV), mat(0.07)));
-  const crouch = new THREE.Mesh(fan(G.CROUCH_NOTICE - 0.012, G.CROUCH_NOTICE + 0.012, -G.FOV, 2 * G.FOV), mat(0.35));
-  group.add(front, ...sides, crouch);
+  const front = new THREE.Mesh(fan(0, 1, -G.FOV, 2 * G.FOV), mat(0.24));
+  const sides = [-1, 1].map((k) => new THREE.Mesh(fan(0, G.SIDE_REACH, k > 0 ? G.FOV : -G.SIDE, G.SIDE - G.FOV), mat(0.13)));
+  const crouch = new THREE.Mesh(fan(G.CROUCH_NOTICE - 0.012, G.CROUCH_NOTICE + 0.012, -G.FOV, 2 * G.FOV), mat(0.6));
+  const edge = new THREE.Mesh(fan(0.97, 1, -G.FOV, 2 * G.FOV), mat(0.7));   // (where his sight ends: the line to stay out of)
+  group.add(front, ...sides, crouch, edge);
   group.traverse((o) => { o.renderOrder = 2; });
   scene?.add(group);
   return { group, tint(c) { group.traverse((o) => o.material?.color.setHex(c)); } };
@@ -291,7 +292,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     if (npc.item) npc.item.position.copy(spear.position).addScaledVector(spearDir, SPEAR.LENGTH / 2);
   }
   // FE1: su vista en el piso, del color de lo que sospecha (calmo, sospecha, revisando); no se dibuja persiguiéndote
-  const cone = createVisionCone(scene), CONE_TINT = { calm: 0xe8dcc0, suspect: 0xe0a030, search: 0xd07a28 };
+  const cone = createVisionCone(scene), CONE_TINT = { calm: 0xd9c9a0, suspect: 0xffa526, search: 0xff6a1f };
   let coneTint = 'calm';
   function showCone() {
     cone.group.visible = VISION_VIEW.show() && !npc.down && !npc.training && !npc.soothed && mode !== 'chase';
