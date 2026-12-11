@@ -20,6 +20,15 @@ export function setup() {
       const dx = p.x - ctl.position.x, dz = p.z - ctl.position.z;
       player.look.y = Math.atan2(-dx, -dz); player.look.x = Math.max(Math.min(Math.atan2(p.y + up - ctl.position.y - 1.75, Math.hypot(dx, dz)), 1.2), -1.2);
     },
+    /** Puts the crosshair on him: the camera goes over her shoulder, so looking from her body passes beside him (more, the closer he is). */
+    async aim(n) {
+      for (let i = 0; i < 6; i++) {
+        h.look(n.position, 1.1); player.look.x += h.off?.x ?? 0; player.look.y += h.off?.y ?? 0; await h.wait(1);
+        const d = g.camera.getWorldDirection(V(0, 0, 0)), to = n.position.clone().setY(n.position.y + 1.1).sub(g.camera.position);
+        h.off = { x: (h.off?.x ?? 0) + Math.atan2(to.y, Math.hypot(to.x, to.z)) - Math.asin(d.y), y: (h.off?.y ?? 0) + wrap(Math.atan2(-to.x, -to.z) - Math.atan2(-d.x, -d.z)) };
+      }
+      h.off = null;
+    },
     foes: () => stage.foes.filter((f) => !f.ally && !f.down && !f.surrendered),
     near: () => h.foes().sort((a, b) => a.position.distanceTo(ctl.position) - b.position.distanceTo(ctl.position))[0],
     /** Puts her `d` m from `n`, on the side she comes from or at his back, looking at him. */
@@ -67,11 +76,11 @@ export function setup() {
         await h.use('steel_combat_coin', 24); await h.wait(30);
       }
     },
-    async steel_shotgun() { for (let i = 0; i < 3 && h.near(); i++) { const n = h.near(); await h.at(n, 1.8); await h.lock(n); await h.use('steel_shotgun', 14); await h.wait(60); slots.resetCooldowns(); } },
+    async steel_shotgun() { for (let i = 0; i < 3 && h.near(); i++) { const n = h.near(); await h.at(n, 1.8); await h.aim(n); await h.use('steel_shotgun', 14); await h.wait(60); slots.resetCooldowns(); } },
     async steel_coin_shield() {
       for (let i = 0; i < 8 && !h.S.n('deflected'); i++) { await strike(0.3); if (!g.steelSkills.shield) { slots.resetCooldowns(); await h.use('steel_coin_shield'); } await h.wait(40); }
       for (let i = 0; i < 4 && !stage.passed && h.near(); i++) {
-        await h.at(h.near(), 1.5); await h.use('steel_coin_shield');
+        await h.at(h.near(), 1.5); if (!g.steelSkills.shield) { await h.use('steel_coin_shield'); await h.until(() => g.steelSkills.shield, 60); }   // (again with it up puts it away)
         for (let k = 0; k < 9 && h.near(); k++) { const m = h.near(); h.look(m.position); if (m.position.distanceTo(ctl.position) > 1.8) await h.at(m, 1.3); if (h.S.n('deflected') && (h.S.mem.shielded ?? 0) < 5) melee.attack(); await h.wait(28); }
         await h.wait(80);
       }

@@ -21,3 +21,6 @@ que se deja como está).
 
 ## Notas
 - 2026-12-08 — Fabri — Creada al revisar GF1.
+- 2026-12-11 — Fabri — **Propuesta de respuesta** (la tarea la cierra Gabi): lo de **colgada** sigue valiendo: `chest()` de `vfx.js` sigue en el controlador más 1,2 m. Se
+  arregla en esa sola función leyendo `Spine2` cuando está colgada, y lo toman todos los efectos. Lo de la **Lanza** ya no aplica: se retiró en L71.
+  Propongo achicar la tarea a lo primero.
