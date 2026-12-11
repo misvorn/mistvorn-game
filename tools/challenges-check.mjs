@@ -18,6 +18,7 @@ export async function challengesCheck() {
   globalThis.location ??= { search: '', href: 'http://localhost/' };
   const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
   const { CHALLENGES, MEDALS, lost, medal, stationOf, won } = await vite.ssrLoadModule('/src/levels/challenges.js');
+  const { createRecords, challengeUrl, KEY } = await vite.ssrLoadModule('/src/levels/challenge-mode.js');
   await vite.close();
   const t = (name, ok) => { console.log(`${ok ? 'OK   ' : 'FALLA'} ${name}`); if (!ok) fails++; };
   t('uno por metal, 8', CHALLENGES.length === 8 && new Set(CHALLENGES.map((c) => c.metal)).size === 8);
@@ -43,6 +44,18 @@ export async function challengesCheck() {
   t('bronce: cambian de lugar y no falta ninguno', mix.map((f) => f.kind).join() === foes.map((f) => f.kind).join() && mix.some((f, i) => f.at !== foes[i].at)
     && new Set(mix.map((f) => f.at.join())).size === foes.length && foes[0].at[0] === -12);
 
+  // L92: what stays in the browser, and what opens
+  const mem = new Map(), storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+  const rec = createRecords(storage), [first, second, third] = CHALLENGES;
+  t('desafíos: solo el primero abierto', rec.unlocked(first) && !rec.unlocked(second) && !rec.unlocked(third));
+  const a = rec.submit(first, 12, [1, 2, 3, 4, 5]);
+  t('desafíos: ganar abre el siguiente y da la medalla', a.medal === 'plata' && a.best && rec.unlocked(second) && !rec.unlocked(third) && rec.next(first) === second);
+  const b = rec.submit(first, 15, [9, 9, 9, 9, 9]), c2 = rec.submit(first, 9, [7, 7, 7, 7, 7]);
+  t('desafíos: se queda con el mejor tiempo y su fantasma', !b.best && c2.best && rec.get(first).best === 9 && rec.get(first).medal === 'oro' && rec.get(first).ghost[0] === 7);
+  t('desafíos: tarda más que el bronce: hecho, sin medalla', rec.submit(second, second.times[2] + 5).medal === null && rec.unlocked(third));
+  t('desafíos: sin almacenamiento no se rompe', createRecords(null).unlocked(first) && createRecords(null).get(first) === null);
+  t('desafíos: el guardado sobrevive (otra instancia)', createRecords(storage).get(first)?.best === 9 && mem.has(KEY));
+  t('desafíos: la URL', challengeUrl(first, '/') === `/?sala=${first.id}&desafio=1` && challengeUrl(null, '/') === '/');
   const run = createRecorder();
   for (let i = 0; i <= 120; i++) run.add(i / 60, { x: i / 60 * 6, y: 1, z: 0 }, i < 60 ? 3.1 : -3.1);
   const g = ghostAt(run.data, 0.55);
@@ -93,6 +106,49 @@ export async function playChallenges() {
     }
     for (const e of new Set(lab.errors)) if (!/vite|websocket/i.test(e)) console.log(`  aviso, error en la página: ${e}`);
   } finally { await vite.close(); await lab.close(); }
+  return fails === 0;
+}
+
+/** L92: the mode in the game: the clock starts with her first key, winning gives the medal and saves it, losing starts again by itself in less than a second. */
+export async function challengeModeCheck() {
+  const { openLab } = await import('./lab.mjs'), { setup } = await import('./levels-check.mjs');
+  const lab = await openLab({ width: 960, height: 540 });
+  let fails = 0;
+  const t = (name, ok, more = '') => { console.log(`${ok ? 'OK   ' : 'FALLA'} ${name}${more ? ` (${more})` : ''}`); if (!ok) fails++; };
+  try {
+    // the iron one: (dying loses, as everywhere)
+    let page = await lab.open('?capture&debug&sala=metal-hierro&desafio=1');
+    await page.evaluate(setup);
+    const lose = await page.evaluate(async () => {
+      const { challenge: m, stage } = window.game, step = (n) => window.lab.step(1 / 60, n), key = (code) => dispatchEvent(new KeyboardEvent('keydown', { code })), out = {};
+      out.ready = m.state; out.station = stage.station; out.locked = stage.locked;
+      await step(90); out.idle = [m.state, m.time];
+      key('Digit7'); await step(2); out.keep = stage.station;
+      key('KeyW'); await step(2); out.playing = m.state;
+      window.game.vitals.hurt(500); await step(2); out.lost = m.state; out.why = m.hud ? 1 : 0;
+      let frames = 0; while (m.state === 'lost' && frames++ < 120) await step(1);
+      out.again = [m.state, m.time, frames / 60];
+      return out;
+    });
+    t('modo: empieza listo, sin reloj, y 7 no cambia la estación', lose.ready === 'ready' && lose.locked && lose.idle[0] === 'ready' && lose.idle[1] === 0 && lose.keep === lose.station, JSON.stringify(lose));
+    t('modo: la primera tecla arranca el reloj y morir pierde', lose.playing === 'playing' && lose.lost === 'lost');
+    t('modo: perder reinicia solo en menos de 1 s', lose.again[0] === 'ready' && lose.again[1] === 0 && lose.again[2] < 1, `${lose.again[2].toFixed(2)} s`);
+    await page.close();
+    // the lead one: win, medal, saved
+    page = await lab.open('?capture&debug&sala=metal-peltre&desafio=1');
+    await page.evaluate(setup);
+    const win = await page.evaluate(async () => {
+      const { challenge: m } = window.game, h = window.h, out = {};
+      for (let i = 0; i < 6 && m.state !== 'won'; i++) { try { await window.play.pewter_charge(); } catch (e) { out.error = e.message; } await h.wait(3); if (m.state === 'lost') await h.wait(40); }
+      out.state = m.state; out.time = +m.time.toFixed(2); out.outcome = m.outcome && { medal: m.outcome.medal, best: m.outcome.best };
+      out.saved = JSON.parse(localStorage.getItem('mistvorn.desafios') ?? 'null');
+      return out;
+    });
+    const rec = win.saved?.c?.['metal-peltre'];
+    t('modo: ganar da el tiempo y la medalla, y queda guardado', win.state === 'won' && !!win.outcome?.best && rec?.best === win.time && rec?.ghost?.length > 0 && !win.error, JSON.stringify({ ...win, saved: undefined }));
+    await page.close();
+    for (const e of new Set(lab.errors)) { t(`error en la página: ${e}`, false); }
+  } finally { await lab.close(); }
   return fails === 0;
 }
 

@@ -109,6 +109,7 @@ export function createLevel(def, game) {
     get power() { return power; },
     get passed() { return passed; },
     foes,
+    locked: false,
     /** [{ text, have, need, ok }] of this station now. */
     goals: () => station().goals.map((g, i) => {
       const need = g.need ?? 1, have = done.get(at)?.[i] ? need : Math.min(Math.max(Number(g.count(S)) || 0, 0), need);
@@ -171,6 +172,7 @@ export function createLevel(def, game) {
   addEventListener('keydown', (e) => {
     const act = KEYS[e.code];
     if (!act || e.repeat || e.ctrlKey || e.metaKey || slots.blocked || e.target.matches?.('input, textarea')) return;
+    if (api.locked && act !== 'restart' && act !== 'fold') return;   // (L92: en un desafío, la estación y el poder no se cambian)
     if (act === 'prev') api.go(at - 1);
     else if (act === 'next') api.go(at + 1);
     else if (act === 'restart') api.restart();

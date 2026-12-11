@@ -7,6 +7,9 @@ Se combinan con `&`: `http://localhost:5173/?test&soldados=3`. Los que más se u
 - `?sala=metal-acero&poder=min|max` (F35: hierro, peltre, estano, cinc, laton, cobre, bronce) y `?sala=build-sigilo&poder=min|max` (F36: dano, area,
   apoyo, titiritera, movilidad, tanque, cazadora; nivel 40 o 100): niveles con estaciones y objetivos (`src/levels`; Escape → Salas). 6 y 7 cambian
   de estación, 8 reinicia, 9 mínimo/máximo, 0 pliega la ficha. Chequeo: `npm run check -- niveles`.
+- `?sala=metal-acero&desafio` (o `?desafio=metal-acero`): un desafío (L92, F39): la estación del metal al nivel mínimo, con reloj (arranca con la primera tecla),
+  medalla y mejor tiempo guardados en el navegador. Perder reinicia solo; 8 reinicia; Enter, ganado, pasa al siguiente. Escape → Desafíos los lista (cada uno abre el siguiente).
+  Chequeo: `npm run check -- modo-desafios`.
 - `?probar=peltre[,hierro…]`: sube de nivel, aprende todas las habilidades de esos metales y pone las activas en las
   ranuras (1-5, R, F, Z, X, C). Para probar a mano una tarea de habilidades.
 - `?estado=domado` (con `?soldados`): le pone ese estado al primer soldado 10 minutos (L29: enardecido, aplacado,

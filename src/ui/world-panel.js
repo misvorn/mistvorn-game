@@ -8,6 +8,8 @@
 //   createWorldPanel({ weather, quality, hud, sala, progress, vitals, save, canvas })
 import { ROOMS } from '../world/rooms.js';
 import { LEVELS } from '../levels/index.js';
+import { CHALLENGES } from '../levels/challenges.js';
+import { createRecords, challengeUrl } from '../levels/challenge-mode.js';
 import { feelSettings } from '../character/hit-feel.js';
 import { sfxSettings } from '../audio/sfx.js';
 import { LOCK_BUTTONS, lockSettings, BLOCK_BUTTONS, blockSettings } from '../character/lock-on.js';
@@ -172,7 +174,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   /** Recarga en esa sala ('' = Luthadel), sin arrastrar las banderas del lugar donde estabas. */
   const go = (id, power = null) => {
     const q = new URLSearchParams(location.search);
-    for (const k of ['sala', 'poder', 'en', 'alto', 'lanzado', 'test']) q.delete(k);
+    for (const k of ['sala', 'poder', 'en', 'alto', 'lanzado', 'test', 'desafio']) q.delete(k);
     if (id) q.set('sala', id);
     if (id && power) q.set('poder', power);
     location.href = location.pathname + (q.size ? `?${q}` : '');
@@ -185,6 +187,24 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
     if (list.length) row(rooms, `${title}, ${names[i]}`, list.map((l) => [l.name, `${l.id} ${p}`]), () => `${sala} ${power}`, (v) => go(...v.split(' ')));
   }
   row(rooms, 'Salas de práctica', [['Luthadel', ''], ...ROOMS.map(([id, name]) => [name, id])], () => sala ?? '', go);
+
+  // L92: the challenges (F39): one per metal, each one opens when the one before is won
+  const challenges = page('Desafíos'), records = createRecords(), medals = { oro: 'oro', plata: 'plata', bronce: 'bronce' };
+  const intro = document.createElement('div'); intro.className = 'wp-note';
+  intro.textContent = 'Ocho pruebas cortas, una por metal, al nivel mínimo. Ganar una abre la siguiente; las medallas son para volver. 8 reinicia.';
+  challenges.append(intro);
+  for (const [i, c] of CHALLENGES.entries()) {
+    const best = records.get(c), open = records.unlocked(c), r = line(challenges);
+    r.firstChild.textContent = `${i + 1}`;
+    const b = document.createElement('button');
+    b.textContent = `${c.text}`;
+    b.disabled = !open; b.style.opacity = open ? '' : '.4';
+    b.addEventListener('click', () => { location.href = challengeUrl(c, location.pathname) + (location.search.includes('silencio') ? '&silencio' : ''); });
+    const info = document.createElement('span');
+    info.style.cssText = 'margin-left:8px;opacity:.75';
+    info.textContent = !open ? 'cerrado: ganá el anterior' : best ? `${medals[best.medal] ?? 'hecho'} · mejor ${best.best} s` : `sin hacer · oro ${c.times[0]} s`;
+    r.lastChild.append(b, info);
+  }
 
   const options = page('Opciones');
   row(options, 'Temblor de cámara', [['Normal', 1], ['Bajo', 0.5], ['No', 0]], () => feelSettings.shake, (v) => { feelSettings.shake = v; });   // F30
