@@ -95,7 +95,7 @@ mistvorn-game/            (develop; lo que hoy es web/ pasa a la raíz)
 | Metales, monedas, empujar y tirar, sentidos | `metals coins steel senses mira` |
 | Física, estructuras, destrucción | `estructuras pieces brecha` |
 | Ciudad, casas, edificios, terreno | `suelo city houses buildings wall kredik gaps` |
-| Salas de práctica, niveles de metales y builds | `rooms niveles` |
+| Salas de práctica, niveles de metales y builds | `rooms niveles desafios` |
 | Red | `red` |
 | Progresión, árbol, ranuras, teclas de poderes | `progreso steel coins` |
 | Render, calidad, rendimiento | `screens perf costos` |
