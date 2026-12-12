@@ -102,6 +102,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
 
   /** Elige el ataque por distancia y ángulo (el barrido si lo rodeás o te le pegás); null si ninguno sirve desde ahí. */
   function choose(npc, d, side) {
+    if (npc.onlyAttack && ATTACKS[npc.onlyAttack]) { const A = ATTACKS[npc.onlyAttack]; return d >= A.from && d <= A.to ? npc.onlyAttack : null; }   // (FG2: sala de prueba)
     const ok = Object.keys(ATTACKS).filter((k) => d >= ATTACKS[k].from && d <= ATTACKS[k].to && !(last.length === 2 && last[0] === k && last[1] === k));
     if (!ok.length) return null;
     if (ok.includes('lunge')) return 'lunge';
@@ -114,7 +115,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     attack = { kind, t: 0, phase: 'windup', windup: A.windup * (ATTACKS[kind] ? npc.windupScale : 1), active: A.active, recover: A.recover,
       at: player.position().clone(), hit: false, dir: to.clone().setY(0).normalize(), ...extra };
     if (A.windup === 0) attack.phase = 'active';
-    NPC_EVENTS.emit('attack:start', { npc, kind, windup: attack.windup, active: attack.active, recover: attack.recover });
+    NPC_EVENTS.emit('attack:start', { npc, kind, windup: attack.windup, active: attack.active, recover: attack.recover, shape: ATTACKS[kind] ? A : null, dir: attack.dir });   // (FG2: la forma, para la zona)
     announceIncoming(npc, player.position(), { tipo: 'cuerpo' });   // L75
   }
   function strike(npc, kind) {

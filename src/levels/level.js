@@ -95,6 +95,7 @@ export function createLevel(def, game) {
       const level = f.level ?? def.foes?.(power, f.kind) ?? (power === 'max' ? 'medio' : 'facil');
       const npc = spawn({ ...f, at: [x + f.at[0], z + f.at[1]], route: f.route?.map(([a, b]) => [x + a, z + b]) ?? (f.hostile || f.kind !== 'soldado' || f.roam ? null : [[x + f.at[0], z + f.at[1]]]) }, level);
       npc.ally = !!f.ally;
+      if (f.only) npc.onlyAttack = f.only;   // (FG2: la sala de golpes, un solo ataque por estación)
       if (f.hp) npc.health = npc.maxHealth * f.hp;
       if (f.ally) npc.tame(1e6, { position: ctl.position });
       if (f.face) npc.heading.set(f.face[0], 0, f.face[1]).normalize();

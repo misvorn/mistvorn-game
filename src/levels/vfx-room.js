@@ -105,4 +105,32 @@ const metalRoom = (id, metal, name) => {
 };
 const PRUEBA_METALES = [metalRoom('cinc', 'zinc', 'cinc'), metalRoom('laton', 'brass', 'latón'), metalRoom('cobre', 'copper', 'cobre'), metalRoom('bronce', 'bronze', 'bronce')];
 
-export const VFX_ROOMS = [PRUEBA_1, PRUEBA_2, PRUEBA_ESTANO, ...PRUEBA_METALES];
+// --- sala de golpes (FG2, temporal): cada ataque enemigo con zona, uno por estación; con poder=max, difíciles (cargas cortas)
+const lvl = (p) => (p === 'max' ? 'dificil' : 'facil');
+const DEFEND = 'Cubrite manteniendo el botón de guardia (Lateral 1 del mouse, se cambia en Opciones); apretalo justo cuando la zona se llena (0,2 s antes): parry, y queda aturdido. Esquivá con doble toque de una dirección: si la voltereta arranca justo al llenarse, esquiva perfecta.';
+const PRUEBA_GOLPES = {
+  id: 'prueba-golpes', kind: 'efectos', name: 'Sala de golpes', scene: 'iron', metal: 'iron', place: 'La cantera',
+  slots: [], skills: levels([]),
+  stations: [
+    { title: 'Estocada', spot: 4, alert: true, foes: (p) => [soldier(0, -3, { hostile: true, only: 'thrust', level: lvl(p) })],
+      what: 'Rectángulo rojo delante del soldado, de su lanza: se llena desde él y cuando llega a la punta, pincha.',
+      how: [DEFEND, 'Se bloquea y se para.'], goals: [] },
+    { title: 'Barrido', spot: 4, alert: true, foes: (p) => [soldier(0, -2, { hostile: true, only: 'sweep', level: lvl(p) })],
+      what: 'Semicírculo rojo (120°) delante: se llena desde él hacia afuera; lleno, barre.',
+      how: [DEFEND, 'Pegate a su costado o salí del arco.'], goals: [] },
+    { title: 'Embestida', spot: 4, alert: true, foes: (p) => [soldier(0, -4, { hostile: true, only: 'lunge', level: lvl(p) })],
+      what: 'Rectángulo largo (la lanza más el paso): la usa de 3 a 4,5 m. Si te acercás, no la tira: alejate un poco.',
+      how: ['Esquivala o pará con parry: rompe la guardia si solo te cubrís.', DEFEND], goals: [] },
+    { title: 'Koloss: golpe', spot: 4, alert: true, foes: (p) => [{ kind: 'koloss', at: [0, -4], size: 2.4, only: 'smash', level: lvl(p) }],
+      what: 'Rectángulo ancho y largo delante del koloss (crece con su tamaño); carga más lento.',
+      how: [DEFEND, 'Pega fuerte: mejor esquivar de costado.'], goals: [] },
+    { title: 'Koloss: al piso', spot: 4, alert: true, foes: (p) => [{ kind: 'koloss', at: [0, -3], size: 2.4, only: 'slam', level: lvl(p) }],
+      what: 'Círculo alrededor del koloss: cuando se llena, golpea el piso y te tira.',
+      how: ['No se bloquea ni se para: solo se esquiva o salís del círculo antes de que se llene.'], goals: [] },
+    { title: 'Todos juntos', spot: 4, alert: true, foes: (p) => [soldier(-3, -3, { hostile: true, level: lvl(p) }), soldier(3, -3, { hostile: true, level: lvl(p) }), { kind: 'koloss', at: [0, -7], size: 2.4, level: lvl(p) }],
+      what: 'Las zonas de varios a la vez, con el aviso de la mira de cada uno.',
+      how: [DEFEND, 'Mirá la mira: el arco destella en blanco en el momento justo.'], goals: [] },
+  ],
+};
+
+export const VFX_ROOMS = [PRUEBA_1, PRUEBA_2, PRUEBA_ESTANO, ...PRUEBA_METALES, PRUEBA_GOLPES];
