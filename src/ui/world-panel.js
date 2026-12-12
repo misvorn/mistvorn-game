@@ -215,6 +215,7 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   row(options, 'La cámara sigue al fijado', [['Sí', true], ['No', false]], () => lockSettings.follow, (v) => { lockSettings.follow = v; });   // L88
   row(options, 'Soltar el enemigo fijado', [['Ninguno', null], ...LOCK_BUTTONS], () => lockSettings.release, (v) => { lockSettings.release = v === lockSettings.lock || v === blockSettings.button ? null : v; });
   if (hud) row(options, 'Texto de la mira', [['Sí', true], ['No', false]], () => hud.text, (v) => { hud.text = v; });
+  if (hud) row(options, 'Mira inteligente', [['Sí', true], ['No', false]], () => hud.smart, (v) => { hud.smart = v; });   // (Gabi: dónde pega la moneda; apagada de entrada)
 
   const main = document.createElement('div');
   main.className = 'wp-main';

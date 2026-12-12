@@ -49,6 +49,7 @@ import { createMetalList } from './ui/metal-list.js';
 import { createMetalRegistry } from './allomancy/metal-registry.js';
 import { createCoins } from './allomancy/coins.js';
 import { createTargetHud } from './ui/target-hud.js';
+import { createTargetFrame } from './ui/target-frame.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createVfx } from './allomancy/vfx.js';
 import { sfx } from './audio/sfx.js';
@@ -313,7 +314,7 @@ const aim = player ? createAim({ camera, player, locked: () => lockOn?.target ??
   targets: () => foes() }) : null;
 if (coins) coins.assist = (start, speed) => aim.shot(start, speed);
 SIGHT_VIEW.through = () => !!metals?.isBurning('tin'); SIGHT_VIEW.camera = camera;   // L87: con estaño ves la sospecha de los guardias a través de las paredes
-const targetHud = player ? createTargetHud({ camera, steel, coins, aim }) : null;
+const targetHud = player ? createTargetHud({ camera, steel, coins, aim, slots, progress }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
 const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces && !sala ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
@@ -397,6 +398,11 @@ const copperSkills = steelSkills ? createCopperSkills({ player, slots, allomancy
 const zincSkills = steelSkills ? createZincSkills({ aim, camera, slots, player, melee, vitals, party, progress,
   targets: () => people.filter((p) => p.applyEmotion), now: () => clock.time }) : null;
 // L38: el Pulso de bronce
+// (Gabi, provisional) el marco del blanco arriba: su vida y sus estados, también los de las habilidades
+const targetFrame = player ? createTargetFrame({ aim, extra: (npc) => [
+  ...(tinSkills?.marked === npc ? [['tin_mark', 'Marcado', 0, 'Le hacés más daño y lo seguís viendo']] : []),
+  ...(zincSkills?.charges(npc) > 0 ? [['zinc_burst', `Carga de cinc ${zincSkills.charges(npc)}/3`, zincSkills.charges(npc), 'El Estallido lo revienta con lo que juntó']] : []),
+] }) : null;
 const bronzeSkills = steelSkills ? createBronzeSkills({ aim, player, camera, scene, senses, slots, allomancy: metals, progress, party,
   targets: () => people, now: () => clock.time }) : null;
 // G14-G19: las ondas y la bruma de los poderes (F34: y las de hierro, cobre, bronce y latón de L77-L82)
@@ -787,6 +793,7 @@ function frame(real) {
     hitPunch?.update();
     hearPowers();
     targetHud.update();
+    targetFrame?.update(clock.dt);
     room?.update(clock.dt, { player, metals, coins, registry });
     terrain.follow(camera.position);
   } else if (freecam) {

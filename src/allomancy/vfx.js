@@ -12,6 +12,7 @@ import { createAura } from './aura.js';
 import { createCrash } from './crash.js';
 import { METALS } from './metals.js';
 import { skillStat } from '../progression/skill-stats.js';
+import { createEffectPopups } from '../ui/effect-popups.js';
 /** Los chispazos de las acciones sin metal: golpe, golpe frenado y golpe recibido. */
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
@@ -230,7 +231,7 @@ export const VFX = {
   brass_dishearten: { 'cast:hit': dishearten }, brass_yield: { 'cast:hit': yieldDown },
   copper_cloud: { 'cast:hit': copperCloud }, copper_vanish: { 'cast:hit': vanish }, copper_decoy: { 'cast:hit': decoy, impact: decoyBlast },
   copper_step: { 'cast:hit': smokeStep },
-  copper_mirror: { 'cast:hit': (fx) => { waveIn(fx, fx.chestAt().clone(), 2, 0.04, 0.4); shell(fx, fx.player, METALS.copper.color, 0.85, () => fx.copper.mirror, { count: 4, density: 0.35 }); },
+  copper_mirror: { 'cast:hit': (fx) => { waveIn(fx, fx.chestAt().clone(), 2, 0.04, 0.4); shell(fx, fx.player, METALS.copper.color, 0.85, () => fx.copper.mirror, { count: 4, density: 0.22 }); },
     impact: (fx, c) => aimed(fx, c.npc, METALS.copper.color) },
   bronze_pulse: { 'cast:hit': pulse },
   bronze_probe: { 'cast:hit': probe },
@@ -245,6 +246,37 @@ const OTHER_EVENTS = {
   brass_calm: null, calmStart: ['brass_calm', 'cast:start'], calmed: ['brass_calm', 'impact'], relief: ['brass_relief', 'cast:hit'], brass_relief: null,
   magnet: ['iron_coin_magnet', 'cast:hit'], magnetEnd: null, trail: ['tin_trail', 'cast:hit'], trailEnd: null, claw: ['iron_claw', 'cast:hit'], snatch: ['iron_snatch', 'cast:hit'], well: ['iron_well', 'cast:hit'], probed: ['bronze_probe', 'cast:hit'], bronze_probe: null,
   decoyCount: ['copper_decoy', 'cast:hit'], copper_decoy: null, decoyBlast: ['copper_decoy', 'impact'], mirrored: ['copper_mirror', 'impact'] };
+/** Los modificadores en pantalla (Gabi, provisional): por `skill|evento`, a quién le cae y qué dice ("Nombre · cambio").
+ *  Los números salen de las constantes de cada metal. Lo dibuja ui/effect-popups.js con el ícono de la habilidad. */
+const pct = (k) => `${Math.round(k * 100)} %`;
+const MOODS = { rioted: 'Enardecido', soothed: 'Aplacado', disheartened: 'Desanimado', panicked: 'En pánico' };
+const APPLIED = {
+  'tin_mark|cast:hit': (fx) => fx.tin?.marked && [[fx.tin.marked, `Marcado · +${pct((fx.tin.TIN?.MARK_BONUS ?? 1.25) - 1)} daño tuyo`]],
+  'tin_extreme|cast:hit': (fx) => [[fx.player, `Sentidos extremos · todos a 45 m`]],
+  'tin_trail|cast:hit': (fx) => [[fx.player, 'Rastro · 10 pasos atrás y adelante']],
+  'tin_read|impact': (fx) => [[fx.player, `Esquiva justa · +${pct(fx.tin?.TIN?.HASTE ?? 0.25)} velocidad`]],
+  'pewter_dash|cast:hit': (fx) => [[fx.player, 'Embestida']],
+  'pewter_frenzy|cast:hit': (fx) => [[fx.player, 'Frenesí · +12 % por golpe']],
+  'pewter_postpone|cast:hit': (fx) => [[fx.player, 'Postergar · el daño espera']],
+  'pewter_riposte|impact': (fx, c) => c.npc && [[c.npc, 'Contragolpe · crítico']],
+  'zinc_provoke|cast:hit': (fx, c) => c.count > 0 && [[fx.player, `Provocados · ${c.count}`]],
+  'zinc_discord|impact': (fx, c) => c.npc && [[c.npc, 'Discordia · pelea de tu lado']],
+  'zinc_contagion|cast:hit': (fx, c) => (c.npcs ?? []).map((n) => [n, `${MOODS[c.mood] ?? 'Contagiado'} · contagio`]),
+  'zinc_rally|cast:hit': (fx, c) => [fx.player, ...(c.allies ?? [])].map((n) => [n, `Arenga · +${pct((fx.zinc?.ZINC?.RALLY_DAMAGE ?? 1.25) - 1)} daño`]),
+  'brass_calm|impact': (fx, c) => c.npc && [[c.npc, 'Dormido']],
+  'brass_dishearten|cast:hit': (fx, c) => c.target && [[c.target, 'Desanimado · pega menos']],
+  'brass_yield|cast:hit': (fx, c) => c.target && [[c.target, 'Se rinde · suelta el arma']],
+  'brass_relief|cast:hit': (fx, c) => [fx.player, ...(c.allies ?? [])].map((n) => [n, 'Alivio · sin efectos']),
+  'brass_field|cast:hit': (fx) => [[fx.player, `Zona de calma · −${pct(fx.brass?.BRASS?.FIELD_SLOW ?? 0.5)} velocidad`]],
+  'copper_vanish|cast:hit': (fx) => [[fx.player, 'Invisible']],
+  'copper_mirror|cast:hit': (fx) => [[fx.player, 'Espejo · devuelve el poder']],
+  'copper_mirror|impact': (fx, c) => c.npc && [[c.npc, 'Reflejado']],
+  'copper_step|cast:hit': (fx) => [[fx.player, 'Paso de humo · cura y recarga']],
+  'copper_cloud|cast:hit': (fx) => [[fx.player, 'Nube de cobre · oculta']],
+  'bronze_probe|cast:hit': (fx, c) => c.npc && [[c.npc, `Sondeado · −${pct(fx.bronze?.BRONZE?.PROBE_CUT ?? 0.3)} resistencia`]],
+  'bronze_heartbeat|cast:hit': (fx) => [[fx.player, 'Latido compartido']],
+  'iron_snatch|cast:hit': (fx, c) => c.npc && [[c.npc, 'Desarmado']],
+};
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
   charge: ['pewter_charge', 'cast:start'],
@@ -262,11 +294,12 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   if (steel) steel.ownPull = steel.ownPush = steel.ownSwing = true;   // LG4: las hebras del tirón (también el balanceo en el aire) y del empuje agarrados las dibujan pull() y push() (la de mirar sigue en steel-iron.js)
   const live = [];
   const time = { value: 0 };
+  const popups = createEffectPopups({ camera });
   const threads = [];
   // LG5: el contorno del peltre: quemando un 30 % y avivando un 50 %; desvanecida, nada
   // (el Frenesí no lo prende: lleva la bruma en las manos, frenzyMist)
-  const aura = createAura(player, () => (fx.copper?.vanished ? 0 : allomancy?.isFlaring('pewter') ? 0.5 : allomancy?.isBurning('pewter') ? 0.3 : 0), scene), crash = createCrash({ scene });   // LG5
-  const fx = { scene, steel, coins, time, spawn, thread, hold, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, iron: null, melee: null, targets: () => [], dazed: new Set() };
+  const aura = createAura(player, () => (fx.copper?.vanished ? 0 : allomancy?.isFlaring('pewter') ? 0.54 : allomancy?.isBurning('pewter') ? 0.36 : 0), scene), crash = createCrash({ scene });   // LG5
+  const fx = { scene, steel, coins, time, spawn, thread, hold, run, player, camera, aura, crash, skills: null, pewter: null, tin: null, iron: null, melee: null, targets: () => [], dazed: new Set(), rioting: new Set(), holdMood: new Map() };
 
   /** Agrega una malla por `life` s (en el aire si `inAir`); tick(k 0→1, mesh) la anima. Se saca sola al terminar. */
   function spawn(mesh, inAir, life, tick, delay = 0) {
@@ -303,6 +336,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   function emit(skillId, event, ctx = {}) {
     const metal = skillId.split('_')[0];
     const full = { s: Math.max(allomancy?.strength(metal) ?? 1, 1), metal, ...ctx };
+    for (const [who, text] of APPLIED[`${skillId}|${event}`]?.(fx, full) ?? []) fx.popup(who, skillId, text);   // (los modificadores en pantalla)
     const f = VFX[skillId]?.[event];
     if (f) f(fx, full);
     else if (event !== 'cast:end') flash(fx, full);
@@ -359,6 +393,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   fx.smoke = createSmoke(scene);
 
   function update(dt) {
+    popups.update(dt);
+    if (allomancy && !fx.copper?.vanished) pewterHug(fx, allomancy);   // LG7: el peltre te abraza
     time.value += dt;
     fx.smoke.update(dt);
     if (fx.skills?.rainZone) rainZone(fx);   // LG11: la marca de la Lluvia
@@ -436,7 +472,9 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (e.type === 'resisted') shrug(fx, e.npc);
     });
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
+    for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
     fresh(fx.melee?.events, (e) => {
+      if (e.type === 'hurt' && e.attacker?.position) hurtEdge(fx, e.attacker.position, e.damage);   // (Gabi: de qué lado te pegaron)
       if (fx.frenzyOn && e.type === 'hit') return action(e);   // (LG5: en Frenesí, la silueta de cada golpe)
       const p = e.type === 'hit' ? fx.melee.pewter?.() ?? 0 : 0;
       if (p > 0) emit('pewter_strike', 'impact', { target: e.npc, size: 1 + p * 0.5 + (e.finisher ? 0.5 : 0) });   // (con su chispazo de peltre)
@@ -463,6 +501,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   }
 
   fx.chestAt = chest;
+  fx.popup = (who, skill, text) => popups.show({ who, skill, text, above: who === player ? 0.25 : 0.9 });   // (los tuyos, pegados a vos)
   return {
     emit, update, VFX, aura, crash, get live() { return live.length; },
     /** LG4: si a un arma arrebatada que se lanza en `left` s le toca vibrar (uno de los dos avisos). */
@@ -829,7 +868,7 @@ function nova(fx, { s, steel }) {
 
 // --- G14/G15: peltre y estaño como los tenía Godot (air_fx.gd: wave, mist, cloud, ground, impact, shell, trail) ---------
 // Los colores de Godot (AirFx.PEWTER, ASH, TIN); la densidad de cada jirón sale de su alfa allá (× 2,5 acá).
-const PEWTER_RED = [0.6, 0.17, 0.08], ASH = [0.42, 0.38, 0.35], TIN_GOLD = [0.9, 0.84, 0.66];
+const PEWTER_RED = [0.95, 0.55, 0.25], ASH = [0.42, 0.38, 0.35], TIN_GOLD = [0.9, 0.84, 0.66];   // (Gabi, 2026-12-12: las brumas del peltre, del naranja de su contorno; antes 0.6, 0.17, 0.08)
 const MARK_GOLD = [0.98, 0.78, 0.36], TIN_SILVER = [0.86, 0.91, 0.97];
 const lift = (v, y) => v.clone().setY(v.y + y);
 /** Dónde está la mano (la derecha si no se dice): la de Vin o la del monigote; si no, el pecho. */
@@ -1580,7 +1619,7 @@ function every(fx, wait, alive, step) {
 const within = () => Math.random() * 2 - 1;
 
 const WELL_DARK = [0.26, 0.28, 0.34];
-const COPPER_MIST = [0.52, 0.36, 0.28];   // (a bank of METALS.copper looked like fire)
+const COPPER_MIST = [0.52, 0.36, 0.28], COPPER_SAND = [0.95, 0.62, 0.38];   // (a bank of METALS.copper looked like fire)
 /** Coppercloud: a bank of copper mist that fills what it covers and turns slowly; you can see where it ends. */
 function copperCloud(fx) {
   const c = fx.copper.cloudList.at(-1), R = fx.copper.COPPER.CLOUD_RADIUS;
@@ -1591,11 +1630,16 @@ function copperCloud(fx) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, r = R * Math.sqrt(0.15 + 0.8 * Math.random()), out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
       const up = Math.random() ** 3 * Math.sqrt(Math.max(R * R - r * r, 0.5)) * 0.8;   // (more of it near the floor)
-      fx.smoke.puff({ at: at.clone().addScaledVector(out, r).setY(at.y - 1.1 + up), color, size: 1.7, density: 0.5, life, drift: new THREE.Vector3(-out.z, 0.05, out.x).multiplyScalar(0.7), spread: 0.2, count: 2 });
+      fx.smoke.puff({ at: at.clone().addScaledVector(out, r).setY(at.y - 1.1 + up), color, size: 1.6, density: 0.17, life, drift: new THREE.Vector3(-out.z, 0.05, out.x).multiplyScalar(0.7), spread: 0.2, count: 2 });
     }
   };
-  some(46, 3);
-  every(fx, 0.07, on, () => some(1, 3.4));
+  some(32, 3);
+  every(fx, 0.09, on, () => some(1, 3.4));
+  // (LG8: para quien la lanza, como arena de cobre en el aire: motas finas que flotan y brillan, y se ve a través)
+  every(fx, 0.04, on, () => {
+    const a = Math.random() * Math.PI * 2, r = R * Math.sqrt(Math.random()) * 0.95;
+    fx.smoke.puff({ at: at.clone().add(new THREE.Vector3(Math.cos(a) * r, -1 + Math.random() * 2.6, Math.sin(a) * r)), color: COPPER_SAND, size: 0.05, density: 0.9, life: 2.2, drift: new THREE.Vector3(within() * 0.15, -0.05, within() * 0.15), spread: 0.05, count: 1 });
+  });
 }
 /** Vanish: she comes apart in copper mist and what is left of her barely shows until it breaks. */
 function vanish(fx) {
@@ -1609,7 +1653,14 @@ function vanish(fx) {
     p.veil?.(0.78 * gone);
     if (!on && gone <= 0) return false;
   });
-  every(fx, 0.14, () => fx.copper.vanished, () => fx.smoke.puff({ at: lift(p.position, 0.2 + 1.4 * Math.random()), color, size: 0.22, density: 0.3, life: 0.9, drift: new THREE.Vector3(0, 0.5, 0), count: 1 }));
+  // (LG8: como Rikimaru: lo que queda de ella es el aire que tiembla)
+  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.006)), true, Infinity, (k, m) => {
+    m.position.copy(p.position); m.position.y += 1;
+    m.scale.set(0.55, 1.1, 0.55);
+    m.material.uniforms.uAmp.value = 0.007 * gone;
+    return fx.copper.vanished || gone > 0;
+  });
+  every(fx, 0.14, () => fx.copper.vanished, () => fx.smoke.puff({ at: lift(p.position, 0.2 + 1.4 * Math.random()), color, size: 0.22, density: 0.18, life: 0.9, drift: new THREE.Vector3(0, 0.5, 0), count: 1 }));
 }
 /** Decoy: a person made of copper mist that beats like a pulse (head, chest and legs, always in the same place). */
 function decoy(fx, { at }) {
@@ -1621,36 +1672,40 @@ function decoy(fx, { at }) {
     fx.scene.add(copy);
     fx.run((k, _, t) => {
       if (!on()) { copy.removeFromParent(); skin.dispose(); return false; }
-      skin.opacity = 0.82 * Math.min(t * 3, 1);
+      skin.opacity = 0.5 * Math.min(t * 3, 1);   // (LG8: más bruma que cuerpo)
       skin.emissiveIntensity = 0.35 + 0.65 * Math.max(Math.cos(t * Math.PI * 2), 0) ** 6;   // (the pulse, one beat per second)
     });
   }
-  every(fx, 0.07, on, () => fx.smoke.puff({ at: lift(at, 1.7 * Math.random()).add(new THREE.Vector3(within() * 0.28, 0, within() * 0.28)), color, size: 0.3, density: 0.5, life: 1, drift: new THREE.Vector3(0, 0.45, 0), count: 1 }));
-  every(fx, 1, on, () => { wave(fx, lift(at, 1.2), 1.8, 0.02, 0.6); fx.smoke.ring({ at: lift(at, 0.1), radius: 2.4, color, size: 0.35, density: 0.35, life: 0.9, count: 14 }); });
+  every(fx, 0.07, on, () => fx.smoke.puff({ at: lift(at, 1.7 * Math.random()).add(new THREE.Vector3(within() * 0.28, 0, within() * 0.28)), color, size: 0.3, density: 0.3, life: 1, drift: new THREE.Vector3(0, 0.45, 0), count: 1 }));
+  every(fx, 1, on, () => { wave(fx, lift(at, 1.2), 1.8, 0.012, 0.6); fx.smoke.ring({ at: lift(at, 0.1), radius: 2.4, color, size: 0.35, density: 0.2, life: 0.9, count: 14 }); });
 }
 /** The decoy bursts: copper mist thrown all around and along the floor, as far as it stuns. */
 function decoyBlast(fx, { at }) {
   const color = METALS.copper.color, R = fx.copper.COPPER.DECOY_BLAST;
-  wave(fx, lift(at, 1), R, 0.06, 0.5);
-  cloud(fx, lift(at, 1), 1.6, color, 0.65, 1.2, 9, 3.5);
-  ground(fx, at, R, color, 0.5, 0.7);
-  fx.smoke.streaks({ at: lift(at, 1), dir: UP, color, count: 30, speed: 14, spread: 1.4, life: 0.35 });
+  wave(fx, lift(at, 1), R, 0.035, 0.5);
+  cloud(fx, lift(at, 1), 1.5, COPPER_MIST, 0.45, 1.2, 16, 4.5);   // (LG8: sin rayitas: la bruma sale despedida)
+  ground(fx, at, R, color, 0.35, 0.7);
 }
 /** Smoke step: she shoots off in copper smoke, and what is behind her stays on the ground as long as it helps. */
 function smokeStep(fx) {
   const color = COPPER_MIST, p = fx.player;
-  cloud(fx, fx.chestAt().clone(), 0.9, color, 0.6, 0.9, 5, 1);
+  cloud(fx, fx.chestAt().clone(), 0.9, color, 0.4, 0.9, 5, 1);
   let n = 0;
-  every(fx, 0.03, () => n++ < 10, () => fx.smoke.puff({ at: lift(p.position, 0.3 + Math.random()), color, size: 0.45, density: 0.6, life: 1, count: 2, speed: 0.4 }));
+  every(fx, 0.03, () => n++ < 10, () => fx.smoke.puff({ at: lift(p.position, 0.3 + Math.random()), color, size: 0.45, density: 0.35, life: 1, count: 2, speed: 0.4 }));
   every(fx, 0.06, () => fx.copper.trail, () => {
     const { a, b } = fx.copper.trail, at = a.clone().lerp(b, Math.random());
-    fx.smoke.puff({ at: at.add(new THREE.Vector3(within() * 1.3, 0.2 + 0.5 * Math.random(), within() * 1.3)), color, size: 0.6, density: 0.32, life: 1.6, drift: new THREE.Vector3(0, 0.25, 0), count: 1 });
+    fx.smoke.puff({ at: at.add(new THREE.Vector3(within() * 1.3, 0.2 + 0.5 * Math.random(), within() * 1.3)), color, size: 0.6, density: 0.22, life: 1.6, drift: new THREE.Vector3(0, 0.25, 0), count: 1 });
+  });
+  // (LG8: que se vea que cura y recarga: motas de cobre que suben de la estela)
+  every(fx, 0.07, () => fx.copper.trail, () => {
+    const { a, b } = fx.copper.trail, at = a.clone().lerp(b, Math.random());
+    fx.smoke.puff({ at: at.add(new THREE.Vector3(within() * 1.1, 0.1, within() * 1.1)), color: COPPER_SAND, size: 0.06, density: 0.9, life: 1.3, drift: new THREE.Vector3(0, 0.9, 0), spread: 0.05, count: 1 });
   });
 }
 /** Pulse: three rings one after the other along the floor, like a stone in water, as far as it reads. */
 function pulse(fx, { s }) {
-  wave(fx, fx.chestAt().clone(), 8, 0.04 * Math.min(s, 1.5), 0.9);
-  for (const [delay, k] of [[0, 1], [0.16, 0.6], [0.32, 0.35]]) after(fx, delay, () => sweep(fx, fx.player.position.clone(), 9, BRONZE_MIST, k, 1.1, 0.8 * k));
+  wave(fx, fx.chestAt().clone(), 8, 0.025 * Math.min(s, 1.5), 0.9);
+  for (const [delay, k] of [[0, 1], [0.16, 0.6], [0.32, 0.35]]) after(fx, delay, () => sweep(fx, fx.player.position.clone(), 9, BRONZE_MIST, 0.55 * k, 1.1, 0.8 * k));
 }
 const BRONZE_MIST = [0.8, 0.6, 0.32];
 /** Probe: it goes to one, a ring runs up his body reading him, and it comes back. */
@@ -1682,13 +1737,110 @@ const HEART = [0.9, 0.5, 0.3];
 const ZINC_RED = [0.9, 0.36, 0.26], BRASS_MIST = [0.58, 0.76, 0.64], GLOOM = [0.3, 0.33, 0.36], WEIGHT = [0.1, 0.13, 0.15];
 const OVER_LABEL = 0.22;   // (npc.js writes his state right over the head)
 const around = (r) => { const a = Math.random() * Math.PI * 2; return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r); };
+
+// --- LG7 (Gabi, 2026-12-12): capas sobre el cuerpo del monigote: el aura de los enardecidos y el clon de sombra ---------
+/** Una cáscara del cuerpo: los mismos palos y bolas del monigote (comparte sus matrices, así sigue cada pose), inflada
+ *  `push` m hacia afuera; relleno parejo `fill` más un borde `rim` que se enciende de costado. */
+const shellBody = (color, push, fill, rim, additive) => new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(...color) }, uPush: { value: push }, uFill: { value: fill }, uRim: { value: rim }, uLevel: { value: 0 } },
+  vertexShader: /* glsl */`
+    uniform float uPush; varying vec3 vN, vV;
+    void main() {
+      #ifdef USE_INSTANCING
+        mat4 m = modelMatrix * instanceMatrix;
+      #else
+        mat4 m = modelMatrix;
+      #endif
+      vec4 wp = m * vec4(position, 1.0);
+      vec3 n = normalize(mat3(m) * normal);
+      wp.xyz += n * uPush;
+      vec4 mv = viewMatrix * wp;
+      vN = normalize(mat3(viewMatrix) * n); vV = -mv.xyz;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: /* glsl */`
+    uniform vec3 uColor; uniform float uFill, uRim, uLevel; varying vec3 vN, vV;
+    void main() {
+      float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+      gl_FragColor = vec4(uColor, uLevel * (uFill + uRim * pow(edge, 2.0)));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+});
+/** Pone la cáscara sobre `who` mientras on(); `level(t)` la hace latir. Solo monigotes (los NPC y los aliados). */
+function bodyShell(fx, who, { color, push = 0.03, fill = 0.1, rim = 0.6, additive = true, on, level = () => 1 }) {
+  const parts = [];
+  for (const body of who.man?.object.children ?? []) {
+    if (!body.isInstancedMesh || body.userData.aura) continue;
+    const m = new THREE.InstancedMesh(body.geometry, shellBody(color, push, fill, rim, additive), body.count);
+    m.instanceMatrix = body.instanceMatrix;   // (las mismas: sigue al cuerpo cuadro a cuadro)
+    m.frustumCulled = false; m.renderOrder = 3; m.userData.aura = true; m.matrixAutoUpdate = false;
+    fx.scene.add(m); parts.push([m, body]);   // (en la escena, no en el monigote: senses.js recorre sus hijos)
+  }
+  if (!parts.length) return;
+  let lv = 0, then = 0;
+  fx.run((k, _, t) => {
+    const dt = t - then, want = on() ? 1 : 0;
+    then = t;
+    lv += (want - lv) * Math.min(dt * 5, 1);
+    for (const [m, body] of parts) { m.matrix.copy(body.matrixWorld); m.matrixWorldNeedsUpdate = true; m.visible = body.parent?.parent != null; m.material.uniforms.uLevel.value = lv * level(t); }
+    if (want || lv > 0.02) return true;
+    for (const [m] of parts) { m.removeFromParent(); m.material.dispose(); }
+    return false;
+  });
+}
+/** Un latido doble cada 1,1 s (de 0 a 1). */
+const riotBeat = (t) => { const p = t % 1.1; return Math.max(Math.exp(-(((p - 0.1) / 0.07) ** 2)), 0.7 * Math.exp(-(((p - 0.32) / 0.07) ** 2))); };
+const RIOT_RED = [0.85, 0.12, 0.08];
+/** Enardecido (Provocar, o contagiado): un aura roja muy suave alrededor del cuerpo que late como un corazón y, cada
+ *  tanto, un hilo de bruma roja que se le escapa de los hombros. Se distingue del peltre (contorno naranja fijo, aura.js)
+ *  por el rojo más hondo, el latido y que se separa del cuerpo; si quema peltre, el naranja queda adentro y esto afuera. */
+function riotGlow(fx, npc) {
+  fx.rioting.add(npc);
+  const on = () => npc.rioted && !npc.down, tall = npc.height ?? 1.8;
+  bodyShell(fx, npc, { color: RIOT_RED, push: 0.05, fill: 0.02, rim: 0.32, on, level: (t) => 0.45 + 0.55 * riotBeat(t) });
+  every(fx, 0.4, () => on() || (fx.rioting.delete(npc), false), () => {
+    const out = around(0.18);
+    fx.smoke.puff({ at: lift(npc.position, tall * 0.8).add(out), color: RIOT_RED, size: 0.22, density: 0.16, life: 1, drift: out.multiplyScalar(1.5).setY(0.7), count: 1 });
+  });
+}
+/** Discordia lograda: un clon de sombra roja encima de él (relleno oscuro y un borde que late) mientras lo controlás. */
+function shadowClone(fx, npc) {
+  const on = () => npc.controlled && !npc.down;
+  bodyShell(fx, npc, { color: [0.42, 0.03, 0.02], push: 0.015, fill: 0.55, rim: 0.35, additive: false, on });
+  bodyShell(fx, npc, { color: [1, 0.18, 0.1], push: 0.06, fill: 0, rim: 0.85, on, level: (t) => 0.6 + 0.4 * Math.sin(t * 5) });
+}
+/** La corona de la Arenga: un aro de bruma roja que gira suave sobre la cabeza, sin forma definida. */
+function crown(fx, who, on, strong = false) {
+  const tall = who.height ?? 1.7, n = strong ? 5 : 3, size = strong ? 0.24 : 0.15, density = strong ? 0.55 : 0.26;   // (Gabi: intensa en los aliados y en vos)
+  let a = Math.random() * Math.PI * 2;
+  every(fx, 0.05, () => on() && !who.down, () => {
+    a += 0.55;
+    for (let i = 0; i < n; i++) {
+      const aa = a + (i / n) * Math.PI * 2, r = (strong ? 0.27 : 0.22) + 0.06 * Math.random();
+      fx.smoke.puff({ at: lift(who.position, tall + 0.2 + 0.06 * Math.random()).add(new THREE.Vector3(Math.cos(aa) * r, 0, Math.sin(aa) * r)),
+        color: strong ? [1, 0.3, 0.2] : ZINC_RED, size, density, life: 0.75, drift: new THREE.Vector3(-Math.sin(aa) * 0.35, 0.35, Math.cos(aa) * 0.35), count: 1 });
+    }
+  });
+  if (strong) every(fx, 0.6, () => on() && !who.down, () => wave(fx, lift(who.position, tall + 0.25), 0.7, 0.01, 0.5));   // (un latido de aire en la corona)
+}
+/** Contagio: la bruma que le entra a uno de los de alrededor y se consume adentro de él. */
+function absorbMist(fx, npc, color, life) {
+  const heart = lift(npc.position, (npc.height ?? 1.8) * 0.6);
+  waveIn(fx, heart, 1.3, 0.012, life);
+  for (let i = 0; i < 10; i++) {
+    const out = around(0.8).setY(Math.random() * 1.1 - 0.4);
+    fx.smoke.puff({ at: heart.clone().add(out), color, size: 0.3, density: 0.38, life, drift: out.clone().multiplyScalar(-1 / life), count: 1 });
+  }
+}
 /** An emotion catches in him: it flares up from the chest over the head. */
 function flareUp(fx, npc, color, size = 1) {
   if (!npc?.position) return;
   const at = lift(npc.position, (npc.height ?? 1.8) * 0.75);
   const far = THREE.MathUtils.clamp(fx.camera.position.distanceTo(at) / 7, 1, 2.2) * size;   // (it has to be read on the last one it caught)
-  fx.smoke.streaks({ at, dir: UP, color, count: Math.round(16 * size), speed: 7, spread: 0.6, life: 0.45, length: 1.1 * far, width: 0.045 * far });
-  for (let i = 0; i < 7; i++) fx.smoke.puff({ at: lift(npc.position, 0.3 + 0.24 * i).add(around(0.3)), color, size: 0.42 * far, density: 0.8, life: 0.9 + 0.06 * i, drift: new THREE.Vector3(0, 1.7, 0), count: 1 });
+  // (LG7/Gabi: sutil y de bruma: lenguas que suben y se abren, sin rayitas)
+  wave(fx, at, 1.2 * size, 0.012, 0.35);
+  for (let i = 0; i < 9; i++) { const out = around(0.25); fx.smoke.puff({ at: lift(npc.position, 0.3 + 0.2 * i).add(out), color, size: 0.38 * far * size, density: 0.42, life: 1 + 0.06 * i, drift: out.multiplyScalar(1.2).setY(1.3), count: 1 }); }
 }
 /** His resistance shakes it off: the mist slides off him and falls. */
 function shrug(fx, npc) {
@@ -1697,99 +1849,124 @@ function shrug(fx, npc) {
   for (let i = 0; i < 6; i++) { const out = around(0.5); fx.smoke.puff({ at: lift(npc.position, 1.5).add(out), color: GLOOM, size: 0.25, density: 0.6, life: 0.7, drift: out.multiplyScalar(2).setY(-2.2), count: 1 }); }
 }
 /** The charges of zinc he carries: embers that turn over his head; with three, fast: ready to burst. */
-function charged(fx, { npc }) {
+function charged(fx, { npc, count }) {
   flareUp(fx, npc, ZINC_RED);
+  if (count) fx.popup(npc, 'zinc_burst', `Carga de cinc · ${count}/${fx.zinc.ZINC?.CHARGES_MAX ?? 3}`);
   const marked = (fx.marked ??= new Set());
   if (marked.has(npc)) return;
   marked.add(npc);
   const mat = gaugeSign(fx.time, ZINC_RED), on = () => fx.zinc.charges(npc) > 0;
   sign(fx, npc, mat, () => { if (on()) { mat.uniforms.uPips.value = fx.zinc.charges(npc); return true; } marked.delete(npc); return false; }, 0, 1, OVER_LABEL);
 }
-/** Provoke: her shout runs along the floor as far as it reaches, and whoever it catches lights up (charged). */
+/** Provocar (Gabi, 2026-12-12: distinto de la Arenga, sin explosión desde el cuerpo): el grito es un golpe de aire chico
+ *  en la boca y, de ella a cada uno que provocó, un hilo rojo que sale disparado y lo engancha; ahí se le prende el aura. */
 function provoke(fx) {
-  const R = fx.zinc.ZINC.PROVOKE_RADIUS, mouth = lift(fx.player.position, 1.55);
-  wave(fx, mouth, 7, 0.045, 0.6); wave(fx, mouth, 4, 0.035, 0.45, 0.1);
-  sweep(fx, fx.player.position.clone(), R, ZINC_RED, 1, 0.9, 1.1);
-  after(fx, 0.13, () => sweep(fx, fx.player.position.clone(), R * 0.7, ZINC_RED, 0.6, 0.9, 0.7));
+  const p = fx.player, R = fx.zinc.ZINC.PROVOKE_RADIUS, mouth = () => lift(p.position, 1.55);
+  wave(fx, mouth(), 1.6, 0.03, 0.25);
+  const hooked = (fx.targets?.() ?? []).filter((n) => n.rioted && !n.down && n.position.distanceTo(p.position) <= R + 0.5);
+  hooked.forEach((n, i) => {
+    const travel = 0.12 + n.position.distanceTo(p.position) / 60, wait = 0.04 * i;
+    fx.thread(mouth, () => lift(n.position, (n.height ?? 1.8) * 0.85), ZINC_RED, travel, 1.1, wait);
+    after(fx, wait + travel, () => { wave(fx, lift(n.position, (n.height ?? 1.8) * 0.85), 0.8, 0.02, 0.3); fx.crash.glint(fx.spawn, lift(n.position, (n.height ?? 1.8) * 0.85), ZINC_RED, 0.6, 4); });
+  });
 }
 /** A power that has to be held on him: a thread from her hand, the mist closes round his head and the arc fills. */
 function channel(fx, npc, color, cast) {
   if (!npc?.position) return;
   const on = () => cast()?.npc === npc, head = () => lift(npc.position, (npc.height ?? 1.8) * 0.9), mat = gaugeSign(fx.time, color);
-  fx.hold(() => fx.chestAt(), head, color, 0.75, on);
+  fx.hold(() => fx.chestAt(), head, color, 0.45, on);
   sign(fx, npc, mat, () => { const c = cast(); if (c?.npc !== npc) return false; mat.uniforms.uFill.value = Math.min(c.t / c.dur, 1); return true; }, 0, 1, OVER_LABEL);
   every(fx, 0.06, on, () => {
     const left = 1 - Math.min(cast().t / cast().dur, 1), out = around(0.45 + 0.9 * left);
-    fx.smoke.puff({ at: head().add(out), color, size: 0.2, density: 0.65, life: 0.6, drift: new THREE.Vector3(-out.z, 0.1, out.x).multiplyScalar(2.2).addScaledVector(out, -1), count: 1 });
+    fx.smoke.puff({ at: head().add(out), color, size: 0.22, density: 0.38, life: 0.6, drift: new THREE.Vector3(-out.z, 0.1, out.x).multiplyScalar(2.2).addScaledVector(out, -1), count: 1 });
   });
 }
 /** Discord took him: he hangs from threads of zinc, like a puppet (LF7's pose). */
 function puppet(fx, { npc }) {
   if (!npc?.position) return;
   flareUp(fx, npc, ZINC_RED);
+  shadowClone(fx, npc);   // (Gabi, 2026-12-12)
   const on = () => npc.controlled, tall = npc.height ?? 1.8, side = new THREE.Vector3();
   for (const k of [-1, 0, 1]) {
     const tied = () => { side.set(npc.heading?.z ?? 1, 0, -(npc.heading?.x ?? 0)).multiplyScalar(0.42 * k); return lift(npc.position, tall * (k ? 0.72 : 1)).add(side); };
-    fx.hold(() => tied().add(new THREE.Vector3(side.x * 0.6, 2.4 - (k ? 0 : 0.4), side.z * 0.6)), tied, ZINC_RED, 0.8, on);
+    fx.hold(() => tied().add(new THREE.Vector3(side.x * 0.6, 2.4 - (k ? 0 : 0.4), side.z * 0.6)), tied, ZINC_RED, 0.45, on);
   }
-  every(fx, 0.12, on, () => fx.smoke.puff({ at: lift(npc.position, tall + 2 + 0.3 * Math.random()).add(around(0.5)), color: ZINC_RED, size: 0.35, density: 0.5, life: 0.9, count: 1 }));
+  every(fx, 0.12, on, () => fx.smoke.puff({ at: lift(npc.position, tall + 2 + 0.3 * Math.random()).add(around(0.5)), color: ZINC_RED, size: 0.35, density: 0.28, life: 0.9, count: 1 }));
 }
 const MOOD_MIST = { rioted: ZINC_RED, soothed: BRASS_MIST, disheartened: GLOOM, panicked: [0.85, 0.7, 0.3] };
-/** Contagion: what he feels jumps from him to each of the ones around, in the colour of that emotion. */
+/** Contagio (Gabi, 2026-12-12): un lazo rojo de ella a él en 0,3 s; en él, una onda suave que se abre y bruma roja que sale
+ *  despedida; a cada uno de los de alrededor le entra la bruma y se consume adentro, y recién ahí se enciende con lo que
+ *  tenía el primero (enardecido: lo mismo que Provocar, el aura que late). */
+const LASSO = 0.3, ABSORB = 0.45;
 function contagion(fx, { from, npcs = [], mood }) {
   if (!from?.position) return;
-  const color = MOOD_MIST[mood] ?? ZINC_RED, at = () => lift(from.position, 1.4);
-  flareUp(fx, from, color, 1.2);
-  sweep(fx, from.position.clone(), fx.zinc.ZINC.CONTAGION_RADIUS, color, 0.8, 0.8, 0.8);
-  npcs.forEach((n, i) => {
-    const wait = 0.06 * i, time = 0.12 + from.position.distanceTo(n.position) / 40;
-    fx.thread(at, () => lift(n.position, 1.4), color, time, 2.2, wait);
-    after(fx, wait + time, () => flareUp(fx, n, color, 0.9));
+  const color = MOOD_MIST[mood] ?? ZINC_RED, at = () => lift(from.position, 1.3), R = fx.zinc.ZINC.CONTAGION_RADIUS, SPREAD = 0.7;
+  fx.thread(() => fx.chestAt(), at, color, LASSO, 1.3);
+  after(fx, LASSO, () => {
+    flareUp(fx, from, color, 0.9);
+    wave(fx, at(), R, 0.014, SPREAD);
+    sweep(fx, from.position.clone(), R, color, 0.3, SPREAD + 0.2, 0.8);
+    cloud(fx, at(), 1.2, color, 0.38, 1.1, 12, 2.5);
   });
-}
-/** Rally: the zinc goes up like a banner from her and from each of yours, and embers rise while it lasts. */
-function rally(fx, { allies = [] }) {
-  const p = fx.player, on = () => fx.zinc.rallied;
-  wave(fx, fx.chestAt().clone(), 5, 0.06, 0.6);
-  sweep(fx, p.position.clone(), fx.zinc.ZINC.RALLY_RADIUS, ZINC_RED, 0.7, 0.9, 0.8);
-  for (const who of [p, ...allies]) {
-    flareUp(fx, who, ZINC_RED, who === p ? 1.6 : 1);
-    every(fx, 0.13, () => on() && !who.down, () => {
-      const out = around(0.5);
-      fx.smoke.streaks({ at: lift(who.position, 0.1 + 0.8 * Math.random()).add(out), dir: UP, color: ZINC_RED, count: 2, speed: 3, spread: 0.15, life: 0.6, length: 0.7, width: 0.045 });
-      fx.smoke.puff({ at: lift(who.position, 0.15).add(out.multiplyScalar(1.2)), color: ZINC_RED, size: 0.3, density: 0.75, life: 0.9, drift: new THREE.Vector3(0, 1.1, 0), count: 1 });
-    });
+  for (const n of npcs) {
+    const reach = LASSO + SPREAD * Math.min(from.position.distanceTo(n.position) / R, 1);
+    fx.holdMood.set(n, fx.time.value + reach + ABSORB);   // (el aura espera a que se consuma la bruma)
+    after(fx, reach, () => absorbMist(fx, n, color, ABSORB));
+    after(fx, reach + ABSORB, () => flareUp(fx, n, color, 0.9));
   }
 }
-/** Burst: everything he held falls into him and then goes off. */
+/** Arenga (Gabi, 2026-12-12: distinta de Provocar): nada sale para afuera; la bruma roja sube de ella como un estandarte
+ *  (una columna que se eleva sobre su cabeza) y de ahí baja una corona a cada uno de los tuyos y a ella, mientras dura. */
+function rally(fx, { allies = [] }) {
+  const p = fx.player, on = () => fx.zinc.rallied, tall = p.height ?? 1.7;
+  const until = fx.time.value + 0.55;
+  every(fx, 0.03, () => fx.time.value < until, () => {
+    const out = around(0.18);
+    fx.smoke.puff({ at: lift(p.position, 0.6 + Math.random() * 0.8).add(out), color: ZINC_RED, size: 0.32, density: 0.45, life: 0.9, drift: out.multiplyScalar(0.6).setY(3.2), count: 1 });
+  });
+  for (const who of [p, ...allies]) {
+    const wait = who === p ? 0.25 : 0.35 + 0.05 * allies.indexOf(who);
+    if (who !== p) fx.thread(() => lift(p.position, tall + 0.9), () => lift(who.position, (who.height ?? 1.8) + 0.25), ZINC_RED, wait, 0.9, 0.2);
+    after(fx, wait, () => { wave(fx, lift(who.position, (who.height ?? 1.8) + 0.25), 0.9, 0.015, 0.4); crown(fx, who, on, true); });
+  }
+}
+/** Estallido (Gabi, 2026-12-12): brusco. Se chupa el aire un instante y revienta: destello, chispazo rojo, choque,
+ *  esquirlas del piso y bruma roja despedida a lo bestia, con un anillo que corre por el piso hasta donde llega. */
 function zincBurst(fx, { at }) {
   const R = fx.zinc.ZINC.BURST_RADIUS, heart = lift(at, 1.1);
-  waveIn(fx, heart, 2.4, 0.018, 0.14);   // (soft: the air passes over her too, and it cut her in two)
-  after(fx, 0.1, () => {
-    wave(fx, heart, R * 0.7, 0.02, 0.45);
-    fx.smoke.streaks({ at: heart, dir: UP, color: ZINC_RED, count: 46, speed: 17, spread: 1.6, life: 0.35, length: 1.6, width: 0.05 });
-    cloud(fx, heart, 1.6, ZINC_RED, 0.9, 1, 12, 5);
-    cloud(fx, heart, 2, ASH, 0.5, 1.6, 6, 2);
-    ground(fx, at, R, ZINC_RED, 0.8, 0.6);
+  waveIn(fx, heart, 2.4, 0.022, 0.12);
+  cloud(fx, heart, 0.8, ZINC_RED, 0.3, 0.12, 6, -6);
+  after(fx, 0.12, () => {
+    fx.crash.flash(fx.spawn, heart, 1.4);
+    fx.crash.glint(fx.spawn, heart, ZINC_RED, 2.4, 10);
+    fx.crash.shock(fx.spawn, heart, ZINC_RED, R, 0.25, 1.3);
+    fx.crash.debris(at.clone(), UP, at.y, 22);
+    wave(fx, heart, R, 0.06, 0.4); wave(fx, heart, R * 0.55, 0.035, 0.3, 0.05);
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; fx.smoke.streaks({ at: heart, dir: new THREE.Vector3(Math.cos(a), 0.25 + 0.3 * Math.random(), Math.sin(a)).normalize(), color: [1, 0.45, 0.3], count: 2, speed: 11, spread: 0.2, life: 0.3, length: 0.9, width: 0.05 }); }
+    cloud(fx, heart, 2.4, ZINC_RED, 0.7, 1.4, 28, 10);
+    cloud(fx, heart, 1.6, [0.5, 0.08, 0.06], 0.6, 1.9, 12, 4.5);
+    cloud(fx, heart, 2, ASH, 0.45, 1.6, 6, 2);
+    ground(fx, at, R, ZINC_RED, 0.6, 0.6);
+    fx.smoke.ring({ at: lift(at, 0.3), radius: R, color: ZINC_RED, size: 1.1, density: 0.5, life: 1.2, count: 30 });
   });
 }
 /** Asleep: what was turning round his head settles on him and slow breaths leave him while he sleeps. */
 function asleep(fx, { npc }) {
   if (!npc?.position) return;
   const on = () => npc.asleep;
-  fx.smoke.ring({ at: lift(npc.position, 0.15), radius: 1.8, color: BRASS_MIST, size: 0.5, density: 0.6, life: 1.4, count: 18 });
-  for (let i = 0; i < 8; i++) fx.smoke.puff({ at: lift(npc.position, 1.6).add(around(0.6)), color: BRASS_MIST, size: 0.35, density: 0.6, life: 1.2, drift: new THREE.Vector3(0, -1, 0), count: 1 });
-  every(fx, 1.5, on, () => { for (const d of [0, 0.16, 0.32]) after(fx, d, () => fx.smoke.puff({ at: lift(npc.position, 1), color: BRASS_MIST, size: 0.16 + d * 0.5, density: 0.7, life: 1.5, drift: new THREE.Vector3(0.25, 0.75, 0), count: 1 })); });
-  every(fx, 0.2, on, () => fx.smoke.puff({ at: lift(npc.position, 0.15).add(around(0.7)), color: BRASS_MIST, size: 0.4, density: 0.35, life: 1.4, drift: new THREE.Vector3(0, 0.06, 0), count: 1 }));
+  fx.smoke.ring({ at: lift(npc.position, 0.15), radius: 1.8, color: BRASS_MIST, size: 0.5, density: 0.35, life: 1.4, count: 18 });
+  for (let i = 0; i < 8; i++) fx.smoke.puff({ at: lift(npc.position, 1.6).add(around(0.6)), color: BRASS_MIST, size: 0.35, density: 0.38, life: 1.2, drift: new THREE.Vector3(0, -1, 0), count: 1 });
+  every(fx, 1.5, on, () => { for (const d of [0, 0.16, 0.32]) after(fx, d, () => fx.smoke.puff({ at: lift(npc.position, 1), color: BRASS_MIST, size: 0.16 + d * 0.5, density: 0.42, life: 1.5, drift: new THREE.Vector3(0.25, 0.75, 0), count: 1 })); });
+  every(fx, 0.2, on, () => fx.smoke.puff({ at: lift(npc.position, 0.15).add(around(0.7)), color: BRASS_MIST, size: 0.4, density: 0.22, life: 1.4, drift: new THREE.Vector3(0, 0.06, 0), count: 1 }));
 }
 /** Calm zone: a pool of still mist, with its edge, that drags whoever walks in it. */
 function calmField(fx) {
   const z = fx.brass.zoneList.at(-1), R = fx.brass.BRASS.FIELD_RADIUS;
   if (!z) return;
   const on = () => fx.brass.zoneList.includes(z), at = z.at.clone();
-  ground(fx, at, R, BRASS_MIST, 0.6, 0.8);
-  edge(fx, { position: at }, R, BRASS_MIST, on, 0.9, 0.7);
-  const some = (n) => { for (let i = 0; i < n; i++) { const out = around(R * Math.sqrt(Math.random()) * 0.92); fx.smoke.puff({ at: lift(at, 0.25 + 0.35 * Math.random()).add(out), color: BRASS_MIST, size: 1.7, density: 0.95, life: 3, drift: new THREE.Vector3(-out.z, 0, out.x).multiplyScalar(0.05), spread: 0.1, count: 1 }); } };
+  ground(fx, at, R, BRASS_MIST, 0.4, 0.8);
+  edge(fx, { position: at }, R, BRASS_MIST, on, 0.9, 0.42);
+  const some = (n) => { for (let i = 0; i < n; i++) { const out = around(R * Math.sqrt(Math.random()) * 0.92); fx.smoke.puff({ at: lift(at, 0.25 + 0.35 * Math.random()).add(out), color: BRASS_MIST, size: 1.7, density: 0.4, life: 3, drift: new THREE.Vector3(-out.z, 0, out.x).multiplyScalar(0.05), spread: 0.1, count: 1 }); } };
   some(44);
   every(fx, 0.06, on, () => some(1));
 }
@@ -1798,12 +1975,12 @@ function relief(fx, { allies = [] }) {
   const R = fx.brass.BRASS.RELIEF_RADIUS;
   for (const who of [fx.player, ...allies]) for (let i = 0; i < 9; i++) {
     const out = around(0.35);
-    fx.smoke.puff({ at: lift(who.position, 0.4 + 1.2 * Math.random()).add(out), color: GLOOM, size: 0.3, density: 0.75, life: 0.9, drift: out.multiplyScalar(2).setY(2.6), count: 1 });
+    fx.smoke.puff({ at: lift(who.position, 0.4 + 1.2 * Math.random()).add(out), color: GLOOM, size: 0.3, density: 0.45, life: 0.9, drift: out.multiplyScalar(2).setY(2.6), count: 1 });
   }
   after(fx, 0.12, () => {
-    wave(fx, fx.chestAt().clone(), 6, 0.05, 0.8);
-    sweep(fx, fx.player.position.clone(), R, BRASS_MIST, 0.8, 1.1, 0.9);
-    for (const who of [fx.player, ...allies]) fx.smoke.streaks({ at: lift(who.position, 0.3), dir: UP, color: BRASS_MIST, count: 14, speed: 4, spread: 0.35, life: 0.6, length: 0.8 });
+    wave(fx, fx.chestAt().clone(), 6, 0.025, 0.8);
+    sweep(fx, fx.player.position.clone(), R, BRASS_MIST, 0.45, 1.1, 0.9);
+    for (const who of [fx.player, ...allies]) for (let i = 0; i < 6; i++) { const out = around(0.3); fx.smoke.puff({ at: lift(who.position, 0.2).add(out), color: BRASS_MIST, size: 0.3, density: 0.35, life: 0.9, drift: out.multiplyScalar(0.8).setY(2.2), count: 1 }); }   // (LG7: bruma limpia que sube, sin rayitas)
   });
 }
 /** Dishearten: a dark weight comes down on his shoulders, spreads at his feet, and keeps dripping off him while it lasts. */
@@ -1811,17 +1988,17 @@ function dishearten(fx, { target: npc }) {
   if (!npc?.position) return;
   const tall = npc.height ?? 1.8, top = () => lift(npc.position, tall + 0.5), on = () => npc.disheartened && !npc.down;
   const far = THREE.MathUtils.clamp(fx.camera.position.distanceTo(npc.position) / 7, 1, 2.2);
-  fx.thread(() => fx.chestAt(), top, BRASS_MIST, 0.2, 1.8);
-  for (let i = 0; i < 14; i++) after(fx, 0.1 + 0.025 * i, () => fx.smoke.puff({ at: top().setY(top().y + 0.9).add(around(0.35)), color: i % 3 ? WEIGHT : BRASS_MIST, size: 0.42 * far, density: 1, life: 0.8, drift: new THREE.Vector3(0, -6, 0), count: 1 }));
-  after(fx, 0.4, () => { sweep(fx, npc.position.clone(), 2.8, WEIGHT, 1, 0.9, 0.8); wave(fx, lift(npc.position, 0.4), 1.8, 0.02, 0.4); });
-  every(fx, 0.14, on, () => fx.smoke.puff({ at: lift(npc.position, tall * 0.85).add(around(0.42)), color: WEIGHT, size: 0.3 * far, density: 0.9, life: 1.1, drift: new THREE.Vector3(0, -2.2, 0), count: 1 }));
+  fx.thread(() => fx.chestAt(), top, BRASS_MIST, 0.2, 1.2);
+  for (let i = 0; i < 14; i++) after(fx, 0.1 + 0.025 * i, () => fx.smoke.puff({ at: top().setY(top().y + 0.9).add(around(0.35)), color: i % 3 ? WEIGHT : BRASS_MIST, size: 0.42 * far, density: 0.55, life: 0.9, drift: new THREE.Vector3(0, -4, 0), count: 1 }));
+  after(fx, 0.4, () => { sweep(fx, npc.position.clone(), 2.8, WEIGHT, 0.55, 0.9, 0.8); wave(fx, lift(npc.position, 0.4), 1.8, 0.02, 0.4); });
+  every(fx, 0.14, on, () => fx.smoke.puff({ at: lift(npc.position, tall * 0.85).add(around(0.42)), color: WEIGHT, size: 0.3 * far, density: 0.5, life: 1.1, drift: new THREE.Vector3(0, -2.2, 0), count: 1 }));
 }
 /** Yield: it loosens him: the calm opens at his feet and goes down with his weapon. */
 function yieldDown(fx, { target: npc }) {
   if (!npc?.position) return;
   aimed(fx, npc, BRASS_MIST);
-  sweep(fx, npc.position.clone(), 3, BRASS_MIST, 0.9, 1, 0.6);
-  for (let i = 0; i < 10; i++) fx.smoke.puff({ at: lift(npc.position, 1.5).add(around(0.4)), color: BRASS_MIST, size: 0.3, density: 0.7, life: 1.3, drift: around(0.8).setY(-1.3), count: 1 });
+  sweep(fx, npc.position.clone(), 3, BRASS_MIST, 0.5, 1, 0.6);
+  for (let i = 0; i < 10; i++) fx.smoke.puff({ at: lift(npc.position, 1.5).add(around(0.4)), color: BRASS_MIST, size: 0.3, density: 0.4, life: 1.3, drift: around(0.8).setY(-1.3), count: 1 });
 }
 /** Rastro (LG6, Gabi): de los 3 que no te vieron, huellas en el piso de los 10 pasos de donde estuvieron y los 10 de
  *  donde van a pasar: un par de pies por paso, con forma definida en un 70 % y el resto bruma que se deshace en el borde.
@@ -1924,6 +2101,22 @@ function read(fx, { npc }) {
  *  pantalla de ese lado, como cuando baja la vida. Todas las señales, cerca de la mira. HTML encima del lienzo. */
 const READ_CSS = `.rd{position:fixed;left:50%;top:50%;width:76px;height:76px;margin:-38px;pointer-events:none;z-index:4;transition:opacity .15s;filter:drop-shadow(0 0 1px rgba(0,0,0,.8)) drop-shadow(0 0 3px rgba(255,140,50,.35))}
 .rd-edge{position:fixed;inset:0;pointer-events:none;z-index:3;transition:opacity .2s}`;
+/** (Gabi, 2026-12-12) Al recibir un golpe: un destello rojo en el borde de la pantalla del lado de donde vino (de
+ *  frente, arriba; de atrás, abajo), más fuerte cuanto más pega, que se apaga en medio segundo. */
+function hurtEdge(fx, from, damage = 10) {
+  if (typeof document === 'undefined') return;
+  if (!document.getElementById('rd-css')) { const css = document.createElement('style'); css.id = 'rd-css'; css.textContent = READ_CSS; document.head.append(css); }
+  const f = new THREE.Vector3(), d = new THREE.Vector3();
+  fx.camera.getWorldDirection(f).setY(0).normalize();
+  d.subVectors(from, fx.player.position).setY(0);
+  const ang = Math.atan2(d.x * -f.z + d.z * f.x, d.dot(f)), x = 50 + 62 * Math.sin(ang), y = 50 - 62 * Math.cos(ang);
+  const strong = THREE.MathUtils.clamp(0.35 + damage / 30, 0.45, 0.85), el = document.createElement('div');
+  el.className = 'rd-edge';
+  el.style.transition = 'none';
+  el.style.background = `radial-gradient(ellipse 60% 75% at ${x}% ${y}%, rgba(230,50,25,${strong}), rgba(230,50,25,0) 68%)`;
+  document.body.append(el);
+  fx.run((k, _, t) => { el.style.opacity = String(Math.max(1 - t / 0.5, 0) ** 1.5); if (t < 0.5) return true; el.remove(); return false; });
+}
 const READ_ARC = ['M -37 0 A 37 37 0 0 1 0 -37', 'M 37 0 A 37 37 0 0 0 0 -37'];
 const SEEN = new THREE.Vector3();
 function readArc(fx, w, from, dur) {
@@ -1964,6 +2157,27 @@ function haste(fx) {
     const v = p.ctl?.velocity; if (!v || v.length() < 2) return;
     fx.smoke.streaks({ at: lift(p.position, 0.3 + 1.2 * Math.random()).add(around(0.25)), dir: v.clone().normalize().negate(), color: TIN_SILVER, count: 1, speed: 2, spread: 0.1, life: 0.35, length: 1.1, width: 0.03 });
   });
+}
+/** (Gabi, 2026-12-12) Quemando peltre, la abraza una bruma naranja: jirones que nacen pegados a su cuerpo (torso, brazos,
+ *  piernas) y se enroscan alrededor de ella subiendo despacio; avivando, más seguidos y más densos. El contorno de aura.js
+ *  queda por debajo, suave. */
+const HUG = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'];
+function pewterHug(fx, allomancy) {
+  const k = allomancy.isFlaring('pewter') ? 1 : allomancy.isBurning('pewter') ? 0.6 : 0, t = fx.time.value;
+  if (!k || t < (fx.hugNext ?? 0)) return;
+  fx.hugNext = t + 0.035 / k;
+  const p = fx.player;
+  for (let i = 0; i < 4; i++) {
+    const bone = p.skin?.on && p.skin.ready ? p.skin.bone(HUG[Math.floor(Math.random() * HUG.length)]) : null;
+    const at = bone ?? lift(p.position, 0.3 + Math.random() * 1.2), out = at.clone().sub(p.position).setY(0);
+    if (out.lengthSq() < 1e-4) out.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+    out.normalize();
+    at.addScaledVector(out, 0.07 + 0.06 * Math.random());   // (Gabi: 40 % más pegada al cuerpo)
+    const round = new THREE.Vector3(-out.z, 0, out.x).multiplyScalar(0.42 + 0.3 * Math.random());   // (se enrosca alrededor de ella)
+    fx.smoke.puff({ at, color: PEWTER_RED, size: 0.34 + 0.16 * Math.random(), density: 0.19 + 0.18 * k,   // (Gabi: 40 % menos)
+      life: 0.8 + 0.3 * Math.random(),
+      drift: round.addScaledVector(out, 0.07).setY(0.15 + 0.15 * Math.random()), count: 1 });
+  }
 }
 /** Postpone: the blows she has not felt yet turn round her, more and darker the more she owes; then they are paid, one by one. */
 function postpone(fx) {

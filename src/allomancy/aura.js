@@ -5,9 +5,9 @@
 //   aura.ghost({ life, opacity, scale }): la silueta naranja del cuerpo, quieta en la pose de ese cuadro (el cuadro de impacto)
 import * as THREE from 'three';
 
-const COLOR = new THREE.Color().setRGB(0.95, 0.3, 0.16, THREE.SRGBColorSpace);
+const COLOR = new THREE.Color().setRGB(0.95, 0.55, 0.25, THREE.SRGBColorSpace);   // (Gabi, 2026-12-12: el naranja del peltre, metals.js; antes 0.95, 0.3, 0.16, muy cerca del rojo del cinc)
 /** [ancho (fracción del alto de pantalla), opacidad]: tres capas finas que se apagan hacia afuera (un borde suave). */
-const LAYERS = [[0.0035, 0.24], [0.0065, 0.11], [0.0105, 0.05]];   // (Gabi, 2026-12-11: un 30 % menos, que se note menos)
+const LAYERS = [[0.004, 0.13], [0.008, 0.08], [0.013, 0.045], [0.019, 0.022]];   // (Gabi, 2026-12-12: menos denso y más difuminado: cuatro capas más anchas y más tenues; antes [[0.0035, 0.24], [0.0065, 0.11], [0.0105, 0.05]])
 
 const material = (width, opacity) => new THREE.ShaderMaterial({
   uniforms: { uColor: { value: COLOR }, uWidth: { value: width }, uOpacity: { value: opacity }, uLevel: { value: 0 }, uAspect: { value: 1 } },

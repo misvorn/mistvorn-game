@@ -132,6 +132,7 @@ export function metalGlyph(g, metal, c, r, col, w = 2) {
 }
 
 const COIN = [0.82, 0.58, 0.32], RED = [0.9, 0.35, 0.3], BONE = [0.95, 0.9, 0.8], ORANGE = [0.95, 0.55, 0.3], TIN = [0.82, 0.86, 0.7];
+const ZINC = [0.97, 0.5, 0.4], BRASS = [0.78, 0.9, 0.78], COPPER = [0.98, 0.68, 0.45], BRONZE = [0.92, 0.78, 0.52];   // (Gabi, 2026-12-12)
 
 /** El icono de una habilidad (SkillIcon.draw): el símbolo de su metal y su marca. */
 export function skillIcon(g, c, half, skill, metal, col) {
@@ -155,8 +156,10 @@ export function skillIcon(g, c, half, skill, metal, col) {
     case 'iron_swing':   // (era iron_drag)
       for (const s of [-1, 1]) { g.line(P(s * 0.85, 0.55), P(s * 0.4, 0.55), RED, 2); g.line(P(s * 0.4, 0.55), P(s * 0.55, 0.42), RED, 2); }
       break;
-    case 'iron_claw':   // (era iron_hook) g.arc(P(0.45, 0.4), half * 0.28, -Math.PI * 0.2, Math.PI * 1.3, RED, 2.4); break;
-    case 'iron_snatch':   // (era iron_disarm) g.line(P(-0.85, 0.8), P(-0.3, 0.5), BONE, 2.4); g.line(P(-0.55, 0.38), P(-0.55, 0.8), BONE, 1.6); break;
+    case 'iron_claw':   // (era iron_hook)
+      g.arc(P(0.45, 0.4), half * 0.28, -Math.PI * 0.2, Math.PI * 1.3, RED, 2.4); break;
+    case 'iron_snatch':   // (era iron_disarm)
+      g.line(P(-0.85, 0.8), P(-0.3, 0.5), BONE, 2.4); g.line(P(-0.55, 0.38), P(-0.55, 0.8), BONE, 1.6); break;
     case 'pewter_charge':
       for (let k = 0; k < 3; k++) { const x = -0.2 + k * 0.38; g.line(P(x, -0.35), P(x + 0.22, 0), ORANGE, 2); g.line(P(x + 0.22, 0), P(x, 0.35), ORANGE, 2); }
       break;
@@ -172,7 +175,8 @@ export function skillIcon(g, c, half, skill, metal, col) {
       g.arc(c, half * 0.85, 0, TAU, TIN, 1.6);
       for (let k = 0; k < 4; k++) { const a = TAU * k / 4; g.line(P(Math.cos(a) * 0.62, Math.sin(a) * 0.62), P(Math.cos(a), Math.sin(a)), TIN, 1.6); }
       break;
-    case 'tin_trail':   // (era tin_ear) for (let k = 0; k < 2; k++) g.arc(P(0.2, 0), half * (0.75 + 0.25 * k), -0.9, 0.9, alpha(TIN, 0.8), 1.5); break;
+    case 'tin_trail':   // (era tin_ear)
+      for (let k = 0; k < 2; k++) g.arc(P(0.2, 0), half * (0.75 + 0.25 * k), -0.9, 0.9, alpha(TIN, 0.8), 1.5); break;
     case 'tin_mark':
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
         const k = P(sx * 0.9, sy * 0.9);
@@ -182,6 +186,94 @@ export function skillIcon(g, c, half, skill, metal, col) {
       break;
     case 'tin_extreme':
       for (let k = 0; k < 3; k++) for (const s of [0, Math.PI]) g.arc(c, half * (0.55 + 0.22 * k), s - 0.7, s + 0.7, alpha(TIN, 0.9 - 0.2 * k), 1.5);
+      break;
+    // --- (Gabi, 2026-12-12) las que no tenían marca, con el mismo criterio: el símbolo del metal y una marca alrededor ---
+    case 'steel_light_push':   // una flecha que sale
+      g.line(P(0.5, 0), P(0.97, 0), light, 2); g.poly([P(0.78, -0.17), P(0.97, 0), P(0.78, 0.17)], light, 2);
+      break;
+    case 'steel_coin_rain':   // monedas que caen
+      for (let k = -1; k <= 1; k++) { const x = k * 0.42, y = -0.72 + Math.abs(k) * 0.12; g.line(P(x, y - 0.3), P(x, y - 0.14), alpha(COIN, 0.6), 1.2); g.circle(P(x, y), half * 0.1, COIN); }
+      break;
+    case 'iron_pull':   // una flecha que entra
+      g.line(P(0.97, 0), P(0.55, 0), RED, 2); g.poly([P(0.72, -0.17), P(0.55, 0), P(0.72, 0.17)], RED, 2);
+      break;
+    case 'iron_coin_magnet':   // la herradura y una moneda
+      g.arc(P(0.58, 0.62), half * 0.22, 0, Math.PI, RED, 2.4);
+      for (const s of [-1, 1]) g.line(P(0.58 + s * 0.22, 0.62), P(0.58 + s * 0.22, 0.42), RED, 2.4);
+      g.circle(P(0.58, 0.12), half * 0.09, COIN);
+      break;
+    case 'pewter_dash':   // rayas de velocidad
+      for (const y of [-0.25, 0, 0.25]) g.line(P(-0.98, y), P(-0.66 + Math.abs(y) * 0.4, y), ORANGE, 2);
+      break;
+    case 'pewter_postpone':   // un reloj de arena
+      g.poly([P(0.42, 0.42), P(0.82, 0.42), P(0.42, 0.95), P(0.82, 0.95), P(0.42, 0.42)], ORANGE, 1.6);
+      break;
+    case 'pewter_riposte':   // dos hojas cruzadas
+      g.line(P(0.42, -0.95), P(0.95, -0.42), ORANGE, 2); g.line(P(0.95, -0.95), P(0.42, -0.42), ORANGE, 2);
+      break;
+    case 'zinc_provoke':   // tres gritos
+      for (let k = -1; k <= 1; k++) { const x = k * 0.32; g.line(P(x, -0.98), P(x * 1.1, -0.76), ZINC, 2); g.circle(P(x * 1.15, -0.66), half * 0.05, ZINC); }
+      break;
+    case 'zinc_rally':   // la corona
+      g.poly([P(-0.42, -0.68), P(-0.42, -0.97), P(-0.21, -0.8), P(0, -1), P(0.21, -0.8), P(0.42, -0.97), P(0.42, -0.68), P(-0.42, -0.68)], ZINC, 1.7);
+      break;
+    case 'zinc_discord':   // los hilos de títere
+      g.line(P(-0.55, -0.97), P(0.55, -0.97), ZINC, 2);
+      for (const x of [-0.42, 0, 0.42]) g.line(P(x, -0.97), P(x, -0.66 - (x ? 0 : 0.06)), alpha(ZINC, 0.8), 1.2);
+      break;
+    case 'zinc_contagion':   // de uno a los de al lado
+      g.line(P(0.55, 0), P(0.86, -0.4), alpha(ZINC, 0.7), 1.2); g.line(P(0.55, 0), P(0.92, 0.05), alpha(ZINC, 0.7), 1.2); g.line(P(0.55, 0), P(0.82, 0.45), alpha(ZINC, 0.7), 1.2);
+      for (const [x, y] of [[0.86, -0.4], [0.92, 0.05], [0.82, 0.45]]) g.circle(P(x, y), half * 0.08, ZINC);
+      break;
+    case 'zinc_burst':   // estalla
+      for (let k = 0; k < 12; k++) { const a = TAU * k / 12 + 0.26, r0 = k % 2 ? 0.8 : 0.68; g.line(P(Math.cos(a) * r0, Math.sin(a) * r0), P(Math.cos(a) * 0.98, Math.sin(a) * 0.98), ZINC, k % 2 ? 1.4 : 2); }
+      break;
+    case 'brass_calm':   // una ola quieta
+      g.poly(Array.from({ length: 13 }, (_, i) => P(-0.7 + i * 0.117, 0.84 + 0.07 * Math.sin(i * 1.05))), BRASS, 1.7);
+      break;
+    case 'brass_dishearten':   // para abajo
+      g.line(P(0.78, -0.35), P(0.78, 0.4), BRASS, 2); g.poly([P(0.62, 0.24), P(0.78, 0.42), P(0.94, 0.24)], BRASS, 2);
+      break;
+    case 'brass_field':   // un área
+      for (let k = 0; k < 10; k++) { const a = TAU * k / 10; g.arc(c, half * 0.88, a, a + 0.36, BRASS, 1.6); }
+      break;
+    case 'brass_relief':   // alivio: una cruz
+      g.line(P(0.72, -0.95), P(0.72, -0.5), BRASS, 2.4); g.line(P(0.5, -0.72), P(0.94, -0.72), BRASS, 2.4);
+      break;
+    case 'brass_yield':   // la bandera
+      g.line(P(-0.8, 0.97), P(-0.8, 0.38), BONE, 1.6); g.fill([P(-0.8, 0.38), P(-0.42, 0.5), P(-0.8, 0.64)], BONE);
+      break;
+    case 'copper_cloud':   // una nube
+      for (const [x, r] of [[-0.3, 0.17], [0, 0.22], [0.3, 0.17]]) g.arc(P(x, 0.8), half * r, Math.PI, TAU, COPPER, 1.6);
+      g.line(P(-0.47, 0.8), P(0.47, 0.8), COPPER, 1.6);
+      break;
+    case 'copper_decoy':   // otro, de mentira
+      for (let k = 0; k < 6; k++) { const a = TAU * k / 6; g.arc(P(0.66, -0.62), half * 0.24, a, a + 0.6, COPPER, 1.5); }
+      break;
+    case 'copper_mirror':   // reflejo
+      g.line(P(0.74, -0.62), P(0.74, 0.62), COPPER, 1.6);
+      g.poly([P(0.62, -0.2), P(0.5, 0), P(0.62, 0.2)], COPPER, 1.6); g.poly([P(0.86, -0.2), P(0.98, 0), P(0.86, 0.2)], COPPER, 1.6);
+      break;
+    case 'copper_step':   // pasos
+      for (const [x, y] of [[-0.32, 0.86], [0.12, 0.72]]) { g.circle(P(x, y), half * 0.08, COPPER); g.circle(P(x - 0.02, y + 0.15), half * 0.05, COPPER); }
+      break;
+    case 'copper_vanish':   // se va apagando
+      for (let k = 0; k < 10; k++) { const a = TAU * k / 10 - Math.PI / 2; g.circle(P(Math.cos(a) * 0.88, Math.sin(a) * 0.88), half * 0.06, alpha(COPPER, 1 - k * 0.09)); }
+      break;
+    case 'bronze_heartbeat':   // un latido
+      g.poly([P(-0.8, 0.8), P(-0.28, 0.8), P(-0.14, 0.6), P(0, 0.98), P(0.14, 0.68), P(0.28, 0.8), P(0.8, 0.8)], BRONZE, 1.6);
+      break;
+    case 'bronze_probe':   // tantea
+      g.line(P(0.42, -0.42), P(0.8, -0.8), alpha(BRONZE, 0.8), 1.4); g.arc(P(0.84, -0.84), half * 0.12, 0, TAU, BRONZE, 1.6);
+      break;
+    case 'bronze_pulse':   // el pulso que se abre
+      g.arc(c, half * 0.78, 0, TAU, BRONZE, 1.6); g.arc(c, half * 0.96, 0, TAU, alpha(BRONZE, 0.45), 1.2);
+      break;
+    case 'bronze_reserves':   // cuánto le queda
+      [0.5, 0.32, 0.18].forEach((h, k) => g.line(P(0.48 + k * 0.2, 0.95), P(0.48 + k * 0.2, 0.95 - h), BRONZE, 2.6));
+      break;
+    case 'bronze_warning':   // aviso
+      g.poly([P(0, -1), P(-0.24, -0.6), P(0.24, -0.6), P(0, -1)], BRONZE, 1.6); g.circle(P(0, -0.69), half * 0.04, BRONZE);
       break;
   }
 }

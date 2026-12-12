@@ -4,6 +4,7 @@
 //     Empuje, Tirón, Moneda, Paso y Frenesí).
 //   ?sala=prueba-2: los cuatro nuevos (Escudo, Campo magnético, Lluvia e Imán de monedas) y lo que hacen juntos.
 //   ?sala=prueba-estano (LG6): los cinco de estaño, en los callejones del nivel de estaño, con el estaño siempre encendido.
+//   ?sala=prueba-cinc, prueba-laton (LG7), prueba-cobre (LG8) y prueba-bronce (LG9): igual, con el nivel de cada metal.
 // Se borran al cerrar LG4 (SISTEMA_DE_TRABAJO, regla 21: la sala que crea una tarea se borra al mergearla).
 // Sumar uno: su id en las ranuras de su sala (o en OWN si va en su propia tecla) y, si hace falta, una estación.
 import { METAL_LEVELS, soldier } from './metals.js';
@@ -97,4 +98,11 @@ const PRUEBA_ESTANO = {
   stations: tinLevel.stations.map((s) => ({ ...s, burn: ['tin'], ...TIN_NOTES[s.skill] })),
 };
 
-export const VFX_ROOMS = [PRUEBA_1, PRUEBA_2, PRUEBA_ESTANO];
+// --- salas de prueba de cinc, latón (LG7), cobre (LG8) y bronce (LG9): el nivel de cada metal, con ese metal encendido
+const metalRoom = (id, metal, name) => {
+  const l = METAL_LEVELS.find((x) => x.id === `metal-${id}`);
+  return { ...l, id: `prueba-${id}`, kind: 'efectos', name: `Sala de prueba de ${name}`, stations: l.stations.map((s) => ({ ...s, burn: [...new Set([metal, ...(s.burn ?? [])])] })) };
+};
+const PRUEBA_METALES = [metalRoom('cinc', 'zinc', 'cinc'), metalRoom('laton', 'brass', 'latón'), metalRoom('cobre', 'copper', 'cobre'), metalRoom('bronce', 'bronze', 'bronce')];
+
+export const VFX_ROOMS = [PRUEBA_1, PRUEBA_2, PRUEBA_ESTANO, ...PRUEBA_METALES];
