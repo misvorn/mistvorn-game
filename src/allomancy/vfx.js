@@ -658,7 +658,7 @@ function makeHail(fx) {
   return { coin, tail, drops: [], dummy: new THREE.Object3D() };
 }
 function hail(fx, r, radius) {
-  const H = fx.hail ??= makeHail(fx), rate = Math.min(70 + r.coins.length, 150);   // por segundo: de 30 a 50 cayendo a la vez
+  const H = fx.hail ??= makeHail(fx), rate = Math.min(35 + r.coins.length / 2, 75);   // por segundo: de 15 a 25 cayendo a la vez (Gabi: la mitad)
   let due = 0, last = 0;
   H.owner = r;
   fx.run((k, _, t) => {
@@ -739,7 +739,7 @@ function makeRainMarks(fx) {
         float steep = mix(0.45, 1.0, smoothstep(0.35, 0.8, abs(n.y)));   // en las paredes, más tenue
         float edge = smoothstep(0.9, 0.975, r) * (1.0 - smoothstep(0.985, 1.0, r));
         float rings = 0.5 + 0.5 * sin(r * 18.0 + uTime * 4.0);   // anillos que se cierran hacia el centro
-        float a = (edge * 0.8 + uFill * (0.6 + 0.4 * rings) * smoothstep(0.0, 0.3, r + 0.15)) * steep;
+        float a = (edge * 0.4 + uFill * (0.6 + 0.4 * rings) * smoothstep(0.0, 0.3, r + 0.15)) * steep;   // (Gabi: borde y área, la mitad)
         gl_FragColor = vec4(mix(uColor, vec3(1.0), edge * 0.35), a);
         #include <colorspace_fragment>
       }`,
@@ -767,7 +767,7 @@ function rainZone(fx) {
   }
   Z.drape.geometry.attributes.position.needsUpdate = true;
   const u = Z.drape.material.uniforms;
-  u.uCenter.value.copy(c); u.uRadius.value = r; u.uFill.value = z.aiming ? 0.16 : 0.09;
+  u.uCenter.value.copy(c); u.uRadius.value = r; u.uFill.value = z.aiming ? 0.08 : 0.045;
   Z.drape.visible = true;
   Z.cone.visible = z.aiming;
   if (z.aiming) {
