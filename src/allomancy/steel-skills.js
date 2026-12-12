@@ -283,7 +283,7 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
         void main() {
           float face = pow(abs(dot(normalize(vN), normalize(vV))), 2.0);
           float n = 0.6 + 0.4 * sin(vP.x * 3.0 + uTime * 2.3) * sin(vP.y * 3.7 - uTime * 1.7) * sin(vP.z * 2.9 + uTime);
-          gl_FragColor = vec4(0.5, 0.66, 0.95, 0.5 * face * n * smoothstep(-5.7, 0.3, vP.z));
+          gl_FragColor = vec4(0.35, 0.6, 1.0, 0.6 * face * n * smoothstep(-5.7, 0.3, vP.z));   // (Gabi, G24: azul acero, no plateado)
         }`,
       transparent: true, depthWrite: false,
     }), 24);

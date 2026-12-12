@@ -66,14 +66,15 @@ export function createBronzeSkills({ player, camera, scene, senses, slots, allom
     document.body.appendChild(arrow);
   }
   let arrowUntil = -1;
+  let ownArrow = false, ownReserves = false, ownTags = false;   // (G24: los efectos de vfx.js dibujan la flecha y las reservas)
   NPC_EVENTS.on('attack:incoming', (e) => {
     if (!passive('bronze_warning')) return;
     const fwd = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0));
     const angle = Math.atan2(e.dir.x * right.x + e.dir.z * right.z, e.dir.x * fwd.x + e.dir.z * fwd.z);
     const color = e.metal && METALS[e.metal] ? new THREE.Color().setRGB(...METALS[e.metal].color).lerp(new THREE.Color(1, 1, 1), 0.2).getStyle() : '#ffffff';
     arrowUntil = now() + B.ARROW_TIME;
-    events.push({ type: 'warning', angle, metal: e.metal, tipo: e.tipo, color });
-    if (arrow) { arrow.style.display = 'block'; arrow.style.borderBottomColor = color; arrow.style.transform = `translate(-14px, -40vh) rotate(${angle}rad)`; arrow.style.transformOrigin = '14px 40vh'; }
+    events.push({ type: 'warning', angle, metal: e.metal, tipo: e.tipo, color, npc: e.npc });   // (G24: npc, para los pulsos con su silueta)
+    if (arrow && !ownArrow) { arrow.style.display = 'block'; arrow.style.borderBottomColor = color; arrow.style.transform = `translate(-14px, -40vh) rotate(${angle}rad)`; arrow.style.transformOrigin = '14px 40vh'; }
   });
 
   /** El cartel: tipo y nivel si está reconocido, qué metales quema y (Leer reservas) cuánto le queda. */
@@ -84,7 +85,7 @@ export function createBronzeSkills({ player, camera, scene, senses, slots, allom
     if (recognized) out.push(`${KINDS[n.kind]?.name ?? capital(String(n.kind ?? 'enemigo'))} · ${DIFFICULTY[n.level]?.name ?? 'Medio'}${shared.has(n) ? ' · grupo' : ''}`);
     const metals = (n.burning ?? []).filter((m) => recognized || m !== 'copper');
     if (metals.length) out.push(metals.map((m) => METALS[m].label).join(' · '));
-    if (metals.length && n.allomancy && passive('bronze_reserves')) {
+    if (metals.length && n.allomancy && passive('bronze_reserves') && !ownReserves) {
       out.push(metals.map((m) => {
         const r = n.allomancy.reserve[m], max = n.allomancy.maxReserve(m), rate = n.allomancy.state[m] === 2 ? METALS[m].flare : METALS[m].burn;
         return `${METALS[m].label} ${Math.round(100 * r / max)} % (${Math.ceil(r / Math.max(rate, 0.01))} s)`;
@@ -92,9 +93,15 @@ export function createBronzeSkills({ player, camera, scene, senses, slots, allom
     }
     return out;
   }
+  /** G24: lo que el cartel muestra, sin texto (para vfx.js): si lo reconociste, qué metales le ves, dificultad y si es jefe. */
+  function info(n) {
+    const recognized = !!n.recognized && !inCloud(n);
+    return { recognized, metals: (n.burning ?? []).filter((m) => METALS[m] && (recognized || m !== 'copper')), level: n.level ?? 'medio', boss: !!n.boss, group: shared.has(n) };
+  }
   function label(npc, text) {
     let l = labels.get(npc);
     if (!l) { l = tag(scene); labels.set(npc, l); }
+    l.sprite.visible = !ownTags;   // (G24: vfx.js lo dibuja con los metales y las estrellas)
     l.sprite.position.set(npc.position.x, npc.position.y + 3.2, npc.position.z);
     if (text !== l.text) l.draw(l.text = text);
   }
@@ -103,6 +110,14 @@ export function createBronzeSkills({ player, camera, scene, senses, slots, allom
     /** F34: tu gente, para el Latido (vfx.js). */
     companions: () => (party ? party.members().filter((m) => m.kind !== 'player' && m.ref?.position).map((m) => m.ref) : []),
     get arrow() { return now() < arrowUntil; },
+    /** G24: vfx.js dibuja la flecha (Sentir el golpe) y las reservas (Leer reservas); la lógica deja de hacerlo. */
+    set ownArrow(v) { ownArrow = v; },
+    set ownReserves(v) { ownReserves = v; },
+    /** G24: vfx.js dibuja el cartel (metales y estrellas, sin texto); el de texto queda oculto pero se sigue llenando. */
+    set ownTags(v) { ownTags = v; },
+    info,
+    /** G24: si Leer reservas está activa (aprendida y con bronce encendido). */
+    get readsReserves() { return passive('bronze_reserves'); },
     update() {
       const seen = new Set();
       for (const n of targets()) {

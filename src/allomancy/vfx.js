@@ -470,7 +470,9 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       if (to) emit(to[0], to[1], e);
       else if (e.type === 'charge') charged(fx, e);
       else if (e.type === 'resisted') shrug(fx, e.npc);
+      else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
+    reserveVials(fx);   // G24: Leer reservas
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
     fresh(fx.melee?.events, (e) => {
@@ -511,9 +513,12 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     /** G12: las habilidades de acero (se crean después que los efectos, en main.js). */
     set steelSkills(v) { fx.skills = v; if (v) v.ownRain = true; },   // (LG11: la marca de la Lluvia, acá)
     /** G14/G15: peltre, estaño y el cuerpo a cuerpo; de la ranura, solo a quién pega cada poder (impact). */
+    /** G24: el pulso del bronce con la silueta de `person` (senses.onPulse). */
+    sensePulse(person, tint) { if (Math.random() < 0.4) return; silhouettePulse(fx, person, tint, 0.45); },   // (Gabi: algunos menos)
     others({ iron = null, pewter = null, tin = null, zinc = null, brass = null, copper = null, bronze = null, melee = null, slots = null, targets = null }) {
       Object.assign(fx, { iron, pewter, tin, zinc, brass, copper, bronze, melee });
       if (tin) tin.ownTrail = true;   // (LG6: el Rastro, acá)
+      if (bronze) { bronze.ownArrow = true; bronze.ownReserves = true; bronze.ownTags = true; }   // (G24: Sentir el golpe y Leer reservas, acá)
       if (targets) fx.targets = targets;   // (LG4: a quién mirar si queda aturdido)
       fx.hits = {};
       slots?.on('cast:hit', ({ skill_id }) => { fx.hits[skill_id] = fx.time.value; });
@@ -618,7 +623,18 @@ function field(fx, { s, steel }) {
     fade = fx.skills.fieldOn ? Math.min(fade + 0.04, 1) : Math.max(fade - 0.06, 0);
     m.position.copy(fx.chestAt());
     m.scale.setScalar(R * (1 + 0.02 * Math.sin(t * 2.4)));
-    m.material.uniforms.uAmp.value = 0.01 * s * fade;
+    // (Gabi, G24: al moverte el aire de la esfera se dobla un poco más: se nota que la llevás encima)
+    const speed = Math.min((fx.player.ctl?.velocity.length() ?? 0) / 8, 1);
+    m.material.uniforms.uAmp.value = 0.01 * s * fade * (1 + 1.2 * speed);
+  }, 0.3);
+  // (Gabi, G24: y la esfera en sí, de bruma azul que no se ve nítida, solo en el borde)
+  let mistFade = 0;
+  fx.spawn(new THREE.Mesh(SPHERE, fieldMist()), false, steel.FIELD_DURATION + 0.6, (k, m, t) => {
+    mistFade = fx.skills.fieldOn ? Math.min(mistFade + 0.03, 1) : Math.max(mistFade - 0.05, 0);
+    m.position.copy(fx.chestAt());
+    m.scale.setScalar(R * (1 + 0.015 * Math.sin(t * 1.7)));
+    m.material.uniforms.uLevel.value = mistFade * Math.min(s, 1.3);
+    m.material.uniforms.uTime.value = t;
   }, 0.3);
   edge(fx, fx.player, R, MIST.steel, () => fx.skills.fieldOn);
   // LG4 (ticket 10): al apagarse, el aire se suelta en un soplo chico (como el escudo al guardarse)
@@ -628,6 +644,34 @@ function field(fx, { s, steel }) {
     fx.smoke.puff({ at: lift(fx.player.position, 0.35 + 1.5 * Math.random() ** 2).addScaledVector(out, R * 0.95), color: MIST.steel, size: 0.42, density: 0.45, life: 1.1, drift: new THREE.Vector3(-out.z, 0.1, out.x).multiplyScalar(2.6), spread: 0.1, count: 1 });
   }));
 }
+/** La esfera de bruma del Campo (Gabi, G24): solo el borde, con ruido que se mueve (no nítido), azul suave; el centro
+ *  es transparente y se apaga cerca de la cámara, así no tapa la vista. `uLevel` 0-1. */
+const fieldMist = () => new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(...MIST.steel) }, uLevel: { value: 0 }, uTime: { value: 0 } },
+  vertexShader: /* glsl */`
+    varying vec3 vN, vV, vW;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0); vW = position;
+      vec4 mv = viewMatrix * wp; vN = normalize(normalMatrix * normal); vV = -mv.xyz;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: /* glsl */`
+    uniform vec3 uColor; uniform float uLevel, uTime; varying vec3 vN, vV, vW;
+    float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+    float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + 1.0), f.x), f.y), f.z); }
+    void main() {
+      float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+      vec3 q = vW * 2.2 + vec3(uTime * 0.25, uTime * 0.4, -uTime * 0.2);
+      float mist = 0.55 * n3(q) + 0.3 * n3(q * 2.1 + 7.0) + 0.15 * n3(q * 4.3);
+      float near = smoothstep(2.0, 5.0, length(vV));   // (cerca de la cámara no tapa)
+      float a = uLevel * pow(edge, 2.2) * smoothstep(0.3, 0.85, mist) * near * 0.18;
+      gl_FragColor = vec4(uColor, a);
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+});
 /** El campo devuelve una moneda (LG4, ticket 10): el golpe de aire donde la da vuelta, un chispazo azul y una hebra corta
  *  del pecho a la moneda (el acero la empujó); de vuelta lleva la cola azul de la Moneda de combate. */
 function deflect(fx, { s, coin }) {
@@ -2116,6 +2160,157 @@ function hurtEdge(fx, from, damage = 10) {
   el.style.background = `radial-gradient(ellipse 60% 75% at ${x}% ${y}%, rgba(230,50,25,${strong}), rgba(230,50,25,0) 68%)`;
   document.body.append(el);
   fx.run((k, _, t) => { el.style.opacity = String(Math.max(1 - t / 0.5, 0) ** 1.5); if (t < 0.5) return true; el.remove(); return false; });
+}
+// --- G24 (Gabi, 2026-12-12): las pasivas de bronce -----------------------------------------------------------------
+const BRONZE_SOFT = [0.92, 0.76, 0.5];
+const rgbOf = (c, a = 1) => `rgba(${c.map((v) => Math.round(v * 255)).join(',')},${a})`;
+/** Sentir el golpe (Gabi, 2026-12-12): del que te ataca salen tres pulsos de bronce con la forma de su cuerpo (su silueta
+ *  que se infla y se desvanece, uno cada 0,53 s), suaves, a través de las paredes, del bronce teñido con el metal del
+ *  ataque. Si viene de un costado o de atrás, además brilla suave el borde de la pantalla de ese lado, en bronce. */
+function bronzeWarn(fx, e) {
+  const col = e.metal && METALS[e.metal] ? METALS[e.metal].color.map((v, i) => v * 0.4 + BRONZE_SOFT[i] * 0.6) : BRONZE_SOFT;
+  if (e.npc?.man) for (let i = 0; i < 3; i++) after(fx, i * 0.53, () => silhouettePulse(fx, e.npc, col));
+  if (typeof document === 'undefined') return;
+  if (!document.getElementById('rd-css')) { const css = document.createElement('style'); css.id = 'rd-css'; css.textContent = READ_CSS; document.head.append(css); }
+  const f = new THREE.Vector3(), rt = new THREE.Vector3(), d = new THREE.Vector3(), LIFE = 1.6;
+  fx.camera.getWorldDirection(f).setY(0).normalize();
+  rt.crossVectors(f, UP);
+  d.copy(f).multiplyScalar(Math.cos(e.angle)).addScaledVector(rt, Math.sin(e.angle));   // (hacia el atacante, en el mundo)
+  const glow = document.createElement('div');
+  glow.className = 'rd-edge';
+  document.body.append(glow);
+  fx.run((k, _, t) => {
+    if (t >= LIFE) { glow.remove(); return false; }
+    if (e.npc?.position) d.subVectors(e.npc.position, fx.player.position).setY(0);   // (lo sigue si se mueve)
+    fx.camera.getWorldDirection(f).setY(0).normalize();
+    const ang = Math.atan2(d.x * -f.z + d.z * f.x, d.x * f.x + d.z * f.z), env = Math.min(t / 0.2, 1) * (t > LIFE - 0.45 ? (LIFE - t) / 0.45 : 1);
+    const x = 50 + 62 * Math.sin(ang), y = 50 - 62 * Math.cos(ang);
+    glow.style.background = `radial-gradient(ellipse 55% 70% at ${x}% ${y}%, ${rgbOf(BRONZE_SOFT, 0.3)}, ${rgbOf(BRONZE_SOFT, 0)} 70%)`;
+    glow.style.opacity = Math.abs(ang) > 0.55 ? (env * (0.6 + 0.4 * Math.sin(t * 12))).toFixed(3) : '0';
+    return true;
+  });
+}
+/** La silueta brumosa (Gabi, 2026-12-12): la cáscara del cuerpo con ruido que se mueve: el borde se deshace en jirones
+ *  y la superficie tiembla, en vez de una línea limpia. */
+const mistySilhouette = (color) => new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(...color) }, uPush: { value: 0.02 }, uLevel: { value: 0 }, uTime: { value: 0 }, uSeed: { value: Math.random() * 50 } },
+  vertexShader: /* glsl */`
+    uniform float uPush, uTime, uSeed; varying vec3 vN, vV, vW;
+    float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+    float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + 1.0), f.x), f.y), f.z); }
+    void main() {
+      #ifdef USE_INSTANCING
+        mat4 m = modelMatrix * instanceMatrix;
+      #else
+        mat4 m = modelMatrix;
+      #endif
+      vec4 wp = m * vec4(position, 1.0);
+      vec3 n = normalize(mat3(m) * normal);
+      float wob = n3(wp.xyz * 4.0 + vec3(0.0, uTime * 1.5, uSeed));
+      wp.xyz += n * uPush * (0.55 + 0.9 * wob);   // (irregular: unos lados se inflan más que otros)
+      vW = wp.xyz;
+      vec4 mv = viewMatrix * wp;
+      vN = normalize(mat3(viewMatrix) * n); vV = -mv.xyz;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: /* glsl */`
+    uniform vec3 uColor; uniform float uLevel, uTime, uSeed; varying vec3 vN, vV, vW;
+    float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+    float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + 1.0), f.x), f.y), f.z); }
+    void main() {
+      float edge = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+      vec3 q = vW * 3.0 + vec3(0.0, -uTime * 1.2, uSeed);
+      float mist = 0.6 * n3(q) + 0.4 * n3(q * 2.3);   // (jirones que suben)
+      float a = uLevel * (0.12 + 0.75 * pow(edge, 1.6)) * smoothstep(0.25, 0.8, mist);
+      gl_FragColor = vec4(uColor, a);
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+});
+/** Un pulso con la forma del cuerpo de `npc`: su silueta, que sale de él inflándose 20 cm en medio segundo y se apaga. */
+function silhouettePulse(fx, npc, color, strength = 0.6) {
+  const parts = [];
+  for (const body of npc.man?.object.children ?? []) {
+    if (!body.isInstancedMesh || body.userData.aura) continue;
+    const mat = mistySilhouette(color);   // (sin prueba de profundidad: el bronce lo siente a través de las paredes)
+    const m = new THREE.InstancedMesh(body.geometry, mat, body.count);
+    m.instanceMatrix = body.instanceMatrix;
+    m.frustumCulled = false; m.renderOrder = 4; m.userData.aura = true; m.matrixAutoUpdate = false;
+    fx.scene.add(m); parts.push([m, body]);
+  }
+  if (!parts.length) return;
+  const LIFE = 0.55;
+  fx.run((k, _, t) => {
+    const x = Math.min(t / LIFE, 1);
+    for (const [m, body] of parts) {
+      m.matrix.copy(body.matrixWorld); m.matrixWorldNeedsUpdate = true;
+      m.material.uniforms.uPush.value = 0.02 + 0.18 * (1 - (1 - x) ** 2);
+      m.material.uniforms.uLevel.value = strength * 1.4 * Math.sin(Math.PI * x) ** 2;   // (×1,4: la bruma come parte del brillo)
+      m.material.uniforms.uTime.value = fx.time.value;   // (sube suave y se apaga; 40 % menos)
+    }
+    if (x < 1) return true;
+    for (const [m] of parts) { m.removeFromParent(); m.material.dispose(); }
+    return false;
+  });
+}
+/** El cartel de bronce sin texto (Gabi, 2026-12-12): sobre el cuerpo de cada uno que sentís, un rectangulito por metal que
+ *  quema, de su color; con Leer reservas, lleno según lo que le queda (y si aviva, el metal se le escapa como bruma de la
+ *  cabeza). Al costado, si lo reconociste (Pulso), estrellas de dificultad: 1 fácil, 2 medio, 3 difícil; doradas, rojas
+ *  si es jefe. Se ve a través de las paredes. */
+const STARS = { facil: 1, medio: 2, dificil: 3 }, STAR_GOLD = '#e8c870', STAR_BOSS = '#e0402c';
+function star(g, cx, cy, R, fill) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? R * 0.45 : R, a = -Math.PI / 2 + (i * Math.PI) / 5; g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+  g.closePath(); g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.8)'; g.stroke(); g.fillStyle = fill; g.fill();
+}
+function reserveVials(fx) {
+  const b = fx.bronze, vials = (fx.vials ??= new Map()), reads = !!b?.readsReserves;
+  for (const [npc, v] of vials) if (!b?.labels.has(npc) || npc.down) { fx.scene.remove(v.sprite); v.sprite.material.map.dispose(); v.sprite.material.dispose(); vials.delete(npc); }
+  if (!b?.info) return;
+  for (const npc of b.labels.keys()) {
+    const inf = b.info(npc), stars = inf.recognized ? STARS[inf.level] ?? 2 : 0;
+    if (!inf.metals.length && !stars) continue;
+    let v = vials.get(npc);
+    if (!v) {
+      const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 64;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false, transparent: true, sizeAttenuation: false }));
+      sprite.scale.set(0.56, 0.14, 1); sprite.renderOrder = 12; fx.scene.add(sprite);   // (tamaño fijo en pantalla: de lejos no se achica)
+      vials.set(npc, v = { canvas, sprite, key: '', mist: 0 });
+    }
+    v.sprite.position.copy(npc.position).setY(npc.position.y + (npc.height ?? 1.8) + 0.55);
+    const read = inf.metals.map((m) => {
+      const a = npc.allomancy, flare = a?.state?.[m] === 2;
+      return { m, k: reads && a ? Math.max(Math.min(a.reserve[m] / a.maxReserve(m), 1), 0) : 1, flare };
+    });
+    const key = read.map((q) => `${q.m}${Math.round(q.k * 30)}${q.flare}`).join('|') + `/${stars}${inf.boss}`;
+    if (key !== v.key) {
+      v.key = key;
+      const g = v.canvas.getContext('2d'), W = 16, H = 30, gap = 6, SW = 22;
+      const wM = read.length ? read.length * W + (read.length - 1) * gap : 0, wS = stars ? stars * SW : 0, total = wM + (wM && wS ? 12 : 0) + wS;
+      let x = 128 - total / 2;
+      g.clearRect(0, 0, 256, 64);
+      for (const q of read) {
+        const c = METALS[q.m].color, y = 32 - H / 2;
+        g.fillStyle = 'rgba(14,11,9,.7)'; g.beginPath(); g.roundRect(x, y, W, H, 4); g.fill();
+        g.fillStyle = rgbOf(c, 0.9); g.beginPath(); g.roundRect(x + 3, y + 3 + (H - 6) * (1 - q.k), W - 6, (H - 6) * q.k, 2); g.fill();
+        g.strokeStyle = rgbOf(c.map((u) => u * 0.6 + 0.4), q.flare ? 1 : 0.75); g.lineWidth = q.flare ? 3 : 2; g.beginPath(); g.roundRect(x, y, W, H, 4); g.stroke();
+        x += W + gap;
+      }
+      if (wM && wS) x += 12 - gap;
+      for (let i = 0; i < stars; i++) star(g, x + SW / 2 + i * SW, 32, 10, inf.boss ? STAR_BOSS : STAR_GOLD);
+      v.sprite.material.map.needsUpdate = true;
+    }
+    const flaring = reads ? read.filter((q) => q.flare) : [];   // (Leer reservas: avivando, se le escapa el metal)
+    if (flaring.length && fx.time.value > v.mist) {
+      v.mist = fx.time.value + 0.25;
+      const q = flaring[Math.floor(Math.random() * flaring.length)], out = around(0.2);
+      fx.smoke.puff({ at: lift(npc.position, (npc.height ?? 1.8) + 0.1).add(out), color: METALS[q.m].color, size: 0.25, density: 0.3, life: 0.9, drift: out.multiplyScalar(0.8).setY(0.9), count: 1 });
+    }
+  }
 }
 const READ_ARC = ['M -37 0 A 37 37 0 0 1 0 -37', 'M 37 0 A 37 37 0 0 0 0 -37'];
 const SEEN = new THREE.Vector3();

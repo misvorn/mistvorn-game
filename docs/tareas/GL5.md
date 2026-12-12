@@ -26,3 +26,9 @@ Cada punto confirmado o cambiado por Lucho, con su nota acá.
 
 ## Notas
 - 2026-12-12 — Gabi — Creada por Gabi para Lucho al mergear LG4 a LG11 a develop.
+- 2026-12-12 — Gabi — Agregado por G24 en `bronze-skills.js`: `ownArrow`, `ownReserves` y `readsReserves` (vfx.js dibuja Sentir el golpe y Leer reservas; la lógica deja de dibujar la flecha provisoria y la línea de reservas del cartel).
+- 2026-12-12 — Gabi — G24: el evento 'warning' de `bronze-skills.js` lleva también `npc` (el atacante), para los pulsos con su silueta.
+- 2026-12-12 — Gabi — G24: `senses.js` tiene `onPulse`: si está puesto, el pulso del bronce de una persona con monigote lo dibuja vfx.js con su silueta en vez de la esfera (el contador `pulses` sigue igual).
+- 2026-12-12 — Gabi — G24: `bronze-skills.js` tiene `ownTags` (oculta el cartel de texto; se sigue llenando para el chequeo) e `info(npc)` ({ recognized, metals, level, boss, group }). Las estrellas de los jefes salen rojas si el NPC tiene `boss: true`: hoy ningún enemigo lo tiene; cuando haya jefes, ponérselo.
+- 2026-12-12 — Gabi — G24: la mira (`target-hud.js`) escucha `attack:start`, `attack:cancel` y `attack:incoming` de NPC_EVENTS y las monedas enemigas (`coins.events` 'launch' con `owner`) para el aviso de dirección; recibe `player` en `createTargetHud`.
+- 2026-12-12 — Gabi — G24: en `steel-skills.js`, el color de la estela de las monedas del Escudo (shader `haze`) pasó de (0.5, 0.66, 0.95) a azul acero (0.35, 0.6, 1.0) con alfa 0.6. Solo color.

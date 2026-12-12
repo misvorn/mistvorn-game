@@ -55,7 +55,9 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
     return history[0]?.p ?? fallback;
   }
 
-  function pulse(position, metal, tint = METALS[metal].color) {
+  let pulseHook = null;   // (G24: vfx.js dibuja el pulso con la silueta del que quema)
+  function pulse(position, metal, tint = METALS[metal].color, person = null) {
+    if (person?.man && pulseHook) { pulseHook(person, metal, tint); return; }
     let m = pulses.find((x) => x.age >= PULSE_LIFE);
     if (!m) { m = { mesh: shell(sphere), age: 0 }; pulses.push(m); scene.add(m.mesh); }
     m.age = 0;
@@ -70,6 +72,8 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
     clouds: [],      // las nubes de cobre: { position, radius } (L38: el Pulso no ve a los de adentro)
     /** L38, Anticipar: un pulso fuerte, amarillo, sobre `position` (bronze_powers.gd _warn). */
     warn(position) { pulse(position, null, WARN_TINT); },
+    /** G24: (person, metal, tint) => … dibuja el pulso del bronce de cada uno (la silueta); sin esto, la esfera. */
+    set onPulse(f) { pulseHook = f; },
     seen: [],        // la gente que el estaño percibe ahora: { person, through, mode }
     /** L34: Oído agudo aprendido, Sentidos extremos puestos y el marcado (los fija tin-skills.js). */
     tin: { ear: () => true, extreme: () => false, marked: () => null },
@@ -139,7 +143,7 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
         pulseIn = PULSE_EVERY / bronze;
         for (const p of this.felt) {
           const metals = p.burning.filter((m) => m !== 'copper');
-          pulse(p.position, metals[Math.floor(Math.random() * metals.length)]);
+          pulse(p.position, metals[Math.floor(Math.random() * metals.length)], undefined, p);
           this.pulses++;
         }
       }
