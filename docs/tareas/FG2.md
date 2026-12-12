@@ -3,8 +3,8 @@ id: FG2
 dueño: Gabi
 tipo: vfx
 prioridad: media
-estado: no hecho
-relacionadas: [FL4, F28, F30, LG2]
+estado: hecho
+relacionadas: [FL4, FL5, F28, F30, LG2, GL8, GL9, GF4, GE9]
 ---
 ## Qué hay que hacer
 Los efectos del combate cuerpo a cuerpo contra NPC, con los eventos de FL4 (`attack:start`, `attack:hit`,
@@ -84,3 +84,6 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
   estaba en el juego desde F34 para la bruma de todos los poderes, así que no suma peso ni otra forma de dibujar, y los golpes
   quedan con el mismo aspecto que la alomancia. Effekseer no se probó: hubiera sumado otra librería y otro dibujado aparte,
   y con esto alcanzó. Un ataque sin entrada propia usa el chispazo de LG5.
+- 2026-12-12 — Gabi — Cerrada: los seis tickets aprobados por Gabi y mergeada a develop, sin los chequeos de la regla 15 (pedido de
+  Gabi). La sala `?sala=prueba-golpes` **queda** pese a la regla 21, porque la usan GL8, GL9, GF4 y GE9: borrarla al cerrar esas
+  (con `npc.onlyAttack`). Integración: GE9.
