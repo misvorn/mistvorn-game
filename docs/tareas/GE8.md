@@ -4,10 +4,10 @@ dueño: Equipo
 tipo: integración
 prioridad: media
 estado: hecho
-relacionadas: [L69, L72, L73, L93, LG10, G24]
+relacionadas: [L69, L72, L73, L93, LG10, G24, G25]
 ---
 ## Qué hay que hacer
-Validar entre los tres lo que ya está en develop (lógica de Lucho, gestos de Fabri, efectos de Gabi): Interfaz: la mira de tres círculos (blanco vacío; centro con el reloj, solo a rango de habilidades con alcance; aviso de dirección y color del ataque; blanco/azul en vuelo; sin rombos), el marco del blanco con íconos de estado (tooltip al pasar el mouse), el borde que se enciende al recibir un golpe, íconos de todas las habilidades y el panel de stats.
+Validar entre los tres lo que ya está en develop (lógica de Lucho, gestos de Fabri, efectos de Gabi): Interfaz: la mira de tres círculos (blanco vacío; centro con el reloj, solo a rango de habilidades con alcance y con la recarga de la última usada primero; aviso de dirección y color del ataque; blanco/azul en vuelo; sin rombos), el marco del blanco con íconos de estado (tooltip al pasar el mouse), el borde que se enciende al recibir un golpe, íconos de todas las habilidades y el panel de stats.
 Que el gesto, el efecto y lo que pasa coincidan en tiempo, que se lea bien de lejos y de cerca y que no moleste para
 jugar.
 
