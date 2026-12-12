@@ -16,7 +16,8 @@ import { createReadable } from './readable.js';
 import { createSkin } from './skin.js';
 import { flags } from '../flags.js';
 import { groundHeight, WATER_LEVEL, pitDepth, hathsinDepth } from '../world/ground.js';
-import { createKick } from './hit-feel.js';
+import { createKick, feelSettings } from './hit-feel.js';
+import { FEEL } from './feel-tuning.js';
 import { REACTIONS, weightAt } from './reactions.js';
 
 const LOOK = 0.0025;   // mouse_sensitivity
@@ -84,11 +85,18 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
   const shown = ctl.position.clone();
   // la cámara: su altura sigue a la cápsula con un resorte (sin saltos en los escalones), se hunde al caer y se abre al correr
   let camY = ctl.position.y, dip = 0, dipV = 0, lastVy = 0, wasFloor = true, speedFov = 0;
+  // feel-tuning: el FOV que abre la velocidad volando, la inclinación de la cámara en las curvas y el temblor del viento
+  let flightFov = 0, roll = 0, lastHeading = null, windAmp = 0;
+  const wind = new THREE.Vector3();
   function feel(dt) {
     const y = ctl.position.y, v = ctl.velocity;
     camY += (y - camY) * (1 - Math.exp(-(ctl.onFloor ? 10 : ctl.traverse ? 14 : 60) * dt));
     camY = Math.abs(y - camY) > 2 ? y : THREE.MathUtils.clamp(camY, y - 0.6, y + 0.6);   // (más de 2 m: lo movieron)
     if (ctl.onFloor && !wasFloor && lastVy < -3) { dipV = Math.max(lastVy, -15) * DIP; camY = y; }   // (sin el retraso del aire, que lo tapaba)
+    if (ctl.onFloor && !wasFloor && FEEL.on('aterrizaje') && -lastVy > FEEL.LAND.FROM) {   // feel-tuning: un aterrizaje fuerte golpea la cámara
+      const L = FEEL.LAND, k = THREE.MathUtils.clamp((-lastVy - L.FROM) / (L.TO - L.FROM), 0.25, 1);
+      kicker.kick(L.KICK[0] * k, L.KICK[1]);
+    }
     wasFloor = ctl.onFloor; lastVy = v.y;
     for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 120) {
       const h = Math.min(left, 1 / 120);
@@ -99,6 +107,21 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
     const k = ctl.shoved ? 0 : THREE.MathUtils.clamp((run - SPEED_FOV_FROM) / (SPEED_FOV_TO - SPEED_FOV_FROM), 0, 1);
     speedFov += (SPEED_FOV * k - speedFov) * (1 - Math.exp(-5 * dt));
     if (speedFov < 0.01) speedFov = 0;
+    // feel-tuning: volando (empujado por un metal o en el aire) el FOV se abre con la velocidad; a mucha, tiembla el viento
+    const fly = ctl.shoved || !ctl.onFloor ? v.length() : 0, F = FEEL.FLIGHT_FOV, W = FEEL.WIND;
+    const fk = FEEL.on('fov') ? THREE.MathUtils.clamp((fly - F.FROM) / (F.TO - F.FROM), 0, 1) : 0;
+    flightFov += (F.DEG * fk - flightFov) * (1 - Math.exp(-4 * dt));
+    const wk = FEEL.on('viento') ? THREE.MathUtils.clamp((fly - W.FROM) / (W.TO - W.FROM), 0, 1) : 0;
+    windAmp += (W.AMP * wk * feelSettings.shake - windAmp) * (1 - Math.exp(-3 * dt));
+    // feel-tuning: la cámara se inclina hacia la curva cuando vas rápido (yaw: + es a la izquierda, como look.y)
+    const flat = Math.hypot(v.x, v.z), heading = Math.atan2(-v.x, -v.z), R = FEEL.ROLL;
+    let want = 0;
+    if (FEEL.on('inclinar') && flat > R.FROM && lastHeading != null && dt > 0) {
+      const rate = Math.atan2(Math.sin(heading - lastHeading), Math.cos(heading - lastHeading)) / dt;
+      want = THREE.MathUtils.clamp(rate * flat * R.K, -R.MAX, R.MAX) * Math.min(feelSettings.shake, 1);
+    }
+    lastHeading = flat > 1 ? heading : null;
+    if (dt > 0) roll += (want - roll) * (1 - Math.exp(-5 * dt));
   }
 
   /** Cuánto se puede alejar la cámara del pivote hacia `dir` sin meterse en una malla ni bajo el suelo. */
@@ -286,11 +309,13 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
         cam.position.y += rise;
         cam.rotateX(-TILT * (rise / LIFT));
       }
+      if (Math.abs(roll) > 1e-4) cam.rotateZ(roll);   // feel-tuning: inclinación en las curvas
+      if (windAmp > 1e-4) cam.position.add(wind.set(Math.sin(time * 31.7), Math.sin(time * 27.3 + 1.3), Math.sin(time * 35.1 + 2.1)).multiplyScalar(windAmp));
       if (player.shake) cam.position.add(player.shake);
       cam.position.add(kicker.offset(real));
       punchT += real;
       const punch = punchT < punchDur ? punchDeg * Math.sin(Math.PI * punchT / punchDur) : 0;
-      const fov = (FOV + player.fovOffset + player.senseFov + speedFov + punch) * player.fovScale;   // (L34: el Foco, ×0,6)
+      const fov = (FOV + player.fovOffset + player.senseFov + speedFov + flightFov + punch) * player.fovScale;   // (L34: el Foco, ×0,6)
       if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
     },
   };
