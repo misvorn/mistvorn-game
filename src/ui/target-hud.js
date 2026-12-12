@@ -259,6 +259,7 @@ export function createTargetHud({ camera, steel, coins, aim = null, slots = null
         const d = framed && !framed.down ? framed.position.distanceTo(pos()) : Infinity;
         const bar = progress.slots.filter((id) => id && RANGED[id] && slots.has(id) && progress.skillLevel(id) >= 1 && d <= RANGED[id]());
         let id = bar.find((i) => slots.active(i)), mode = id ? 'channel' : '';
+        if (!id && lastUsed && bar.includes(lastUsed) && slots.cooldown(lastUsed) > 0) { id = lastUsed; mode = 'cd'; }   // (Gabi, G25: la que usaste, con su reloj, antes que las otras listas)
         if (!id) { const ready = bar.filter((i) => slots.cooldown(i) <= 0); id = ready.includes(lastUsed) ? lastUsed : ready[0]; mode = id ? 'ready' : ''; }
         if (!id && bar.length) { id = bar.includes(lastUsed) ? lastUsed : bar[0]; mode = 'cd'; }   // (a rango pero recargando: el reloj)
         const col = id ? colorOf(id) : [0.6, 0.6, 0.6];

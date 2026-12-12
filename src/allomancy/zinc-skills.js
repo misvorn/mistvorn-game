@@ -22,6 +22,7 @@ export const ZINC = {
   CHARGES_MAX: 3, CHARGE_TIME: 20,
   PROVOKE_RADIUS: 20, PROVOKE_TIME: 6,
   DISCORD_CAST: 3, DISCORD_TIME: 10,
+  DISCORD_HOLD: true,   // (G25, Gabi: se mantiene para apuntar, con su fantasma, y sale al soltar, como la Lluvia; false: de un toque, como antes)
   CONTAGION_RADIUS: 12, CONTAGION_TIME: 8,
   RALLY_RADIUS: 15, RALLY_TIME: 10, RALLY_DAMAGE: 1.25,
   BURST_RADIUS: 6, BURST_DAMAGE: 30, BURST_RIOT: 4,
@@ -64,13 +65,17 @@ export function createZincSkills({ camera, slots, player, melee = null, vitals =
 
   // --- Discordia: barra de 3 s ---
   const stopCast = (why) => { if (!cast) return; events.push({ type: 'discordCancel', why, npc: cast.npc }); cast = null; };
-  slots.handle('zinc_discord', { press: () => {
+  const startDiscord = () => {
     const n = aimNpc();
     if (!n || cast) return false;
     cast = { npc: n, t: 0, dur: casteoContra(n, Z.DISCORD_CAST) };
     events.push({ type: 'discordStart', npc: n, dur: cast.dur });
     return done('zinc_discord');
-  } });
+  };
+  let discordAim = false;   // (G25: manteniendo la tecla, apuntando)
+  slots.handle('zinc_discord', Z.DISCORD_HOLD
+    ? { aimed: true, press: () => { if (cast) return false; discordAim = true; return true; }, release: () => { discordAim = false; startDiscord(); } }
+    : { press: startDiscord });
   vitals?.on?.((e) => { if (e.type === 'hurt') stopCast('hurt'); });
   function updateCast(dt) {
     if (!cast) return;
@@ -142,6 +147,9 @@ export function createZincSkills({ camera, slots, player, melee = null, vitals =
     /** Borra las cargas (para las pruebas; en el juego se van solas a los 20 s o al morir). */
     reset() { charges.clear(); events.length = 0; },
     get casting() { return !!cast; },
+    /** G25: manteniendo la Discordia para apuntar, y a quién iría (null: a nadie). */
+    get discordAiming() { return discordAim && slots.active('zinc_discord'); },
+    discordTarget: () => aimNpc(),
     /** F34, for vfx.js: the bar being filled ({ npc, t, dur }) and everyone with charges. */
     get cast() { return cast; },
     get charged() { return [...charges.keys()]; },
