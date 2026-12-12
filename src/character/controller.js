@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FEEL } from './feel-tuning.js';
 
 export const RADIUS = 0.3, HEIGHT = 1.7;
 const GRAVITY = 9.8;
@@ -108,6 +109,9 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   let shovedT = 0;
   const boost = { speed: 1, jump: 1, roll: 1 };   // W20: lo que suma el peltre (o resta su resaca)
   let jumpBuf = 0, coyoteT = Infinity, jumped = false;   // salto guardado (s que le quedan), s desde el último piso
+  // feel-tuning (salto): hop, solo en un salto común (jump()); gmul, la gravedad de este cuadro; extraV2, lo que la caída
+  // más pesada sumó a vy² (se descuenta del golpe al aterrizar: el daño por caída queda como antes)
+  let hop = false, gmul = 1, extraV2 = 0;
   const ledge = { top: new THREE.Vector3(), normal: new THREE.Vector3() }, climbFrom = new THREE.Vector3();
 
   // --- los cuerpos de la física: cajas orientadas { body, size, nudge } ---
@@ -243,7 +247,10 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   }
 
   function step(h) {
-    if (!swimming || velocity.y > 2) velocity.y -= GRAVITY * h;
+    if (!swimming || velocity.y > 2) {
+      if (gmul !== 1 && velocity.y < 0) extraV2 += 2 * -velocity.y * (gmul - 1) * GRAVITY * h;
+      velocity.y -= GRAVITY * gmul * h;
+    }
     position.addScaledVector(velocity, h);
     airT = onFloor ? 0 : airT + h;
     // (recién apoyado: contra el borde de un escalón queda colgado unos mm sobre el piso, sin tocarlo)
@@ -594,14 +601,17 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     if (!pay('jump')) { jumpBuf = 0; return; }
     const flat = Math.hypot(velocity.x, velocity.z);
     const run = Math.min(flat / RUN, 1);
-    const vy = Math.sqrt(2 * GRAVITY * THREE.MathUtils.lerp(JUMP_HEIGHT[0], JUMP_HEIGHT[1], run));
-    const hs = THREE.MathUtils.lerp(JUMP_DIST[0], JUMP_DIST[1], run) * GRAVITY / (2 * vy);
+    const H = THREE.MathUtils.lerp(JUMP_HEIGHT[0], JUMP_HEIGHT[1], run), J = FEEL.JUMP, shaped = FEEL.on('salto');
+    // (feel-tuning: misma altura con más gravedad; la distancia de JUMP_DIST con el tiempo de vuelo nuevo)
+    const vy = Math.sqrt(2 * (shaped ? J.UP : GRAVITY) * H);
+    const air = shaped ? vy / J.UP + Math.sqrt(2 * H / (J.UP * J.FALL)) : 2 * vy / GRAVITY;
+    const hs = THREE.MathUtils.lerp(JUMP_DIST[0], JUMP_DIST[1], run) / air;
     const speed = Math.max(hs, flat);
     if (move.lengthSq() > 0.01) { velocity.x = move.x * speed; velocity.z = move.z * speed; }
     velocity.y = vy * boost.jump;
     hcap = speed;
     onFloor = false;
-    jumped = true; jumpBuf = 0; coyoteT = Infinity;
+    jumped = true; jumpBuf = 0; coyoteT = Infinity; hop = true; extraV2 = 0;
   }
 
   const move = new THREE.Vector3(), target = new THREE.Vector3();
@@ -765,7 +775,11 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       if (trav && ext.length() > SHOVE_MIN) trav = null;   // el metal manda
       sprintT = input.sprint ? CLIMB_GRACE : sprintT - dt;
       if (!trav && sprintT > 0 && move.lengthSq() > 0.25 && !swimming && !crouched && rollT <= 0 && ext.lengthSq() === 0) tryTraverse(move, !!input.sprint);
-      if (trav) { stepTraverse(dt, input.sprint); input.jump = input.crouch = input.roll = false; return; }
+      if (trav) {
+        // feel-tuning (vault): un salto pulsado en los últimos VAULT_BUFFER s sale al terminar el vault o la trepada
+        if (FEEL.on('vault')) jumpBuf = input.jump ? FEEL.VAULT_BUFFER : jumpBuf - dt;
+        stepTraverse(dt, input.sprint); input.jump = input.crouch = input.roll = false; return;
+      }
       if (rope && input.jump) { release(); input.jump = false; }
       if (input.jump) jumpBuf = JUMP_BUFFER;
       const wantJump = jumpBuf > 0;
@@ -849,7 +863,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         }
         let ax = move.x, az = move.z, k = AIR_ACCEL;
         if (jumped && shovedT <= 0 && fast <= STEER_FROM) {   // L44: salto común
-          k = JUMP_AIR_ACCEL;
+          k = hop && FEEL.on('salto') ? FEEL.JUMP.AIR_ACCEL : JUMP_AIR_ACCEL;
           const back = fast > 0.5 ? (ax * velocity.x + az * velocity.z) / fast : 0;   // lo que va contra donde ibas
           if (back < 0) { ax -= velocity.x / fast * back * (1 - JUMP_AIR_BACK); az -= velocity.z / fast * back * (1 - JUMP_AIR_BACK); }
         }
@@ -862,14 +876,22 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       // salto variable (jumpHeld === false: soltó; sin el dato, como en los chequeos, salta entero)
       if (jumped && input.jumpHeld === false && velocity.y > 0 && shovedT <= 0) velocity.y -= GRAVITY * JUMP_CUT * dt;
       setTall();
+      // feel-tuning (salto): sube con UP, flota en la punta si mantiene Espacio y cae más rápido (solo en un salto común)
+      if (!(hop && jumped && FEEL.on('salto')) || shovedT > 0 || rope || swimming || onFloor) gmul = 1;
+      else {
+        const J = FEEL.JUMP, up = J.UP / GRAVITY;
+        gmul = velocity.y > J.APEX_BAND ? up : velocity.y > -J.APEX_BAND && input.jumpHeld !== false ? up * J.APEX : up * J.FALL;
+      }
       const k = Math.max(1, Math.ceil(dt / SUBSTEP));
-      const wasUp = !onFloor && !swimming, fall = -velocity.y, vx = velocity.x, vz = velocity.z;
-      let roped = 0;   // lo que la liana convierte en subida no es un choque
+      const wasUp = !onFloor && !swimming, vx = velocity.x, vz = velocity.z;
+      let fall = -velocity.y, roped = 0;   // lo que la liana convierte en subida no es un choque
       for (let i = 0; i < k; i++) {
         step(dt / k);
         if (rope) { const before = Math.hypot(velocity.x, velocity.z); pendulum(dt / k); roped += before - Math.hypot(velocity.x, velocity.z); }
       }
-      const tough = boost.jump > 1 ? 1.3 : 1, lost = (Math.hypot(vx, vz) - Math.hypot(velocity.x, velocity.z) - roped) / tough;
+      const tough = boost.jump > 1 ? 1.3 : 1;
+      if (extraV2 > 0 && onFloor) fall = Math.sqrt(Math.max(0, fall * fall - extraV2));   // (el golpe, como con la gravedad de siempre)
+      const lost = (Math.hypot(vx, vz) - Math.hypot(velocity.x, velocity.z) - roped) / tough;
       // L15: el golpe a la vida (player.gd _check_impact; de costado cuenta HORIZONTAL_IMPACT)
       const hit = Math.max(wasUp && onFloor && !swimming ? fall / tough : 0, lost * HORIZONTAL_IMPACT);
       if (hit > 0) api.landed?.(hit, rollBuffer > 0 || rollT > 0);
@@ -880,7 +902,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       last.copy(position);
       if (onFloor && !swimming && !crouched && rollT <= 0 && Math.hypot(velocity.x, velocity.z) < 2) feelWall(move.lengthSq() > 0.09 ? move : facing);
       jumpBuf -= dt;   // (al final: una pulsación vale JUMP_BUFFER s contando desde este cuadro)
-      if (onFloor || swimming) { coyoteT = 0; kicked = false; if (velocity.y <= 0) jumped = false; } else coyoteT += dt;
+      if (onFloor || swimming) { coyoteT = 0; kicked = false; if (velocity.y <= 0) { jumped = false; hop = false; extraV2 = 0; } } else coyoteT += dt;
       const fl = Math.hypot(velocity.x, velocity.z);
       if (fl > 0.3) facing.set(velocity.x / fl, 0, velocity.z / fl);
       // en el aire contra una pared, hacia donde pulsas: ¿hay un borde?

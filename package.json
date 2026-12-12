@@ -63,7 +63,8 @@
     "laton": "node tools/brass-skills-check.mjs",
     "cobre": "node tools/copper-skills-check.mjs",
     "cinc": "node tools/zinc-skills-check.mjs",
-    "bronce": "node tools/bronze-skills-check.mjs"
+    "bronce": "node tools/bronze-skills-check.mjs",
+    "salto": "node tools/feel-tuning-check.mjs"
   },
   "dependencies": {
     "navcat": "^0.4.1",
