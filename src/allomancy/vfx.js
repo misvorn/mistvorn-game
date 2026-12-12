@@ -474,11 +474,12 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
     reserveVials(fx);   // G24: Leer reservas
-    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => attackZone(fx, e)); NPC_EVENTS.on('attack:cancel', ({ npc }) => fx.zoneOf?.get(npc)?.cancel()); }   // FG2
+    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); }   // FG2
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
     fresh(fx.melee?.events, (e) => {
+      if (e.type === 'hurt' || e.type === 'blocked') metalBlow(fx, e);   // FG2
       if (e.type === 'hurt' && e.attacker?.position) hurtEdge(fx, e.attacker.position, e.damage);   // (Gabi: de qué lado te pegaron)
       if (fx.frenzyOn && e.type === 'hit') return action(e);   // (LG5: en Frenesí, la silueta de cada golpe)
       const p = e.type === 'hit' ? fx.melee.pewter?.() ?? 0 : 0;
@@ -1939,9 +1940,170 @@ function attackZone(fx, e) {
     const prog = Math.min(t / windup, 1);
     mat.uniforms.uProg.value = prog;
     const out = t < windup + active ? Math.min(t / 0.12, 1) : Math.max(1 - (t - windup - active) / 0.2, 0);
-    mat.uniforms.uFade.value = out * (prog >= 1 && t < windup + 0.1 ? 1.6 : 1);   // (al llenarse, un golpe de luz: ahí pega)
+    mat.uniforms.uFade.value = A.radius ? Math.min(t / 0.12, 1) * Math.max(1 - Math.max(t - windup, 0) / 0.08, 0) : out * (prog >= 1 && t < windup + 0.1 ? 1.6 : 1);   // (la del piso se apaga al estallar, que no lo tape)
     if (gone || t > windup + active + 0.2 || npc.down) { mesh.removeFromParent(); geo.dispose(); mat.dispose(); if (zones.get(npc) === z) zones.delete(npc); return false; }
     return true;
+  });
+}
+// --- FG2, ticket 2 (Gabi, 2026-12-12): la lanza avisa y deja estela ---------------------------------------------------
+const AIR = [0.8, 0.82, 0.85], TRAIL = { LIFE: 0.35, MAX: 48, WIDTH: 0.16, BLADE: 0.75 };
+/** Bruma sin color; si el que pega está quemando un metal, con un poco del suyo (el cobre no: esconde). */
+function swingTint(npc) {
+  const m = (npc?.burning ?? []).find((x) => METALS[x] && x !== 'copper');
+  return m ? AIR.map((v, i) => v * 0.5 + METALS[m].color[i] * 0.5) : AIR;
+}
+const ribbonMat = (tint) => new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(...tint) }, uTime: { value: 0 } },
+  vertexShader: 'attribute vec2 aTrail; varying vec2 vT; varying vec3 vP; void main() { vT = aTrail; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform vec3 uColor; uniform float uTime; varying vec2 vT; varying vec3 vP;
+    float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+    float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + 1.0), f.x), f.y), f.z); }
+    void main() {
+      float mist = 0.6 * n3(vP * 5.0 + vec3(0.0, -uTime * 1.5, 0.0)) + 0.4 * n3(vP * 12.0);
+      float side = smoothstep(0.0, 0.35, vT.y) * smoothstep(1.0, 0.8, vT.y);   // (los dos bordes, deshechos)
+      gl_FragColor = vec4(uColor, 0.5 * vT.x * vT.x * side * smoothstep(0.15, 0.7, mist));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+});
+/** Un golpe de lanza: en la carga la punta brilla cada vez más (con un chispazo justo antes: cubrite o esquivá) y al pegar
+ *  deja una estela de bruma de 0,35 s: en el barrido, la media luna que corta la hoja; en la estocada y la embestida, una
+ *  línea por donde pinchó. Con unas hebras de viento. Desarmado pega con los puños: nada. */
+function spearSwing(fx, e) {
+  const npc = e.npc, sp = npc?.spear;
+  if (!sp?.group.visible || !e.shape) return;
+  const sweep = !!e.shape.arc, tint = swingTint(npc), born = fx.time.value, windup = Math.max(e.windup, 0.05), active = e.active ?? 0.15;
+  const from = windup * (sweep ? 0.82 : 0.9), to = windup + active + 0.12;
+  const geo = new THREE.BufferGeometry(), pos = new Float32Array(TRAIL.MAX * 6), uv = new Float32Array(TRAIL.MAX * 4), idx = [];
+  for (let i = 0; i < TRAIL.MAX - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aTrail', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.setDrawRange(0, 0);
+  const mesh = new THREE.Mesh(geo, ribbonMat(tint)); mesh.frustumCulled = false; mesh.renderOrder = 5; fx.scene.add(mesh);
+  const samples = [], axis = new THREE.Vector3(), side = new THREE.Vector3(), eye = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  let warned = false, winds = 0, landed = false, cut = false;
+  const z = {}; (fx.swings ??= new Map()).set(npc, z);
+  const glow = (k) => { if (fx.swings.get(npc) === z) sp.head.material.emissive.setRGB(0.95 * k, 0.97 * k, 1 * k); };
+  fx.run(() => {
+    const now = fx.time.value, t = now - born;
+    cut ||= npc.down || !sp.group.visible || npc.attack?.kind !== e.kind || fx.swings.get(npc) !== z;
+    axis.set(0, 1, 0).applyQuaternion(sp.group.quaternion);
+    const tip = sp.group.position.clone().addScaledVector(axis, sp.length);
+    glow(cut ? 0 : t < windup ? 0.12 + 0.75 * (t / windup) ** 3 : Math.max(1 - (t - windup) / (active + 0.15), 0));
+    if (!cut && !warned && t >= windup - 0.12) { warned = true; fx.crash.glint(fx.spawn, tip.clone(), [1, 1, 1], 0.45, 3); }
+    if (!cut && t >= from && t <= to) {
+      const last = samples[samples.length - 1];
+      if (!last || last.tip.distanceTo(tip) > 0.03) samples.push({ tip, in: tip.clone().addScaledVector(axis, -TRAIL.BLADE), t: now });
+      if (samples.length > TRAIL.MAX) samples.shift();
+      if (last && t >= windup && winds < 3 && t >= windup + winds * active / 3) {   // (el viento, hacia donde va la punta)
+        winds++;
+        const way = tip.clone().sub(last.tip); if (way.lengthSq() < 1e-5) way.copy(e.dir);
+        fx.smoke.streaks({ at: tip.clone(), dir: way.normalize(), color: tint.map((v) => v * 0.35), count: 4, speed: 5, spread: 0.35, life: 0.3, length: 0.8, width: 0.01 });
+      }
+    }
+    if (!cut && !landed && e.shape.step && t >= windup + active) {   // (la embestida: el polvo donde apoya)
+      landed = true;
+      fx.smoke.puff({ at: lift(npc.position, 0.1), color: [0.42, 0.38, 0.34], size: 0.4, density: 0.3, life: 0.7, spread: 0.5, count: 4 });
+    }
+    while (samples.length && now - samples[0].t > TRAIL.LIFE) samples.shift();
+    const n = samples.length;
+    for (let i = 0; i < n; i++) {
+      const s = samples[i], fade = 1 - (now - s.t) / TRAIL.LIFE;
+      if (sweep) { a.copy(s.in); b.copy(s.tip); } else {   // (la punta va derecho: una cinta que mira a la cámara)
+        side.copy(samples[Math.min(i + 1, n - 1)].tip).sub(samples[Math.max(i - 1, 0)].tip);
+        if (side.lengthSq() < 1e-6) side.copy(e.dir);
+        side.cross(eye.copy(fx.camera.position).sub(s.tip)).normalize().multiplyScalar(TRAIL.WIDTH * (1.4 - 0.6 * fade));
+        a.copy(s.tip).sub(side); b.copy(s.tip).add(side);
+      }
+      a.toArray(pos, i * 6); b.toArray(pos, i * 6 + 3);
+      uv[i * 4] = uv[i * 4 + 2] = fade; uv[i * 4 + 1] = 0; uv[i * 4 + 3] = 1;
+    }
+    geo.attributes.position.needsUpdate = geo.attributes.aTrail.needsUpdate = true;
+    geo.setDrawRange(0, Math.max(n - 1, 0) * 6);
+    mesh.material.uniforms.uTime.value = now;
+    if ((cut || t > to) && !n) {
+      glow(0); mesh.removeFromParent(); geo.dispose(); mesh.material.dispose();
+      if (fx.swings.get(npc) === z) fx.swings.delete(npc);
+      return false;
+    }
+    return true;
+  });
+}
+/** Un golpe de cerca de alguien que quema un metal (los alománticos pegan sin carga): un soplo de bruma de ese color. */
+function metalBlow(fx, e) {
+  const who = e.attacker, m = (who?.burning ?? []).find((x) => METALS[x] && x !== 'copper');
+  if (!m || !who.position || who.position.distanceTo(fx.player.position) > 3.5) return;
+  const at = fx.chestAt().clone(), way = at.clone().sub(who.position).setY(0).normalize();
+  fx.smoke.puff({ at: at.addScaledVector(way, -0.45), color: METALS[m].color, size: 0.55, density: 0.6, life: 0.8, spread: 0.6, drift: way.multiplyScalar(0.8).setY(0.3), count: 7 });
+}
+// --- FG2, ticket 4 (Gabi, 2026-12-12): el golpe al piso del koloss ------------------------------------------------------
+const DUST = [0.46, 0.4, 0.34], DUST_DARK = [0.2, 0.17, 0.15];
+/** Grietas que salen del golpe: cintas quebradas que se afinan. Pegadas al piso; se van en unos segundos (el piso no se rompe). */
+function cracks(fx, at, radius) {
+  const pos = [], idx = [], arms = 11;
+  const arm = (x, z, ang, len, width) => {
+    const steps = 7, base = pos.length / 3;
+    for (let i = 0; i <= steps; i++) {
+      const w = width * (1 - i / steps), nx = -Math.sin(ang), nz = Math.cos(ang);
+      pos.push(x + nx * w, 0, z + nz * w, x - nx * w, 0, z - nz * w);
+      if (i < steps) { const k = base + i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+      ang += (Math.random() - 0.5) * 0.75;
+      x += Math.cos(ang) * len / steps; z += Math.sin(ang) * len / steps;
+    }
+  };
+  const main = [];
+  for (let i = 0; i < arms; i++) main.push([(i + Math.random() * 0.6) / arms * Math.PI * 2, radius * (0.55 + Math.random() * 0.45)]);
+  for (const [a, len] of main) {
+    arm(0, 0, a, len, 0.12);
+    if (Math.random() < 0.7) arm(Math.cos(a) * len * 0.45, Math.sin(a) * len * 0.45, a + (Math.random() < 0.5 ? -0.7 : 0.7), len * 0.4, 0.07);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x0b0908, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const mesh = new THREE.Mesh(geo, mat), born = fx.time.value, LIFE = 5;
+  mesh.position.copy(at).setY(at.y + 0.05); mesh.renderOrder = 2; fx.scene.add(mesh);
+  fx.run(() => {
+    const t = fx.time.value - born, k = Math.min(t / 0.12, 1);
+    mesh.scale.set(0.2 + 0.8 * k, 1, 0.2 + 0.8 * k);   // (se abren de golpe)
+    mat.opacity = 0.85 * Math.min((LIFE - t) / 1.8, 1);
+    if (t < LIFE) return true;
+    mesh.removeFromParent(); geo.dispose(); mat.dispose();
+    return false;
+  });
+}
+/** Los puños contra el piso: estalla el polvo, saltan cascotes, la bruma sale corrida hasta el borde de la zona, se abren
+ *  grietas y tiembla la cámara (más cuanto más cerca). */
+function slamBlast(fx, npc, e) {
+  const feet = npc.position.clone(), R = e.shape.radius;
+  const at = feet.clone().addScaledVector(e.dir, R * 0.22), low = lift(at, 0.2);
+  fx.crash.flash(fx.spawn, low, 1.9);
+  for (let i = 0; i < 3; i++) fx.crash.debris(low, UP, feet.y, 24);
+  wave(fx, low, R * 1.15, 0.07, 0.45, 0, 0.5);
+  ground(fx, feet, R * 1.1, DUST, 0.75, 0.6);
+  after(fx, 0.09, () => ground(fx, feet, R * 1.5, [0.7, 0.72, 0.75], 0.4, 0.9));   // (y la bruma del lugar, empujada)
+  cloud(fx, lift(at, 0.6), 2.4, DUST, 0.9, 2.6, 12, 2.8);
+  cloud(fx, lift(at, 0.4), 1.8, DUST_DARK, 0.9, 1.9, 7, 1.8);
+  for (let i = 0; i < 5; i++) puff(fx, lift(at, 0.5 + 0.5 * i), 2.1, DUST, 0.85, 2, new THREE.Vector3((Math.random() - 0.5) * 1.6, 4.6 - 0.6 * i, (Math.random() - 0.5) * 1.2), 0.03 * i);
+  for (let i = 0; i < 12; i++) {   // (la tierra que salta en corona)
+    const a = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+    fx.smoke.streaks({ at: low.clone(), dir: new THREE.Vector3(Math.cos(a), 0.7 + Math.random() * 0.7, Math.sin(a)).normalize(), color: DUST, count: 5, speed: 13, spread: 0.2, life: 0.5, length: 0.8, width: 0.025 });
+  }
+  cracks(fx, at, R * 0.8);
+  const near = THREE.MathUtils.clamp(1 - (feet.distanceTo(fx.player.position) - R) / 14, 0, 1);
+  if (near > 0) fx.player.kick?.(0.45 * near, 0.75);
+}
+/** Espera a que se llene la zona: si el golpe no se cortó, estalla. */
+function slamWatch(fx, e) {
+  if (!e.shape?.radius) return;
+  const born = fx.time.value;
+  let off = false;
+  (fx.slams ??= new Map()).set(e.npc, () => { off = true; });
+  fx.run(() => {
+    if (off || e.npc.down) return false;
+    if (fx.time.value - born < e.windup) return true;
+    slamBlast(fx, e.npc, e);
+    return false;
   });
 }
 /** La corona de la Arenga: un aro de bruma roja que gira suave sobre la cabeza, sin forma definida. */
