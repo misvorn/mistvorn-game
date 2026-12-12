@@ -7,7 +7,7 @@ import * as THREE from 'three';
 
 const COLOR = new THREE.Color().setRGB(0.95, 0.3, 0.16, THREE.SRGBColorSpace);
 /** [ancho (fracción del alto de pantalla), opacidad]: tres capas finas que se apagan hacia afuera (un borde suave). */
-const LAYERS = [[0.0035, 0.34], [0.0065, 0.16], [0.0105, 0.07]];
+const LAYERS = [[0.0035, 0.24], [0.0065, 0.11], [0.0105, 0.05]];   // (Gabi, 2026-12-11: un 30 % menos, que se note menos)
 
 const material = (width, opacity) => new THREE.ShaderMaterial({
   uniforms: { uColor: { value: COLOR }, uWidth: { value: width }, uOpacity: { value: opacity }, uLevel: { value: 0 }, uAspect: { value: 1 } },

@@ -116,6 +116,16 @@ export function createCrash({ scene }) {
         }, delay);
       }
     },
+    /** LG5: una onda de choque: una sola cáscara que se abre de golpe hasta `radius` m en `life` s y se apaga (el
+     *  Frenesí al máximo). Como bubble, pero más fuerte, más corta y de una sola capa. */
+    shock(spawn, at, tint, radius = 2.6, life = 0.2, power = 1) {
+      const from = at.clone(), color = new THREE.Color().setRGB(...tint, THREE.SRGBColorSpace);
+      spawn(new THREE.Mesh(SPHERE, rim(color)), false, life, (k, ball) => {
+        ball.position.copy(from);
+        ball.scale.setScalar(0.3 + radius * (1 - (1 - k) ** 2));
+        ball.material.uniforms.uPower.value = power * (1 - k);
+      });
+    },
     /** Cascotes que saltan de `at` hacia afuera de la superficie (`normal`), caen y rebotan en `floorY`. */
     debris(at, normal, floorY, count = 18) {
       for (let i = 0; i < count; i++) {
