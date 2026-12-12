@@ -251,6 +251,8 @@ export function createIronSkills({ player, camera, coins, allomancy, slots, regi
     get swinging() { return !!swing; },
     get swingItem() { return swing?.item ?? null; },
     get wellOn() { return !!well; },
+    /** LG11: si el Imán está puesto (para el efecto). Solo lee. */
+    get magnetOn() { return !!magnet; },
     /** LG4: segundos que le quedan al Pozo (0 si no hay), para que el efecto se cierre antes. Solo lee. */
     get wellLeft() { return well ? Math.max(well.until - now(), 0) : 0; },
     /** LG4: a quién agarraría la Garra ahora (para la mira); null si a nadie. Solo lee. */

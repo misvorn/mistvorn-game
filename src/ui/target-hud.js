@@ -1,4 +1,4 @@
-// La mira (F34, rediseñada). Al centro, tres trazos finos que se cierran cuando hay un blanco a tiro. El blanco (aim.js: el fijado o el
+// La mira (F34, rediseñada; Gabi 2026-12-12: sin los tres trazos, con el aro de las habilidades, .th-skill). El blanco (aim.js: el fijado o el
 // más cerca de la mira) queda entre cuatro esquinas: hueso si es solo el de la mira, rojas si lo fijaste. El rombo chico marca dónde va a
 // pegar la moneda, ya adelantado si él se mueve; si no llega, no está. Para los metales, un rombo del color del que lo puede
 // agarrar (los dos, si podés empujar y tirar), una mota en los pocos más cercanos y, sin nada apuntado, un aro donde pegaría la moneda
@@ -6,6 +6,8 @@
 //   const hud = createTargetHud({ camera, steel, coins, aim });   cada cuadro, después de player.update: hud.update()
 import * as THREE from 'three';
 import { MIST } from '../allomancy/mist.js';
+import { METALS } from '../allomancy/metals.js';
+import { find } from '../progression/skill-tree.js';
 
 const MAX_MARKS = 6;   // the nearest few, barely there: only what you aim at stands out
 const CSS = `
@@ -17,7 +19,7 @@ const CSS = `
 .th-dot i:nth-child(1){transform:rotate(180deg) translateY(calc(-1*var(--gap)))}
 .th-dot i:nth-child(2){transform:rotate(60deg) translateY(calc(-1*var(--gap)))}
 .th-dot i:nth-child(3){transform:rotate(-60deg) translateY(calc(-1*var(--gap)))}
-.th-dot.on{--gap:5px;--c:#ffe2a6;opacity:1}
+.th-dot.on{--gap:5px;opacity:1}   /* (Gabi, 2026-12-12: blanco, no amarillo) */
 .th-dot.held{--gap:5px;--c:#ff8f74;opacity:.85}
 .th-foe{--c:rgba(239,226,200,.72);--w:1.5px;--l:9px;border-radius:1px;filter:drop-shadow(0 0 1px #000);
   background:linear-gradient(var(--c) 0 0) 0 0/var(--l) var(--w),linear-gradient(var(--c) 0 0) 0 0/var(--w) var(--l),linear-gradient(var(--c) 0 0) 100% 0/var(--l) var(--w),linear-gradient(var(--c) 0 0) 100% 0/var(--w) var(--l),
@@ -25,14 +27,15 @@ const CSS = `
   background-repeat:no-repeat}
 .th-foe.held{--c:#f2573f;--w:2.5px;--l:13px;animation:th-lock .2s ease-out}
 @keyframes th-lock{from{transform:scale(1.45);opacity:0}to{transform:none;opacity:1}}
-.th-lead{width:9px;height:9px;margin:-4.5px;transform:rotate(45deg);border:1.5px solid #ffe2a6;background:rgba(255,226,166,.25);box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+.th-lead{width:9px;height:9px;margin:-4.5px;transform:rotate(45deg);padding:1.5px;box-sizing:border-box;--g:#fff;background:var(--g);filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 3px rgba(0,0,0,.5));
+  -webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}   /* (Gabi: del color de los metales que podés usar; varios, en gajos) */
 .th-ring{width:24px;height:24px;margin:-12px;--c:#59a0ff;--d:#59a0ff;transform:rotate(45deg);filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 5px var(--c));
   background:linear-gradient(135deg,var(--c) 50%,var(--d) 50%);-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);padding:2px;
   transition:width .1s,height .1s,margin .1s}
 .th-ring.on{width:14px;height:14px;margin:-7px;padding:3px}
 .th-tag{white-space:pre;transform:translate(-50%,0);color:#e8f4ff;background:rgba(8,14,24,.62);padding:4px 8px;border-radius:4px;text-align:center;line-height:1.35}
 .th-mark{width:5px;height:5px;margin:-2.5px;transform:rotate(45deg);background:var(--c,#59a0ff);opacity:.4;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
-.th-coin{width:14px;height:14px;margin:-7px;border-radius:50%;border:1.5px solid rgba(255,210,122,.75);box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.35)}
+.th-coin{width:14px;height:14px;margin:-7px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.35)}
 /* LG4: el reloj de una habilidad (Arrebatar y las que vengan) es la misma mira del centro: la línea del círculo se va
    vaciando (--k de 1 a 0) con el punto adentro; late en los avisos. Mientras corre, no hay otra mira. */
 .th-timer{left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;--k:1;filter:drop-shadow(0 0 1px rgba(0,0,0,.6));transition:transform .06s}
@@ -50,13 +53,21 @@ const CSS = `
 .th-hit.kill{--h:#ff6a55}
 .th-hit.on{animation:th-hit var(--t,.12s) ease-out}
 @keyframes th-hit{from{opacity:1;transform:scale(1.25)}to{opacity:0;transform:scale(.9)}}
-.th-coin.now{background:radial-gradient(closest-side,#ffd27a 45%,transparent 50%)}`;
+.th-coin.now{background:radial-gradient(closest-side,#fff 45%,transparent 50%)}
+/* (Gabi, 2026-12-12) El círculo de adentro (el aro de afuera es el de la moneda): del color del metal de la que podés usar (de las de
+   la barra); al usarla, un relojito de su recarga; canalizando (la tecla apretada), brilla. Apagado si no hay ninguna lista. */
+.th-skill{left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;--c:#999;--k:1;opacity:.3;transition:opacity .15s,transform .15s;
+  background:conic-gradient(var(--c) calc(var(--k) * 360deg),rgba(255,255,255,.16) 0);box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+.th-skill.ready{opacity:.95;filter:drop-shadow(0 0 2px var(--c))}
+.th-skill.cd{opacity:.85}
+.th-skill.channel{opacity:1;transform:scale(1.35);animation:th-glow .55s ease-in-out infinite alternate}
+@keyframes th-glow{from{filter:drop-shadow(0 0 3px var(--c))}to{filter:drop-shadow(0 0 7px var(--c)) drop-shadow(0 0 12px var(--c))}}`;
 
 const rgb = (metal) => `rgb(${MIST[metal].map((v) => Math.round(v * 255))})`;
 
 const NAMES = { fixed: 'Ancla', coin: 'Moneda', body: 'Pieza' };
 
-export function createTargetHud({ camera, steel, coins, aim = null }) {
+export function createTargetHud({ camera, steel, coins, aim = null, slots = null, progress = null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -65,7 +76,19 @@ export function createTargetHud({ camera, steel, coins, aim = null }) {
   document.body.appendChild(root);
   const make = (name) => { const el = document.createElement('div'); el.className = name; el.hidden = true; root.appendChild(el); return el; };
   const dot = make('th-dot'), ring = make('th-ring'), tag = make('th-tag'), coin = make('th-coin'), hit = make('th-hit'), foe = make('th-foe'), lead = make('th-lead');
-  dot.innerHTML = '<i></i><i></i><i></i>';
+  // (Gabi, 2026-12-12: sin las tres pestañitas; el aro de las habilidades va debajo del punto)
+  const skill = make('th-skill');   // (el círculo de adentro: tapa el punto de siempre)
+  let lastUsed = null;
+  slots?.on('cast:start', ({ skill_id }) => { if (skill_id !== 'steel_combat_coin') lastUsed = skill_id; });
+  const colorOf = (id) => METALS[find(id)?.metal]?.color ?? [0.6, 0.6, 0.6];
+  /** Los colores de los metales de la barra que podés usar ya, en gajos (blanco si ninguno). */
+  const usable = () => {
+    const ready = progress && slots ? progress.slots.filter((id) => id && slots.has(id) && progress.skillLevel(id) >= 1 && slots.cooldown(id) <= 0) : [];
+    const cols = [...new Set(ready.map((id) => find(id)?.metal).filter((m) => METALS[m]))].map((m) => `rgb(${METALS[m].color.map((v) => Math.round(v * 255))})`);
+    if (!cols.length) return '#fff';
+    if (cols.length === 1) return cols[0];
+    return `conic-gradient(${cols.map((c, i) => `${c} ${(i / cols.length) * 360}deg ${((i + 1) / cols.length) * 360}deg`).join(',')})`;
+  };
   hit.hidden = false;
   const claw = make('th-claw'), timer = make('th-timer');
   let clawState = null, timerState = null;
@@ -73,6 +96,7 @@ export function createTargetHud({ camera, steel, coins, aim = null }) {
   dot.hidden = false;
   const p = new THREE.Vector3();
   let hitMarks = 0;
+  let smart = localStorage.getItem('mira.inteligente') === '1';   // (Gabi, 2026-12-12: la mira inteligente, el aro y el rombo de la moneda, solo si la prendés en Escape)
   let showText = localStorage.getItem('mira.texto') === '1';   // G12: sin texto salvo que se pida en Escape (Gabi no lo quería)
   const setText = (v) => { showText = v; localStorage.setItem('mira.texto', v ? '1' : '0'); };
 
@@ -103,7 +127,7 @@ export function createTargetHud({ camera, steel, coins, aim = null }) {
     foe.classList.toggle('held', held);
     const start = npc && coins?.held > 0 ? coins.chest(chest) : null, shot = start && aim.shot(start);
     const lands = !!shot && shot.point.distanceTo(start) <= coins.COIN.SHOT_RANGE;
-    if (lands) place(lead, shot.point); else lead.hidden = true;
+    if (lands && smart) { place(lead, shot.point); lead.style.setProperty('--g', usable()); } else lead.hidden = true;
     dot.classList.toggle('on', lands && !held); dot.classList.toggle('held', held);
     return npc;
   }
@@ -122,6 +146,8 @@ export function createTargetHud({ camera, steel, coins, aim = null }) {
     set claw(f) { clawState = f; },
     /** LG4: () => null (sin temporizador) o { k: 1 → 0, warn }. */
     set timer(f) { timerState = f; },
+    get smart() { return smart; },
+    set smart(v) { smart = v; localStorage.setItem('mira.inteligente', v ? '1' : '0'); },
     get text() { return showText; },
     set text(v) { setText(v); },
     update() {
@@ -134,6 +160,18 @@ export function createTargetHud({ camera, steel, coins, aim = null }) {
       if (tm) claw.hidden = dot.hidden = true;   // (una sola mira: el reloj)
       if (tm) { timer.style.setProperty('--k', tm.k.toFixed(3)); timer.classList.toggle('warn', tm.warn); }
       if (c !== null) claw.classList.toggle('full', c);
+      skill.hidden = dot.hidden;   // (con la Garra o un reloj, una sola mira)
+      if (slots && progress && !skill.hidden) {
+        const bar = progress.slots.filter((id) => id && slots.has(id) && progress.skillLevel(id) >= 1);
+        let id = bar.find((i) => slots.active(i)), mode = id ? 'channel' : '';
+        if (!id && lastUsed && slots.cooldown(lastUsed) > 0) { id = lastUsed; mode = 'cd'; }
+        if (!id) { const ready = bar.filter((i) => slots.cooldown(i) <= 0); id = ready.includes(lastUsed) ? lastUsed : ready[0]; mode = id ? 'ready' : ''; }
+        const col = id ? colorOf(id) : [0.6, 0.6, 0.6];
+        skill.style.setProperty('--c', `rgb(${col.map((v) => Math.round(v * 255))})`);
+        skill.style.setProperty('--k', mode === 'cd' ? (1 - slots.cooldown(id)).toFixed(3) : '1');
+        const cls = `th-skill ${mode}`;
+        if (skill.className !== cls) skill.className = cls;
+      }
       const target = frame(), metal = steel.aimed;
       if (metal) {
         place(ring, metal.item.position);
@@ -156,7 +194,7 @@ export function createTargetHud({ camera, steel, coins, aim = null }) {
         place(m, items[i].position);
         m.style.setProperty('--c', burning);
       });
-      const fall = metal || target ? null : coins.preview();
+      const fall = metal || target || !smart ? null : coins.preview();
       if (fall) { place(coin, fall.point); coin.classList.toggle('now', fall.instant); } else coin.hidden = true;
     },
   };

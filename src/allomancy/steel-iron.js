@@ -241,6 +241,8 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
       }
       if (!item || !list.includes(item)) { thread.hide(); return; }
       if (i === 1 && api.ownPull) { thread.hide(); n++; return; }   // (LG4: con ownPull, la hebra del tirón la dibuja vfx.js; cuenta igual)
+      if (i === 0 && tied[0] && api.ownPush) { thread.hide(); n++; return; }   // (LG4: lo mismo con el empuje, también el de tu moneda)
+      if (i === 3 && api.ownSwing) { thread.hide(); n++; return; }   // (LG4: y el balanceo del tirón en el aire)
       start.copy(player.position).y += STEEL.CHEST;
       const J = i === 3 && player.man?.joints;   // la liana sale de las manos
       if (J) start.copy(J.handL).add(J.handR).multiplyScalar(0.5);
@@ -252,9 +254,11 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
 
   coins.keep = (c) => !!c.item && (c.item === grips.push.target || c.item === grips.pull.target);
   const api = {
-    grips, stats, STEEL, lineCount: 0, aimed: null, ownPull: false, reachable, swingHeld: false, brakeHeld: false,
+    grips, stats, STEEL, lineCount: 0, aimed: null, ownPull: false, ownPush: false, ownSwing: false, reachable, swingHeld: false, brakeHeld: false,
     get fov() { return fov; },
     get trauma() { return trauma; },
+    /** LG4: de qué ancla cuelga el balanceo del tirón en el aire (null si no): lo dibuja vfx.js. Solo lee. */
+    get swingTo() { return swingAnchor?.item ?? null; },
     press(which) { grips[which].input = true; },
     release(which) { grips[which].input = false; grips[which].only = false; },
     /** Empuja esa moneda (la de combate, L24) mientras no se suelte: no agarra otra cosa aunque la pierda. */

@@ -3,7 +3,7 @@ id: LG5
 dueño: Gabi
 tipo: vfx
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [L79, LG3, LF6]
 ---
 ## Qué hay que hacer
@@ -46,3 +46,9 @@ Cada una con su efecto, legible y sin tapar la pantalla. Gabi lo prueba.
   F34 (`dash` y `frenzy` de partículas). Postergar sigue con el provisional de F34 y el Contragolpe con el de develop:
   son lo que falta de esta tarea. `mistPuff` (bruma de shader, para lo que se mueve a mano) vuelve a `vfx.js` junto a la
   de partículas.
+- 2026-12-11 — Gabi — Cambios pedidos probándolo en la sala `?sala=efectos-listos` (aprobados por Gabi el 2026-12-11): el contorno del peltre, un
+  30 % menos visible (`aura.js`, `LAYERS`); el Frenesí forma un puño de bruma alrededor de cada mano (cuatro nudillos,
+  palma y pulgar, orientado con el antebrazo), suelto al principio y apretado a los 6 golpes, del 10 % al 70 % como antes
+  (`frenzyMist`, `FIST`); a los 6, una onda de choque roja de 0,2 s (`frenzyPeak`, `crash.shock`). En la web todavía no
+  hay armas: cuando las haya, la bruma toma la forma de la hoja. Probados en la sala de LG4 y commiteados en esta rama.
+- 2026-12-12 — Gabi — Aprobado y mergeado a develop (junto con LG4 a LG11). Sin chequeos de la regla 15: Gabi pidió mergear solo con el build y las pruebas cortas del laboratorio. Las salas de prueba (`?sala=prueba-1`, `prueba-2`, `prueba-estano`, `prueba-cinc`, `prueba-laton`, `prueba-cobre`, `prueba-bronce`) quedan en develop por ahora, por decisión de Gabi (excepción a la regla 21). Para Lucho: GL4 (la Lluvia) y GL5 (lo que se tocó de su lógica). Para Fabri: GF3.

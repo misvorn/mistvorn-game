@@ -87,7 +87,7 @@ export function setDifficulty(npc, level = 'medio') {
   return npc;
 }
 /** El cartel provisional de cada estado (hasta los efectos de Gabi), del más al menos importante. */
-const STATE_LABELS = [['asleep', 'Dormido', '#8fb4e0'], ['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado', '#7fd17f'], ['panicked', 'Huyendo', '#f0c040'],
+export const STATE_LABELS = [['asleep', 'Dormido', '#8fb4e0'], ['surrendered', 'Rendido', '#e8e8e8'], ['tamed', 'Domado', '#7fd17f'], ['panicked', 'Huyendo', '#f0c040'],
   ['lost', 'Te perdió', '#9aa8c0'], ['rioted', 'Enardecido', '#e85a3a'], ['soothed', 'Aplacado', '#5aa0e8'],
   ['disheartened', 'Desalentado', '#8a7ac8'], ['greedy', 'Avaricia', '#e0c050'], ['lured', 'Distraído', '#d98a4a'], ['controlled', 'Controlado', '#c04aa8'], ['raging', 'Furia', '#e85a3a'], ['disarmed', 'Desarmado', '#b0b0b0']];
 
