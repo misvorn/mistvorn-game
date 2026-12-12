@@ -351,8 +351,9 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       if (fx.frenzyOn && !e.guarded) return frenzyHit(fx, at);
       if (e.guarded) crash.glint(spawn, at, BLOCK_GLINT, 0.6, 3);
       else crash.glint(spawn, at, HIT_GLINT, e.crit ? 1.4 : e.finisher ? 1.1 : 0.75, e.crit ? 8 : e.finisher ? 6 : 4);
-    } else if (e.type === 'parry') crash.glint(spawn, front(), [1, 1, 1], 1.5, 9);
-    else if (e.type === 'blocked' || e.type === 'deflected') crash.glint(spawn, front(), BLOCK_GLINT, 0.7, 4);
+    } else if (e.type === 'parry' || e.type === 'blocked') guardClash(fx, e.type, e.attacker);   // (FG2)
+    else if (e.type === 'hurt' && e.broke) guardClash(fx, 'broke', e.attacker);
+    else if (e.type === 'deflected') crash.glint(spawn, front(), BLOCK_GLINT, 0.7, 4);
     else if (e.type === 'hurt') crash.glint(spawn, fx.chestAt().clone(), HURT_GLINT, 0.7, 4);
   }
   /** LG5: al usar un poder (en el pecho) y donde pega (en el blanco), un chispazo blanco con el color de su metal. */
@@ -2105,6 +2106,47 @@ function slamWatch(fx, e) {
     slamBlast(fx, e.npc, e);
     return false;
   });
+}
+// --- FG2, ticket 3 (Gabi, 2026-12-12): el golpe contra tu guardia -----------------------------------------------------
+const CLASH = [1, 0.55, 0.2], CLASH_WHITE = [1, 0.95, 0.82], CLASH_RED = [1, 0.26, 0.1], DARK_MIST = [0.16, 0.14, 0.14];
+/** Dónde choca: la punta de su lanza si está cerca tuyo; si no, delante de tu pecho, de su lado. */
+function clashPoint(fx, who, toward) {
+  const chest = fx.chestAt().clone(), front = chest.clone().addScaledVector(toward, 0.5), sp = who?.spear;
+  if (!sp?.group.visible) return front;
+  const tip = new THREE.Vector3(0, sp.length, 0).applyQuaternion(sp.group.quaternion).add(sp.group.position);
+  const off = tip.sub(chest);
+  if (off.length() > 1.2) return front;
+  const ahead = off.dot(toward);
+  if (ahead < 0.35) off.addScaledVector(toward, 0.35 - ahead);   // (nunca adentro del cuerpo)
+  return chest.add(off);
+}
+/** Cubrirse: chispas cortas y apagadas, aguantaste. Parry: destello, lluvia de chispas hacia él y una onda fina: el premio.
+ *  Guardia rota: golpe seco, chispas rojizas hacia vos, bruma oscura y un temblor más. Sin arma de metal, polvo. */
+function guardClash(fx, kind, who) {
+  const toward = who?.position ? who.position.clone().sub(fx.player.position).setY(0) : new THREE.Vector3(-Math.sin(fx.player.look.y), 0, -Math.cos(fx.player.look.y));
+  if (toward.lengthSq() < 1e-4) toward.set(0, 0, 1);
+  toward.normalize();
+  const at = clashPoint(fx, who, toward), steel = who?.isArmed?.() === true && !who.heavy, back = toward.clone().negate();
+  const sparks = (dir, color, count, speed, spread, life, width = 0.014) => fx.smoke.streaks({ at: at.clone(), dir: dir.clone().normalize(), color, count, speed, spread, life, length: 0.7, width });
+  const high = (d, y) => d.clone().setY(y);
+  if (kind === 'blocked') {
+    if (steel) { fx.crash.glint(fx.spawn, at, CLASH, 0.75, 4); sparks(high(toward, 0.7), CLASH, 18, 8, 1.2, 0.35, 0.018); }
+    else cloud(fx, at, 1.5, DUST, 0.8, 0.9, 7, 2.6);   // (a los costados, que el cuerpo no lo tape)
+    puff(fx, at, steel ? 0.5 : 0.9, DUST, steel ? 0.3 : 0.55, 0.5, back.multiplyScalar(0.6));
+  } else if (kind === 'parry') {
+    fx.crash.glint(fx.spawn, at, [1, 1, 1], 1.9, 10);
+    wave(fx, at, 1.5, 0.04, 0.28);
+    if (steel) {
+      sparks(high(toward, 0.35), CLASH_WHITE, 26, 13, 0.65, 0.42, 0.018);
+      sparks(high(toward, 0.9), CLASH, 18, 8, 1.1, 0.5);
+    } else cloud(fx, at, 1.6, DUST, 0.85, 1, 8, 3);
+    puff(fx, at, 0.8, AIR, 0.3, 0.6, toward.clone().multiplyScalar(2));
+  } else {
+    fx.crash.glint(fx.spawn, at, CLASH_RED, 1.2, 6);
+    if (steel) sparks(high(back, 0.3), CLASH_RED, 20, 9, 0.9, 0.35, 0.018);
+    cloud(fx, at, 1.3, DARK_MIST, 0.9, 1.1, 7, 2);
+    fx.player.kick?.(0.14, 0.3, back);
+  }
 }
 /** La corona de la Arenga: un aro de bruma roja que gira suave sobre la cabeza, sin forma definida. */
 function crown(fx, who, on, strong = false) {

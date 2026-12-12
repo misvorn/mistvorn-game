@@ -29,7 +29,7 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 ## Tickets
 - [x] 1. (Aprobado por Gabi el 2026-12-12: zona en el piso y destello en la mira.) Anticipación (`attack:start`): la señal en el arma/cuerpo de que viene el golpe, distinta de la marca de `tin_read` y del aviso de la mira.
 - [x] 2. (Aprobado por Gabi el 2026-12-12.) Estela de la estocada (thrust, lunge) y del barrido (sweep) en la fase activa.
-- [ ] 3. Lanza contra tu guardia o contra metal: chispas (revisar el chispazo de LG5 que ya está).
+- [x] 3. (Aprobado por Gabi el 2026-12-12.) Lanza contra tu guardia o contra metal: chispas (revisar el chispazo de LG5 que ya está).
 - [ ] 4. (El golpe al piso del koloss, aprobado por Gabi el 2026-12-12; falta el golpe común.) Golpe que entra: polvo y destello (revisar lo de LG5 y el borde de pantalla de G24).
 - [ ] 5. Esquiva perfecta (`attack:dodge` con `perfect`).
 - [ ] 6. Herramienta: anotar lo elegido y por qué.
@@ -61,3 +61,7 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
   en columna y en nube, cascotes, tierra en corona, onda y bruma corrida más allá del borde, grietas que duran 5 s y
   temblor de cámara según la distancia (respeta la opción de temblor). El piso no se rompe de verdad: no es destructible.
 - 2026-12-12 — Gabi — Ticket 2 y golpe al piso del koloss aprobados y subidos a develop, con la tarea abierta (faltan el 3, el golpe común del 4, el 5 y el 6) y sin chequeos de la regla 15.
+- 2026-12-12 — Gabi — Ticket 3 (a prueba): `guardClash` en `vfx.js`, donde choca la punta de la lanza. Cubrirse: chispas
+  naranja cortas y un soplo de polvo. Parry: destello blanco, chispas hacia el que pegó y onda fina de aire. Guardia rota
+  (`hurt` con `broke`): chispas rojizas hacia vos, bruma oscura y un temblor más. El koloss (puños): polvo en vez de chispas.
+  Conviven con las chispitas, el sonido y el freno de F32 (`hit-punch.js`, Fabri), que salen también contra el koloss.
