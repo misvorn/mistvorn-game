@@ -195,7 +195,7 @@ function gaugeSign(time, color) {
 
 /** Lo que hace cada habilidad en cada evento. ctx = { s (1 o avivando), target, from, to, ... } */
 export const VFX = {
-  steel_light_push: { 'cast:hit': (fx, c) => shove(fx, c, +1) },
+  steel_light_push: { 'cast:hit': push },   // LG4: como el Tirón, en azul
   iron_pull: { 'cast:hit': pull },   // LG4: como la hebra de la Garra, sin gancho
   // la moneda básica sale sin ondas de aire (G12: Gabi no quería el chasquido ni la estela); donde pega, bruma
   steel_combat_coin: { 'cast:start': () => {}, impact: ping },
@@ -255,7 +255,7 @@ const STEEL_EVENTS = {
 };
 
 export function createVfx({ scene, air = null, camera, player, allomancy, steel, coins }) {
-  if (steel) steel.ownPull = true;   // LG4: la hebra del tirón agarrado la dibuja pull() (la de mirar sigue en steel-iron.js)
+  if (steel) steel.ownPull = steel.ownPush = steel.ownSwing = true;   // LG4: las hebras del tirón (también el balanceo en el aire) y del empuje agarrados las dibujan pull() y push() (la de mirar sigue en steel-iron.js)
   const live = [];
   const time = { value: 0 };
   const threads = [];
@@ -332,7 +332,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     pop(fx.chestAt().clone(), 1);
   }
 
-  const seen = { push: null, pull: null };
+  const seen = { push: null, pull: null, rope: null };
   const thrown = new WeakSet();
   const chest = () => fx.chest.copy(player.position).setY(player.position.y + (steel?.STEEL.CHEST ?? 1.2));
   fx.chest = new THREE.Vector3();
@@ -358,9 +358,13 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     // un agarre nuevo es el golpe del poder (steel-iron.js grab)
     if (steel) for (const [name, skill] of [['push', 'steel_light_push'], ['pull', 'iron_pull']]) {
       const t = steel.grips[name].target;
-      if (t && t !== seen[name] && !t.ref?.shot) emit(skill, 'cast:hit', { target: t });
+      if (t && t !== seen[name] && !t.ref?.shot) emit(skill, 'cast:hit', { target: t });   // (tu moneda, empujada o tirada: su hebra sigue en steel-iron.js hasta el ticket 8)
       seen[name] = t;
     }
+    // LG4: el tirón apretado en el aire balancea: también sale de las dos manos (cada ancla nueva, otra vez)
+    const rope = steel?.swingTo ?? null;
+    if (rope && rope !== seen.rope) emit('iron_pull', 'cast:hit', { target: rope, rope: true });
+    seen.rope = rope;
     // las monedas: tirada (desde la mano, en el cuadro del latigazo) y dónde pega una tirada
     if (coins) {
       let i = coins.events.length;
@@ -474,48 +478,6 @@ function fresh(list, f) {
   for (; i < list.length; i++) { list[i].fxv = true; f(list[i]); }
 }
 
-/** Empujar (+1) o tirar (−1): la hebra se enciende, una onda viaja por ella y revienta en la punta que recibe. */
-function shove(fx, { s, target }, sign) {
-  // el tirón (hierro) más suave que el empuje: 30% menos intenso y más difuminado (ondas y bruma más grandes, que
-  // reparten la deformación en más pantalla). Gabi, probándolo.
-  const soft = sign > 0 ? 1 : 1.4;
-  s *= sign > 0 ? 1 : 0.7;
-  const from = fx.chestAt().clone(), to = target.position.clone();
-  const dir = to.clone().sub(from), dist = dir.length();
-  if (dist < 0.1) return;
-  dir.divideScalar(dist);
-  const travel = Math.max(dist / 45, 0.12);
-  const color = MIST[sign > 0 ? 'steel' : 'iron'];
-  const start = () => fx.chestAt();
-  if (sign > 0) fx.thread(start, () => target.position, color, travel, s);
-  else fx.thread(() => target.position, start, color, travel, s);
-  // la onda por la hebra
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.025 * s)), true, travel, (k, m) => {
-    m.position.lerpVectors(from, to, sign > 0 ? ease(k) : 1 - ease(k));
-    m.quaternion.copy(q);
-    m.scale.set(0.35, 0.35, 0.55).multiplyScalar((0.8 + 0.6 * bell(k)) * soft);
-    m.material.uniforms.uAmp.value = 0.025 * s * bell(k * 0.8 + 0.2);
-  });
-  // la punta que recibe: en el metal al empujar, en el pecho al tirar
-  const end = sign > 0 ? to : from;
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.06 * s)), true, 0.4, (k, m) => {
-    m.position.copy(end);
-    m.scale.setScalar((0.1 + (sign > 0 ? 1.3 : 0.8) * ease(k) * s) * soft);
-    m.material.uniforms.uAmp.value = 0.06 * s * (1 - k);
-  }, travel * 0.85);
-  // el retroceso en quien empuja (fuerzas iguales y opuestas)
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.015 * s)), true, 0.3, (k, m) => {
-    m.position.copy(from).addScaledVector(dir, -0.35 * sign);
-    m.scale.setScalar((0.2 + 0.6 * ease(k)) * soft);
-    m.material.uniforms.uAmp.value = 0.015 * s * (1 - k);
-  });
-  // la bruma que la onda corre de lugar en la punta
-  after(fx, sign > 0 ? travel * 0.85 : 0, () => {
-    fx.smoke.puff({ at: to, color: [0.62, 0.66, 0.74], size: 0.4 * soft, density: 0.5 * s, life: 0.9, drift: dir.clone().multiplyScalar(3 * sign), count: 4 });
-    fx.smoke.streaks({ at: to, dir: dir.clone().multiplyScalar(sign), color, count: 6, speed: 7 * s, spread: 0.7 });
-  });
-}
 
 /** Donde pega una moneda tirada: la bruma que se levanta del lugar (G20: sin la onda expansiva, molestaba). */
 function ping(fx, { s, at, normal, delay = 0 }) {
@@ -918,13 +880,30 @@ function wellImpact(fx, p, npc) {
   fx.player.kick?.(0.05, 0.18);
   fx.run((k, _, t) => { if (t < 0.07) return true; fx.crash.glint(fx.spawn, p, SPARK, 1.6, 9); return false; });
 }
-/** Tirón básico (LG4, también LG1): mientras lo agarrás, la hebra de la Garra (sale de la mano, llega rápido y queda
- *  tendida), sin gancho; al llegar, un pulso chico en el metal. Mirando, la hebra tenue de siempre: así se distinguen. */
-function pull(fx, { target }) {
-  const grip = fx.steel?.grips.pull;
+/** Empuje básico (LG4, Gabi: "como el Tirón, azul"): la hebra de bruma azul sale de los puños mientras lo agarrás y, al
+ *  agarrarlo, una onda en el metal. */
+function push(fx, { target }) {
+  const grip = fx.steel?.grips.push;
   if (!target?.position || !grip) return;
-  fx.hold(() => handAt(fx), () => target.position, MIST.iron, 0.55, () => grip.target === target, 0.08);
+  fx.hold(() => fistsAt(fx, target.position), () => target.position, MIST.steel, 0.55, () => grip.target === target, 0.08);
   fx.run((k, _, t) => { if (t < 0.08) return true; if (grip.target === target) wave(fx, target.position.clone(), 0.7, 0.02, 0.2); return false; });
+}
+/** De dónde sale lo que dan las dos manos: de entre los puños si los dos apuntan, de la mano que apunta si el metal está
+ *  de costado (la más cerca), y en el medio una mezcla, para que no salte. */
+function fistsAt(fx, to) {
+  const l = handAt(fx, true), r = handAt(fx), dl = l.distanceTo(to), dr = r.distanceTo(to);
+  const near = dl < dr ? l : r, mid = l.clone().add(r).multiplyScalar(0.5);
+  return mid.lerp(near, THREE.MathUtils.smoothstep(Math.abs(dl - dr), 0.1, 0.4));
+}
+/** Tirón básico (LG4, también LG1): se tira con las dos manos: mientras lo agarrás, una hebra de bruma plateada de cada
+ *  una (Gabi: 40 % menos intensas que la de una sola), y al agarrarlo un pulso chico en el metal. Mirando, la hebra tenue
+ *  de siempre, del pecho: así se distinguen. */
+function pull(fx, { target, rope = false }) {
+  const steel = fx.steel;
+  if (!target?.position || !steel) return;
+  const alive = rope ? () => steel.swingTo === target : () => steel.grips.pull.target === target;   // (rope: el balanceo en el aire)
+  for (const left of [true, false]) fx.hold(() => handAt(fx, left), () => target.position, MIST.iron, 0.33, alive, 0.08);
+  fx.run((k, _, t) => { if (t < 0.08) return true; if (alive()) wave(fx, target.position.clone(), 0.7, 0.02, 0.2); return false; });
 }
 /** Metralla (LG4): poco en el disparo, un cúmulo breve de bruma azul delante que se dispersa con las monedas; cada moneda
  *  se lleva un poco y la arrastra como la cola de una estrella, que se apaga cuando pierde fuerza y cae; el impacto, obvio. */
