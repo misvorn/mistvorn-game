@@ -3,6 +3,7 @@
 //   ?sala=prueba-1 (o efectos-listos): los tickets aprobados de LG4 y LG5 (Garra, Ancla, Arrebatar, Pozo, Metralla,
 //     Empuje, Tirón, Moneda, Paso y Frenesí).
 //   ?sala=prueba-2: los cuatro nuevos (Escudo, Campo magnético, Lluvia e Imán de monedas) y lo que hacen juntos.
+//   ?sala=prueba-estano (LG6): los cinco de estaño, en los callejones del nivel de estaño, con el estaño siempre encendido.
 // Se borran al cerrar LG4 (SISTEMA_DE_TRABAJO, regla 21: la sala que crea una tarea se borra al mergearla).
 // Sumar uno: su id en las ranuras de su sala (o en OWN si va en su propia tecla) y, si hace falta, una estación.
 import { METAL_LEVELS, soldier } from './metals.js';
@@ -85,4 +86,15 @@ const PRUEBA_2 = {
   ],
 };
 
-export const VFX_ROOMS = [PRUEBA_1, PRUEBA_2];
+// --- sala de prueba de estaño (LG6): el nivel de estaño, con el estaño siempre encendido ---------------------------
+const tinLevel = METAL_LEVELS.find((l) => l.id === 'metal-estano');
+const TIN_NOTES = {
+  tin_trail: { what: 'El Rastro: de los tres que no te vieron, una huella de bruma de estaño donde está cada uno y después una por cada paso que da, hasta 10; la más vieja, tenue. Se ven a través de las paredes.',
+    how: ['Quieta y escondida: {tin_trail}.', 'Mirá que aparezca una sola huella por paso, alternando los pies.', 'Si te ven, dejan de ser predecibles: su rastro se va.'] },
+};
+const PRUEBA_ESTANO = {
+  ...tinLevel, id: 'prueba-estano', kind: 'efectos', name: 'Sala de prueba de estaño',
+  stations: tinLevel.stations.map((s) => ({ ...s, burn: ['tin'], ...TIN_NOTES[s.skill] })),
+};
+
+export const VFX_ROOMS = [PRUEBA_1, PRUEBA_2, PRUEBA_ESTANO];

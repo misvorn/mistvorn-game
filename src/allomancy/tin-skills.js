@@ -27,7 +27,7 @@ export const TIN = {
 
 export function createTinSkills({ camera, slots, senses, progress = null, allomancy = null, player = null, scene = null, aim = null, targets = () => [], now }) {
   const T = TIN, events = [];
-  let extremeUntil = -1, marked = null, markUntil = -1, hasteUntil = -1, trail = null;
+  let extremeUntil = -1, extremeFrom = -1, sightDelay = 0, marked = null, markUntil = -1, hasteUntil = -1, trail = null;
   const extreme = () => now() < extremeUntil;
   const markedNpc = () => (marked && now() < markUntil && !marked.down ? marked : null);
 
@@ -35,7 +35,7 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
   const aimNpc = () => aim?.take(T.MARK_RANGE) ?? null;
   function unmark() { if (marked) marked.playerHurt = 1; marked = null; }
 
-  senses.tin.extreme = extreme;
+  senses.tin.extreme = () => extreme() && now() >= extremeFrom + sightDelay;   // (LG6: la vista, cuando el efecto se juntó)
   senses.tin.marked = markedNpc;
 
   const power = (id) => skillStat(id, 'power', slots.levelOf(id));   // L73: dura más con el nivel
@@ -55,7 +55,7 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
     marked = npc; markUntil = now() + T.MARK_TIME * power('tin_mark'); npc.playerHurt = T.MARK_BONUS;
     slots.emit('impact', 'tin_mark', { target: npc, damage: 0 });
   }));
-  slots.handle('tin_extreme', timed('tin_extreme', T.EXTREME_TIME, () => { extremeUntil = now() + T.EXTREME_TIME * power('tin_extreme'); }));
+  slots.handle('tin_extreme', timed('tin_extreme', T.EXTREME_TIME, () => { extremeFrom = now(); extremeUntil = now() + T.EXTREME_TIME * power('tin_extreme'); }));
 
   // --- Lectura de combate ---
   const reading = () => !!allomancy && !!progress && progress.skillLevel('tin_read') >= 1 && allomancy.isBurning('tin');
@@ -142,7 +142,7 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
     if (now() >= trail.until) { clearTrail(); events.push({ type: 'trailEnd' }); return; }
     const pts = trail.npcs.filter((n) => !n.down && !n.inCombat).flatMap((n) => trailPoints(n)); // (si te ve, deja de ser predecible)
     trail.points = pts;
-    if (!scene) return;
+    if (!scene || api.ownTrail) return;   // (LG6: con ownTrail lo dibuja vfx.js)
     ribbonMat.uniforms.uTime.value = now();
     for (const n of trail.npcs) {
       if (!trail.ribbons.has(n)) trail.ribbons.set(n, ribbon());
@@ -153,8 +153,17 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
   }
   slots.handle('tin_trail', timed('tin_trail', T.TRAIL_TIME, startTrail));
 
-  return {
+  const api = {
     events, TIN,
+    /** LG6: con ownTrail, el Rastro lo dibuja vfx.js (acá no se dibuja la cinta). */
+    ownTrail: false,
+    /** LG6: cuántos segundos después de activar los Sentidos extremos se empieza a ver a la gente (lo fija vfx.js). */
+    get sightDelay() { return sightDelay; },
+    set sightDelay(v) { sightDelay = v; },
+    /** LG6: de cada uno que se rastrea: dónde estuvo (los últimos pasos) y dónde va a estar. Solo lee. */
+    get trailPaths() {
+      return trail ? trail.npcs.filter((n) => !n.down && !n.inCombat).map((n) => ({ npc: n, past: n.trail.slice(-T.TRAIL_STEPS), future: n.futureRoute?.(T.TRAIL_STEPS) ?? [] })) : [];
+    },
     /** F35: everything off at once (a station of a level that starts over). */
     reset() { extremeUntil = markUntil = hasteUntil = -1; unmark(); if (trail) clearTrail(); warns.length = 0; },
    
@@ -167,4 +176,5 @@ export function createTinSkills({ camera, slots, senses, progress = null, alloma
     get marked() { return markedNpc(); },
     update() { if (marked && !markedNpc()) unmark(); updateRead(); updateTrail(); },
   };
+  return api;
 }

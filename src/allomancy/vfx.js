@@ -212,6 +212,7 @@ export const VFX = {
   // G15: las de estaño (tin-skills.js) que siguen, como en Godot (player.gd start_mark, start_extreme)
   tin_mark: { 'cast:hit': mark },
   tin_extreme: { 'cast:hit': extreme },
+  tin_trail: { 'cast:hit': trailFx, impact: () => {} },   // LG6 (el impacto: la burbuja de estaño en cada uno, glint)
   // LG4: hierro
   iron_claw: { 'cast:hit': claw },
   iron_swing: { 'cast:hit': anchor, 'cast:end': swingOut },
@@ -242,7 +243,7 @@ const OTHER_EVENTS = {
   provoked: ['zinc_provoke', 'cast:hit'], zinc_provoke: null, rally: ['zinc_rally', 'cast:hit'], zinc_rally: null, burst: ['zinc_burst', 'cast:hit'], zinc_burst: null,
   contagion: ['zinc_contagion', 'cast:hit'], zinc_contagion: null, zinc_discord: null, discordStart: ['zinc_discord', 'cast:start'], controlled: ['zinc_discord', 'impact'],
   brass_calm: null, calmStart: ['brass_calm', 'cast:start'], calmed: ['brass_calm', 'impact'], relief: ['brass_relief', 'cast:hit'], brass_relief: null,
-  magnet: ['iron_coin_magnet', 'cast:hit'], magnetEnd: null, claw: ['iron_claw', 'cast:hit'], snatch: ['iron_snatch', 'cast:hit'], well: ['iron_well', 'cast:hit'], probed: ['bronze_probe', 'cast:hit'], bronze_probe: null,
+  magnet: ['iron_coin_magnet', 'cast:hit'], magnetEnd: null, trail: ['tin_trail', 'cast:hit'], trailEnd: null, claw: ['iron_claw', 'cast:hit'], snatch: ['iron_snatch', 'cast:hit'], well: ['iron_well', 'cast:hit'], probed: ['bronze_probe', 'cast:hit'], bronze_probe: null,
   decoyCount: ['copper_decoy', 'cast:hit'], copper_decoy: null, decoyBlast: ['copper_decoy', 'impact'], mirrored: ['copper_mirror', 'impact'] };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
@@ -473,6 +474,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     /** G14/G15: peltre, estaño y el cuerpo a cuerpo; de la ranura, solo a quién pega cada poder (impact). */
     others({ iron = null, pewter = null, tin = null, zinc = null, brass = null, copper = null, bronze = null, melee = null, slots = null, targets = null }) {
       Object.assign(fx, { iron, pewter, tin, zinc, brass, copper, bronze, melee });
+      if (tin) tin.ownTrail = true;   // (LG6: el Rastro, acá)
       if (targets) fx.targets = targets;   // (LG4: a quién mirar si queda aturdido)
       fx.hits = {};
       slots?.on('cast:hit', ({ skill_id }) => { fx.hits[skill_id] = fx.time.value; });
@@ -931,7 +933,7 @@ function snatch(fx, { npc }) {
   const w = iron.held.find((h) => h.owner === npc && !h.flying);
   if (!w) return;
   const pos = w.pos, mesh = w.mesh, held = () => iron.held.some((h) => h.pos === pos && !h.flying);
-  hookLine(fx, () => pos, held, 0.06, MIST.steel, 0.6);   // (Gabi: un 40 % más tenue que el de la Garra)
+  hookLine(fx, () => pos, held, 0.06, MIST.iron, 0.6);   // (Gabi: un 40 % más tenue que el de la Garra)
   // el arranque: golpe fuerte en su mano
   const at = pos.clone();
   fx.run((k, _, t) => {
@@ -958,7 +960,7 @@ function snatch(fx, { npc }) {
     lastVel.copy(now.velocity);
     if (now.flying) return;
     wait -= t - last; last = t;
-    if (wait <= 0) { wait = 0.12; puff(fx, pos.clone(), 0.75, MIST.steel, 0.09, 0.8, new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.3, (Math.random() - 0.5) * 0.4)); }
+    if (wait <= 0) { wait = 0.12; puff(fx, pos.clone(), 0.75, MIST.iron, 0.09, 0.8, new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.3, (Math.random() - 0.5) * 0.4)); }
     const warn = SNATCH_WARN.findIndex((s) => now.left <= s && now.left > s - WARN_LEN);
     if (warn >= 0 && mesh) {   // vibra (después de que la lógica la ubicó en este cuadro)
       mesh.position.x += (Math.random() - 0.5) * 0.09; mesh.position.y += (Math.random() - 0.5) * 0.09; mesh.position.z += (Math.random() - 0.5) * 0.09;
@@ -1010,7 +1012,7 @@ const tendrilMat = (time, color) => new THREE.ShaderMaterial({
     }`,
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
 });
-function tendril(fx, at, { delay = 0, far = 7, life = 1.2, width = 0.55, density = 0.5 } = {}) {
+function tendril(fx, at, { delay = 0, far = 7, life = 1.2, width = 0.55, density = 0.5, color = STEEL_GREY, twist = 1 } = {}) {
   const pos = new Float32Array(TENDRIL_N * 2 * 3), uv = new Float32Array(TENDRIL_N * 2 * 2), index = [];
   for (let i = 0; i < TENDRIL_N; i++) { const x = i / (TENDRIL_N - 1); uv.set([x, -1, x, 1], i * 4); }
   for (let i = 0; i < TENDRIL_N - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
@@ -1018,10 +1020,10 @@ function tendril(fx, at, { delay = 0, far = 7, life = 1.2, width = 0.55, density
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(index);
-  const mat = tendrilMat(fx.time, STEEL_GREY);
+  const mat = tendrilMat(fx.time, color);
   const dispose = mat.dispose.bind(mat);
   mat.dispose = () => { dispose(); geo.dispose(); };
-  const a0 = Math.random() * Math.PI * 2, y0 = (Math.random() * 1.6 - 0.5) * far * 0.5, turns = (0.6 + Math.random() * 0.7) * (Math.random() < 0.5 ? -1 : 1);
+  const a0 = Math.random() * Math.PI * 2, y0 = (Math.random() * 1.6 - 0.5) * far * 0.5, turns = twist * (0.6 + Math.random() * 0.7) * (Math.random() < 0.5 ? -1 : 1);
   const point = (u, t, out) => {   // u: 0 afuera, 1 en el centro
     const r = far * (1 - u) ** 1.25, ang = a0 + turns * Math.PI * 2 * u + t * 0.8 * Math.sign(turns);
     return out.set(at.x + Math.cos(ang) * r, at.y + y0 * (1 - u) ** 1.5, at.z + Math.sin(ang) * r);
@@ -1492,7 +1494,20 @@ function sign(fx, npc, material, on, delay = 0, size = 1, above = 0) {
 }
 /** LF3 (provisional, LG6): el vigía que da la alarma: un ojo de alerta rojo encima un rato (o hasta que cae). */
 const ALERT_RED = [0.95, 0.12, 0.05], ALERT_TIME = 3.5;
-const alertSign = (fx, npc) => sign(fx, npc, markSign(fx.time, ALERT_RED, true), (t) => t < ALERT_TIME && !npc.down, 0, 1.5);
+/** (LG6, Gabi: "hacelo y lo vemos"): además del ojo, el cuerno se ve: tres toques, cada uno un aro de bruma roja que se
+ *  abre a la altura de la cabeza y un latido del aire, para que se lea de lejos quién llamó y hasta dónde llega. */
+function alertSign(fx, npc) {
+  sign(fx, npc, markSign(fx.time, ALERT_RED, true), (t) => t < ALERT_TIME && !npc.down, 0, 1.5);
+  for (let blow = 0; blow < 3; blow++) after(fx, blow * 0.6, () => {
+    if (npc.down) return;
+    const at = lift(npc.position, (npc.height ?? 1.8) + 0.1);
+    wave(fx, at, 5, 0.03, 0.6, 0, 0.25);
+    for (let i = 0; i < 14; i++) {
+      const ang = (Math.PI * 2 * i) / 14, out = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang));
+      puff(fx, at.clone().addScaledVector(out, 0.4), 0.35, ALERT_RED, 0.32 - blow * 0.06, 0.9, out.multiplyScalar(5).setY(0.3));
+    }
+  });
+}
 /** LF8 (pedido de Fabri, provisional hasta LG6): la Marca del cazador se lee como el Track de Bounty Hunter: un hilo de
  *  bruma va de tu mano a la presa, queda un ojo de bruma sobre su cabeza y, mientras dura, deja un rastro por donde pasa. */
 function mark(fx) {
@@ -1517,54 +1532,35 @@ function mark(fx) {
   }, 0.25);
   fx.crash.bubble(fx.spawn, lift(npc.position, 1.2), TIN_GOLD, 1.6);   // LG5: la burbuja sobre el marcado
 }
-/** LF8 (pedido de Fabri, provisional hasta LG6): los Sentidos extremos como el Ultra Instinto: primero todo se calla y el
- *  aire se junta en ella; después revienta en bruma de plata y queda un aura que sube pegada al cuerpo, con volutas que
- *  se escapan. Todo fino y transparente: la cámara va detrás de ella y tiene que verse para dónde va. */
-const SURGE = 0.7;
+/** Sentidos extremos (LG6, Gabi): como el Pozo, sin lo brusco: brumas de estaño, doradas y difusas, se arremolinan en
+ *  ella en 0,7 s, muchas ráfagas sutiles que giran rápido; al juntarse se sueltan apenas y recién ahí se ve a la gente (tin.sightDelay: el humo detrás de las
+ *  paredes y el reborde de los que se ven, senses.js). */
+const SIGHT = 0.7, EXTREME_GOLD = [0.93, 0.82, 0.55];
 function extreme(fx) {
-  const p = fx.player, on = () => fx.tin.extreme;
-  waveIn(fx, fx.chestAt().clone(), 5, 0.04, SURGE);
-  // el estallido
-  fx.run(() => {
-    const at = fx.chestAt().clone();
-    wave(fx, at, 6, 0.07, 0.6);
-    wave(fx, lift(p.position, 0.15), 4.5, 0.045, 0.7, 0.08, 0.12);
-    for (let i = 0; i < 9; i++) {
-      const a = (Math.PI * 2 * i) / 9, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-      puff(fx, lift(p.position, 0.1).addScaledVector(out, 0.4), 0.45, TIN_SILVER, 0.22, 0.7, out.clone().multiplyScalar(2.6).setY(0.2));
-      if (i % 2) puff(fx, lift(p.position, 0.5).addScaledVector(out, 0.35), 0.3, TIN_SILVER, 0.35, 0.8, out.multiplyScalar(0.4).setY(5));
-    }
-    return false;
-  }, SURGE);
-  // el aura: la llama de bruma, y el aire que tiembla alrededor
-  let level = 0, ending = false, last = 0, flare = 1;
-  fx.spawn(new THREE.Mesh(AURA, auraMist(fx.time, TIN_SILVER)), false, Infinity, (k, m, t) => {
-    const dt = t - last; last = t;
-    ending ||= !on();
-    level = ending ? Math.max(level - dt * 1.2, 0) : Math.min(level + dt * 6, 1);
-    flare = 1 + 0.9 * Math.exp(-t * 2.6);
-    m.rotation.y = Math.atan2(fx.camera.position.x - p.position.x, fx.camera.position.z - p.position.z);
-    m.position.set(p.position.x - 0.35 * Math.sin(m.rotation.y), p.position.y, p.position.z - 0.35 * Math.cos(m.rotation.y));   // (detrás de ella, aunque corra inclinada)
-    m.material.uniforms.uDensity.value = 0.92 * level;
-    m.material.uniforms.uReach.value = flare * (1 + 0.1 * Math.sin(t * 3)) * (0.4 + 0.6 * level);
-    return !(ending && level <= 0);
-  }, SURGE);
-  fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.01)), true, Infinity, (k, m, t) => {
-    m.position.copy(p.position); m.position.y += 1.05;
-    m.scale.set(0.8, 1.35, 0.8).multiplyScalar(1 + 0.04 * Math.sin(t * 9));
-    m.material.uniforms.uAmp.value = 0.01 * level * flare;
-    return !(ending && level <= 0);
-  }, SURGE);
-  // las volutas que suben
+  const p = fx.player, at = fx.chestAt().clone();
+  if (fx.tin) fx.tin.sightDelay = SIGHT;
+  fx.run((k, _, t) => { at.copy(fx.chestAt()); return t < SIGHT + 0.5; });   // (el centro la sigue si se mueve)
+  for (let i = 0; i < 22; i++) tendril(fx, at, { delay: Math.random() * 0.3, far: 1.8 + Math.random() * 1.4, life: 0.45 + Math.random() * 0.25, width: 0.6, density: 0.15, color: EXTREME_GOLD, twist: 1.7 });
+  // bruma suelta que da vueltas alrededor de ella y se va cerrando
   let wait = 0, then = 0;
   fx.run((k, _, t) => {
-    if (!on()) return false;
+    if (t >= SIGHT) return false;
     wait -= t - then; then = t;
-    if (wait > 0) return;
-    wait = 0.16;
-    const a = Math.random() * Math.PI * 2;
-    puff(fx, new THREE.Vector3(Math.cos(a) * 0.4, 0.2 + Math.random() * 0.9, Math.sin(a) * 0.4).add(p.position), 0.12, TIN_SILVER, 0.5, 0.8, new THREE.Vector3(0, 2.2, 0));
-  }, SURGE);
+    if (wait > 0) return true;
+    wait = 0.03;
+    const ang = Math.random() * Math.PI * 2, out = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)), r = 1.1 - 0.6 * t / SIGHT;
+    const swirl = new THREE.Vector3(-out.z, 0.2, out.x).multiplyScalar(2.8).addScaledVector(out, -0.9);
+    puff(fx, lift(p.position, 0.3 + Math.random() * 1.3).addScaledVector(out, r), 0.26, EXTREME_GOLD, 0.11, 0.5, swirl);
+    return true;
+  });
+  // juntas: se sueltan apenas, sin golpe
+  after(fx, SIGHT, () => {
+    wave(fx, fx.chestAt().clone(), 2.6, 0.01, 0.7);
+    for (let i = 0; i < 10; i++) {
+      const ang = (Math.PI * 2 * i) / 10, out = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang));
+      puff(fx, lift(p.position, 0.6 + 0.6 * Math.random()).addScaledVector(out, 0.35), 0.38, EXTREME_GOLD, 0.1, 1.2, out.multiplyScalar(1.1).setY(0.2));
+    }
+  });
 }
 
 // --- F34: iron, pewter, brass, copper and bronze of L77-L82 (provisional, FG3) -----------------------------------------
@@ -1827,12 +1823,137 @@ function yieldDown(fx, { target: npc }) {
   sweep(fx, npc.position.clone(), 3, BRASS_MIST, 0.9, 1, 0.6);
   for (let i = 0; i < 10; i++) fx.smoke.puff({ at: lift(npc.position, 1.5).add(around(0.4)), color: BRASS_MIST, size: 0.3, density: 0.7, life: 1.3, drift: around(0.8).setY(-1.3), count: 1 });
 }
+/** Rastro (LG6, Gabi): de los 3 que no te vieron, huellas en el piso de los 10 pasos de donde estuvieron y los 10 de
+ *  donde van a pasar: un par de pies por paso, con forma definida en un 70 % y el resto bruma que se deshace en el borde.
+ *  La bruma va del 70 % en el paso pegado a él al 10 % en el más lejano (atrás y adelante). Reemplaza la cinta con
+ *  flechas (F34, tin-skills.js) y los halos. */
+const TRAIL_TINT = [0.86, 0.9, 0.74];   // (el del humo del estaño, senses.js, un poco más claro)
+const FOOT = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const footMat = (time) => new THREE.ShaderMaterial({
+  uniforms: { uTime: time, uDensity: { value: 0 }, uColor: { value: new THREE.Color().setRGB(...TRAIL_TINT, THREE.SRGBColorSpace) }, uSeed: { value: Math.random() * 50 } },
+  vertexShader: /* glsl */`
+    varying vec2 vUv; varying vec3 vWorld;
+    void main() { vUv = uv - 0.5; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: NOISE + /* glsl */`
+    uniform float uTime, uDensity, uSeed; uniform vec3 uColor; varying vec2 vUv; varying vec3 vWorld;
+    float blob(vec2 p, vec2 c, vec2 r) { vec2 q = (p - c) / r; return 1.0 - length(q); }
+    void main() {
+      vec2 p = vec2(vUv.x, -vUv.y);   // (y: hacia la punta del pie)
+      float n = vnoise(vec3(vWorld.xz * 9.0, uTime * 0.4 + uSeed)) - 0.5;
+      float shape = max(max(blob(p, vec2(0.0, -0.27), vec2(0.27, 0.19)), blob(p, vec2(0.02, 0.1), vec2(0.33, 0.27))),
+        max(max(blob(p, vec2(-0.17, 0.38), vec2(0.08, 0.08)), blob(p, vec2(-0.05, 0.42), vec2(0.07, 0.07))),
+            max(blob(p, vec2(0.06, 0.41), vec2(0.06, 0.06)), blob(p, vec2(0.16, 0.37), vec2(0.055, 0.055)))));
+      float clear = smoothstep(0.0, 0.18, shape);                       // la forma del pie
+      float mist = smoothstep(-0.35, 0.25, shape + n * 0.55);           // la bruma que se deshace en el borde
+      float a = mix(mist, clear, 0.56) * (0.75 + 0.5 * n);   // (Gabi: un 20 % menos definidas que el 70 %)
+      gl_FragColor = vec4(uColor, uDensity * clamp(a, 0.0, 1.0));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,   // (Gabi: los pasos se oyen: a través de las paredes)
+});
+/** (Gabi, 2026-12-12) Las huellas, de a una: al usarlo, una donde está cada uno; después, una por cada paso que da (pie
+ *  izquierdo y derecho alternados), hasta 10: con la undécima se borra la primera. La más vieja tenue (10 %) y la última
+ *  a 70 %. Solo donde pisó: no hay huellas adelante. Cada huella se inclina hacia tu cámara, para que se lea en
+ *  perspectiva desde donde estás, también a través de las paredes. */
+const STRIDE = 0.75, STEPS = 10, TILT = 0.6;   // m entre pasos; huellas que quedan; radianes que se inclina hacia la cámara
+function trailFx(fx) {
+  const tin = fx.tin;
+  if (!tin || fx.trailOn) return;   // (un Rastro nuevo mientras dura: el mismo dibujo sigue)
+  fx.trailOn = true;
+  const feet = [], walked = new Map(), dir = new THREE.Vector3(), side = new THREE.Vector3(), toCam = new THREE.Vector3(), axis = new THREE.Vector3();
+  const yawQ = new THREE.Quaternion(), tiltQ = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
+  const foot = (i) => feet[i] ??= (() => {
+    const m = new THREE.Mesh(FOOT, footMat(fx.time));
+    m.renderOrder = 3; m.frustumCulled = false; fx.scene.add(m);
+    return m;
+  })();
+  let n = 0;
+  const place = (q, density) => {
+    const m = foot(n++);
+    m.visible = density > 0.005;
+    m.position.set(q.at.x, q.at.y + 0.04, q.at.z);
+    yawQ.setFromAxisAngle(UPV, q.yaw);
+    toCam.subVectors(fx.camera.position, m.position).setY(0);
+    if (toCam.lengthSq() > 1e-4) { axis.crossVectors(UPV, toCam.normalize()).normalize(); tiltQ.setFromAxisAngle(axis, TILT); } else tiltQ.identity();
+    m.quaternion.multiplyQuaternions(tiltQ, yawQ);
+    m.scale.set(0.17 * q.lr, 1, 0.3);   // (el izquierdo, espejado)
+    m.material.uniforms.uDensity.value = density;
+  };
+  const print = (w, npc, yaw) => {
+    side.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(0.11 * w.lr);   // (al costado de por donde va)
+    w.prints.push({ at: npc.position.clone().add(side), yaw, lr: w.lr });
+    if (w.prints.length > STEPS) w.prints.shift();
+    w.last.copy(npc.position); w.lr = -w.lr;
+  };
+  let level = 0, then = 0, paths = [];
+  fx.run((k, _, t) => {
+    const dt = t - then; then = t;
+    const on = tin.tracing;
+    if (on) paths = tin.trailPaths;
+    level = on ? Math.min(level + dt * 2.5, 1) : Math.max(level - dt * 3, 0);
+    n = 0;
+    for (const { npc } of paths) {
+      let w = walked.get(npc);
+      if (!w) {   // la primera: donde está ahora
+        walked.set(npc, w = { last: npc.position.clone(), lr: 1, prints: [] });
+        const face = npc.heading ?? npc.face;
+        print(w, npc, face ? Math.atan2(face.x, face.z) : 0);
+      }
+      dir.subVectors(npc.position, w.last).setY(0);
+      if (on && dir.length() >= STRIDE) print(w, npc, Math.atan2(dir.x, dir.z));
+      w.prints.forEach((q, i) => place(q, level * (w.prints.length === 1 ? 0.7 : 0.1 + 0.6 * i / (w.prints.length - 1))));
+    }
+    for (let i = n; i < feet.length; i++) feet[i].visible = false;
+    if (on || level > 0) return true;
+    for (const m of feet) { fx.scene.remove(m); m.material.dispose(); }
+    fx.trailOn = false;
+    return false;
+  });
+}
 /** Combat reading: an arc over the one who attacks that closes just when the blow lands. */
 function read(fx, { npc }) {
   const w = fx.tin.warnList.find((x) => x.npc === npc);
   if (!w) return;
   const mat = gaugeSign(fx.time, [1, 0.66, 0.28]), from = fx.time.value, dur = Math.max(w.hitsAt - w.born, 0.05);
   sign(fx, npc, mat, () => { mat.uniforms.uFill.value = Math.min((fx.time.value - from) / dur, 1); return fx.tin.warnList.includes(w); }, 0, 1, OVER_LABEL);
+  readArc(fx, w, from, dur);
+}
+/** La Lectura junto a la mira (LG6, Gabi): un medio círculo fino alrededor de la mira, como un tercer aro por fuera de
+ *  la de siempre, del lado de donde viene el golpe; se cierra desde las puntas hacia el medio y pasa de ámbar a rojo
+ *  justo cuando pega. Si el que ataca no está a la vista (de costado o de atrás), además se enciende el borde de la
+ *  pantalla de ese lado, como cuando baja la vida. Todas las señales, cerca de la mira. HTML encima del lienzo. */
+const READ_CSS = `.rd{position:fixed;left:50%;top:50%;width:76px;height:76px;margin:-38px;pointer-events:none;z-index:4;transition:opacity .15s;filter:drop-shadow(0 0 1px rgba(0,0,0,.8)) drop-shadow(0 0 3px rgba(255,140,50,.35))}
+.rd-edge{position:fixed;inset:0;pointer-events:none;z-index:3;transition:opacity .2s}`;
+const READ_ARC = ['M -37 0 A 37 37 0 0 1 0 -37', 'M 37 0 A 37 37 0 0 0 0 -37'];
+const SEEN = new THREE.Vector3();
+function readArc(fx, w, from, dur) {
+  if (typeof document === 'undefined') return;
+  if (!document.getElementById('rd-css')) { const css = document.createElement('style'); css.id = 'rd-css'; css.textContent = READ_CSS; document.head.append(css); }
+  const el = document.createElement('div'), glow = document.createElement('div');
+  el.className = 'rd'; glow.className = 'rd-edge';
+  el.innerHTML = '<svg viewBox="-50 -50 100 100">' + READ_ARC.map((d) => `<path d="${d}" fill="none" stroke="rgba(255,226,166,.14)" stroke-width="1.6" stroke-linecap="round"/>`).join('')
+    + READ_ARC.map((d) => `<path class="rd-fill" d="${d}" fill="none" stroke-width="2.2" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>`).join('') + '</svg>';
+  document.body.append(glow, el);
+  const fills = el.querySelectorAll('.rd-fill'), f = new THREE.Vector3(), d = new THREE.Vector3(), warm = new THREE.Color(1, 0.72, 0.3), hot = new THREE.Color(1, 0.2, 0.08), c = new THREE.Color();
+  let gone = -1;
+  fx.run((k, _, t) => {
+    if (gone < 0 && !fx.tin.warnList.includes(w)) gone = t;
+    if (gone >= 0 && t - gone > 0.25) { el.remove(); glow.remove(); return false; }
+    fx.camera.getWorldDirection(f).setY(0).normalize();
+    d.subVectors(w.npc.position, fx.player.position).setY(0);
+    const ang = Math.atan2(d.x * -f.z + d.z * f.x, d.dot(f)), fill = Math.min((fx.time.value - from) / dur, 1);
+    el.style.transform = `rotate(${ang}rad)`;
+    el.style.opacity = gone >= 0 ? '0' : '0.85';
+    c.copy(warm).lerp(hot, fill * fill);
+    for (const p of fills) { p.setAttribute('stroke-dashoffset', String(1 - fill)); p.setAttribute('stroke', `#${c.getHexString()}`); }
+    // ¿lo ve de frente? (en pantalla, sin contar los bordes)
+    SEEN.copy(w.npc.position).setY(w.npc.position.y + 1.1).project(fx.camera);
+    const seen = SEEN.z < 1 && Math.abs(SEEN.x) < 0.8 && Math.abs(SEEN.y) < 0.9;
+    const x = 50 + 62 * Math.sin(ang), y = 50 - 62 * Math.cos(ang);
+    glow.style.background = `radial-gradient(ellipse 55% 70% at ${x}% ${y}%, rgba(200,40,20,${(0.18 + 0.42 * fill).toFixed(3)}), rgba(200,40,20,0) 70%)`;
+    glow.style.opacity = gone >= 0 || seen ? '0' : '1';
+    return true;
+  });
 }
 /** The perfect dodge read in time: the world falls behind her while it lasts. */
 function haste(fx) {

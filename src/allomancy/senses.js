@@ -20,6 +20,9 @@ const EAR_RANGE = 22, EAR_FLARE = 8, EAR_DELAY = 0.5, HISTORY = 1, LOS_EVERY = 0
 const BRONZE_RANGE = 60, PULSE_EVERY = 0.8, PULSE_LIFE = 0.7, WARN_TINT = [1, 0.95, 0.6];
 const TIN_TINT = [0.82, 0.86, 0.72], HAZE_TINT = [0.6, 0.1, 0.05], MARK_TINT = [1, 0.92, 0.65];
 const MARK_RANGE = 80, EXTREME_RANGE = 45;
+/** LG6 (Gabi, 2026-12-11): con el estaño solo encendido (la pasiva) no se ve a nadie a través de las paredes; eso queda
+ *  para las habilidades activas (Marca y Sentidos extremos). true vuelve a como era (Godot). Falta el acuerdo de Lucho. */
+const EAR_THROUGH = false;
 /** Por modo: retraso del humo (s), volutas por segundo, borde de frente y color. */
 const MODES = { ear: [EAR_DELAY, 16, 0.35, TIN_TINT], extreme: [0, 25, 0.35, TIN_TINT], mark: [0.2, 44, 0.8, MARK_TINT] };
 
@@ -114,6 +117,7 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
         const [delay, rate, rim, tint] = MODES[mode ?? 'ear'];
         person.man?.object.children.forEach((mesh) => mesh.material.emissive.setRGB(...tint).multiplyScalar(near && !k.blocked ? rim : 0));
         if (!near) { k.emit = 0; k.nextLos = 0; return; }
+        if (mode === 'ear' && k.blocked && !EAR_THROUGH) { k.emit = 0; return; }   // (LG6: la pasiva no atraviesa paredes)
         this.seen.push({ person, through: k.blocked, mode });
         if (!k.blocked) return;
         const old = delay > 0 ? sample(k.history, time - delay, person.position) : person.position;
