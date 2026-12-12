@@ -131,9 +131,23 @@ export function setup() {
     async tin_mark() { const n = h.foes()[0]; await h.lock(n); await h.use('tin_mark'); for (let i = 0; i < 12 && !stage.passed && !n.down; i++) await h.punch(n, 1, true); },
     async tin_trail() {
       await h.wait(20); await h.use('tin_trail'); await h.wait(10);
-      // in the gaps of the rounds: she waits while somebody is close to the next corner
-      const free = (x, z) => h.foes().every((n) => Math.hypot(n.position.x - x, n.position.z - z) > 14.6);
-      for (const [x, z] of [[-5, -88], [-4.5, -92.5], [-13, -93], [-13.5, -105], [-13.5, -113], [-4.8, -119], [0, -119.5]]) { await h.until(() => free(x, z) || h.S.mem.seen, 1500); await h.walk(x, z, 600); if (h.S.mem.seen) break; }
+      const crouch = async (on) => { for (let i = 0; i < 6 && !!ctl.crouched !== on; i++) { player.drive = { x: 0, y: 0, crouch: true }; await h.wait(1); player.drive = null; await h.wait(1); } };   // (FE1: crouched, as it is played)
+      // in the gaps of the rounds: she waits while somebody near the stretch to the next corner is looking at it (FE1: they see ahead)
+      const free = (x, z) => h.foes().every((n) => {
+        const ax = ctl.position.x, az = ctl.position.z, dx = x - ax, dz = z - az, l2 = dx * dx + dz * dz || 1;
+        const gap = (q) => { const t = Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.z - az) * dz) / l2)); return Math.hypot(ax + dx * t - q.x, az + dz * t - q.z); };
+        // (crouched, as the Trail shows where he will be and which way he will walk while she crosses: never within his sight ahead,
+        //  7 m crouched, unless walking away from the stretch; never within his side sight, 2.8 m)
+        const pts = [n.position, ...n.futureRoute(Math.ceil(Math.sqrt(l2) / 1.2) + 2)];
+        let hx = n.heading.x, hz = n.heading.z, px = hx, pz = hz;   // (p: the way he came: at the end of his round he stands a while still looking that way)
+        const looksAway = (q, x0, z0) => [0, 0.5, 1].every((k) => x0 * (ax + dx * k - q.x) + z0 * (az + dz * k - q.z) < 0);
+        return pts.every((q, i) => {
+          if (i && Math.hypot(q.x - pts[i - 1].x, q.z - pts[i - 1].z) > 0.3) { px = hx; pz = hz; hx = q.x - pts[i - 1].x; hz = q.z - pts[i - 1].z; }
+          const d = gap(q), away = looksAway(q, hx, hz) && looksAway(q, px, pz);
+          return d > 7.6 || (d > 3.4 && away);
+        });
+      });
+      for (const [x, z] of [[-5, -88], [-4.5, -92.5], [-13, -93], [-13.5, -113], [-4.8, -119], [0, -119.5]]) { await crouch(true); await h.until(() => free(x, z) || h.S.mem.seen, 2400); await h.walk(x, z, 1500); if (h.S.mem.seen) break; }
       h.note = h.S.mem.seen ? `visto en ${ctl.position.x.toFixed(0)}, ${ctl.position.z.toFixed(0)}` : 'sin que lo vean';
     },
     async tin_extreme() { await h.use('tin_extreme'); await h.wait(40); for (const n of h.foes().slice(0, 3)) await h.punch(n, 1, true); },

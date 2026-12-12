@@ -226,6 +226,8 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       }
       if (switchAt === Infinity) switchAt = npc.time + decisionLead;
     },
+    /** FE1 (for the checks): stops dead, with nothing planned. */
+    halt() { desired.set(0, 0, 0); pending.set(0, 0, 0); switchAt = Infinity; velocity.set(0, 0, 0); },
     /** FL2: ¿hay una pared entre él y `goal` (con camino por la navmesh)? Se mira cada 0,3 s. Así los que esperan en el anillo de FL3 saben que no llegaron. */
     walledOff(goal) {
       if (npc.time >= walledAt) { walledAt = npc.time + 0.3; walled = !!steerPoint(goal); }

@@ -102,5 +102,4 @@ las de Lucho: arrancan con un disparo a mano y se enganchan al integrar (D2).
 | Cinc, latón | L83 cinc · L84 latón | LF7 cinc y latón | LG7 cinc y latón |
 | Sonido | — | LF9 sonido de las nuevas | — |
 
-Integraciones (`LE<n>`): una por metal cuando estén las tres partes. `LE1` (acero) se reduce a Empuje, Tirón, Moneda,
-Escudo y Campo; la Metralla entra en una integración posterior.
+Integraciones (`LE<n>`): se decidió (2026-12-11, Lucho) no hacer integraciones por metal; `LE1` (acero) se borró. Cada habilidad se cierra con su prueba y la aprobación del dueño.

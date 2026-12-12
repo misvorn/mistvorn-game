@@ -28,6 +28,7 @@ export async function soldierCheck() {
         steel.release('push'); steel.release('pull'); metals.stopAll(); coins.collect();
         p.ctl.position.set(x, terrain.heightAt(x, z), z); p.ctl.velocity.set(0, 0, 0); still(); p.look.set(-0.1, 0, 0);
         S.revive(); S.position.set(x, terrain.heightAt(x, z - d), z - d); S.velocity.set(0, 0, 0);
+        S.standFacing(p.ctl.position, 2);   // (FE1: he only sees ahead: looking at her, as before)
         await step(2);
       };
       const aimAt = async (pt) => {
@@ -44,6 +45,13 @@ export async function soldierCheck() {
       res.sospecha = { al0_4: S.mode(), nivel: +(S.susp?.level ?? 0).toFixed(2), signo: S.susp?.stage ?? null };
       await step(60 * 4);
       res.sospecha.alFinal = S.mode();
+      // FE1: sólo ve hacia adelante: a 5 m por la espalda no sospecha; agachada a 8 m de frente, tampoco (de pie, sí: el 0)
+      await put(0, 90, 5); S.standFacing(S.position.clone().setZ(S.position.z - 5));
+      await step(60 * 3);
+      res.vision = { espalda: { modo: S.mode(), nivel: +(S.susp?.level ?? 0).toFixed(2) } };
+      await put(0, 90, 8); p.drive = { ...p.drive, crouch: true }; await step(1); still(); await step(60 * 3);
+      res.vision.agachada = { agachada: !!p.ctl.crouched, modo: S.mode(), nivel: +(S.susp?.level ?? 0).toFixed(2) };
+      p.drive = { ...p.drive, crouch: true }; await step(1); still(); await step(10);
       // 1: sin provocar, cerca: se acerca y te mira, pero no pega
       await put(0, 90, 8);
       hurt = 0; await step(240);
@@ -171,6 +179,19 @@ export async function soldierCheck() {
         res.vista = { pared: +far.toFixed(1), loVio: visto, loOyo: S.mode() === 'chase' };
         window.game.enemies.clear?.();
       } else res.vista = { pared: null };
+      // FE1: uno nuevo (hostil), de espaldas a 6 m: no te ve hasta que una moneda le pega, y ahí se da vuelta y te persigue
+      {
+        const x = 0, z = 90, g = window.game.enemies.spawn('soldado', [x, z - 6]);
+        steel.release('push'); steel.release('pull'); metals.stopAll(); coins.collect();
+        p.ctl.position.set(x, terrain.heightAt(x, z), z); p.ctl.velocity.set(0, 0, 0); still();
+        g.position.set(x, terrain.heightAt(x, z - 6), z - 6); g.velocity.set(0, 0, 0); g.standFacing(new V(x, 0, z - 12));
+        await step(90);
+        const antes = g.mode();
+        coins.throw(g.position.clone().setY(g.position.y + 1.2).sub(p.ctl.position.clone().setY(p.ctl.position.y + 1.3)));
+        await step(60 * 2);
+        res.vision.golpeDeAtras = { antes, despues: g.mode() };
+        window.game.enemies.clear?.();
+      }
       vitals.hurt = hurt0; progress.addXp = xp0;
       return res;
     });
@@ -194,6 +215,8 @@ export async function soldierCheck() {
     t(`FL4: pegado a él, el barrido te alcanza (${JSON.stringify(r.barrido)})`, r.barrido.ataque === 'sweep' && r.barrido.pego && r.barrido.daño > 0);
     t(`FL4: para tu golpe con la lanza: poco daño (${JSON.stringify(r.bloqueo)})`, r.bloqueo.evento === 'block' && r.bloqueo.daño > 0 && r.bloqueo.daño < 3);
     t(`L87: a la vista no te persigue de golpe: sospecha primero y alarma después (${JSON.stringify(r.sospecha)})`, r.sospecha.al0_4 !== 'chase' && r.sospecha.nivel > 0 && r.sospecha.alFinal === 'chase');
+    t(`FE1: por la espalda no te ve, agachada te ve menos y un golpe de atrás lo da vuelta (${JSON.stringify(r.vision)})`,
+      r.vision.espalda.modo === 'wait' && r.vision.espalda.nivel === 0 && r.vision.agachada.agachada && !['suspect', 'chase'].includes(r.vision.agachada.modo) && r.vision.agachada.nivel === 0 && r.vision.golpeDeAtras.antes !== 'chase' && r.vision.golpeDeAtras.despues === 'chase');
     t(`FL4: detrás de una pared no te ve, pero oye una pelea cerca (${JSON.stringify(r.vista)})`, r.vista.pared != null && !r.vista.loVio && r.vista.loOyo);
   } finally { await lab.close(); }
   for (const e of lab.errors) fails.push(`ERROR en la página: ${e}`);
