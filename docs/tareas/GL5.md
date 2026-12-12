@@ -34,3 +34,4 @@ Cada punto confirmado o cambiado por Lucho, con su nota acá.
 - 2026-12-12 — Gabi — G24: en `steel-skills.js`, el color de la estela de las monedas del Escudo (shader `haze`) pasó de (0.5, 0.66, 0.95) a azul acero (0.35, 0.6, 1.0) con alfa 0.6. Solo color.
 - 2026-12-12 — Gabi — G25: la Discordia pasa a mantener y soltar (`ZINC.DISCORD_HOLD`, en `zinc-skills.js`), con `discordAiming` y `discordTarget()` para el fantasma. Soltando sin nadie a tiro paga y recarga igual (por cómo `slots` maneja las `aimed`): ¿se devuelve?
 - 2026-12-12 — Gabi — FG2: `attack:start` de `guard.js` y `koloss.js` lleva `shape` (la definición del ataque: reach, width, arc, radius, step) y `dir`, para la zona en el piso. `npc.onlyAttack` (de la estación, `only`) hace que `choose` use solo ese ataque: es para la sala de golpes.
+- 2026-12-12 — Gabi — FG2: `guard.js` expone `npc.spear` ({ group, head, length }) para el brillo y la estela de la lanza.

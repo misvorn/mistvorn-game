@@ -278,6 +278,7 @@ export function createGuard({ scene, heightAt, cast, at, registry, player, onDef
     const head = new THREE.Mesh(new THREE.ConeGeometry(0.035, SPEAR.HEAD, 6), nearFade(new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.8, roughness: 0.35 })));
     head.position.y = SPEAR.LENGTH + SPEAR.HEAD / 2;
     spear.add(shaft, head);
+    npc.spear = { group: spear, head, length: SPEAR.LENGTH + SPEAR.HEAD };   // (FG2: para el brillo y la estela, vfx.js)
     spear.traverse((o) => { o.castShadow = true; });
     scene?.add(spear);
   }
