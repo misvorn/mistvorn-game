@@ -30,7 +30,7 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 - [x] 1. (Aprobado por Gabi el 2026-12-12: zona en el piso y destello en la mira.) Anticipación (`attack:start`): la señal en el arma/cuerpo de que viene el golpe, distinta de la marca de `tin_read` y del aviso de la mira.
 - [x] 2. (Aprobado por Gabi el 2026-12-12.) Estela de la estocada (thrust, lunge) y del barrido (sweep) en la fase activa.
 - [x] 3. (Aprobado por Gabi el 2026-12-12.) Lanza contra tu guardia o contra metal: chispas (revisar el chispazo de LG5 que ya está).
-- [ ] 4. (El golpe al piso del koloss, aprobado por Gabi el 2026-12-12; falta el golpe común.) Golpe que entra: polvo y destello (revisar lo de LG5 y el borde de pantalla de G24).
+- [x] 4. (Aprobado por Gabi el 2026-12-12: el golpe al piso del koloss, el golpe común y el destello corregido de la mira.) Golpe que entra: polvo y destello (revisar lo de LG5 y el borde de pantalla de G24).
 - [ ] 5. Esquiva perfecta (`attack:dodge` con `perfect`).
 - [ ] 6. Herramienta: anotar lo elegido y por qué.
 
@@ -50,7 +50,7 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 - 2026-12-12 — Gabi — Zonas 50 % más transparentes. La mira (destello en el momento justo) aprobada.
 - 2026-12-12 — Gabi — Zonas más leves todavía: 0,35 de la intensidad original.
 - 2026-12-12 — Gabi — Zonas a 0,21 de la intensidad original. Ticket 1 subido a develop a pedido de Gabi con la tarea todavía abierta (faltan los tickets 2 a 6) y sin chequeos de la regla 15. La sala `?sala=prueba-golpes` queda hasta cerrar FG2.
-- 2026-12-12 — Gabi — Ticket 2 (a prueba): la punta de la lanza brilla cada vez más en la carga y da un chispazo 0,12 s
+- 2026-12-12 — Gabi — Ticket 2 (a prueba): la punta de la lanza brilla cada vez más en la carga y da un chispazo 0,12 s (después 0,2 s)
   antes de pegar (aviso); al pegar, estela de bruma sin color de 0,35 s (media luna en el barrido, línea en la estocada y
   la embestida), hebras finas de viento y polvo donde apoya la embestida. Golpes sin metal: nada más. Si el que pega quema
   un metal, la bruma toma la mitad de su color; los alománticos (pegan sin carga) dan un soplo de bruma de su metal al
@@ -65,3 +65,9 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
   naranja cortas y un soplo de polvo. Parry: destello blanco, chispas hacia el que pegó y onda fina de aire. Guardia rota
   (`hurt` con `broke`): chispas rojizas hacia vos, bruma oscura y un temblor más. El koloss (puños): polvo en vez de chispas.
   Conviven con las chispitas, el sonido y el freno de F32 (`hit-punch.js`, Fabri), que salen también contra el koloss.
+- 2026-12-12 — Gabi — Ticket 4, el golpe que entra (a prueba): `bodyBlow` en `vfx.js`, según el ataque y más grande con más
+  daño. Estocada y embestida: destello en la punta y polvo que sale por la espalda. Barrido: tajo cruzado a la cintura y
+  polvo al costado. Golpe del koloss: nube, onda y temblor más fuerte. Sin sangre (sería decisión de los tres).
+- 2026-12-12 — Gabi — Corregido el destello de la mira (ticket 1): salía cuando el golpe ya llegaba y el parry entra hasta
+  0,2 s antes. Ahora ocupa esos 0,2 s previos, igual que el chispazo de la lanza, y cuenta con el tiempo del juego
+  (`now` en `createTargetHud`). Medido: apretando al verlo, parry 3 de 3 en la estocada.

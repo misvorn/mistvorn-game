@@ -87,7 +87,7 @@ const rgb = (metal) => `rgb(${MIST[metal].map((v) => Math.round(v * 255))})`;
 
 const NAMES = { fixed: 'Ancla', coin: 'Moneda', body: 'Pieza' };
 
-export function createTargetHud({ camera, steel, coins, aim = null, slots = null, progress = null, player = null }) {
+export function createTargetHud({ camera, steel, coins, aim = null, slots = null, progress = null, player = null, now = null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -109,7 +109,7 @@ export function createTargetHud({ camera, steel, coins, aim = null, slots = null
     s.innerHTML = `<path d="${arc}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`; s.style.display = 'none'; warnBox.appendChild(s); return s;
   });
   const warns = [];   // { from: () => Vector3, color, t0, hit (cuándo pega), end }
-  const nowS = () => performance.now() / 1000;
+  const nowS = now ?? (() => performance.now() / 1000);   // (el tiempo del juego: con pausa o freno del golpe, el destello no se corre)
   const hex = (c) => `rgb(${c.map((v) => Math.round(v * 255))})`;
   const pos = () => player?.position ?? camera.position;
   /** Un aviso nuevo (el mismo atacante reemplaza el suyo). */
@@ -154,7 +154,7 @@ export function createTargetHud({ camera, steel, coins, aim = null, slots = null
       el.style.display = '';
       el.style.setProperty('--c', hex(w.color));
       // (FG2: en el momento justo de esquivar o cubrirte, el arco destella en blanco)
-      const flash = t >= w.hit && t < w.hit + 0.14;
+      const flash = t >= w.hit - 0.2 && t < w.hit;   // (0,2 s: la ventana del parry, MELEE.PARRY_WINDOW)
       el.firstChild.setAttribute('stroke', flash ? '#fff' : hex(w.color));
       el.style.opacity = (flash ? 1 : k).toFixed(3);
       el.style.transform = `rotate(${ang}rad) scale(${(flash ? 1.35 : before ? 1.25 - 0.25 * k : pulse).toFixed(3)})`;
