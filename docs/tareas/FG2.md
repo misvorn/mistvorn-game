@@ -31,7 +31,7 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 - [x] 2. (Aprobado por Gabi el 2026-12-12.) Estela de la estocada (thrust, lunge) y del barrido (sweep) en la fase activa.
 - [x] 3. (Aprobado por Gabi el 2026-12-12.) Lanza contra tu guardia o contra metal: chispas (revisar el chispazo de LG5 que ya está).
 - [x] 4. (Aprobado por Gabi el 2026-12-12: el golpe al piso del koloss, el golpe común y el destello corregido de la mira.) Golpe que entra: polvo y destello (revisar lo de LG5 y el borde de pantalla de G24).
-- [ ] 5. Esquiva perfecta (`attack:dodge` con `perfect`).
+- [x] 5. (Aprobado por Gabi el 2026-12-12.) Esquiva perfecta (`attack:dodge` con `perfect`).
 - [ ] 6. Herramienta: anotar lo elegido y por qué.
 
 ## Notas
@@ -71,3 +71,10 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 - 2026-12-12 — Gabi — Corregido el destello de la mira (ticket 1): salía cuando el golpe ya llegaba y el parry entra hasta
   0,2 s antes. Ahora ocupa esos 0,2 s previos, igual que el chispazo de la lanza, y cuenta con el tiempo del juego
   (`now` en `createTargetHud`). Medido: apretando al verlo, parry 3 de 3 en la estocada.
+- 2026-12-12 — Gabi — Ticket 5, la esquiva (a prueba): `watchRolls` guarda la figura al arrancar cada voltereta con un golpe
+  en camino y `dodged` la muestra si fue perfecta: silueta de bruma blanca que se deshace en 0,4 s, ráfaga de aire para
+  donde rueda, y el que falló con un brillo blanco suave hasta que se recupera. Esquiva común: polvo en el piso. De costado
+  contra la estocada y la embestida la lógica casi no la cuenta: GL9.
+- 2026-12-12 — Gabi — Ticket 5: pidió más impacto, porque es algo que te salió bien. Se suman a la perfecta: destello donde la
+  lanza cruza la figura, la figura estalla en bruma, onda de aire y bruma por el piso, freno corto de la animación (0,07 s
+  ella, 0,12 s el enemigo; el tiempo no se frena), empujón de cámara y un brillo blanco breve en los bordes (`paleEdge`).

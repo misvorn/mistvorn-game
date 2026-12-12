@@ -475,7 +475,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
     reserveVials(fx);   // G24: Leer reservas
-    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); }   // FG2
+    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx); }   // FG2
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
@@ -2205,6 +2205,95 @@ function bodyBlow(fx, e) {
     for (let i = 0; i < 3; i++) puff(fx, out.clone().addScaledVector(through, 0.25 * i), (0.9 + 0.25 * i) * big, DUST, 0.85, 1, through.clone().multiplyScalar(4.5 - 0.8 * i).setY(0.3), 0.02 * i);   // (más rápido que el empujón que te lleva)
   }
   return true;
+}
+// --- FG2, ticket 5 (Gabi, 2026-12-12): la esquiva ---------------------------------------------------------------------
+const PALE = [0.86, 0.88, 0.92];
+/** Su cuerpo en la pose de este cuadro, en bruma blanca y apagado (uLevel 0): partes quietas en el mundo. */
+function bodyPrint(fx) {
+  const p = fx.player, bodies = [], parts = [], v = new THREE.Vector3();
+  p.skin?.root?.traverseVisible((o) => { if (o.isSkinnedMesh && !o.userData.aura) bodies.push(o); });
+  if (!bodies.length) p.man?.object.traverseVisible((o) => { if (o.isInstancedMesh && !o.material.isShaderMaterial && !o.userData.aura) bodies.push(o); });
+  for (const body of bodies) {
+    body.updateMatrixWorld();
+    let m, own = null;
+    if (body.isSkinnedMesh) {
+      const src = body.geometry, n = src.attributes.position.count, pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { body.getVertexPosition(i, v); v.toArray(pos, i * 3); }
+      own = new THREE.BufferGeometry();
+      own.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      if (src.index) own.setIndex(src.index);
+      own.computeVertexNormals();
+      m = new THREE.Mesh(own, mistySilhouette(PALE));
+    } else {
+      m = new THREE.InstancedMesh(body.geometry, mistySilhouette(PALE), body.count);
+      m.instanceMatrix = new THREE.InstancedBufferAttribute(body.instanceMatrix.array.slice(), 16);
+    }
+    m.matrixAutoUpdate = false; m.matrix.copy(body.matrixWorld); m.matrixWorldNeedsUpdate = true;
+    m.frustumCulled = false; m.renderOrder = 4; m.userData.aura = true; m.visible = false;
+    fx.scene.add(m); parts.push([m, own]);
+  }
+  return { parts, born: fx.time.value, at: p.position.clone(), used: false,
+    free() { for (const [m, own] of parts) { m.removeFromParent(); m.material.dispose(); own?.dispose(); } } };
+}
+/** Cada voltereta con un golpe en camino guarda su figura donde arrancó; si no fue perfecta, se tira sin mostrarse. */
+function watchRolls(fx) {
+  let was = false;
+  fx.run(() => {
+    const roll = fx.player.ctl?.roll, rolling = roll != null && !fx.player.ctl.sliding;
+    if (rolling && !was && fx.zoneOf?.size) { if (fx.print && !fx.print.used) fx.print.free(); fx.print = bodyPrint(fx); }
+    was = rolling;
+    if (fx.print && !fx.print.used && fx.time.value - fx.print.born > 0.5) { fx.print.free(); fx.print = null; }
+    return true;
+  });
+}
+/** Un brillo blanco breve en los bordes de la pantalla: te salió. */
+function paleEdge(fx) {
+  if (typeof document === 'undefined') return;
+  if (!document.getElementById('rd-css')) { const css = document.createElement('style'); css.id = 'rd-css'; css.textContent = READ_CSS; document.head.append(css); }
+  const el = document.createElement('div');
+  el.className = 'rd-edge'; el.style.transition = 'none';
+  el.style.background = 'radial-gradient(ellipse 75% 75% at 50% 50%, rgba(225,232,245,0) 55%, rgba(225,232,245,.42) 100%)';
+  document.body.append(el);
+  fx.run((k, _, t) => { el.style.opacity = String(Math.max(1 - t / 0.4, 0) ** 1.5); if (t < 0.4) return true; el.remove(); return false; });
+}
+/** Perfecta: su figura de bruma blanca queda donde estaba y se deshace en 0,4 s, una ráfaga de aire para donde rueda, y el
+ *  que falló brilla suave en blanco hasta que se recupera (tarda 0,3 s más): ahora le podés pegar. Común: polvo en el piso. */
+function dodged(fx, e) {
+  const p = fx.player, feet = p.position.clone(), v = p.ctl?.velocity, way = v ? v.clone().setY(0) : new THREE.Vector3();
+  if (way.lengthSq() < 0.1) way.copy(feet).sub(e.npc.position).setY(0);
+  way.normalize();
+  if (!e.perfect) { for (let i = 0; i < 3; i++) puff(fx, lift(feet, 0.12).addScaledVector(way, -0.25 * i), 0.7, DUST, 0.5, 0.6, way.clone().multiplyScalar(-0.6).setY(0.2)); return; }
+  const g = fx.print, from = lift(g?.at ?? feet, 1);
+  if (g) {
+    g.used = true; fx.print = null;
+    const born = fx.time.value, LIFE = 0.4;
+    fx.run(() => {
+      const x = Math.min((fx.time.value - born) / LIFE, 1);
+      for (const [m] of g.parts) {
+        const u = m.material.uniforms;
+        m.visible = true; u.uPush.value = 0.01 + 0.16 * x * x; u.uLevel.value = 1.5 * (1 - x) ** 1.3; u.uTime.value = fx.time.value;
+      }
+      if (x < 1) return true;
+      g.free();
+      return false;
+    });
+  }
+  for (let i = 0; i < 4; i++) puff(fx, from.clone().add(around(0.25)).setY(from.y - 0.5 + 0.3 * i), 0.8, AIR, 0.4, 0.7, way.clone().multiplyScalar(3 + i * 0.5), 0.02 * i);
+  fx.smoke.streaks({ at: from.clone(), dir: way.clone().setY(0.08).normalize(), color: AIR.map((c) => c * 0.5), count: 14, speed: 9, spread: 0.35, life: 0.35, length: 1.1, width: 0.012 });
+  const npc = e.npc, kind = e.kind;
+  // (Gabi: más premio) la lanza cruza la figura: destello ahí, la figura estalla en bruma, onda, freno corto y la cámara que acompaña
+  const toward = npc.position.clone().sub(from).setY(0).normalize(), cut = from.clone().addScaledVector(toward, 0.2).setY(from.y + 0.15);
+  fx.crash.glint(fx.spawn, cut, [0.95, 0.97, 1], 1.5, 8);
+  wave(fx, cut, 2.6, 0.06, 0.4);
+  ground(fx, from.clone().setY(feet.y), 2.4, AIR, 0.5, 0.45);
+  after(fx, 0.05, () => {
+    cloud(fx, from, 1.3, AIR, 0.6, 0.9, 8, 2.6);
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; fx.smoke.streaks({ at: cut.clone(), dir: new THREE.Vector3(Math.cos(a), 0.35 + 0.5 * Math.random(), Math.sin(a)).normalize(), color: PALE, count: 2, speed: 9, spread: 0.2, life: 0.35, length: 0.9, width: 0.016 }); }
+  });
+  p.hitstop?.(0.07); npc.hitstop?.(0.12);
+  p.kick?.(0.09, 0.25, way); p.punch?.(...CRASH.PUNCH);
+  paleEdge(fx);
+  bodyShell(fx, npc, { color: PALE, push: 0.03, fill: 0.04, rim: 0.55, on: () => !npc.down && npc.attack?.kind === kind && npc.attack.phase !== 'windup' });
 }
 /** La corona de la Arenga: un aro de bruma roja que gira suave sobre la cabeza, sin forma definida. */
 function crown(fx, who, on, strong = false) {
