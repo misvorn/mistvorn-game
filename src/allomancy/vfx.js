@@ -544,12 +544,12 @@ function coinTrail(fx, coin) {
 /** Escudo: las monedas se levantan en un remolino de bruma, y mientras giran el aire se dobla apenas a su alrededor. */
 function shieldUp(fx, { s, steel }) {
   const r = steel.SHIELD_RADIUS;
-  fx.smoke.ring({ at: lift(fx.player.position, 0.1), radius: r * 1.6, color: STEEL_GREY, size: 0.4, density: 0.5, life: 0.7, count: 16 });
+  fx.smoke.ring({ at: lift(fx.player.position, 0.1), radius: r * 1.6, color: MIST.steel, size: 0.4, density: 0.5, life: 0.7, count: 16 });
   let turn = 0;
   every(fx, 0.05, () => fx.skills.shield > 0, () => {   // (the mist the coins drag along)
     turn += 0.9;
     const out = new THREE.Vector3(Math.cos(turn), 0, Math.sin(turn));
-    fx.smoke.puff({ at: fx.chestAt().clone().addScaledVector(out, r).add(new THREE.Vector3(0, within() * 0.4, 0)), color: STEEL_GREY, size: 0.14, density: 0.4, life: 0.5, drift: new THREE.Vector3(-out.z, 0, out.x).multiplyScalar(2.5), spread: 0.05, count: 1 });
+    fx.smoke.puff({ at: fx.chestAt().clone().addScaledVector(out, r).add(new THREE.Vector3(0, within() * 0.4, 0)), color: MIST.steel, size: 0.14, density: 0.4, life: 0.5, drift: new THREE.Vector3(-out.z, 0, out.x).multiplyScalar(2.5), spread: 0.05, count: 1 });
   });
   wave(fx, fx.chestAt().clone(), r * 1.2, 0.02 * s, 0.35);
   let fade = 0;
@@ -570,7 +570,7 @@ function field(fx, { s, steel }) {
   const R = steel.FIELD_RADIUS, at = fx.chestAt().clone();
   wave(fx, at, R, 0.04 * s, 0.45);
   const feet = fx.player.position.clone().setY(fx.player.position.y + 0.15);
-  mist(fx, feet, R * 2, 0.35 * s, 1.4, [0, 0.6, 0], 0.1, 0.18);
+  mist(fx, feet, R * 2, 0.35 * s, 1.4, [0, 0.6, 0], 0.1, 0.18, MIST.steel);
   // mientras dura: el borde del campo dobla el aire y la bruma del piso gira despacio adentro (que se lea en combate)
   let fade = 0;
   fx.spawn(new THREE.Mesh(SPHERE, shellAir(0.01)), true, steel.FIELD_DURATION + 0.6, (k, m, t) => {
@@ -579,12 +579,12 @@ function field(fx, { s, steel }) {
     m.scale.setScalar(R * (1 + 0.02 * Math.sin(t * 2.4)));
     m.material.uniforms.uAmp.value = 0.01 * s * fade;
   }, 0.3);
-  edge(fx, fx.player, R, STEEL_GREY, () => fx.skills.fieldOn);
+  edge(fx, fx.player, R, MIST.steel, () => fx.skills.fieldOn);
   // LG4 (ticket 10): al apagarse, el aire se suelta en un soplo chico (como el escudo al guardarse)
   after(fx, 0.5, () => fx.run(() => { if (fx.skills.fieldOn) return true; wave(fx, fx.chestAt().clone(), R * 0.8, 0.015 * s, 0.3); return false; }));
   after(fx, 0.4, () => every(fx, 0.06, () => fx.skills.fieldOn, () => {   // the mist turns along the edge: where it ends is where it protects
     const a = Math.random() * Math.PI * 2, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
-    fx.smoke.puff({ at: lift(fx.player.position, 0.35 + 1.5 * Math.random() ** 2).addScaledVector(out, R * 0.95), color: STEEL_GREY, size: 0.42, density: 0.45, life: 1.1, drift: new THREE.Vector3(-out.z, 0.1, out.x).multiplyScalar(2.6), spread: 0.1, count: 1 });
+    fx.smoke.puff({ at: lift(fx.player.position, 0.35 + 1.5 * Math.random() ** 2).addScaledVector(out, R * 0.95), color: MIST.steel, size: 0.42, density: 0.45, life: 1.1, drift: new THREE.Vector3(-out.z, 0.1, out.x).multiplyScalar(2.6), spread: 0.1, count: 1 });
   }));
 }
 /** El campo devuelve una moneda (LG4, ticket 10): el golpe de aire donde la da vuelta, un chispazo azul y una hebra corta
@@ -658,7 +658,7 @@ function makeHail(fx) {
   return { coin, tail, drops: [], dummy: new THREE.Object3D() };
 }
 function hail(fx, r, radius) {
-  const H = fx.hail ??= makeHail(fx), rate = Math.min(35 + r.coins.length / 2, 75);   // por segundo: de 15 a 25 cayendo a la vez (Gabi: la mitad)
+  const H = fx.hail ??= makeHail(fx), rate = Math.min(10.5 + r.coins.length * 0.15, 22.5);   // por segundo: unas 5 a 8 cayendo a la vez (Gabi: la mitad, después el 30 %)
   let due = 0, last = 0;
   H.owner = r;
   fx.run((k, _, t) => {
@@ -739,7 +739,7 @@ function makeRainMarks(fx) {
         float steep = mix(0.45, 1.0, smoothstep(0.35, 0.8, abs(n.y)));   // en las paredes, más tenue
         float edge = smoothstep(0.9, 0.975, r) * (1.0 - smoothstep(0.985, 1.0, r));
         float rings = 0.5 + 0.5 * sin(r * 18.0 + uTime * 4.0);   // anillos que se cierran hacia el centro
-        float a = (edge * 0.4 + uFill * (0.6 + 0.4 * rings) * smoothstep(0.0, 0.3, r + 0.15)) * steep;   // (Gabi: borde y área, la mitad)
+        float a = (edge * 0.12 + uFill * (0.6 + 0.4 * rings) * smoothstep(0.0, 0.3, r + 0.15)) * steep;   // (Gabi: borde y área, la mitad)
         gl_FragColor = vec4(mix(uColor, vec3(1.0), edge * 0.35), a);
         #include <colorspace_fragment>
       }`,
@@ -767,7 +767,7 @@ function rainZone(fx) {
   }
   Z.drape.geometry.attributes.position.needsUpdate = true;
   const u = Z.drape.material.uniforms;
-  u.uCenter.value.copy(c); u.uRadius.value = r; u.uFill.value = z.aiming ? 0.08 : 0.045;
+  u.uCenter.value.copy(c); u.uRadius.value = r; u.uFill.value = z.aiming ? 0.024 : 0.0135;
   Z.drape.visible = true;
   Z.cone.visible = z.aiming;
   if (z.aiming) {
@@ -782,7 +782,7 @@ function rainFloor(fx, x, z, fallback) {
   if (!Z?.h) return fallback;
   return Z.cache.get(Math.round(x / Z.h) * 100000 + Math.round(z / Z.h)) ?? fallback;
 }
-const MAGNET_BLUE = MIST.steel;   // (Gabi, 2026-12-11: azulado, no plateado)
+const MAGNET_BLUE = MIST.iron;   // (Gabi, 2026-12-12: lo de tirar, hierro, plateado; lo de empujar, acero, azul)
 /** Imán de monedas (LG11), como el Tirón pero de a muchas y en azul (Gabi): al apretar, el aire se cierra hacia vos y unos
  *  jirones azulados vienen del borde; mientras lo mantenés, una hebra azulada tenue de la mano más cerca a cada moneda que viene
  *  (las 8 más cercanas, para no llenar la pantalla); al guardarse una, un chispazo chiquito en la mano. */
