@@ -3,7 +3,7 @@ id: LG7
 dueño: Gabi
 tipo: vfx
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [L83, L84, LG3, LF7, G16, G17]
 ---
 ## Qué hay que hacer
@@ -19,11 +19,11 @@ Uno por poder; Gabi los prueba todos juntos y dice qué cambiar. Push recién co
 - [x] `zinc_discord` (Discordia: barra y marioneta). Aprobado por Gabi el 2026-12-12.
 - [x] `zinc_contagion` (Contagio). Aprobado por Gabi el 2026-12-12.
 - [x] `zinc_burst` (Estallido y cargas). Aprobado por Gabi el 2026-12-12.
-- [ ] `brass_calm` (Aplacar y sueño). A prueba.
-- [ ] `brass_field` (Zona de calma). A prueba.
-- [ ] `brass_dishearten` (Desánimo). A prueba.
-- [ ] `brass_relief` (Alivio). A prueba.
-- [ ] `brass_yield` (Rendición). A prueba.
+- [x] `brass_calm` (Aplacar y sueño). Aprobado por Gabi el 2026-12-12.
+- [x] `brass_field` (Zona de calma). Aprobado por Gabi el 2026-12-12.
+- [x] `brass_dishearten` (Desánimo). Aprobado por Gabi el 2026-12-12.
+- [x] `brass_relief` (Alivio). Aprobado por Gabi el 2026-12-12.
+- [x] `brass_yield` (Rendición). Aprobado por Gabi el 2026-12-12.
 
 ## Notas
 - 2026-12-09 — Lucho — Creada por Lucho para Gabi, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar disparando el efecto a mano y engancharlo al integrar. Contrato: `skill_id → efecto por evento` (`cast:start`, `cast:hit`, `cast:end`, `impact`); sin entrada, destello genérico. Colores por metal: los de `metals.js`.
@@ -57,3 +57,4 @@ Uno por poder; Gabi los prueba todos juntos y dice qué cambiar. Push recién co
 - 2026-12-12 — Gabi — Quemando peltre, la abraza una bruma naranja (`pewterHug` en vfx.js): jirones que nacen pegados al torso, brazos y piernas y se enroscan alrededor de ella subiendo; avivando, más seguidos y densos. El contorno difuminado queda por debajo. A prueba.
 - 2026-12-12 — Gabi — Peltre: todo un 40 % menos intenso (bruma que abraza: densidad 0,19 + 0,18 avivando; contorno: 0,36 quemando y 0,54 avivando). A prueba.
 - 2026-12-12 — Gabi — Peltre: la bruma sale 40 % menos del cuerpo (nace más pegada, se enrosca y sube 40 % más lento, jirones un 20 % más chicos), para que siga la figura. A prueba.
+- 2026-12-12 — Gabi — Aprobado y mergeado a develop (junto con LG4 a LG11). Sin chequeos de la regla 15: Gabi pidió mergear solo con el build y las pruebas cortas del laboratorio. Las salas de prueba (`?sala=prueba-1`, `prueba-2`, `prueba-estano`, `prueba-cinc`, `prueba-laton`, `prueba-cobre`, `prueba-bronce`) quedan en develop por ahora, por decisión de Gabi (excepción a la regla 21). Para Lucho: GL4 (la Lluvia) y GL5 (lo que se tocó de su lógica). Para Fabri: GF3.

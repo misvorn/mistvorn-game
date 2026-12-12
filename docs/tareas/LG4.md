@@ -3,7 +3,7 @@ id: LG4
 dueño: Gabi
 tipo: vfx
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [L76, L77, L78, LG3, LF5, LG1]
 ---
 ## Qué hay que hacer
@@ -53,3 +53,4 @@ Uno por poder, de a uno: Gabi describe el efecto, se confirma, se programa y lo 
 - 2026-12-11 — Gabi — Las salas de prueba: `?sala=prueba-1` (o `efectos-listos`), los tickets 1-8 y el peltre de LG5;
   `?sala=prueba-2`, los tickets 9 y 10 con la Lluvia y el Imán de LG11 y lo que hacen juntos. Se borran al cerrar LG4.
   Pedí G23 (telegraph de todas las habilidades, cuando estén las animaciones).
+- 2026-12-12 — Gabi — Aprobado y mergeado a develop (junto con LG4 a LG11). Sin chequeos de la regla 15: Gabi pidió mergear solo con el build y las pruebas cortas del laboratorio. Las salas de prueba (`?sala=prueba-1`, `prueba-2`, `prueba-estano`, `prueba-cinc`, `prueba-laton`, `prueba-cobre`, `prueba-bronce`) quedan en develop por ahora, por decisión de Gabi (excepción a la regla 21). Para Lucho: GL4 (la Lluvia) y GL5 (lo que se tocó de su lógica). Para Fabri: GF3.
