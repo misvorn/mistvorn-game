@@ -32,7 +32,7 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 - [x] 3. (Aprobado por Gabi el 2026-12-12.) Lanza contra tu guardia o contra metal: chispas (revisar el chispazo de LG5 que ya está).
 - [x] 4. (Aprobado por Gabi el 2026-12-12: el golpe al piso del koloss, el golpe común y el destello corregido de la mira.) Golpe que entra: polvo y destello (revisar lo de LG5 y el borde de pantalla de G24).
 - [x] 5. (Aprobado por Gabi el 2026-12-12.) Esquiva perfecta (`attack:dodge` con `perfect`).
-- [ ] 6. Herramienta: anotar lo elegido y por qué.
+- [x] 6. Herramienta: three.quarks para las partículas y shaders propios en `vfx.js` (el porqué, en Notas).
 
 ## Notas
 - 2026-12-08 — Fabri — Creada desde la investigación de combate de NPC (incluye la lista de repos de Fabri:
@@ -78,3 +78,9 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 - 2026-12-12 — Gabi — Ticket 5: pidió más impacto, porque es algo que te salió bien. Se suman a la perfecta: destello donde la
   lanza cruza la figura, la figura estalla en bruma, onda de aire y bruma por el piso, freno corto de la animación (0,07 s
   ella, 0,12 s el enemigo; el tiempo no se frena), empujón de cámara y un brillo blanco breve en los bordes (`paleEdge`).
+- 2026-12-12 — Gabi — Ticket 5 aprobado con el impacto.
+- 2026-12-12 — Gabi — Ticket 6, la herramienta: **three.quarks** (MIT) para bruma, polvo, chispas y viento, vía `smoke.js`, y
+  shaders propios de `vfx.js` para lo que sigue una forma (zonas, estela de la lanza, tajo, silueta). Por qué: three.quarks ya
+  estaba en el juego desde F34 para la bruma de todos los poderes, así que no suma peso ni otra forma de dibujar, y los golpes
+  quedan con el mismo aspecto que la alomancia. Effekseer no se probó: hubiera sumado otra librería y otro dibujado aparte,
+  y con esto alcanzó. Un ataque sin entrada propia usa el chispazo de LG5.
