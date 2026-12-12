@@ -1143,31 +1143,59 @@ function dash(fx) {
   fx.aura.ghost({ life: 0.2, opacity: 0.75 });
   puff(fx, lift(fx.player.position, 0.2), 1.1, ASH, 0.35, 0.6);
 }
-/** LG5: Frenesí: la bruma del peltre en las manos (y lo que tengan), del 10 % al 70 % de nitidez en 6 golpes seguidos. */
+/** LG5: Frenesí: la bruma del peltre forma un puño alrededor de cada mano, pegado a ella, del 10 % al 70 % de nitidez en
+ *  6 golpes seguidos (suelto y más grande al principio, apretado al final); a los 6, la onda de choque (frenzyPeak).
+ *  (En la web todavía no hay armas: cuando las haya, la bruma toma la forma de la hoja en lugar del puño.) */
+// cada copo del puño: [adelante, al costado del pulgar, arriba, radio] en m desde la muñeca: cuatro nudillos, la palma y el pulgar
+const FIST = [[0.11, -0.045, 0, 0.05], [0.115, -0.015, 0.006, 0.052], [0.115, 0.015, 0.006, 0.052], [0.11, 0.045, 0, 0.05],
+  [0.06, 0, -0.01, 0.075], [0.07, 0.06, -0.03, 0.045]];
+const FRENZY_RED = [0.95, 0.16, 0.06];
 function frenzyMist(fx) {
   fx.frenzyOn = true;
-  const p = fx.player, hands = [new THREE.Vector3(), new THREE.Vector3()], puffs = [];
-  for (let i = 0; i < 4; i++) {
+  const p = fx.player, MAX = fx.pewter?.PEWTER?.FRENZY_MAX ?? 6;
+  const arm = [0, 1].map(() => ({ wrist: new THREE.Vector3(), elbow: new THREE.Vector3() }));
+  const d = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), puffs = [];
+  for (let i = 0; i < FIST.length * 2; i++) {
     const m = new THREE.Mesh(SPHERE, mistPuff(fx.time, PEWTER_GLINT, [0, 1.2, 0]));
     puffs.push(m);
     fx.spawn(m, false, Infinity, () => fx.frenzyOn || level > 0);
   }
-  let level = 0, last = 0;
+  let level = 0, last = 0, before = 0;
   fx.run((k, _, t) => {
     const dt = t - last; last = t;
-    const goal = fx.frenzyOn ? Math.min(0.1 + 0.1 * (fx.pewter?.frenzyStacks ?? 0), 0.7) : 0;
+    const n = fx.pewter?.frenzyStacks ?? 0;
+    if (fx.frenzyOn && n >= MAX && before < MAX) frenzyPeak(fx);
+    before = fx.frenzyOn ? n : 0;
+    const goal = fx.frenzyOn ? Math.min(0.1 + 0.1 * n, 0.7) : 0;
     level = goal > level ? Math.min(level + dt * 3, goal) : Math.max(level - dt * 1.5, goal);
-    if (p.skin?.on && p.skin.ready) { hands[0].copy(p.skin.bone('LeftHand') ?? p.position); hands[1].copy(p.skin.bone('RightHand') ?? p.position); }
-    else if (p.man?.joints) { hands[0].copy(p.man.joints.handL); hands[1].copy(p.man.joints.handR); }
-    const sharp = (level - 0.1) / 0.6;   // 0 brumosa y suelta, 1 nítida y pegada a la mano
-    puffs.forEach((m, i) => {
-      const wob = Math.sin(t * 7 + i * 2.3) * 0.05;
-      m.position.copy(hands[i % 2]).addScaledVector(UP, (i < 2 ? 0 : 0.12) + wob);
-      m.scale.setScalar((i < 2 ? 0.3 : 0.22) * (1.25 - 0.45 * sharp));
-      m.material.uniforms.uDensity.value = level * (i < 2 ? 1.3 : 0.9);
+    if (p.skin?.on && p.skin.ready) {
+      for (const [i, s] of [[0, 'Left'], [1, 'Right']]) { arm[i].wrist.copy(p.skin.bone(`${s}Hand`) ?? p.position); arm[i].elbow.copy(p.skin.bone(`${s}ForeArm`) ?? arm[i].wrist); }
+    } else if (p.man?.joints) {
+      const J = p.man.joints;
+      arm[0].wrist.copy(J.handL); arm[0].elbow.copy(J.elbowL); arm[1].wrist.copy(J.handR); arm[1].elbow.copy(J.elbowR);
+    }
+    const sharp = (level - 0.1) / 0.6, loose = 1 - Math.max(sharp, 0);   // 0 brumoso y suelto, 1 apretado contra la mano
+    arm.forEach(({ wrist, elbow }, h) => {
+      d.subVectors(wrist, elbow); if (d.lengthSq() < 1e-6) d.set(0, -1, 0); d.normalize();
+      side.crossVectors(d, UP); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize();
+      up.crossVectors(side, d).normalize();
+      const thumb = h === 0 ? 1 : -1;   // (el pulgar, del lado de adentro)
+      FIST.forEach(([f, s, u, r], i) => {
+        const m = puffs[h * FIST.length + i], wob = Math.sin(t * 7 + i * 2.3 + h) * (0.004 + 0.018 * loose), grow = 1 + 0.35 * loose;
+        m.position.copy(wrist).addScaledVector(d, f * grow + wob).addScaledVector(side, s * thumb * grow).addScaledVector(up, u * grow + wob);
+        m.scale.setScalar(r * (1 + 0.5 * loose));
+        m.material.uniforms.uDensity.value = level * 1.5;
+      });
     });
     return fx.frenzyOn || level > 0;
   });
+}
+/** LG5: el Frenesí al máximo (6 golpes seguidos): una onda de choque roja que se abre de golpe desde el pecho y el aire
+ *  que empuja, las dos en 0,2 s. */
+function frenzyPeak(fx) {
+  const at = fx.chestAt().clone();
+  fx.crash.shock(fx.spawn, at, FRENZY_RED, 2.6, 0.2, 1.1);
+  wave(fx, at, 3.2, 0.05, 0.2);
 }
 /** LG5: cada golpe del Frenesí: la silueta naranja, más grande y más fuerte con cada golpe seguido, y su chispazo. */
 function frenzyHit(fx, at) {
