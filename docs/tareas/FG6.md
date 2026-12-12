@@ -1,10 +1,10 @@
 ---
-id: G26
+id: FG6
 dueño: Gabi
 tipo: vfx
 prioridad: alta
 estado: no hecho
-relacionadas: [G24, G25]
+relacionadas: [FG4, FG5]
 ---
 ## Qué hay que hacer
 **Luz que envuelve: IBL y oclusión ambiental.** No hay `scene.environment`: los materiales solo ven el sol y una luz ambiente plana. 1) Generar el entorno con `PMREMGenerator` desde el cielo que ya se hornea (`sky.bake`), una vez por cambio de hora, o un HDRI de ceniza de Poly Haven. 2) Sumar oclusión ambiental en pantalla (esquinas, aleros, pies contra el piso).
