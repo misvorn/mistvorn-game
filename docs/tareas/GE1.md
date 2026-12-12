@@ -20,3 +20,5 @@ Pendiente aparte: GL4 (la Lluvia canalizada en tandas, si Lucho la hace, cambia 
 ## Notas
 - 2026-12-12 — Gabi — Creada por Gabi al mergear LG11 a develop: con eso están las tres partes de L89 y L90. Estado
   `hecho` (mergeada); falta la sesión de los tres para `testeado`.
+- 2026-12-12 — Gabi — Para validarla, igual que GE2 a GE8: cada uno deja su nota (aprobado o cambios pedidos, con qué
+  cambiar) y si algo está mal le crea el ticket a quien corresponde (a Gabi: `LG<n>`/`FG<n>`).

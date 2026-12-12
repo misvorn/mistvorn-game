@@ -316,7 +316,7 @@ const aim = player ? createAim({ camera, player, locked: () => lockOn?.target ??
 if (coins) coins.assist = (start, speed) => aim.shot(start, speed);
 SIGHT_VIEW.through = () => !!metals?.isBurning('tin'); SIGHT_VIEW.camera = camera;
 VISION_VIEW.show = () => !!sala || !!metals?.isBurning('tin');   // FE1: hacia dónde ve cada guardia: en las salas, o con estaño   // L87: con estaño ves la sospecha de los guardias a través de las paredes
-const targetHud = player ? createTargetHud({ camera, steel, coins, aim, slots, progress }) : null;
+const targetHud = player ? createTargetHud({ camera, steel, coins, aim, slots, progress, player }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
 const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces && !sala ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
@@ -351,6 +351,7 @@ const people = sala ? room.people : player && tests ? createDummies({ scene, hei
 // L74: el grupo (el jugador y sus aliados; en solo, él)
 const party = player ? createParty({ player, npcs: () => people }) : null;
 const senses = player ? createSenses({ player, camera, allomancy: metals, weather, scene, people }) : null;
+if (senses && vfx) senses.onPulse = (person, metal, tint) => vfx.sensePulse(person, tint);   // G24: el bronce siente siluetas, no esferas
 // L15: vida y resistencia (como en Godot, con más resistencia); muerto, sin control hasta volver al inicio
 const vitals = player ? createVitals({ allomancy: metals, progress, senses }) : null;
 if (metalList && senses) metalList.drag = () => senses.drag;

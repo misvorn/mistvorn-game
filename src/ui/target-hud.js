@@ -6,9 +6,26 @@
 //   const hud = createTargetHud({ camera, steel, coins, aim });   cada cuadro, después de player.update: hud.update()
 import * as THREE from 'three';
 import { MIST } from '../allomancy/mist.js';
-import { METALS } from '../allomancy/metals.js';
 import { find } from '../progression/skill-tree.js';
+import { NPC_EVENTS } from '../character/npc.js';
+import { ZINC } from '../allomancy/zinc-skills.js';
+import { BRASS } from '../allomancy/brass-skills.js';
+import { TIN } from '../allomancy/tin-skills.js';
+import { BRONZE } from '../allomancy/bronze-skills.js';
+import { senseRange } from '../allomancy/steel-iron.js';
+import { METALS, effectiveReach, FALLOFF_PLATEAU } from '../allomancy/metals.js';
+import { STEEL as STEEL_SKILLS } from '../allomancy/steel-skills.js';
 
+/** (Gabi, 2026-12-12) Las habilidades que van contra alguien y hasta dónde llegan (m; las mismas constantes que usa su lógica).
+ *  El círculo del centro solo se pinta si el blanco apuntado está a rango de alguna; las que no apuntan (Escudo, Campo…) no. */
+const RANGED = {
+  steel_shotgun: () => STEEL_SKILLS.SHOTGUN.RANGE,   // (la Metralla sí; la Lluvia no: tiene su cono para apuntar)
+  iron_claw: () => senseRange(1), iron_snatch: () => senseRange(1),
+  tin_mark: () => TIN.MARK_RANGE,
+  zinc_discord: () => ZINC.RANGE, zinc_contagion: () => ZINC.RANGE, zinc_burst: () => ZINC.RANGE,
+  brass_calm: () => BRASS.RANGE, brass_dishearten: () => BRASS.RANGE, brass_yield: () => BRASS.RANGE,
+  bronze_probe: () => BRONZE.PROBE_RANGE,
+};
 const MAX_MARKS = 6;   // the nearest few, barely there: only what you aim at stands out
 const CSS = `
 .th,.th *{position:fixed;pointer-events:none;z-index:4;font:600 12px system-ui,sans-serif}
@@ -61,13 +78,16 @@ const CSS = `
 .th-skill.ready{opacity:.95;filter:drop-shadow(0 0 2px var(--c))}
 .th-skill.cd{opacity:.85}
 .th-skill.channel{opacity:1;transform:scale(1.35);animation:th-glow .55s ease-in-out infinite alternate}
+.th-o{left:50%;top:50%;width:15px;height:15px;margin:-7.5px;border-radius:50%;border:1.5px solid rgba(255,255,255,.78);box-sizing:border-box;filter:drop-shadow(0 0 1px rgba(0,0,0,.75))}
+.th-warn{left:50%;top:50%;width:0;height:0}
+.th-warn svg{position:absolute;left:-20px;top:-20px;width:40px;height:40px;overflow:visible;filter:drop-shadow(0 0 1px rgba(0,0,0,.8)) drop-shadow(0 0 4px var(--c))}
 @keyframes th-glow{from{filter:drop-shadow(0 0 3px var(--c))}to{filter:drop-shadow(0 0 7px var(--c)) drop-shadow(0 0 12px var(--c))}}`;
 
 const rgb = (metal) => `rgb(${MIST[metal].map((v) => Math.round(v * 255))})`;
 
 const NAMES = { fixed: 'Ancla', coin: 'Moneda', body: 'Pieza' };
 
-export function createTargetHud({ camera, steel, coins, aim = null, slots = null, progress = null }) {
+export function createTargetHud({ camera, steel, coins, aim = null, slots = null, progress = null, player = null }) {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -77,13 +97,74 @@ export function createTargetHud({ camera, steel, coins, aim = null, slots = null
   const make = (name) => { const el = document.createElement('div'); el.className = name; el.hidden = true; root.appendChild(el); return el; };
   const dot = make('th-dot'), ring = make('th-ring'), tag = make('th-tag'), coin = make('th-coin'), hit = make('th-hit'), foe = make('th-foe'), lead = make('th-lead');
   // (Gabi, 2026-12-12: sin las tres pestañitas; el aro de las habilidades va debajo del punto)
+  // (Gabi, 2026-12-12: la mira son tres círculos: el blanco vacío, adentro el relleno con el reloj de la habilidad y
+  //  afuera el aviso: un arco del color del ataque, del lado de donde viene, para cubrirte, esquivar o contraatacar)
+  const ring0 = make('th-o'); ring0.hidden = false;
   const skill = make('th-skill');   // (el círculo de adentro: tapa el punto de siempre)
+  const warnBox = make('th-warn'); warnBox.hidden = false;
+  const WARN_SPAN = 0.7, WARN_R = 15, MELEE_RANGE = 12, FIST = [1, 0.45, 0.32];
+  const arc = `M ${(-WARN_R * Math.sin(WARN_SPAN)).toFixed(2)} ${(-WARN_R * Math.cos(WARN_SPAN)).toFixed(2)} A ${WARN_R} ${WARN_R} 0 0 1 ${(WARN_R * Math.sin(WARN_SPAN)).toFixed(2)} ${(-WARN_R * Math.cos(WARN_SPAN)).toFixed(2)}`;
+  const warnEls = Array.from({ length: 6 }, () => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '-20 -20 40 40');
+    s.innerHTML = `<path d="${arc}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`; s.style.display = 'none'; warnBox.appendChild(s); return s;
+  });
+  const warns = [];   // { from: () => Vector3, color, t0, hit (cuándo pega), end }
+  const nowS = () => performance.now() / 1000;
+  const hex = (c) => `rgb(${c.map((v) => Math.round(v * 255))})`;
+  const pos = () => player?.position ?? camera.position;
+  /** Un aviso nuevo (el mismo atacante reemplaza el suyo). */
+  const warn = (src, from, color, hitIn, life) => {
+    const t = nowS(), old = warns.findIndex((w) => w.src === src);
+    if (old >= 0) warns.splice(old, 1);
+    warns.push({ src, from, color, t0: t, hit: t + hitIn, end: t + life });
+    if (warns.length > warnEls.length) warns.shift();
+  };
+  NPC_EVENTS.on('attack:start', ({ npc, windup, active }) => {   // (de cerca: la carga del golpe; el arco crece hasta que pega)
+    if (!npc?.position || npc.position.distanceTo(pos()) > MELEE_RANGE) return;
+    const m = (npc.burning ?? []).find((x) => METALS[x] && x !== 'copper');
+    warn(npc, () => npc.position, m === 'pewter' || !m ? FIST : METALS[m].color, windup, windup + (active ?? 0.2) + 0.25);
+  });
+  NPC_EVENTS.on('attack:cancel', ({ npc }) => { const i = warns.findIndex((w) => w.src === npc); if (i >= 0) warns.splice(i, 1); });
+  NPC_EVENTS.on('attack:incoming', ({ npc, metal }) => { if (npc?.position) warn(npc, () => npc.position, METALS[metal]?.color ?? FIST, 0.5, 1.1); });
+  const seenCoins = new WeakSet(), toMe = new THREE.Vector3();
+  const watchCoins = () => {   // (las monedas de un enemigo que vienen hacia vos, de cerca: azul acero)
+    for (const e of coins?.events ?? []) {
+      if (e.type !== 'launch' || !e.coin.owner || seenCoins.has(e.coin)) continue;
+      seenCoins.add(e.coin);
+      const c = e.coin, at = c.pos.clone();
+      toMe.subVectors(pos(), at);
+      const d = toMe.length();
+      if (d > 30 || toMe.normalize().dot(c.vel.clone().normalize()) < 0.85) continue;
+      warn(c, () => at, METALS.steel.color, Math.min(d / Math.max(c.vel.length(), 1), 0.4), 0.7);
+    }
+  };
+  const fwd = new THREE.Vector3(), to = new THREE.Vector3();
+  const drawWarns = () => {
+    watchCoins();
+    const t = nowS();
+    for (let i = warns.length - 1; i >= 0; i--) if (t >= warns[i].end) warns.splice(i, 1);
+    camera.getWorldDirection(fwd).setY(0).normalize();
+    warnEls.forEach((el, i) => {
+      const w = warns[i];
+      if (!w) { el.style.display = 'none'; return; }
+      to.subVectors(w.from(), pos()).setY(0);
+      const ang = Math.atan2(to.x * -fwd.z + to.z * fwd.x, to.x * fwd.x + to.z * fwd.z);
+      const before = t < w.hit, k = before ? 0.35 + 0.65 * Math.min((t - w.t0) / Math.max(w.hit - w.t0, 0.05), 1) : Math.max(1 - (t - w.hit) / Math.max(w.end - w.hit, 0.05), 0);
+      const pulse = before ? 1 : 1 + 0.25 * Math.sin((t - w.hit) * 30);
+      el.style.display = '';
+      el.style.setProperty('--c', hex(w.color));
+      el.firstChild.setAttribute('stroke', hex(w.color));
+      el.style.opacity = k.toFixed(3);
+      el.style.transform = `rotate(${ang}rad) scale(${(before ? 1.25 - 0.25 * k : pulse).toFixed(3)})`;
+    });
+  };
   let lastUsed = null;
   slots?.on('cast:start', ({ skill_id }) => { if (skill_id !== 'steel_combat_coin') lastUsed = skill_id; });
   const colorOf = (id) => METALS[find(id)?.metal]?.color ?? [0.6, 0.6, 0.6];
   /** Los colores de los metales de la barra que podés usar ya, en gajos (blanco si ninguno). */
   const usable = () => {
-    const ready = progress && slots ? progress.slots.filter((id) => id && slots.has(id) && progress.skillLevel(id) >= 1 && slots.cooldown(id) <= 0) : [];
+    const d = framed && !framed.down ? framed.position.distanceTo(pos()) : Infinity;
+    const ready = progress && slots ? progress.slots.filter((id) => id && RANGED[id] && d <= RANGED[id]() && slots.has(id) && progress.skillLevel(id) >= 1 && slots.cooldown(id) <= 0) : [];
     const cols = [...new Set(ready.map((id) => find(id)?.metal).filter((m) => METALS[m]))].map((m) => `rgb(${METALS[m].color.map((v) => Math.round(v * 255))})`);
     if (!cols.length) return '#fff';
     if (cols.length === 1) return cols[0];
@@ -109,7 +190,7 @@ export function createTargetHud({ camera, steel, coins, aim = null, slots = null
   }
 
   const head = new THREE.Vector3(), chest = new THREE.Vector3();
-  let framed = null;
+  let framed = null, coinGround = false, pushReach = false;
   /** The four corners around the target and where the coin will land on him. */
   function frame() {
     const npc = aim?.update() ?? null, held = !!npc && aim.locked;
@@ -128,6 +209,15 @@ export function createTargetHud({ camera, steel, coins, aim = null, slots = null
     const start = npc && coins?.held > 0 ? coins.chest(chest) : null, shot = start && aim.shot(start);
     const lands = !!shot && shot.point.distanceTo(start) <= coins.COIN.SHOT_RANGE;
     if (lands && smart) { place(lead, shot.point); lead.style.setProperty('--g', usable()); } else lead.hidden = true;
+    // (Gabi, 2026-12-12: en el aire, el centro: azul si apuntás a un metal para empujarte a rango, blanco si el monedazo al suelo llega)
+    const air = player?.ctl?.onFloor === false;
+    // (sin nadie apuntado: dónde cae la moneda)
+    const fall = !npc && air && coins?.held > 0 ? coins.preview() : null;
+    // (Gabi, 2026-12-12: a rango de verdad: donde el empuje todavía tiene al menos media fuerza, no antes)
+    const useful = (mass) => effectiveReach(mass, senseRange(1)) * (FALLOFF_PLATEAU + (1 - FALLOFF_PLATEAU) * 0.5);
+    const metal = steel?.aimed;
+    pushReach = air && !!metal?.push && metal.distance <= useful(metal.anchored ? 0 : metal.item.mass);   // (en el aire, un metal para empujarte: azul)
+    coinGround = !pushReach && !!fall && fall.point.distanceTo(coins.chest(chest)) <= Math.min(useful(0), coins.COIN.SHOT_RANGE);
     dot.classList.toggle('on', lands && !held); dot.classList.toggle('held', held);
     return npc;
   }
@@ -152,6 +242,8 @@ export function createTargetHud({ camera, steel, coins, aim = null, slots = null
     set text(v) { setText(v); },
     update() {
       camera.updateMatrixWorld();
+      drawWarns();   // (Gabi: el aviso de ataque, en el aro de afuera)
+      const target = frame();   // (antes que el círculo del centro, así usa el blanco de este cuadro)
       const c = clawState?.() ?? null;
       claw.hidden = c === null;
       dot.hidden = c !== null;   // (con la mira de la Garra, el punto de siempre sobra)
@@ -162,19 +254,23 @@ export function createTargetHud({ camera, steel, coins, aim = null, slots = null
       if (c !== null) claw.classList.toggle('full', c);
       skill.hidden = dot.hidden;   // (con la Garra o un reloj, una sola mira)
       if (slots && progress && !skill.hidden) {
-        const bar = progress.slots.filter((id) => id && slots.has(id) && progress.skillLevel(id) >= 1);
+        // (Gabi, 2026-12-12: la moneda se da por hecho que siempre se puede tirar: no pinta el círculo de azul)
+        // (Gabi, 2026-12-12: solo las que van contra alguien y con el blanco a rango; si no, el círculo queda apagado)
+        const d = framed && !framed.down ? framed.position.distanceTo(pos()) : Infinity;
+        const bar = progress.slots.filter((id) => id && RANGED[id] && slots.has(id) && progress.skillLevel(id) >= 1 && d <= RANGED[id]());
         let id = bar.find((i) => slots.active(i)), mode = id ? 'channel' : '';
-        if (!id && lastUsed && slots.cooldown(lastUsed) > 0) { id = lastUsed; mode = 'cd'; }
         if (!id) { const ready = bar.filter((i) => slots.cooldown(i) <= 0); id = ready.includes(lastUsed) ? lastUsed : ready[0]; mode = id ? 'ready' : ''; }
+        if (!id && bar.length) { id = bar.includes(lastUsed) ? lastUsed : bar[0]; mode = 'cd'; }   // (a rango pero recargando: el reloj)
         const col = id ? colorOf(id) : [0.6, 0.6, 0.6];
         skill.style.setProperty('--c', `rgb(${col.map((v) => Math.round(v * 255))})`);
         skill.style.setProperty('--k', mode === 'cd' ? (1 - slots.cooldown(id)).toFixed(3) : '1');
+        if (pushReach || coinGround) { mode = 'ready'; skill.style.setProperty('--c', pushReach ? '#59a0ff' : '#fff'); skill.style.setProperty('--k', '1'); }   // (Gabi: en el aire, blanco si el monedazo llega al suelo para seguir volando; la moneda contra enemigos no pinta)
         const cls = `th-skill ${mode}`;
         if (skill.className !== cls) skill.className = cls;
       }
-      const target = frame(), metal = steel.aimed;
+      const metal = steel.aimed;
+      ring.hidden = true;   // (Gabi, 2026-12-12: sin el rombo azul del metal apuntado ni los chiquitos de los demás)
       if (metal) {
-        place(ring, metal.item.position);
         ring.classList.toggle('on', metal.gripping);
         // the colour of the power that can take it; both burning, both colours swirl
         ring.style.setProperty('--c', rgb(metal.pull ? 'iron' : 'steel'));
@@ -184,16 +280,8 @@ export function createTargetHud({ camera, steel, coins, aim = null, slots = null
         const effect = metal.anchored ? 'te mueve a vos' : metal.item.kind === 'coin' ? 'sale ella' : 'se mueven los dos';
         const text = `${label(metal.item)} · ${Math.round(metal.distance)} m · ${effect}\n${keys}`;
         if (tag.textContent !== text) tag.textContent = text;
-      } else ring.hidden = tag.hidden = true;
-      // (only the nearest few others, in the colour of what is burning)
-      const items = steel.reachable().filter((i) => i !== metal?.item)
-        .sort((a, b) => a.position.distanceToSquared(camera.position) - b.position.distanceToSquared(camera.position));
-      const burning = rgb(metal && !metal.push ? 'iron' : 'steel');
-      marks.forEach((m, i) => {
-        if (i >= items.length || metal?.gripping) { m.hidden = true; return; }   // holding one: nothing else
-        place(m, items[i].position);
-        m.style.setProperty('--c', burning);
-      });
+      } else tag.hidden = true;
+      for (const m of marks) m.hidden = true;   // (Gabi, 2026-12-12: sin los rombos de los metales al alcance)
       const fall = metal || target || !smart ? null : coins.preview();
       if (fall) { place(coin, fall.point); coin.classList.toggle('now', fall.instant); } else coin.hidden = true;
     },
