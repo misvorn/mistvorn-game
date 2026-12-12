@@ -11,12 +11,13 @@ import { createSmoke } from './smoke.js';
 import { createAura } from './aura.js';
 import { createCrash } from './crash.js';
 import { METALS } from './metals.js';
+import { skillStat } from '../progression/skill-stats.js';
 /** Los chispazos de las acciones sin metal: golpe, golpe frenado y golpe recibido. */
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
 const BUBBLE = new Set(['tin']);
 /** Sin chispazo en el pecho: los básicos (empujar, tirar, la moneda) salen muy seguido (LG5); las de LG4 lo ponen ellas donde va. */
-const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing', 'iron_snatch', 'iron_well', 'steel_shotgun']);   // (LG4: el Ancla lo pone donde se clava)
+const NO_GLINT = new Set(['steel_light_push', 'iron_pull', 'steel_combat_coin', 'iron_swing', 'iron_snatch', 'iron_well', 'steel_shotgun', 'steel_coin_rain', 'iron_coin_magnet']);   // (LG4: el Ancla lo pone donde se clava)
 /** Las que ponen su propio chispazo grande donde pegan (crash.glint en su efecto). */
 const OWN_GLINT = new Set(['pewter_charge']);
 
@@ -203,6 +204,8 @@ export const VFX = {
   steel_shotgun: { 'cast:hit': shotgun, impact: blasted },   // LG4 (el impacto de cada moneda lo pone shotgunHit; impact es el de a quemarropa, LF5)
   steel_coin_shield: { 'cast:hit': shieldUp, 'cast:end': shieldDown },
   steel_magnetic_field: { 'cast:hit': field, impact: deflect },
+  steel_coin_rain: { 'cast:hit': rainFx, 'cast:end': () => {}, impact: rainHit },   // LG11
+  iron_coin_magnet: { 'cast:hit': magnetFx, 'cast:end': () => {} },   // LG11
   steel_shield_nova: { 'cast:hit': nova },
   // G14/LG5: peltre (pewter-skills.js); el contorno de Frenesí, avivar y quemar lo pone aura.js
   pewter_charge: { 'cast:start': charge, impact: chargeHit },
@@ -239,7 +242,7 @@ const OTHER_EVENTS = {
   provoked: ['zinc_provoke', 'cast:hit'], zinc_provoke: null, rally: ['zinc_rally', 'cast:hit'], zinc_rally: null, burst: ['zinc_burst', 'cast:hit'], zinc_burst: null,
   contagion: ['zinc_contagion', 'cast:hit'], zinc_contagion: null, zinc_discord: null, discordStart: ['zinc_discord', 'cast:start'], controlled: ['zinc_discord', 'impact'],
   brass_calm: null, calmStart: ['brass_calm', 'cast:start'], calmed: ['brass_calm', 'impact'], relief: ['brass_relief', 'cast:hit'], brass_relief: null,
-  claw: ['iron_claw', 'cast:hit'], snatch: ['iron_snatch', 'cast:hit'], well: ['iron_well', 'cast:hit'], probed: ['bronze_probe', 'cast:hit'], bronze_probe: null,
+  magnet: ['iron_coin_magnet', 'cast:hit'], magnetEnd: null, claw: ['iron_claw', 'cast:hit'], snatch: ['iron_snatch', 'cast:hit'], well: ['iron_well', 'cast:hit'], probed: ['bronze_probe', 'cast:hit'], bronze_probe: null,
   decoyCount: ['copper_decoy', 'cast:hit'], copper_decoy: null, decoyBlast: ['copper_decoy', 'impact'], mirrored: ['copper_mirror', 'impact'] };
 /** Qué efecto va con cada evento de pewterSkills.events. */
 const PEWTER_EVENTS = {
@@ -250,7 +253,7 @@ const PEWTER_EVENTS = {
 const STEEL_EVENTS = {
   shotgun: ['steel_shotgun', 'cast:hit'], shieldUp: ['steel_coin_shield', 'cast:hit'], shieldDown: ['steel_coin_shield', 'cast:end'],
   shieldOver: ['steel_coin_shield', 'cast:end'], field: ['steel_magnetic_field', 'cast:hit'], deflect: ['steel_magnetic_field', 'impact'],
-  nova: ['steel_shield_nova', 'cast:hit'],
+  nova: ['steel_shield_nova', 'cast:hit'], rain: ['steel_coin_rain', 'cast:hit'], rainEnd: ['steel_coin_rain', 'cast:end'],
   shotgun: ['steel_shotgun', 'cast:hit'], blast: ['steel_shotgun', 'impact'],
 };
 
@@ -357,6 +360,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   function update(dt) {
     time.value += dt;
     fx.smoke.update(dt);
+    if (fx.skills?.rainZone) rainZone(fx);   // LG11: la marca de la Lluvia
     // un agarre nuevo es el golpe del poder (steel-iron.js grab)
     if (steel) for (const [name, skill] of [['push', 'steel_light_push'], ['pull', 'iron_pull']]) {
       const t = steel.grips[name].target;
@@ -388,7 +392,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
         } else if ((e.type === 'wall' || e.type === 'land') && thrown.has(e.coin)) {
           thrown.delete(e.coin);
           emit('steel_combat_coin', 'impact', hit);
-        }
+        } else if (e.type === 'catch' && fx.iron?.magnetOn) magnetCatch(fx);   // LG11: el Imán guardó una
       }
     }
     // G12: los poderes de acero (lo que pasa, de steelSkills; las monedas que dispara, de coins)
@@ -465,7 +469,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     /** LF3: `npc` dio la alarma. */
     alert: (npc) => alertSign(fx, npc),
     /** G12: las habilidades de acero (se crean después que los efectos, en main.js). */
-    set steelSkills(v) { fx.skills = v; },
+    set steelSkills(v) { fx.skills = v; if (v) v.ownRain = true; },   // (LG11: la marca de la Lluvia, acá)
     /** G14/G15: peltre, estaño y el cuerpo a cuerpo; de la ranura, solo a quién pega cada poder (impact). */
     others({ iron = null, pewter = null, tin = null, zinc = null, brass = null, copper = null, bronze = null, melee = null, slots = null, targets = null }) {
       Object.assign(fx, { iron, pewter, tin, zinc, brass, copper, bronze, melee });
@@ -473,7 +477,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       fx.hits = {};
       slots?.on('cast:hit', ({ skill_id }) => { fx.hits[skill_id] = fx.time.value; });
       slots?.on('cast:start', ({ skill_id }) => { if (skill_id !== 'steel_combat_coin') gather(fx, skill_id); });   // (the plain coin, thrown all the time, leaves clean)
-      slots?.on('impact', ({ skill_id, target }) => { if (VFX[skill_id]?.impact && /^(pewter|tin)_/.test(skill_id) && skill_id !== 'pewter_riposte') emit(skill_id, 'impact', { target }); });
+      slots?.on('impact', ({ skill_id, target }) => { if (VFX[skill_id]?.impact && (/^(pewter|tin)_/.test(skill_id) || skill_id === 'steel_coin_rain') && skill_id !== 'pewter_riposte') emit(skill_id, 'impact', { target }); });
     },
   };
 }
@@ -576,14 +580,239 @@ function field(fx, { s, steel }) {
     m.material.uniforms.uAmp.value = 0.01 * s * fade;
   }, 0.3);
   edge(fx, fx.player, R, STEEL_GREY, () => fx.skills.fieldOn);
+  // LG4 (ticket 10): al apagarse, el aire se suelta en un soplo chico (como el escudo al guardarse)
+  after(fx, 0.5, () => fx.run(() => { if (fx.skills.fieldOn) return true; wave(fx, fx.chestAt().clone(), R * 0.8, 0.015 * s, 0.3); return false; }));
   after(fx, 0.4, () => every(fx, 0.06, () => fx.skills.fieldOn, () => {   // the mist turns along the edge: where it ends is where it protects
     const a = Math.random() * Math.PI * 2, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
     fx.smoke.puff({ at: lift(fx.player.position, 0.35 + 1.5 * Math.random() ** 2).addScaledVector(out, R * 0.95), color: STEEL_GREY, size: 0.42, density: 0.45, life: 1.1, drift: new THREE.Vector3(-out.z, 0.1, out.x).multiplyScalar(2.6), spread: 0.1, count: 1 });
   }));
 }
-/** El campo devuelve una moneda: un golpe de aire donde la da vuelta. */
+/** El campo devuelve una moneda (LG4, ticket 10): el golpe de aire donde la da vuelta, un chispazo azul y una hebra corta
+ *  del pecho a la moneda (el acero la empujó); de vuelta lleva la cola azul de la Moneda de combate. */
 function deflect(fx, { s, coin }) {
-  wave(fx, coin.pos.clone(), 0.45, 0.025 * s, 0.25);
+  const at = coin.pos.clone(), until = fx.time.value + 0.15;
+  wave(fx, at, 0.45, 0.025 * s, 0.25);
+  fx.crash.glint(fx.spawn, at, STEEL_FLASH, 0.5, 3);
+  fx.hold(() => fx.chestAt(), () => coin.pos, MIST.steel, 0.45, () => fx.time.value < until, 0.05);
+  comet(fx, coin, { top: Math.max(coin.vel.length(), 1), flying: () => coin.state === 'flying', every: 0.03, size: [0.1, 0.08], density: 0.3, life: 0.25 });
+}
+
+/** Lluvia de monedas (LG11): al soltar, un cúmulo de bruma azul de las manos y una estela de cada mano que sube con las
+ *  monedas; algunas llevan su cola al subir y otra vez al caer (las tira y las deja caer); arriba, mientras esperan, una
+ *  nube que gira; y desde que empiezan a caer hasta que la zona deja de pegar, un granizo de moneditas como las del
+ *  Escudo, con su brillo azul (Fabri: que no pare hasta que termina el daño). La marca del piso: rainZone. */
+function rainFx(fx, { s }) {
+  const r = fx.skills?.rain;
+  if (!r) return;
+  const R = fx.skills.STEEL.RAIN, apex = r.apex.clone(), up = apex.clone().sub(fx.chestAt());
+  for (const left of [true, false]) {
+    const hand = handAt(fx, left);
+    puff(fx, hand, 0.4, MIST.steel, 0.4, 0.5, up.clone().setLength(4));
+    fx.thread(() => hand, () => apex, MIST.steel, R.RISE, 1.3 * s);   // la estela que las tira: sube con ellas
+  }
+  r.coins.forEach((c, i) => {
+    if (i % 4) return;
+    comet(fx, c, { top: R.UP_SPEED, flying: () => fx.skills.rain === r && !c.pinned && !c.dropped && c.state === 'flying', every: 0.05, size: [0.12, 0.1], density: 0.3, life: 0.35 });
+    fx.run(() => {   // y al caer, otra vez
+      if (fx.skills.rain !== r) return false;
+      if (!c.dropped) return true;
+      comet(fx, c, { top: R.FALL_SPEED, flying: () => c.state === 'flying' && c.straight, every: 0.03, size: [0.1, 0.08], density: 0.3, life: 0.3 });
+      return false;
+    });
+  });
+  wave(fx, apex, 2.2, 0.02 * s, 0.3, R.RISE * 0.8);
+  after(fx, R.RISE * 0.7, () => every(fx, 0.07, () => fx.skills.rain === r && r.coins.some((c) => c.pinned), () => {   // arriba, esperando
+    const a = Math.random() * Math.PI * 2, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    puff(fx, apex.clone().addScaledVector(out, 0.6 + Math.random()).setY(apex.y + within() * 0.5), 0.6, MIST.steel, 0.28, 0.8, new THREE.Vector3(-out.z, 0, out.x).multiplyScalar(2));
+  }));
+  hail(fx, r, R.RADIUS * skillStat('steel_coin_rain', 'power', r.lvl));
+}
+/** El granizo: moneditas como las del Escudo (metal con el borde azul y su estela de bruma azul) que caen por la zona,
+ *  desde que caen las de verdad hasta que la zona deja de pegar, sobre lo que haya abajo (la marca); una de cada cuatro
+ *  levanta la bruma de siempre al llegar (ping). Caen más despacio que las de verdad, para que se vean. Solo se ve: la
+ *  lógica (STEEL.RAIN) no cambia. */
+const HAIL = 160, HAIL_FALL = 22;
+function makeHail(fx) {
+  const metal = new THREE.MeshStandardMaterial({ color: 0xb9bec7, metalness: 0.9, roughness: 0.35, emissive: 0x3a3836, emissiveIntensity: 0.5 });
+  metal.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += vec3(0.3, 0.55, 1.0) * 0.6 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);`);
+  };
+  const coin = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.048, 0.048, 0.011, 12), metal, HAIL);
+  const tail = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 10).scale(0.32, 3.4, 0.32).translate(0, 0.3, 0), new THREE.ShaderMaterial({
+    vertexShader: /* glsl */`varying float vY; varying vec3 vN, vV;
+      void main() {
+        vY = position.y;
+        vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`varying float vY; varying vec3 vN, vV;
+      void main() {
+        float face = pow(abs(dot(normalize(vN), normalize(vV))), 1.5);
+        gl_FragColor = vec4(0.45, 0.66, 1.0, 0.5 * face * (1.0 - smoothstep(0.0, 0.64, vY)));
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), HAIL);
+  for (const m of [coin, tail]) { m.count = 0; m.frustumCulled = false; fx.scene.add(m); }
+  return { coin, tail, drops: [], dummy: new THREE.Object3D() };
+}
+function hail(fx, r, radius) {
+  const H = fx.hail ??= makeHail(fx), rate = Math.min(70 + r.coins.length, 150);   // por segundo: de 30 a 50 cayendo a la vez
+  let due = 0, last = 0;
+  H.owner = r;
+  fx.run((k, _, t) => {
+    const dt = t - last; last = t;
+    if (H.owner !== r) return false;   // (otra Lluvia lo tomó)
+    const on = fx.skills.rain === r && fx.time.value >= r.start - 0.5;
+    if (on) for (due += dt * rate; due >= 1 && H.drops.length < HAIL; due--) {
+      const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * radius, x = r.center.x + Math.cos(a) * d, z = r.center.z + Math.sin(a) * d;
+      const floor = rainFloor(fx, x, z, r.center.y);
+      H.drops.push({ p: new THREE.Vector3(x, floor + 5 + Math.random() * 4, z), floor, a: Math.random() * 6, b: Math.random() * 6, w: 8 + Math.random() * 10 });
+    }
+    for (let i = H.drops.length - 1; i >= 0; i--) {
+      const d = H.drops[i];
+      d.p.y -= HAIL_FALL * dt; d.a += d.w * dt; d.b += d.w * 0.7 * dt;
+      if (d.p.y > d.floor + 0.03) continue;
+      if (Math.random() < 0.25) ping(fx, { s: 1, at: new THREE.Vector3(d.p.x, d.floor, d.p.z), normal: UP });
+      H.drops.splice(i, 1);
+    }
+    const m = H.dummy;
+    H.drops.forEach((d, i) => {
+      m.position.copy(d.p); m.rotation.set(d.a, d.b, 0); m.updateMatrix(); H.coin.setMatrixAt(i, m.matrix);
+      m.rotation.set(0, 0, 0); m.updateMatrix(); H.tail.setMatrixAt(i, m.matrix);
+    });
+    for (const mesh of [H.coin, H.tail]) { mesh.count = H.drops.length; mesh.instanceMatrix.needsUpdate = true; }
+    return on || fx.skills.rain === r || H.drops.length > 0;
+  });
+}
+/** Cada golpe de la zona: el chispazo de siempre de un poder de acero en quien pega. */
+function rainHit(fx, { target }) {
+  if (target?.position) fx.crash.glint(fx.spawn, lift(target.position, 1.2), METALS.steel.color, 1.2);
+}
+/** La marca de la Lluvia (LG11, Gabi). Apuntando: el cono por donde van a caer (una superficie tenue con líneas finas por
+ *  las que bajan pulsos y un aro arriba, donde se juntan) y el círculo pintado sobre todo lo que haya abajo (piso, cajas,
+ *  techos: se sigue con rayos desde arriba, de a poco y guardados por celda); con anillos que se cierran hacia el centro.
+ *  Lloviendo, el círculo queda (más tenue) mientras la zona pega. steel-skills.js dice dónde (rainZone). */
+const DRAPE = 48, DOWN = new THREE.Vector3(0, -1, 0);
+function makeRainMarks(fx) {
+  const color = new THREE.Color().setRGB(...MIST.steel, THREE.SRGBColorSpace);
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, true), new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: color }, uTime: fx.time, uTop: { value: 1.2 }, uBottom: { value: 5 }, uHeight: { value: 10 } },
+    vertexShader: /* glsl */`uniform float uTop, uBottom, uHeight; varying float vT, vA; varying vec3 vN, vV;
+      void main() {
+        vT = position.y + 0.5; vA = atan(position.z, position.x);
+        float rad = mix(uBottom, uTop, vT);
+        vec4 mv = modelViewMatrix * vec4(position.x * rad, position.y * uHeight, position.z * rad, 1.0);
+        vN = normalize(normalMatrix * normal); vV = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`uniform vec3 uColor; uniform float uTime; varying float vT, vA; varying vec3 vN, vV;
+      void main() {
+        float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);   // los costados del cono, más que el frente
+        float lines = pow(0.5 + 0.5 * cos(vA * 16.0), 40.0);   // 16 líneas finas de arriba abajo
+        float fall = pow(0.5 + 0.5 * sin(vT * 16.0 + uTime * 7.0), 3.0);   // pulsos que bajan por ellas
+        float top = smoothstep(0.92, 0.985, vT) * (1.0 - smoothstep(0.985, 1.0, vT));   // el aro de arriba
+        float fade = smoothstep(0.0, 0.1, vT) * (1.0 - 0.55 * smoothstep(0.5, 0.95, vT));
+        float a = (0.04 + 0.2 * rim + lines * (0.12 + 0.4 * fall)) * fade + top * 0.45;
+        gl_FragColor = vec4(mix(uColor, vec3(1.0), lines * fall * 0.4 + top * 0.3), a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  const index = [];
+  for (let j = 0; j < DRAPE - 1; j++) for (let i = 0; i < DRAPE - 1; i++) {
+    const q = j * DRAPE + i;
+    index.push(q, q + DRAPE, q + 1, q + 1, q + DRAPE, q + DRAPE + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DRAPE * DRAPE * 3), 3));
+  geo.setIndex(index);
+  const drape = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: color }, uTime: fx.time, uCenter: { value: new THREE.Vector3() }, uRadius: { value: 5 }, uFill: { value: 0.16 } },
+    vertexShader: /* glsl */`varying vec3 vW;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`uniform vec3 uColor, uCenter; uniform float uTime, uRadius, uFill; varying vec3 vW;
+      void main() {
+        float r = length(vW.xz - uCenter.xz) / uRadius;
+        if (r > 1.0) discard;
+        vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+        float steep = mix(0.45, 1.0, smoothstep(0.35, 0.8, abs(n.y)));   // en las paredes, más tenue
+        float edge = smoothstep(0.9, 0.975, r) * (1.0 - smoothstep(0.985, 1.0, r));
+        float rings = 0.5 + 0.5 * sin(r * 18.0 + uTime * 4.0);   // anillos que se cierran hacia el centro
+        float a = (edge * 0.8 + uFill * (0.6 + 0.4 * rings) * smoothstep(0.0, 0.3, r + 0.15)) * steep;
+        gl_FragColor = vec4(mix(uColor, vec3(1.0), edge * 0.35), a);
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  for (const m of [cone, drape]) { m.frustumCulled = false; m.visible = false; m.renderOrder = 10; fx.scene.add(m); }
+  return { cone, drape, cache: new Map(), h: 0, from: new THREE.Vector3() };
+}
+function rainZone(fx) {
+  const z = fx.skills.rainZone(), Z = fx.rainMarks ??= makeRainMarks(fx);
+  if (!z) { Z.cone.visible = Z.drape.visible = false; Z.cache.clear(); return; }
+  const { center: c, radius: r, height: H } = z, h = Math.max(0.3, (2 * r + 0.6) / (DRAPE - 3));
+  if (h !== Z.h) { Z.h = h; Z.cache.clear(); }
+  if (Z.cache.size > 30000) Z.cache.clear();
+  const ox = Math.floor((c.x - r) / h) - 1, oz = Math.floor((c.z - r) / h) - 1, pos = Z.drape.geometry.attributes.position.array, top = c.y + H - 0.5;
+  let budget = 300;   // rayos por cuadro: lo que falta se completa en los siguientes
+  for (let j = 0; j < DRAPE; j++) for (let i = 0; i < DRAPE; i++) {
+    const ix = ox + i, iz = oz + j, x = ix * h, zz = iz * h, key = ix * 100000 + iz, k = (j * DRAPE + i) * 3;
+    let y = Z.cache.get(key);
+    if (y === undefined) {
+      if ((x - c.x) ** 2 + (zz - c.z) ** 2 > (r + 2 * h) ** 2) y = c.y;   // (afuera del círculo: no se ve)
+      else if (budget-- > 0) { const hit = fx.coins.castWorld(Z.from.set(x, top, zz), DOWN, H + 8); y = hit ? hit.point.y : c.y; Z.cache.set(key, y); }
+      else y = c.y;
+    }
+    pos[k] = x; pos[k + 1] = y + 0.03; pos[k + 2] = zz;
+  }
+  Z.drape.geometry.attributes.position.needsUpdate = true;
+  const u = Z.drape.material.uniforms;
+  u.uCenter.value.copy(c); u.uRadius.value = r; u.uFill.value = z.aiming ? 0.16 : 0.09;
+  Z.drape.visible = true;
+  Z.cone.visible = z.aiming;
+  if (z.aiming) {
+    Z.cone.position.set(c.x, c.y + H / 2, c.z);
+    const cu = Z.cone.material.uniforms;
+    cu.uBottom.value = r; cu.uHeight.value = H;
+  }
+}
+/** Dónde cae una moneda del granizo: lo que marcó rainZone en esa celda (si no, el centro de la zona). */
+function rainFloor(fx, x, z, fallback) {
+  const Z = fx.rainMarks;
+  if (!Z?.h) return fallback;
+  return Z.cache.get(Math.round(x / Z.h) * 100000 + Math.round(z / Z.h)) ?? fallback;
+}
+const MAGNET_BLUE = MIST.steel;   // (Gabi, 2026-12-11: azulado, no plateado)
+/** Imán de monedas (LG11), como el Tirón pero de a muchas y en azul (Gabi): al apretar, el aire se cierra hacia vos y unos
+ *  jirones azulados vienen del borde; mientras lo mantenés, una hebra azulada tenue de la mano más cerca a cada moneda que viene
+ *  (las 8 más cercanas, para no llenar la pantalla); al guardarse una, un chispazo chiquito en la mano. */
+function magnetFx(fx, { s }) {
+  const iron = fx.iron, coins = fx.coins;
+  if (!iron || !coins) return;
+  const reach = Math.min(iron.IRON?.MAGNET?.RADIUS ?? 15, 8);
+  waveIn(fx, fx.chestAt().clone(), reach, 0.025 * s, 0.45);
+  for (let i = 0; i < 12; i++) {
+    const a = (i + Math.random() * 0.4) / 12 * Math.PI * 2, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    puff(fx, lift(fx.player.position, 0.3 + Math.random() * 1.2).addScaledVector(out, reach), 0.45, MAGNET_BLUE, 0.3, 0.55, out.clone().multiplyScalar(-reach / 0.55));
+  }
+  const tied = new Set(), me = fx.player.position;
+  fx.run(() => {
+    if (!iron.magnetOn) return false;
+    if (tied.size >= 8) return true;
+    const near = coins.coins.filter((c) => c.magnet && !tied.has(c)).sort((a, b) => a.pos.distanceToSquared(me) - b.pos.distanceToSquared(me));
+    for (const c of near.slice(0, 8 - tied.size)) {
+      tied.add(c);
+      const left = handAt(fx, true).distanceTo(c.pos) < handAt(fx).distanceTo(c.pos), alive = () => iron.magnetOn && c.magnet && coins.coins.includes(c);
+      fx.hold(() => handAt(fx, left), () => c.pos, MAGNET_BLUE, 0.3, alive, 0.1);
+      fx.run(() => { if (alive()) return true; tied.delete(c); return false; });
+    }
+    return true;
+  });
+}
+function magnetCatch(fx) {
+  if (fx.time.value - (fx.magnetCaught ?? -1) < 0.08) return;
+  fx.magnetCaught = fx.time.value;
+  fx.crash.glint(fx.spawn, handAt(fx), MAGNET_BLUE, 0.3, 2);
 }
 
 /** Reventón del escudo: una onda grande hasta donde llega el golpe (8 m) y un anillo de bruma barrido del piso. */

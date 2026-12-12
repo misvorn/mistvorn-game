@@ -29,8 +29,12 @@ Uno por poder, de a uno: Gabi describe el efecto, se confirma, se programa y lo 
   la intensidad del Empuje; una cola chica que crece mientras el acero la acelera (de 13 a 60 m/s); al pegarle a alguien,
   el impacto de la Metralla más chico; contra pared o piso, la bruma de siempre. Tirar de tu moneda con E: una hebra de
   una mano (no las dos del Tirón). Gabi lo pidió así; aprobado por Gabi el 2026-12-11.
-- [ ] 9. `steel_coin_shield` (Escudo de monedas): remolino de bruma (G12); revisar.
-- [ ] 10. `steel_magnetic_field` (Campo magnético): burbuja de aire (G12); revisar.
+- [x] 9. `steel_coin_shield` (Escudo de monedas): Gabi (2026-12-11): queda como estaba (G12/F34: aro de humo y onda al
+  ponerlo, monedas con borde y estela azul, burbuja de aire, soplo al guardarlo, chispazo al desviar). Aprobado por Gabi el 2026-12-11 (sala de prueba 2).
+- [x] 10. `steel_magnetic_field` (Campo magnético): diseñado por el agente a pedido de Gabi (2026-12-11: "hacete los
+  otros"): queda lo de G12 (onda, burbuja de aire, bruma que gira en el borde) y suma, al devolver una moneda, un
+  chispazo azul, una hebra corta del pecho a la moneda y la cola de la Moneda de combate de vuelta; al apagarse, un
+  soplo. Aprobado por Gabi el 2026-12-11 (sala de prueba 2).
 
 ## Notas
 - 2026-12-09 — Lucho — Creada por Lucho para Gabi, del plan de habilidades v2 (`docs/habilidades/PLAN_V2.md`). No bloquea: se puede arrancar disparando el efecto a mano y engancharlo al integrar. Contrato: `skill_id → efecto por evento` (`cast:start`, `cast:hit`, `cast:end`, `impact`); sin entrada, destello genérico. Colores por metal: los de `metals.js`.
@@ -46,3 +50,6 @@ Uno por poder, de a uno: Gabi describe el efecto, se confirma, se programa y lo 
   acá: GL3 (Lucho, el Pozo más cerca y su ritmo) y GF2 (Fabri, la cámara en el Ancla).
 - 2026-12-11 — Gabi — Sala temporal `?sala=efectos-listos` (`src/levels/vfx-room.js`, y su línea en `src/levels/index.js`): la
   cantera de hierro con todos los poderes que ya tienen efecto, en las ranuras a la vez. Se borra al cerrar LG4.
+- 2026-12-11 — Gabi — Las salas de prueba: `?sala=prueba-1` (o `efectos-listos`), los tickets 1-8 y el peltre de LG5;
+  `?sala=prueba-2`, los tickets 9 y 10 con la Lluvia y el Imán de LG11 y lo que hacen juntos. Se borran al cerrar LG4.
+  Pedí G23 (telegraph de todas las habilidades, cuando estén las animaciones).

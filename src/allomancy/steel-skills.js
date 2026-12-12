@@ -196,6 +196,15 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
     /** F35: everything off at once (a station of a level that starts over). */
     reset() { dismissShield(); shieldUntil = fieldUntil = -1; pending.length = 0; rain = rainAim = null; },
     get rain() { return rain; },
+    /** LG11: con ownRain, la marca de la Lluvia la dibuja vfx.js (acá no se dibuja nada). */
+    ownRain: false,
+    /** LG11: dónde marcar la Lluvia: apuntando, el punto de la mira; lloviendo, la zona; si no, null. Solo lee. */
+    rainZone() {
+      const R = S.RAIN;
+      if (rainAim) return { aiming: true, center: rainPoint(rainAim), radius: R.RADIUS * skillStat('steel_coin_rain', 'power', slots.levelOf('steel_coin_rain')), height: R.HEIGHT };
+      if (rain) return { aiming: false, center: rain.center, radius: R.RADIUS * skillStat('steel_coin_rain', 'power', rain.lvl), height: R.HEIGHT };
+      return null;
+    },
    
     get shield() { return shield; },
     get fieldOn() { return now() <= fieldUntil; },
@@ -287,7 +296,8 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
   let tele = null;
   const pts = (n) => Array.from({ length: n + 1 }, () => new THREE.Vector3());
   function drawRain() {
-    if (!scene) return;
+    if (!scene || (api.ownRain && !tele)) return;
+    if (api.ownRain) { for (const th of [tele.arc, tele.halo, tele.ring, ...tele.gen]) th.hide(); tele.disc.visible = false; return; }   // (LG11: la dibuja vfx.js)
     if (!tele) {
       const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, uniforms: { uColor: { value: new THREE.Color(...MIST.steel) } },
