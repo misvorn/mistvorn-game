@@ -153,9 +153,11 @@ export function createTargetHud({ camera, steel, coins, aim = null, slots = null
       const pulse = before ? 1 : 1 + 0.25 * Math.sin((t - w.hit) * 30);
       el.style.display = '';
       el.style.setProperty('--c', hex(w.color));
-      el.firstChild.setAttribute('stroke', hex(w.color));
-      el.style.opacity = k.toFixed(3);
-      el.style.transform = `rotate(${ang}rad) scale(${(before ? 1.25 - 0.25 * k : pulse).toFixed(3)})`;
+      // (FG2: en el momento justo de esquivar o cubrirte, el arco destella en blanco)
+      const flash = t >= w.hit && t < w.hit + 0.14;
+      el.firstChild.setAttribute('stroke', flash ? '#fff' : hex(w.color));
+      el.style.opacity = (flash ? 1 : k).toFixed(3);
+      el.style.transform = `rotate(${ang}rad) scale(${(flash ? 1.35 : before ? 1.25 - 0.25 * k : pulse).toFixed(3)})`;
     });
   };
   let lastUsed = null;

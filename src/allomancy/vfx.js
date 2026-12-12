@@ -13,6 +13,7 @@ import { createCrash } from './crash.js';
 import { METALS } from './metals.js';
 import { skillStat } from '../progression/skill-stats.js';
 import { createEffectPopups } from '../ui/effect-popups.js';
+import { NPC_EVENTS } from '../character/npc.js';
 /** Los chispazos de las acciones sin metal: golpe, golpe frenado y golpe recibido. */
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
@@ -473,6 +474,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
     reserveVials(fx);   // G24: Leer reservas
+    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => attackZone(fx, e)); NPC_EVENTS.on('attack:cancel', ({ npc }) => fx.zoneOf?.get(npc)?.cancel()); }   // FG2
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
@@ -1882,6 +1884,65 @@ function discordGhost(fx) {
     m.material.uniforms.uLevel.value = 0.55 + 0.2 * Math.sin(t * 4);
     m.material.uniforms.uTime.value = t;
   }
+}
+// --- FG2 (Gabi, 2026-12-12): la zona de los golpes fuertes ----------------------------------------------------------
+/** En el piso, delante del que ataca, la forma de lo que va a pegar (rectángulo la estocada y la carga, semicírculo el
+ *  barrido, círculo el golpe al piso), roja y tenue, que se va llenando desde él durante la carga: cuando se llena, pega.
+ *  Dura lo que dura su carga (más corta en los difíciles). Formas simples para leer el alcance. */
+const ZONE_RED = new THREE.Color(1, 0.22, 0.14);
+const ZONE_EDGE = {
+  rect: 'float along = vUv.y, edge = min(min(vUv.x, 1.0 - vUv.x) * 4.0, min(vUv.y, 1.0 - vUv.y) * 9.0);',
+  round: 'float along = length(vP), ang = abs(atan(vP.x, vP.y)); float edge = min((1.0 - along) * 9.0, uArc < 6.2 ? (uArc * 0.5 - ang) * along * 9.0 : 9.0);',
+};
+const zoneMat = (kind) => new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: ZONE_RED }, uProg: { value: 0 }, uFade: { value: 0 }, uArc: { value: Math.PI * 2 } },
+  vertexShader: 'varying vec2 vP; varying vec2 vUv; void main() { vP = position.xy; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform vec3 uColor; uniform float uProg, uFade, uArc; varying vec2 vP; varying vec2 vUv;
+    void main() {
+      ${ZONE_EDGE[kind]}
+      float line = 1.0 - smoothstep(0.0, 0.35, edge);
+      float fill = along < uProg ? 0.2 : 0.06;
+      float front = 1.0 - smoothstep(0.0, 0.04, abs(along - uProg));   // (el borde que avanza)
+      gl_FragColor = vec4(uColor, 0.21 * uFade * max(max(fill, line * 0.5), front * 0.45 * step(uProg, 0.999)));   // (Gabi: más leve, 0,21 de lo original)
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+});
+function attackZone(fx, e) {
+  const A = e.shape, npc = e.npc;
+  if (!A || !npc?.position || !e.dir) return;
+  let geo, kind, R = 1;
+  if (A.reach && A.arc) { geo = new THREE.CircleGeometry(1, 40, Math.PI / 2 - A.arc / 2, A.arc); kind = 'round'; R = A.reach; }
+  else if (A.reach) {
+    const len = A.reach + (A.step ? A.step * (A.active ?? 0.15) : 0);
+    geo = new THREE.PlaneGeometry(A.width ?? 0.8, len).translate(0, len / 2, 0); kind = 'rect';
+  } else if (A.radius) { geo = new THREE.CircleGeometry(1, 48); kind = 'round'; R = A.radius; }
+  else return;
+  const mat = zoneMat(kind);
+  if (A.arc) mat.uniforms.uArc.value = A.arc;
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 3; mesh.scale.set(R, R, 1);
+  // (el plano en el piso, con su +Y local apuntando hacia donde va el golpe)
+  mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(e.dir.z, 0, -e.dir.x), new THREE.Vector3(e.dir.x, 0, e.dir.z).normalize(), new THREE.Vector3(0, -1, 0)));
+  fx.scene.add(mesh);
+  const windup = Math.max(e.windup ?? 0.5, 0.05), active = e.active ?? 0.15, born = fx.time.value;
+  let gone = false;
+  const zones = (fx.zoneOf ??= new Map());
+  zones.get(npc)?.cancel();
+  const z = { cancel: () => { gone = true; } };
+  zones.set(npc, z);
+  fx.run(() => {
+    const t = fx.time.value - born;
+    mesh.position.copy(npc.position).setY(npc.position.y + 0.04);   // (sale de él: lo sigue)
+    const prog = Math.min(t / windup, 1);
+    mat.uniforms.uProg.value = prog;
+    const out = t < windup + active ? Math.min(t / 0.12, 1) : Math.max(1 - (t - windup - active) / 0.2, 0);
+    mat.uniforms.uFade.value = out * (prog >= 1 && t < windup + 0.1 ? 1.6 : 1);   // (al llenarse, un golpe de luz: ahí pega)
+    if (gone || t > windup + active + 0.2 || npc.down) { mesh.removeFromParent(); geo.dispose(); mat.dispose(); if (zones.get(npc) === z) zones.delete(npc); return false; }
+    return true;
+  });
 }
 /** La corona de la Arenga: un aro de bruma roja que gira suave sobre la cabeza, sin forma definida. */
 function crown(fx, who, on, strong = false) {

@@ -60,6 +60,7 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
   const hears = () => [...NPCS].some((o) => o !== npc && !o.down && o.inCombat && o.position.distanceTo(npc.position) < K.HEAR);
 
   function choose(d) {
+    if (npc.onlyAttack && ATK[npc.onlyAttack]) { const A = ATK[npc.onlyAttack]; return d >= A.from && d <= A.to ? npc.onlyAttack : null; }   // (FG2: sala de prueba)
     const ok = Object.keys(ATK).filter((k) => d >= ATK[k].from && d <= ATK[k].to);
     if (!ok.length) return null;
     if (ok.includes('slam') && (d < 2.2 || (last === 'smash' && Math.random() < 0.5))) return 'slam';
@@ -72,7 +73,7 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
       at: player.position().clone(), hit: false, dir: to.clone().normalize(), pose: A.pose };
     last = kind;
     npc.markCombat();
-    NPC_EVENTS.emit('attack:start', { npc, kind, windup: attack.windup, active: attack.active, recover: attack.recover });
+    NPC_EVENTS.emit('attack:start', { npc, kind, windup: attack.windup, active: attack.active, recover: attack.recover, shape: A, dir: attack.dir });   // (FG2: la forma, para la zona)
     announceIncoming(npc, player.position(), { tipo: 'cuerpo' });   // L75
   }
   function end(cancel = null) {
