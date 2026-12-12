@@ -16,3 +16,4 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
 
 ## Notas
 - 2026-12-08 — Lucho — Creada a pedido de Lucho, del plan para H2 y la limpieza.
+- 2026-12-12 — Gabi — FG2 ya está en develop: el koloss tiene zona en el piso, su golpe como nube de polvo y la explosión del golpe al piso. Falta revisar acá el resto de su visual.

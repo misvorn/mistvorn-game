@@ -316,7 +316,7 @@ const aim = player ? createAim({ camera, player, locked: () => lockOn?.target ??
 if (coins) coins.assist = (start, speed) => aim.shot(start, speed);
 SIGHT_VIEW.through = () => !!metals?.isBurning('tin'); SIGHT_VIEW.camera = camera;
 VISION_VIEW.show = () => !!sala || !!metals?.isBurning('tin');   // FE1: hacia dónde ve cada guardia: en las salas, o con estaño   // L87: con estaño ves la sospecha de los guardias a través de las paredes
-const targetHud = player ? createTargetHud({ camera, steel, coins, aim, slots, progress, player }) : null;
+const targetHud = player ? createTargetHud({ camera, steel, coins, aim, slots, progress, player, now: () => clock.time }) : null;
 // W19: piezas despiertas de metal (WebGPU): el acero y el hierro las mueven con impulsos; en la misma losa, el pórtico (W5)
 const pieces = sala ? room.pieces : player && physics && tests ? createMetalPieces({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 const portico = pieces && !sala ? createPortico({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;

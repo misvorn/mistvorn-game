@@ -3,8 +3,8 @@ id: FG2
 dueño: Gabi
 tipo: vfx
 prioridad: media
-estado: no hecho
-relacionadas: [FL4, F28, F30, LG2]
+estado: hecho
+relacionadas: [FL4, FL5, F28, F30, LG2, GL8, GL9, GF4, GE9]
 ---
 ## Qué hay que hacer
 Los efectos del combate cuerpo a cuerpo contra NPC, con los eventos de FL4 (`attack:start`, `attack:hit`,
@@ -29,10 +29,10 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 ## Tickets
 - [x] 1. (Aprobado por Gabi el 2026-12-12: zona en el piso y destello en la mira.) Anticipación (`attack:start`): la señal en el arma/cuerpo de que viene el golpe, distinta de la marca de `tin_read` y del aviso de la mira.
 - [x] 2. (Aprobado por Gabi el 2026-12-12.) Estela de la estocada (thrust, lunge) y del barrido (sweep) en la fase activa.
-- [ ] 3. Lanza contra tu guardia o contra metal: chispas (revisar el chispazo de LG5 que ya está).
-- [ ] 4. (El golpe al piso del koloss, aprobado por Gabi el 2026-12-12; falta el golpe común.) Golpe que entra: polvo y destello (revisar lo de LG5 y el borde de pantalla de G24).
-- [ ] 5. Esquiva perfecta (`attack:dodge` con `perfect`).
-- [ ] 6. Herramienta: anotar lo elegido y por qué.
+- [x] 3. (Aprobado por Gabi el 2026-12-12.) Lanza contra tu guardia o contra metal: chispas (revisar el chispazo de LG5 que ya está).
+- [x] 4. (Aprobado por Gabi el 2026-12-12: el golpe al piso del koloss, el golpe común y el destello corregido de la mira.) Golpe que entra: polvo y destello (revisar lo de LG5 y el borde de pantalla de G24).
+- [x] 5. (Aprobado por Gabi el 2026-12-12.) Esquiva perfecta (`attack:dodge` con `perfect`).
+- [x] 6. Herramienta: three.quarks para las partículas y shaders propios en `vfx.js` (el porqué, en Notas).
 
 ## Notas
 - 2026-12-08 — Fabri — Creada desde la investigación de combate de NPC (incluye la lista de repos de Fabri:
@@ -50,7 +50,7 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 - 2026-12-12 — Gabi — Zonas 50 % más transparentes. La mira (destello en el momento justo) aprobada.
 - 2026-12-12 — Gabi — Zonas más leves todavía: 0,35 de la intensidad original.
 - 2026-12-12 — Gabi — Zonas a 0,21 de la intensidad original. Ticket 1 subido a develop a pedido de Gabi con la tarea todavía abierta (faltan los tickets 2 a 6) y sin chequeos de la regla 15. La sala `?sala=prueba-golpes` queda hasta cerrar FG2.
-- 2026-12-12 — Gabi — Ticket 2 (a prueba): la punta de la lanza brilla cada vez más en la carga y da un chispazo 0,12 s
+- 2026-12-12 — Gabi — Ticket 2 (a prueba): la punta de la lanza brilla cada vez más en la carga y da un chispazo 0,12 s (después 0,2 s)
   antes de pegar (aviso); al pegar, estela de bruma sin color de 0,35 s (media luna en el barrido, línea en la estocada y
   la embestida), hebras finas de viento y polvo donde apoya la embestida. Golpes sin metal: nada más. Si el que pega quema
   un metal, la bruma toma la mitad de su color; los alománticos (pegan sin carga) dan un soplo de bruma de su metal al
@@ -61,3 +61,29 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
   en columna y en nube, cascotes, tierra en corona, onda y bruma corrida más allá del borde, grietas que duran 5 s y
   temblor de cámara según la distancia (respeta la opción de temblor). El piso no se rompe de verdad: no es destructible.
 - 2026-12-12 — Gabi — Ticket 2 y golpe al piso del koloss aprobados y subidos a develop, con la tarea abierta (faltan el 3, el golpe común del 4, el 5 y el 6) y sin chequeos de la regla 15.
+- 2026-12-12 — Gabi — Ticket 3 (a prueba): `guardClash` en `vfx.js`, donde choca la punta de la lanza. Cubrirse: chispas
+  naranja cortas y un soplo de polvo. Parry: destello blanco, chispas hacia el que pegó y onda fina de aire. Guardia rota
+  (`hurt` con `broke`): chispas rojizas hacia vos, bruma oscura y un temblor más. El koloss (puños): polvo en vez de chispas.
+  Conviven con las chispitas, el sonido y el freno de F32 (`hit-punch.js`, Fabri), que salen también contra el koloss.
+- 2026-12-12 — Gabi — Ticket 4, el golpe que entra (a prueba): `bodyBlow` en `vfx.js`, según el ataque y más grande con más
+  daño. Estocada y embestida: destello en la punta y polvo que sale por la espalda. Barrido: tajo cruzado a la cintura y
+  polvo al costado. Golpe del koloss: nube, onda y temblor más fuerte. Sin sangre (sería decisión de los tres).
+- 2026-12-12 — Gabi — Corregido el destello de la mira (ticket 1): salía cuando el golpe ya llegaba y el parry entra hasta
+  0,2 s antes. Ahora ocupa esos 0,2 s previos, igual que el chispazo de la lanza, y cuenta con el tiempo del juego
+  (`now` en `createTargetHud`). Medido: apretando al verlo, parry 3 de 3 en la estocada.
+- 2026-12-12 — Gabi — Ticket 5, la esquiva (a prueba): `watchRolls` guarda la figura al arrancar cada voltereta con un golpe
+  en camino y `dodged` la muestra si fue perfecta: silueta de bruma blanca que se deshace en 0,4 s, ráfaga de aire para
+  donde rueda, y el que falló con un brillo blanco suave hasta que se recupera. Esquiva común: polvo en el piso. De costado
+  contra la estocada y la embestida la lógica casi no la cuenta: GL9.
+- 2026-12-12 — Gabi — Ticket 5: pidió más impacto, porque es algo que te salió bien. Se suman a la perfecta: destello donde la
+  lanza cruza la figura, la figura estalla en bruma, onda de aire y bruma por el piso, freno corto de la animación (0,07 s
+  ella, 0,12 s el enemigo; el tiempo no se frena), empujón de cámara y un brillo blanco breve en los bordes (`paleEdge`).
+- 2026-12-12 — Gabi — Ticket 5 aprobado con el impacto.
+- 2026-12-12 — Gabi — Ticket 6, la herramienta: **three.quarks** (MIT) para bruma, polvo, chispas y viento, vía `smoke.js`, y
+  shaders propios de `vfx.js` para lo que sigue una forma (zonas, estela de la lanza, tajo, silueta). Por qué: three.quarks ya
+  estaba en el juego desde F34 para la bruma de todos los poderes, así que no suma peso ni otra forma de dibujar, y los golpes
+  quedan con el mismo aspecto que la alomancia. Effekseer no se probó: hubiera sumado otra librería y otro dibujado aparte,
+  y con esto alcanzó. Un ataque sin entrada propia usa el chispazo de LG5.
+- 2026-12-12 — Gabi — Cerrada: los seis tickets aprobados por Gabi y mergeada a develop, sin los chequeos de la regla 15 (pedido de
+  Gabi). La sala `?sala=prueba-golpes` **queda** pese a la regla 21, porque la usan GL8, GL9, GF4 y GE9: borrarla al cerrar esas
+  (con `npc.onlyAttack`). Integración: GE9.

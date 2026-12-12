@@ -351,9 +351,10 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       if (fx.frenzyOn && !e.guarded) return frenzyHit(fx, at);
       if (e.guarded) crash.glint(spawn, at, BLOCK_GLINT, 0.6, 3);
       else crash.glint(spawn, at, HIT_GLINT, e.crit ? 1.4 : e.finisher ? 1.1 : 0.75, e.crit ? 8 : e.finisher ? 6 : 4);
-    } else if (e.type === 'parry') crash.glint(spawn, front(), [1, 1, 1], 1.5, 9);
-    else if (e.type === 'blocked' || e.type === 'deflected') crash.glint(spawn, front(), BLOCK_GLINT, 0.7, 4);
-    else if (e.type === 'hurt') crash.glint(spawn, fx.chestAt().clone(), HURT_GLINT, 0.7, 4);
+    } else if (e.type === 'parry' || e.type === 'blocked') guardClash(fx, e.type, e.attacker);   // (FG2)
+    else if (e.type === 'hurt' && e.broke) guardClash(fx, 'broke', e.attacker);
+    else if (e.type === 'deflected') crash.glint(spawn, front(), BLOCK_GLINT, 0.7, 4);
+    else if (e.type === 'hurt' && !bodyBlow(fx, e)) crash.glint(spawn, fx.chestAt().clone(), HURT_GLINT, 0.7, 4);
   }
   /** LG5: al usar un poder (en el pecho) y donde pega (en el blanco), un chispazo blanco con el color de su metal. */
   const glinted = new Map();
@@ -474,7 +475,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
     reserveVials(fx);   // G24: Leer reservas
-    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); }   // FG2
+    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx); }   // FG2
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
@@ -1991,7 +1992,7 @@ function spearSwing(fx, e) {
     axis.set(0, 1, 0).applyQuaternion(sp.group.quaternion);
     const tip = sp.group.position.clone().addScaledVector(axis, sp.length);
     glow(cut ? 0 : t < windup ? 0.12 + 0.75 * (t / windup) ** 3 : Math.max(1 - (t - windup) / (active + 0.15), 0));
-    if (!cut && !warned && t >= windup - 0.12) { warned = true; fx.crash.glint(fx.spawn, tip.clone(), [1, 1, 1], 0.45, 3); }
+    if (!cut && !warned && t >= windup - 0.2) { warned = true; fx.crash.glint(fx.spawn, tip.clone(), [1, 1, 1], 0.45, 3); }
     if (!cut && t >= from && t <= to) {
       const last = samples[samples.length - 1];
       if (!last || last.tip.distanceTo(tip) > 0.03) samples.push({ tip, in: tip.clone().addScaledVector(axis, -TRAIL.BLADE), t: now });
@@ -2105,6 +2106,194 @@ function slamWatch(fx, e) {
     slamBlast(fx, e.npc, e);
     return false;
   });
+}
+// --- FG2, ticket 3 (Gabi, 2026-12-12): el golpe contra tu guardia -----------------------------------------------------
+const CLASH = [1, 0.55, 0.2], CLASH_WHITE = [1, 0.95, 0.82], CLASH_RED = [1, 0.26, 0.1], DARK_MIST = [0.16, 0.14, 0.14];
+/** Dónde choca: la punta de su lanza si está cerca tuyo; si no, delante de tu pecho, de su lado. */
+function clashPoint(fx, who, toward) {
+  const chest = fx.chestAt().clone(), front = chest.clone().addScaledVector(toward, 0.5), sp = who?.spear;
+  if (!sp?.group.visible) return front;
+  const tip = new THREE.Vector3(0, sp.length, 0).applyQuaternion(sp.group.quaternion).add(sp.group.position);
+  const off = tip.sub(chest);
+  if (off.length() > 1.2) return front;
+  const ahead = off.dot(toward);
+  if (ahead < 0.35) off.addScaledVector(toward, 0.35 - ahead);   // (nunca adentro del cuerpo)
+  return chest.add(off);
+}
+/** Cubrirse: chispas cortas y apagadas, aguantaste. Parry: destello, lluvia de chispas hacia él y una onda fina: el premio.
+ *  Guardia rota: golpe seco, chispas rojizas hacia vos, bruma oscura y un temblor más. Sin arma de metal, polvo. */
+function guardClash(fx, kind, who) {
+  const toward = who?.position ? who.position.clone().sub(fx.player.position).setY(0) : new THREE.Vector3(-Math.sin(fx.player.look.y), 0, -Math.cos(fx.player.look.y));
+  if (toward.lengthSq() < 1e-4) toward.set(0, 0, 1);
+  toward.normalize();
+  const at = clashPoint(fx, who, toward), steel = who?.isArmed?.() === true && !who.heavy, back = toward.clone().negate();
+  const sparks = (dir, color, count, speed, spread, life, width = 0.014) => fx.smoke.streaks({ at: at.clone(), dir: dir.clone().normalize(), color, count, speed, spread, life, length: 0.7, width });
+  const high = (d, y) => d.clone().setY(y);
+  if (kind === 'blocked') {
+    if (steel) { fx.crash.glint(fx.spawn, at, CLASH, 0.75, 4); sparks(high(toward, 0.7), CLASH, 18, 8, 1.2, 0.35, 0.018); }
+    else cloud(fx, at, 1.5, DUST, 0.8, 0.9, 7, 2.6);   // (a los costados, que el cuerpo no lo tape)
+    puff(fx, at, steel ? 0.5 : 0.9, DUST, steel ? 0.3 : 0.55, 0.5, back.multiplyScalar(0.6));
+  } else if (kind === 'parry') {
+    fx.crash.glint(fx.spawn, at, [1, 1, 1], 1.9, 10);
+    wave(fx, at, 1.5, 0.04, 0.28);
+    if (steel) {
+      sparks(high(toward, 0.35), CLASH_WHITE, 26, 13, 0.65, 0.42, 0.018);
+      sparks(high(toward, 0.9), CLASH, 18, 8, 1.1, 0.5);
+    } else cloud(fx, at, 1.6, DUST, 0.85, 1, 8, 3);
+    puff(fx, at, 0.8, AIR, 0.3, 0.6, toward.clone().multiplyScalar(2));
+  } else {
+    fx.crash.glint(fx.spawn, at, CLASH_RED, 1.2, 6);
+    if (steel) sparks(high(back, 0.3), CLASH_RED, 20, 9, 0.9, 0.35, 0.018);
+    cloud(fx, at, 1.3, DARK_MIST, 0.9, 1.1, 7, 2);
+    fx.player.kick?.(0.14, 0.3, back);
+  }
+}
+// --- FG2, ticket 4 (Gabi, 2026-12-12): el golpe que te entra ------------------------------------------------------------
+const BLOW_GLINT = [1, 0.72, 0.55];
+const SLASH_GEO = new THREE.PlaneGeometry(1, 1);
+const slashMat = () => new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(...BLOW_GLINT) }, uT: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform vec3 uColor; uniform float uT; varying vec2 vUv;
+    void main() {
+      float x = vUv.x, y = abs(vUv.y - 0.5 - 0.22 * (4.0 * x * (1.0 - x) - 0.5)) * 2.0;   // (apenas curvo)
+      float thick = 0.34 * pow(4.0 * x * (1.0 - x), 0.8) * (1.0 - 0.6 * uT);
+      float line = 1.0 - smoothstep(0.0, max(thick, 0.001), y);
+      float run = smoothstep(uT * 3.2, uT * 3.2 - 0.25, x) * smoothstep(uT * 1.6 - 0.75, uT * 1.6 - 0.35, x);   // (corre para donde va la lanza)
+      gl_FragColor = vec4(mix(uColor, vec3(1.0), line * 0.5), line * run * (1.0 - uT * uT));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+});
+/** Por dónde entró y cómo: la estocada y la embestida sacan el polvo por la espalda; el barrido cruza un tajo a la cintura;
+ *  el puño del koloss es una nube, una onda y un temblor más. Más grande cuanto más daño. El golpe al piso ya estalla solo.
+ *  false: no es un golpe con forma (monedas, puños, alománticos): queda el chispazo de siempre. */
+function bodyBlow(fx, e) {
+  const who = e.attacker, kind = who?.attack?.kind;
+  if (kind === 'slam') return true;
+  if (!who?.position || !['thrust', 'lunge', 'sweep', 'smash'].includes(kind)) return false;
+  const toward = who.position.clone().sub(fx.player.position).setY(0);
+  if (toward.lengthSq() < 1e-4) toward.set(0, 0, 1);
+  toward.normalize();
+  const through = toward.clone().negate(), right = new THREE.Vector3().crossVectors(toward, UP);
+  const s = THREE.MathUtils.clamp(0.7 + (e.damage ?? 10) / 28, 0.8, 1.7), chest = fx.chestAt().clone();
+  const dust = (at, dir, count, speed, spread, life) => fx.smoke.streaks({ at: at.clone(), dir: dir.clone().normalize(), color: DUST, count, speed, spread, life, length: 0.7, width: 0.022 });
+  if (kind === 'smash') {
+    fx.crash.glint(fx.spawn, chest.clone().addScaledVector(toward, 0.35), BLOW_GLINT, 0.8 * s, 6);
+    wave(fx, chest, 1.7 * s, 0.06, 0.35);
+    cloud(fx, chest, 1.5 * s, DUST, 0.8, 1.2, 9, 2.8);
+    ground(fx, fx.player.position.clone(), 2 * s, DUST, 0.5, 0.5);
+    dust(chest, through.clone().setY(0.4), 20, 10, 0.9, 0.4);
+    fx.player.kick?.(0.2 * s, 0.4, through);
+  } else if (kind === 'sweep') {
+    const at = lift(fx.player.position, 1.02).addScaledVector(toward, 0.3);
+    fx.crash.glint(fx.spawn, at, BLOW_GLINT, 0.6 * s, 3);
+    fx.spawn(new THREE.Mesh(SLASH_GEO, slashMat()), false, 0.26, (k, m) => {
+      m.position.copy(at); m.quaternion.copy(fx.camera.quaternion);
+      if (right.dot(new THREE.Vector3(1, 0, 0).applyQuaternion(m.quaternion)) < 0) m.rotateY(Math.PI);   // (siempre para el lado de la lanza)
+      m.rotateZ(-0.16);
+      m.scale.set(1.7 * s, 0.42 * s, 1); m.renderOrder = 8;
+      m.material.uniforms.uT.value = k;
+    });
+    dust(at, right.clone().setY(0.25), 14, 7, 0.6, 0.35);
+    cloud(fx, at.clone().addScaledVector(right, 0.35), 0.7 * s, DUST, 0.6, 0.8, 4, 1.4);
+  } else {
+    const big = s * (kind === 'lunge' ? 1.35 : 1), tip = clashPoint(fx, who, toward), out = chest.clone().addScaledVector(through, 0.5);
+    fx.crash.glint(fx.spawn, tip, BLOW_GLINT, 0.95 * big, 5);
+    dust(out, through.clone().setY(0.12), Math.round(14 * big), 9 * big, 0.28, 0.35);
+    for (let i = 0; i < 3; i++) puff(fx, out.clone().addScaledVector(through, 0.25 * i), (0.9 + 0.25 * i) * big, DUST, 0.85, 1, through.clone().multiplyScalar(4.5 - 0.8 * i).setY(0.3), 0.02 * i);   // (más rápido que el empujón que te lleva)
+  }
+  return true;
+}
+// --- FG2, ticket 5 (Gabi, 2026-12-12): la esquiva ---------------------------------------------------------------------
+const PALE = [0.86, 0.88, 0.92];
+/** Su cuerpo en la pose de este cuadro, en bruma blanca y apagado (uLevel 0): partes quietas en el mundo. */
+function bodyPrint(fx) {
+  const p = fx.player, bodies = [], parts = [], v = new THREE.Vector3();
+  p.skin?.root?.traverseVisible((o) => { if (o.isSkinnedMesh && !o.userData.aura) bodies.push(o); });
+  if (!bodies.length) p.man?.object.traverseVisible((o) => { if (o.isInstancedMesh && !o.material.isShaderMaterial && !o.userData.aura) bodies.push(o); });
+  for (const body of bodies) {
+    body.updateMatrixWorld();
+    let m, own = null;
+    if (body.isSkinnedMesh) {
+      const src = body.geometry, n = src.attributes.position.count, pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { body.getVertexPosition(i, v); v.toArray(pos, i * 3); }
+      own = new THREE.BufferGeometry();
+      own.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      if (src.index) own.setIndex(src.index);
+      own.computeVertexNormals();
+      m = new THREE.Mesh(own, mistySilhouette(PALE));
+    } else {
+      m = new THREE.InstancedMesh(body.geometry, mistySilhouette(PALE), body.count);
+      m.instanceMatrix = new THREE.InstancedBufferAttribute(body.instanceMatrix.array.slice(), 16);
+    }
+    m.matrixAutoUpdate = false; m.matrix.copy(body.matrixWorld); m.matrixWorldNeedsUpdate = true;
+    m.frustumCulled = false; m.renderOrder = 4; m.userData.aura = true; m.visible = false;
+    fx.scene.add(m); parts.push([m, own]);
+  }
+  return { parts, born: fx.time.value, at: p.position.clone(), used: false,
+    free() { for (const [m, own] of parts) { m.removeFromParent(); m.material.dispose(); own?.dispose(); } } };
+}
+/** Cada voltereta con un golpe en camino guarda su figura donde arrancó; si no fue perfecta, se tira sin mostrarse. */
+function watchRolls(fx) {
+  let was = false;
+  fx.run(() => {
+    const roll = fx.player.ctl?.roll, rolling = roll != null && !fx.player.ctl.sliding;
+    if (rolling && !was && fx.zoneOf?.size) { if (fx.print && !fx.print.used) fx.print.free(); fx.print = bodyPrint(fx); }
+    was = rolling;
+    if (fx.print && !fx.print.used && fx.time.value - fx.print.born > 0.5) { fx.print.free(); fx.print = null; }
+    return true;
+  });
+}
+/** Un brillo blanco breve en los bordes de la pantalla: te salió. */
+function paleEdge(fx) {
+  if (typeof document === 'undefined') return;
+  if (!document.getElementById('rd-css')) { const css = document.createElement('style'); css.id = 'rd-css'; css.textContent = READ_CSS; document.head.append(css); }
+  const el = document.createElement('div');
+  el.className = 'rd-edge'; el.style.transition = 'none';
+  el.style.background = 'radial-gradient(ellipse 75% 75% at 50% 50%, rgba(225,232,245,0) 55%, rgba(225,232,245,.42) 100%)';
+  document.body.append(el);
+  fx.run((k, _, t) => { el.style.opacity = String(Math.max(1 - t / 0.4, 0) ** 1.5); if (t < 0.4) return true; el.remove(); return false; });
+}
+/** Perfecta: su figura de bruma blanca queda donde estaba y se deshace en 0,4 s, una ráfaga de aire para donde rueda, y el
+ *  que falló brilla suave en blanco hasta que se recupera (tarda 0,3 s más): ahora le podés pegar. Común: polvo en el piso. */
+function dodged(fx, e) {
+  const p = fx.player, feet = p.position.clone(), v = p.ctl?.velocity, way = v ? v.clone().setY(0) : new THREE.Vector3();
+  if (way.lengthSq() < 0.1) way.copy(feet).sub(e.npc.position).setY(0);
+  way.normalize();
+  if (!e.perfect) { for (let i = 0; i < 3; i++) puff(fx, lift(feet, 0.12).addScaledVector(way, -0.25 * i), 0.7, DUST, 0.5, 0.6, way.clone().multiplyScalar(-0.6).setY(0.2)); return; }
+  const g = fx.print, from = lift(g?.at ?? feet, 1);
+  if (g) {
+    g.used = true; fx.print = null;
+    const born = fx.time.value, LIFE = 0.4;
+    fx.run(() => {
+      const x = Math.min((fx.time.value - born) / LIFE, 1);
+      for (const [m] of g.parts) {
+        const u = m.material.uniforms;
+        m.visible = true; u.uPush.value = 0.01 + 0.16 * x * x; u.uLevel.value = 1.5 * (1 - x) ** 1.3; u.uTime.value = fx.time.value;
+      }
+      if (x < 1) return true;
+      g.free();
+      return false;
+    });
+  }
+  for (let i = 0; i < 4; i++) puff(fx, from.clone().add(around(0.25)).setY(from.y - 0.5 + 0.3 * i), 0.8, AIR, 0.4, 0.7, way.clone().multiplyScalar(3 + i * 0.5), 0.02 * i);
+  fx.smoke.streaks({ at: from.clone(), dir: way.clone().setY(0.08).normalize(), color: AIR.map((c) => c * 0.5), count: 14, speed: 9, spread: 0.35, life: 0.35, length: 1.1, width: 0.012 });
+  const npc = e.npc, kind = e.kind;
+  // (Gabi: más premio) la lanza cruza la figura: destello ahí, la figura estalla en bruma, onda, freno corto y la cámara que acompaña
+  const toward = npc.position.clone().sub(from).setY(0).normalize(), cut = from.clone().addScaledVector(toward, 0.2).setY(from.y + 0.15);
+  fx.crash.glint(fx.spawn, cut, [0.95, 0.97, 1], 1.5, 8);
+  wave(fx, cut, 2.6, 0.06, 0.4);
+  ground(fx, from.clone().setY(feet.y), 2.4, AIR, 0.5, 0.45);
+  after(fx, 0.05, () => {
+    cloud(fx, from, 1.3, AIR, 0.6, 0.9, 8, 2.6);
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; fx.smoke.streaks({ at: cut.clone(), dir: new THREE.Vector3(Math.cos(a), 0.35 + 0.5 * Math.random(), Math.sin(a)).normalize(), color: PALE, count: 2, speed: 9, spread: 0.2, life: 0.35, length: 0.9, width: 0.016 }); }
+  });
+  p.hitstop?.(0.07); npc.hitstop?.(0.12);
+  p.kick?.(0.09, 0.25, way); p.punch?.(...CRASH.PUNCH);
+  paleEdge(fx);
+  bodyShell(fx, npc, { color: PALE, push: 0.03, fill: 0.04, rim: 0.55, on: () => !npc.down && npc.attack?.kind === kind && npc.attack.phase !== 'windup' });
 }
 /** La corona de la Arenga: un aro de bruma roja que gira suave sobre la cabeza, sin forma definida. */
 function crown(fx, who, on, strong = false) {
