@@ -240,8 +240,8 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
         other = MIST[aim.push ? 'steel' : 'iron'];
       }
       if (!item || !list.includes(item)) { thread.hide(); return; }
-      if (i === 1 && api.ownPull && !item.ref?.shot) { thread.hide(); n++; return; }   // (LG4: con ownPull, la hebra del tirón la dibuja vfx.js; cuenta igual. La de tu moneda, acá: ticket 8)
-      if (i === 0 && tied[0] && api.ownPush && !tied[0].ref?.shot) { thread.hide(); n++; return; }   // (LG4: lo mismo con el empuje; la moneda de combate, todavía acá)
+      if (i === 1 && api.ownPull) { thread.hide(); n++; return; }   // (LG4: con ownPull, la hebra del tirón la dibuja vfx.js; cuenta igual)
+      if (i === 0 && tied[0] && api.ownPush) { thread.hide(); n++; return; }   // (LG4: lo mismo con el empuje, también el de tu moneda)
       if (i === 3 && api.ownSwing) { thread.hide(); n++; return; }   // (LG4: y el balanceo del tirón en el aire)
       start.copy(player.position).y += STEEL.CHEST;
       const J = i === 3 && player.man?.joints;   // la liana sale de las manos

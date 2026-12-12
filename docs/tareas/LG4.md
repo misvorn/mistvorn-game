@@ -25,7 +25,10 @@ Uno por poder, de a uno: Gabi describe el efecto, se confirma, se programa y lo 
 - [x] 6. `steel_shotgun` (Metralla): pedido de Gabi (2026-12-10): en el disparo, poco: un cúmulo breve de bruma azul que se dispersa con las monedas (sin chispazo en el pecho); cada moneda se lleva un poco de esa bruma como la cola de una estrella, que se apaga cuando pierde fuerza y cae; el impacto, obvio (destello, chispazo azul, onda chica, bruma y un freno corto). Aprobado por Gabi el 2026-12-10.
 - [x] 7. `steel_light_push` (Empuje básico): como el Tirón pero azul (Gabi, 2026-12-11): la hebra sale de los puños
   mientras lo agarrás (`push`, `fistsAt`) y hace una onda en el metal al agarrarlo; mirando, la tenue del pecho. Incluye LG1. Aprobado por Gabi el 2026-12-11.
-- [ ] 8. `steel_combat_coin` (Moneda de combate): bruma donde pega (G12); revisar.
+- [x] 8. `steel_combat_coin` (Moneda de combate): mientras la empujás, la hebra azul sale de la mano que la tiró, con
+  la intensidad del Empuje; una cola chica que crece mientras el acero la acelera (de 13 a 60 m/s); al pegarle a alguien,
+  el impacto de la Metralla más chico; contra pared o piso, la bruma de siempre. Tirar de tu moneda con E: una hebra de
+  una mano (no las dos del Tirón). Gabi lo pidió así; aprobado por Gabi el 2026-12-11.
 - [ ] 9. `steel_coin_shield` (Escudo de monedas): remolino de bruma (G12); revisar.
 - [ ] 10. `steel_magnetic_field` (Campo magnético): burbuja de aire (G12); revisar.
 

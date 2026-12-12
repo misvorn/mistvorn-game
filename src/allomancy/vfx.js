@@ -198,7 +198,7 @@ export const VFX = {
   steel_light_push: { 'cast:hit': push },   // LG4: como el Tirón, en azul
   iron_pull: { 'cast:hit': pull },   // LG4: como la hebra de la Garra, sin gancho
   // la moneda básica sale sin ondas de aire (G12: Gabi no quería el chasquido ni la estela); donde pega, bruma
-  steel_combat_coin: { 'cast:start': () => {}, impact: ping },
+  steel_combat_coin: { 'cast:start': () => {}, 'cast:hit': combatThread, impact: ping },   // LG4 (ticket 8)
   // G12: las de acero de L31 (steel-skills.js); sus eventos (steelSkills.events) y sus monedas (coins.events launch/hitBody)
   steel_shotgun: { 'cast:hit': shotgun, impact: blasted },   // LG4 (el impacto de cada moneda lo pone shotgunHit; impact es el de a quemarropa, LF5)
   steel_coin_shield: { 'cast:hit': shieldUp, 'cast:end': shieldDown },
@@ -333,6 +333,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   }
 
   const seen = { push: null, pull: null, rope: null };
+  /** La moneda que tiraste vos (clic derecho), también la que llegó al instante a algo fijo. */
+  const yours = (t) => !!t.ref && (!!t.ref.shot || !!coins?.events.some((e) => e.type === 'throw' && e.coin === t.ref));
   const thrown = new WeakSet();
   const chest = () => fx.chest.copy(player.position).setY(player.position.y + (steel?.STEEL.CHEST ?? 1.2));
   fx.chest = new THREE.Vector3();
@@ -358,7 +360,10 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     // un agarre nuevo es el golpe del poder (steel-iron.js grab)
     if (steel) for (const [name, skill] of [['push', 'steel_light_push'], ['pull', 'iron_pull']]) {
       const t = steel.grips[name].target;
-      if (t && t !== seen[name] && !t.ref?.shot) emit(skill, 'cast:hit', { target: t });   // (tu moneda, empujada o tirada: su hebra sigue en steel-iron.js hasta el ticket 8)
+      if (t && t !== seen[name]) {   // LG4 (ticket 8): tu moneda empujada es la Moneda de combate (su hebra, de la mano que la tiró)
+        const coin = yours(t);
+        emit(coin && name === 'push' ? 'steel_combat_coin' : skill, 'cast:hit', { target: t, coin });
+      }
       seen[name] = t;
     }
     // LG4: el tirón apretado en el aire balancea: también sale de las dos manos (cada ancla nueva, otra vez)
@@ -376,7 +381,10 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
         if (e.type === 'throw') {
           emit('steel_combat_coin', 'cast:start', { coin: e.coin, instant: e.instant });
           if (e.instant) emit('steel_combat_coin', 'impact', { ...hit, delay: FLICK });   // ya pegó (coins.throw)
-          else thrown.add(e.coin);
+          else { thrown.add(e.coin); combatTail(fx, e.coin); }   // LG4 (ticket 8): la cola chica mientras vuela
+        } else if (e.type === 'hitBody' && thrown.has(e.coin)) {   // LG4 (ticket 8): le pegó a alguien
+          thrown.delete(e.coin);
+          combatHit(fx, e.coin, e.body, e.speed);
         } else if ((e.type === 'wall' || e.type === 'land') && thrown.has(e.coin)) {
           thrown.delete(e.coin);
           emit('steel_combat_coin', 'impact', hit);
@@ -898,11 +906,13 @@ function fistsAt(fx, to) {
 /** Tirón básico (LG4, también LG1): se tira con las dos manos: mientras lo agarrás, una hebra de bruma plateada de cada
  *  una (Gabi: 40 % menos intensas que la de una sola), y al agarrarlo un pulso chico en el metal. Mirando, la hebra tenue
  *  de siempre, del pecho: así se distinguen. */
-function pull(fx, { target, rope = false }) {
+function pull(fx, { target, rope = false, coin = false }) {
   const steel = fx.steel;
   if (!target?.position || !steel) return;
   const alive = rope ? () => steel.swingTo === target : () => steel.grips.pull.target === target;   // (rope: el balanceo en el aire)
-  for (const left of [true, false]) fx.hold(() => handAt(fx, left), () => target.position, MIST.iron, 0.33, alive, 0.08);
+  // (tu moneda se trae con una mano, la más cerca, con la hebra entera: ticket 8)
+  const hands = coin ? [handAt(fx, true).distanceTo(target.position) < handAt(fx).distanceTo(target.position)] : [true, false];
+  for (const left of hands) fx.hold(() => handAt(fx, left), () => target.position, MIST.iron, coin ? 0.55 : 0.33, alive, 0.08);
   fx.run((k, _, t) => { if (t < 0.08) return true; if (alive()) wave(fx, target.position.clone(), 0.7, 0.02, 0.2); return false; });
 }
 /** Metralla (LG4): poco en el disparo, un cúmulo breve de bruma azul delante que se dispersa con las monedas; cada moneda
@@ -914,19 +924,44 @@ function shotgun(fx) {
 }
 function shotgunCoin(fx, coin) {
   (fx.shotgunCoins ??= new WeakSet()).add(coin);
-  const top = Math.max(coin.vel.length(), 1);
+  comet(fx, coin, { top: Math.max(coin.vel.length(), 1), flying: () => coin.state === 'flying' && coin.straight, every: 0.02, size: [0.18, 0.14], density: 0.42, life: 0.32 });
+}
+/** La cola de bruma azul de una moneda, como la de una estrella: más fuerte cuanto más rápido va (`top`: la velocidad
+ *  de la cola entera) y se apaga cuando pierde fuerza (deja de volar). `size`: [base, lo que suma a toda fuerza]. */
+function comet(fx, coin, { top, flying, every, size, density, life }) {
   let wait = 0, last = 0, force = 1;
   fx.run((k, _, t) => {
     const dt = t - last; last = t;
-    const flying = coin.state === 'flying' && coin.straight;
-    force = flying ? Math.min(coin.vel.length() / top, 1) : force - dt * 4;   // sin fuerza: la cola se apaga
+    force = flying() ? Math.min(coin.vel.length() / top, 1) : force - dt * 4;   // sin fuerza: la cola se apaga
     if (force <= 0 || t > 3) return false;
     wait -= dt;
     if (wait > 0) return;
-    wait = 0.02;
+    wait = every;
     const back = coin.vel.lengthSq() > 0.01 ? coin.vel.clone().normalize().multiplyScalar(-1.2) : null;
-    puff(fx, coin.pos.clone(), 0.18 + 0.14 * force, MIST.steel, 0.42 * force, 0.32, back);
+    puff(fx, coin.pos.clone(), size[0] + size[1] * force, MIST.steel, density * force, life, back);
   });
+}
+/** Moneda de combate (LG4, ticket 8): una cola chica, que crece mientras el acero la acelera (de 13 a 60 m/s). */
+function combatTail(fx, coin) {
+  comet(fx, coin, { top: 60, flying: () => coin.state === 'flying', every: 0.03, size: [0.1, 0.08], density: 0.25, life: 0.25 });
+}
+/** Moneda de combate: la hebra azul sale de la mano que la tiró (la más cerca de la moneda) mientras la empujás, como
+ *  el Empuje pero de una mano. */
+function combatThread(fx, { target }) {
+  const grip = fx.steel?.grips.push;
+  if (!target?.position || !grip) return;
+  const left = handAt(fx, true).distanceTo(target.position) < handAt(fx).distanceTo(target.position);
+  fx.hold(() => handAt(fx, left), () => target.position, MIST.steel, 0.55, () => grip.target === target, 0.08);
+}
+/** Moneda de combate: al pegarle a alguien, el impacto de la Metralla más chico (más fuerte cuanto más rápido iba). */
+function combatHit(fx, coin, body, speed = 60) {
+  const at = coin.pos.clone(), k = THREE.MathUtils.clamp(speed / 60, 0.4, 1);
+  fx.crash.flash(fx.spawn, at, 0.5 * k);
+  fx.crash.glint(fx.spawn, at, METALS.steel.color, 1 * k, 5);
+  fx.crash.glint(fx.spawn, at, STEEL_FLASH, 0.5 * k, 2);
+  wave(fx, at, 0.7, 0.02 * k, 0.18);
+  puff(fx, at, 0.45, MIST.steel, 0.3 * k, 0.45, coin.vel.clone().normalize().multiplyScalar(-1));
+  body?.hitstop?.(0.04);
 }
 function shotgunHit(fx, coin, body) {
   const at = coin.pos.clone();
