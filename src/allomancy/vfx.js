@@ -473,6 +473,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
     reserveVials(fx);   // G24: Leer reservas
+    discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
     fresh(fx.melee?.events, (e) => {
@@ -1851,8 +1852,36 @@ function riotGlow(fx, npc) {
 /** Discordia lograda: un clon de sombra roja encima de él (relleno oscuro y un borde que late) mientras lo controlás. */
 function shadowClone(fx, npc) {
   const on = () => npc.controlled && !npc.down;
-  bodyShell(fx, npc, { color: [0.42, 0.03, 0.02], push: 0.015, fill: 0.55, rim: 0.35, additive: false, on });
-  bodyShell(fx, npc, { color: [1, 0.18, 0.1], push: 0.06, fill: 0, rim: 0.85, on, level: (t) => 0.6 + 0.4 * Math.sin(t * 5) });
+  // (Gabi, G25: 30 % menos denso)
+  bodyShell(fx, npc, { color: [0.42, 0.03, 0.02], push: 0.015, fill: 0.385, rim: 0.245, additive: false, on });
+  bodyShell(fx, npc, { color: [1, 0.18, 0.1], push: 0.06, fill: 0, rim: 0.6, on, level: (t) => 0.6 + 0.4 * Math.sin(t * 5) });
+}
+/** G25 (Gabi, 2026-12-12): manteniendo la Discordia, sobre el que apuntás (25 m) su fantasma: la silueta brumosa en rojo
+ *  cinc, tenue y latiendo, y una hebra de bruma de tu mano a él, como la marca de la Lluvia. Cambia si cambiás de blanco;
+ *  si no hay nadie a tiro, nada (al soltar no saldría). */
+function discordGhost(fx) {
+  const z = fx.zinc, g = (fx.ghost ??= { npc: null, parts: [] });
+  const n = z?.discordAiming ? z.discordTarget?.() ?? null : null;
+  if (n !== g.npc) {
+    for (const [m] of g.parts) { m.removeFromParent(); m.material.dispose(); }
+    g.parts = []; g.npc = n;
+    if (n?.man) {
+      for (const body of n.man.object.children) {
+        if (!body.isInstancedMesh || body.userData.aura) continue;
+        const m = new THREE.InstancedMesh(body.geometry, mistySilhouette(ZINC_RED), body.count);
+        m.instanceMatrix = body.instanceMatrix; m.frustumCulled = false; m.renderOrder = 4; m.userData.aura = true; m.matrixAutoUpdate = false;
+        fx.scene.add(m); g.parts.push([m, body]);
+      }
+      fx.hold(() => fx.chestAt(), () => lift(n.position, (n.height ?? 1.8) * 0.65), ZINC_RED, 0.35, () => fx.ghost.npc === n, 0);
+    }
+  }
+  const t = fx.time.value;
+  for (const [m, body] of g.parts) {
+    m.matrix.copy(body.matrixWorld); m.matrixWorldNeedsUpdate = true;
+    m.material.uniforms.uPush.value = 0.05;
+    m.material.uniforms.uLevel.value = 0.55 + 0.2 * Math.sin(t * 4);
+    m.material.uniforms.uTime.value = t;
+  }
 }
 /** La corona de la Arenga: un aro de bruma roja que gira suave sobre la cabeza, sin forma definida. */
 function crown(fx, who, on, strong = false) {

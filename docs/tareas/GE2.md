@@ -30,3 +30,4 @@ Las tres notas de abajo en "aprobado" y los tickets que salgan, cerrados; ahí p
 ## Notas
 - 2026-12-12 — Gabi — Creada por Gabi al subir sus efectos a develop: las partes están mergeadas (estado `hecho`). Falta
   la nota de cada uno; la mía va cuando lo juguemos juntos.
+- 2026-12-12 — Gabi — La Lluvia es la referencia del telegraph (mantener y soltar) para las demás: GL7.
