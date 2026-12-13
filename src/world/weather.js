@@ -1,13 +1,13 @@
 // Hora, clima y niebla, como scripts/world/weather.gd: ponen los colores del cielo, el sol (o la luna), la luz de
 // ambiente, la niebla de distancia, la ceniza o la lluvia que cae, la ceniza posada y la bruma negra.
-//   ?hora=dia|noche  ?clima=despejado|lluvia|ceniza  ?niebla=ninguna|poca|mucha  ?bruma=0
+//   ?hora=dia|noche  ?clima=despejado|lluvia|ceniza  ?niebla=ninguna|poca|mucha  ?bruma=0|1..5 (de noche, cuánta)
 //   Y cambia el clima y U la niebla (en Godot eran Ctrl+F4/F5; acá Ctrl+F5 recarga la página); la hora, en el panel de
 //   Esc (la T quedó para beber un frasco, L20).
 // La niebla y la bruma las dibuja el material pintado (paint.js); lo demás usa la niebla común de three.
 import * as THREE from 'three';
 import { flags } from '../flags.js';
 import { paint } from '../paint.js';
-import { createNightMist } from './night-mist.js';
+import { createNightMist, MIST_LEVELS } from './night-mist.js';
 
 const WEATHERS = ['despejado', 'lluvia', 'ceniza'], FOGS = ['ninguna', 'poca', 'mucha'];
 const DRAW_FAR = 250;
@@ -18,6 +18,23 @@ export function sightRange({ day, weather, fog }) {
   return (day ? 38 : 16) * { ninguna: 2.2, poca: 1.6, mucha: 0.65 }[fog] * ({ lluvia: 0.75, ceniza: 0.7 }[weather] ?? 1);
 }
 
+/** FG3 (Gabi): el nivel de la bruma de noche, de 1 (leve) a 5, sube con el clima: despejado 1, ceniza 2, lluvia 3; con mucha
+ *  niebla, dos más. 0 sin niebla. `?bruma=1..5` lo fija. */
+export function mistLevel({ weather, fog }) {
+  const fixed = Number(flags.get('bruma'));
+  if (fixed >= 1 && fixed <= 5) return Math.round(fixed);
+  return fog === 'ninguna' ? 0 : { despejado: 1, ceniza: 2, lluvia: 3 }[weather] + (fog === 'mucha' ? 2 : 0);
+}
+
+/** FG3 (Gabi): la ceniza cae siempre, en cinco niveles, cada uno con un 50 % más de copos (y más grandes y revueltos): despejado o lluvia
+ *  1 (2 con mucha niebla); clima de ceniza 3 sin niebla, 4 con poca y 5 con mucha. `?ceniza=1..5` lo fija. */
+export const ASH_LEVELS = [0, 1800, 2700, 4050, 6075, 9113];
+export function ashLevel({ weather, fog }) {
+  const fixed = Number(flags.get('ceniza'));
+  if (fixed >= 1 && fixed <= 5) return Math.round(fixed);
+  return weather === 'ceniza' ? { ninguna: 3, poca: 4, mucha: 5 }[fog] : fog === 'mucha' ? 2 : 1;
+}
+
 export function createWeather({ scene, sun, ambient, sky, renderer }) {
   const state = {
     day: flags.get('hora') !== 'noche',
@@ -26,10 +43,10 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     mist: flags.get('bruma') !== '0',
   };
   scene.fog = new THREE.FogExp2(0, 0);
-  const ash = createFall({ count: 5000, box: [48, 20, 48], speed: [0.6, -0.7, 0.2], size: 0.14, maxPx: 6, color: srgb(0.22, 0.21, 0.2), alpha: 0.9, flutter: 1 });
+  // FG3 (Gabi): una sola ceniza, siempre, en cinco niveles; el 1 es la leve de siempre (L67)
+  const ash = createFall({ count: ASH_LEVELS[5], box: [48, 20, 48], speed: [0.6, -0.65, 0.2], size: 0.11, maxPx: 4, color: srgb(0.21, 0.2, 0.19), alpha: 0.55, flutter: 1 });
   const rain = createFall({ count: 5000, box: [56, 28, 56], speed: [0.8, -25, 0.4], size: 0.7, maxPx: 48, color: srgb(0.72, 0.77, 0.88), alpha: 0.32, streak: 1 });
-  const drizzle = createFall({ count: 1800, box: [48, 20, 48], speed: [0.5, -0.6, 0.2], size: 0.11, maxPx: 4, color: srgb(0.2, 0.19, 0.18), alpha: 0.55, flutter: 1 });   // L67: en el mundo de la ceniza siempre cae un poco
-  scene.add(ash.points, rain.points, drizzle.points);
+  scene.add(ash.points, rain.points);
   const clouds = createNightMist(scene);   // FG3: la bruma de noche
   const sunDir = new THREE.Vector3();
   let cloudy = 0;   // cuánta nube de bruma (solo de noche)
@@ -45,21 +62,22 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
       : [srgb(0.006, 0.008, 0.015), srgb(0.032, 0.035, 0.046), srgb(0.008, 0.008, 0.012), srgb(0.014, 0.015, 0.02), srgb(0.13, 0.15, 0.21), 0.62, 0.55, srgb(0.82, 0.88, 1), 0.012];
     // (F34: the haze is darker than the sky over it; lighter, the far city looked like cut-out paper and every glow was lost in it)
     let fogLight = day ? srgb(0.33, 0.265, 0.25) : srgb(0.02, 0.023, 0.031), sunEnergy = day ? 2.5 : 0.75, ambientEnergy = day ? 0.95 : 0.42;   // (FG3, Gabi: la noche, bien oscura y siniestra)
+    const lit = day ? 1 : 0.1;   // (FG3: de noche, la lluvia y la ceniza tiñen sin aclarar; con los grises del día el piso quedaba pálido)
     if (rainy) {
       const dark = day ? 0.35 : 0;
-      s[0].lerp(srgb(0.12, 0.13, 0.15).multiplyScalar(1 + dark), 0.6);
-      s[1].lerp(srgb(0.25, 0.27, 0.3), 0.6);
-      s[3].lerp(srgb(0.08, 0.085, 0.1).multiplyScalar(1 + 2 * dark), 0.7);
+      s[0].lerp(srgb(0.12, 0.13, 0.15).multiplyScalar((1 + dark) * lit), 0.6);
+      s[1].lerp(srgb(0.25, 0.27, 0.3).multiplyScalar(lit), 0.6);
+      s[3].lerp(srgb(0.08, 0.085, 0.1).multiplyScalar(day ? 1 + 2 * dark : 0.2), 0.7);
       s[5] = 0.95; s[6] = 0;
       ambientEnergy *= 0.75; sunEnergy *= 0.45;
-      fogLight.lerp(srgb(0.45, 0.5, 0.58), 0.5);
+      fogLight.lerp(srgb(0.45, 0.5, 0.58).multiplyScalar(day ? 1 : 0.05), 0.5);
     } else if (ashy) {
-      s[0].lerp(srgb(0.2, 0.17, 0.15), 0.5);
-      s[1].lerp(srgb(0.38, 0.32, 0.28), 0.5);
-      s[3].lerp(srgb(0.22, 0.19, 0.17), day ? 0.5 : 0.25);
+      s[0].lerp(srgb(0.2, 0.17, 0.15).multiplyScalar(lit), 0.5);
+      s[1].lerp(srgb(0.38, 0.32, 0.28).multiplyScalar(lit), 0.5);
+      s[3].lerp(srgb(0.22, 0.19, 0.17).multiplyScalar(lit), day ? 0.5 : 0.25);
       s[5] = 0.85; s[6] = 0.1;
       sunEnergy *= 0.7;
-      fogLight.lerp(srgb(0.5, 0.45, 0.4), 0.6);
+      fogLight.lerp(srgb(0.5, 0.45, 0.4).multiplyScalar(day ? 1 : 0.05), 0.6);
     }
     ['uTop', 'uHorizon', 'uGround', 'uCloud', 'uCloudLight'].forEach((k, i) => u[k].value.copy(s[i]));
     u.uCover.value = s[5]; u.uStars.value = s[6]; u.uDisc.value.copy(s[7]); u.uDiscSize.value = s[8];
@@ -85,15 +103,16 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     // la bruma: nubes negras (de día, pardas y más ralas)
     paint.mist.value = state.mist ? (day ? 0.04 : 0.03) * (noFog ? 1 : fogMult) * (rainy || ashy ? 1.25 : 1) : 0;
     paint.mistColor.value.copy(day ? srgb(0.05, 0.035, 0.03) : srgb(0.026, 0.029, 0.038));   // (FG3: lo lejano se pierde en la oscuridad; el gris lo ponen las nubes)
-    cloudy = state.mist && !day ? { ninguna: 0.45, poca: 0.9, mucha: 1 }[state.fog] : 0;
-    clouds.count = { ninguna: 110, poca: 440, mucha: 600 }[state.fog];   // (Gabi: bastantes más, en poca y en mucha)
+    cloudy = state.mist && !day ? (mistLevel(state) ? 0.95 : 0.45) : 0;
+    clouds.count = MIST_LEVELS[mistLevel(state)];
     paint.rim.value.copy(day ? srgb(1, 0.72, 0.5) : srgb(0.55, 0.68, 1)).multiplyScalar((day ? 0.26 : 0.3) * (rainy || ashy ? 0.7 : 1));
-    paint.ash.value = ashy ? 1 : 0;
+    const al = ashLevel(state);
+    ash.want = ASH_LEVELS[al];
+    ash.color.copy(srgb(0.21, 0.2, 0.19)).multiplyScalar(day ? 1 : 0.5);   // (de noche, gris: blanca parecía nieve)
+    paint.ash.value = [0, 0, 0.35, 0.7, 1, 1][al];   // (la posada)
     paint.foeRim.value.setRGB(0.5, 0.6, 0.8).multiplyScalar(day ? 0 : 0.42);
     paint.halo.value = day ? 0 : state.mist ? 1 : 0.5;
     Object.assign(base, { fog: scene.fog.density, mist: paint.mist.value, exposure: renderer.toneMappingExposure });
-    ash.points.visible = ashy;
-    drizzle.points.visible = !ashy && !rainy;
     rain.points.visible = rainy;
   }
 
@@ -129,7 +148,6 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
       sun.position.copy(sun.target.position).addScaledVector(sunDir, -100);
       sun.target.updateMatrixWorld();
       ash.update(time, c, screen);
-      drizzle.update(time, c, screen);
       rain.update(time, c, screen);
     },
   };
@@ -145,26 +163,32 @@ function createFall({ count, box, speed, size, maxPx, color, alpha, flutter = 0,
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(seed, 3));
   const uniforms = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(...box) },
-    uSpeed: { value: new THREE.Vector3(...speed) }, uSize: { value: size }, uScreen: { value: 1080 }, uMaxPx: { value: maxPx }, uColor: { value: color }, uAlpha: { value: alpha } };
+    uSpeed: { value: new THREE.Vector3(...speed) }, uSize: { value: size }, uScreen: { value: 1080 }, uMaxPx: { value: maxPx }, uColor: { value: color }, uAlpha: { value: alpha }, uCount: { value: 1e6 }, uWild: { value: 0 } };
   const points = new THREE.Points(g, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,
     vertexShader: /* glsl */ `
-      uniform float uTime, uSize, uScreen, uMaxPx; uniform vec3 uCam, uBox, uSpeed;
-      varying float vFade;
+      uniform float uTime, uSize, uScreen, uMaxPx, uCount, uWild; uniform vec3 uCam, uBox, uSpeed;
+      varying float vFade; varying float vTurn;
       void main() {
         vec3 p = position * uBox + uSpeed * uTime * (0.7 + 0.6 * position.y);
-        ${flutter ? 'p.xz += sin(uTime * 1.3 + position.zx * 40.0) * 0.6;' : ''}
+        ${flutter ? `p.xz += sin(uTime * 1.3 + position.zx * 40.0) * (0.6 + 0.5 * uWild);
+        // ráfagas que la arremolinan, más en los niveles altos
+        p += uWild * vec3(sin(uTime * 0.5 + position.y * 9.0), 0.5 * sin(uTime * 0.9 + position.x * 12.0), cos(uTime * 0.43 + position.y * 8.0 + position.x * 3.0)) * 2.2;` : ''}
         p = mod(p - uCam, uBox) - 0.5 * uBox + uCam;   // la caja centrada en la cámara
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = min(uSize * projectionMatrix[1][1] * 0.5 * uScreen / -mv.z, uMaxPx);   // uSize metros, en píxeles
+        float big = ${flutter ? '(0.6 + 1.1 * fract(position.x * 91.7) * fract(position.z * 57.3)) * (1.0 + 1.5 * uWild)' : '1.0'};
+        vTurn = position.y * 40.0 + uTime * (1.0 + position.x * 2.0);
+        gl_PointSize = min(big * uSize * projectionMatrix[1][1] * 0.5 * uScreen / -mv.z, uMaxPx * (1.0 + 2.2 * uWild));   // uSize metros, en píxeles
         vFade = (1.0 - smoothstep(0.3, 0.5, length((p - uCam) / uBox))) * smoothstep(0.5, 2.0, -mv.z);   // ni pegado a la cámara
+        vFade *= clamp((uCount - float(gl_VertexID)) / 200.0, 0.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor; uniform float uAlpha;
-      varying float vFade;
+      varying float vFade; varying float vTurn;
       void main() {
         vec2 q = gl_PointCoord - 0.5;
+        ${flutter ? 'q = mat2(cos(vTurn), -sin(vTurn), sin(vTurn), cos(vTurn)) * q; q.y *= 1.0 + 0.7 * abs(sin(vTurn * 0.7));   // (copo que gira)' : ''}
         float a = ${streak ? '1.0 - smoothstep(0.02, 0.06, abs(q.x))' : '1.0 - smoothstep(0.2, 0.5, length(q))'};
         if (a * vFade < 0.01) discard;
         gl_FragColor = vec4(uColor, a * vFade * uAlpha);
@@ -173,8 +197,19 @@ function createFall({ count, box, speed, size, maxPx, color, alpha, flutter = 0,
       }`,
   }));
   points.frustumCulled = false;
+  let last = 0, shown = -1;
   return {
-    points,
-    update(time, cam, screen) { uniforms.uTime.value = time; uniforms.uCam.value.copy(cam); uniforms.uScreen.value = screen; },
+    points, color, want: null,
+    /** `want` (la ceniza): cuántos copos tiene que haber; llega de a poco. */
+    update(time, cam, screen) {
+      if (this.want != null) {
+        const dt = Math.min(Math.max(time - last, 0), 0.1); last = time;
+        shown = shown < 0 ? this.want : shown + (this.want - shown) * Math.min(dt * 0.5, 1);
+        uniforms.uCount.value = shown + 100;
+        g.setDrawRange(0, Math.min(Math.ceil(shown + 100), count));
+        uniforms.uWild.value = THREE.MathUtils.clamp((Math.log(shown / ASH_LEVELS[1]) / Math.log(ASH_LEVELS[5] / ASH_LEVELS[1])), 0, 1);
+        uniforms.uAlpha.value = alpha + (0.92 - alpha) * uniforms.uWild.value;
+      }
+      uniforms.uTime.value = time; uniforms.uCam.value.copy(cam); uniforms.uScreen.value = screen; },
   };
 }

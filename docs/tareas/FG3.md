@@ -56,3 +56,14 @@ Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delan
 - 2026-12-12 — Gabi — Ticket 1: pidió el doble y que casi no se vea para arriba. 440 nubes con poca niebla y 600 con mucha; la mitad son altas
   (6 a 24 m), grandes y más densas, y hacen de techo. Costo con 600, en el laboratorio (Intel integrada): unos 5 ms más por cuadro
   (42 contra 37). Si en alguna PC pesa, bajar `clouds.count` en `weather.js`. A mirar jugando: volar de noche entre los techos.
+- 2026-12-12 — Gabi — La bruma de noche, ampliada (a prueba): cinco niveles que suben con el clima; el 1 es la que aprobó (440 nubes) y cada uno tiene
+  50 % más: 440, 660, 990, 1485 y 2228, además más espesas y más cerca tuyo. Despejado 1, ceniza 2, lluvia 3; con mucha niebla, dos más
+  (`mistLevel` en `weather.js`). Cambian de a poco, no saltan. Nubes 50 % más oscuras. El ruido pasó a una textura: el nivel 5 cuesta unos
+  4 ms por cuadro en el laboratorio (Intel integrada), menos que las 600 de antes. `?bruma=1..5` lo fija.
+  Para Lucho, a conversar: `sightRange` no mira el nivel, así que en el 5 te pueden ver antes de que vos los veas.
+- 2026-12-12 — Gabi — La ceniza, también en cinco niveles (a prueba), de día y de noche: 1800 copos (la leve de siempre), 2700, 4050, 6075 y 9113, cada
+  nivel con copos más grandes, más opacos y más revueltos por el viento, y más ceniza posada. Despejado o lluvia 1 (con mucha niebla, 2); clima de
+  ceniza 3 sin niebla, 4 con poca y 5 con mucha (`ashLevel` en `weather.js`). `?ceniza=1..5` lo fija. Los copos, a la mitad de claros de noche.
+  Corregido: con ceniza o lluvia, la noche se aclaraba (la niebla de distancia usaba los grises del día). Costo sin medir.
+  Visto, ya estaba antes de FG3: la lluvia son pocas gotas cortas y sueltas; casi no parece lluvia.
+- 2026-12-12 — Gabi — Aprobados los cinco niveles de bruma y los cinco de ceniza. Sin correr `npm run check` (a pedido de Gabi). Sigue el ticket 2 (el día).

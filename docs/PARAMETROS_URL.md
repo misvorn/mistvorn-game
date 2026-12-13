@@ -33,3 +33,4 @@ Se combinan con `&`: `http://localhost:5173/?test&soldados=3`. Los que más se u
   `?test` o `?debug`.
 - `?test`: muestra los elementos de prueba. Con `?test`, `?capture` o `?sala` la progresión no se guarda ni bloquea
   metales; `?progreso` la usa igual (para probarla). `?capture`: lo mismo, más `?cam=` y `?demo=` para los chequeos.
+- `?hora=dia|noche`, `?clima=despejado|lluvia|ceniza`, `?niebla=ninguna|poca|mucha`, `?bruma=0` (sin bruma) o `?bruma=1..5` (FG3: fija el nivel de la bruma de noche; si no, lo da el clima), `?ceniza=1..5` (lo mismo con la ceniza, de día y de noche). Y cambia el clima y U la niebla.
