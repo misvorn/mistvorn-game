@@ -3,7 +3,7 @@ id: FG3
 dueño: Gabi
 tipo: vfx
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [F34, FG2, LG6, G16, G17, G18, G19]
 ---
 ## Qué hay que hacer
@@ -31,7 +31,7 @@ Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delan
 - [x] 2. (Aprobado por Gabi el 2026-12-12.) Luz y niebla de día (sin bruma).
 - [x] 3. (Aprobado por Gabi el 2026-12-12.) Enemigos delante de la cámara (`nearFade`).
 - [x] 4. (Aprobado por Gabi el 2026-12-12.) Bruma de partículas (`smoke.js`): confirmar; es la de todos los poderes que Gabi ya aprobó.
-- [ ] 5. Mira: confirmar; Gabi la rehízo en G24 y FG2.
+- [x] 5. (Aprobado por Gabi el 2026-12-12, sin cambios.) Mira: confirmar; Gabi la rehízo en G24 y FG2.
 
 ## Notas
 - 2026-12-10 — Fabri — Creada.
@@ -78,3 +78,6 @@ Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delan
 - 2026-12-12 — Gabi — Ticket 4 (bruma de los poderes), a prueba: no cambia la forma. Corregidos dos efectos colaterales de la noche nueva: la bruma de los
   poderes tomaba su brillo de la niebla de distancia y había quedado a la mitad (`lit` en `smoke.js`, ahora 0,85 de noche), y las nubes se dibujaban
   encima de los efectos, la ceniza y la lluvia (`renderOrder` de `night-mist.js`).
+- 2026-12-12 — Gabi — Cerrada: los cinco tickets aprobados por Gabi y mergeada a develop, sin los chequeos de la regla 15 (pedido de Gabi); solo build y
+  pasadas sueltas en el laboratorio, sin errores de página. Lo provisional que queda en `vfx.js` es de cada metal (LG4 a LG9). Queda para más adelante: la
+  lluvia son pocas gotas sueltas.
