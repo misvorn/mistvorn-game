@@ -58,40 +58,41 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     const u = sky.uniforms;
     // [arriba, horizonte, suelo, nubes, borde de las nubes, cobertura, estrellas, disco, tamaño del disco]
     const s = day
-      ? [srgb(0.17, 0.16, 0.17), srgb(0.5, 0.31, 0.27), srgb(0.13, 0.12, 0.12), srgb(0.19, 0.17, 0.17), srgb(0.7, 0.4, 0.32), 0.74, 0, srgb(0.75, 0.16, 0.07), 0.06]
+      ? [srgb(0.035, 0.016, 0.013), srgb(0.2, 0.055, 0.024), srgb(0.03, 0.018, 0.015), srgb(0.026, 0.015, 0.013), srgb(0.2, 0.06, 0.028), 0.74, 0, srgb(0.8, 0.07, 0.015), 0.06]   // (FG3, Gabi: un atardecer rojo que no termina)
       : [srgb(0.006, 0.008, 0.015), srgb(0.032, 0.035, 0.046), srgb(0.008, 0.008, 0.012), srgb(0.014, 0.015, 0.02), srgb(0.13, 0.15, 0.21), 0.62, 0.55, srgb(0.82, 0.88, 1), 0.012];
     // (F34: the haze is darker than the sky over it; lighter, the far city looked like cut-out paper and every glow was lost in it)
-    let fogLight = day ? srgb(0.33, 0.265, 0.25) : srgb(0.02, 0.023, 0.031), sunEnergy = day ? 2.5 : 0.75, ambientEnergy = day ? 0.95 : 0.42;   // (FG3, Gabi: la noche, bien oscura y siniestra)
-    const lit = day ? 1 : 0.1;   // (FG3: de noche, la lluvia y la ceniza tiñen sin aclarar; con los grises del día el piso quedaba pálido)
+    let fogLight = day ? srgb(0.085, 0.034, 0.02) : srgb(0.02, 0.023, 0.031), sunEnergy = day ? 2 : 0.16, ambientEnergy = day ? 0.6 : 0.42;   // (FG3, Gabi: la noche, bien oscura y siniestra)
+    const al = ashLevel(state), thick = (al - 1) / 4;   // (cuánto tapa la ceniza el sol: 0 en el nivel 1, 1 en el 5)
+    const lit = day ? 0.22 : 0.1;   // (FG3: de noche, la lluvia y la ceniza tiñen sin aclarar; con los grises del día el piso quedaba pálido)
     if (rainy) {
-      const dark = day ? 0.35 : 0;
-      s[0].lerp(srgb(0.12, 0.13, 0.15).multiplyScalar((1 + dark) * lit), 0.6);
+      s[0].lerp(srgb(0.12, 0.13, 0.15).multiplyScalar(lit), 0.6);
       s[1].lerp(srgb(0.25, 0.27, 0.3).multiplyScalar(lit), 0.6);
-      s[3].lerp(srgb(0.08, 0.085, 0.1).multiplyScalar(day ? 1 + 2 * dark : 0.2), 0.7);
+      s[3].lerp(srgb(0.08, 0.085, 0.1).multiplyScalar(day ? 0.4 : 0.2), 0.7);
       s[5] = 0.95; s[6] = 0;
       ambientEnergy *= 0.75; sunEnergy *= 0.45;
-      fogLight.lerp(srgb(0.45, 0.5, 0.58).multiplyScalar(day ? 1 : 0.05), 0.5);
+      fogLight.lerp(srgb(0.45, 0.5, 0.58).multiplyScalar(day ? 0.14 : 0.05), 0.6);
     } else if (ashy) {
       s[0].lerp(srgb(0.2, 0.17, 0.15).multiplyScalar(lit), 0.5);
       s[1].lerp(srgb(0.38, 0.32, 0.28).multiplyScalar(lit), 0.5);
       s[3].lerp(srgb(0.22, 0.19, 0.17).multiplyScalar(lit), day ? 0.5 : 0.25);
       s[5] = 0.85; s[6] = 0.1;
-      sunEnergy *= 0.7;
-      fogLight.lerp(srgb(0.5, 0.45, 0.4).multiplyScalar(day ? 1 : 0.05), 0.6);
+      if (!day) sunEnergy *= 0.7;
+      fogLight.lerp(srgb(0.5, 0.45, 0.4).multiplyScalar(day ? 0.15 : 0.05), 0.6);
     }
+    if (day) { s[5] = Math.max(s[5], 0.74 + 0.22 * thick); sunEnergy *= 1 - 0.5 * thick; }   // (con más ceniza, el cielo se cierra)
     ['uTop', 'uHorizon', 'uGround', 'uCloud', 'uCloudLight'].forEach((k, i) => u[k].value.copy(s[i]));
     u.uCover.value = s[5]; u.uStars.value = s[6]; u.uDisc.value.copy(s[7]); u.uDiscSize.value = s[8];
-    u.uDiscEnergy.value = day ? 3 : 5;
+    u.uDiscEnergy.value = day ? 1.1 * (1 - 0.8 * thick) : 5;
     u.uHaze.value = Math.min((noFog ? 0.05 : state.fog === 'poca' ? 0.35 : 0.7) + (rainy || ashy ? 0.15 : 0), 1);
 
     // el sol (o la luna): rotación de Godot (grados, YXZ); la luz va hacia -z de esa rotación
-    const [pitch, yaw] = day ? [-22, -40] : [-26, 30];
+    const [pitch, yaw] = day ? [-20, -40] : [-26, 30];
     sunDir.set(0, 0, 1).applyEuler(new THREE.Euler(THREE.MathUtils.degToRad(pitch), THREE.MathUtils.degToRad(yaw), 0, 'YXZ'));
     u.uSunDir.value.copy(sunDir);
-    sun.color.copy(day ? srgb(0.98, 0.76, 0.5) : srgb(0.62, 0.7, 0.92));   // (L67: dorada sucia; el cielo del horizonte ya es carmesí)
+    sun.color.copy(day ? srgb(1, 0.52, 0.23) : srgb(0.62, 0.7, 0.92));   // (ocre; la sombra, fría: la da el ambiente)
     sun.intensity = sunEnergy * 1.5;
     renderer.toneMappingExposure = day ? 1.1 : 1;
-    ambient.color.copy(day ? srgb(0.5, 0.46, 0.45) : srgb(0.62, 0.48, 0.42)).lerp(s[1], 0.4);
+    ambient.color.copy(day ? srgb(0.42, 0.43, 0.5) : srgb(0.62, 0.48, 0.42)).lerp(s[1], day ? 0.2 : 0.4);
     ambient.groundColor.copy(ambient.color).multiplyScalar(0.45);
     ambient.intensity = ambientEnergy * 1.4;
 
@@ -100,15 +101,14 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     paint.fogColor.value.copy(fogLight);
     u.uFog.value.copy(noFog ? s[1] : fogLight);
     scene.fog.density = noFog ? 0 : Math.max((day ? 0.4 : 0.6) / sightRange(state), 3.9 / DRAW_FAR);   // (FG3: de noche el velo parejo es más ralo, la bruma son las nubes; sightRange no cambia)
-    // la bruma: nubes negras (de día, pardas y más ralas)
-    paint.mist.value = state.mist ? (day ? 0.04 : 0.03) * (noFog ? 1 : fogMult) * (rainy || ashy ? 1.25 : 1) : 0;
-    paint.mistColor.value.copy(day ? srgb(0.05, 0.035, 0.03) : srgb(0.026, 0.029, 0.038));   // (FG3: lo lejano se pierde en la oscuridad; el gris lo ponen las nubes)
+    // la bruma: solo de noche (FG3)
+    paint.mist.value = state.mist && !day ? 0.03 * (noFog ? 1 : fogMult) * (rainy || ashy ? 1.25 : 1) : 0;
+    paint.mistColor.value.copy(srgb(0.026, 0.029, 0.038));   // (FG3: lo lejano se pierde en la oscuridad; el gris lo ponen las nubes)
     cloudy = state.mist && !day ? (mistLevel(state) ? 0.95 : 0.45) : 0;
     clouds.count = MIST_LEVELS[mistLevel(state)];
     paint.rim.value.copy(day ? srgb(1, 0.72, 0.5) : srgb(0.55, 0.68, 1)).multiplyScalar((day ? 0.26 : 0.3) * (rainy || ashy ? 0.7 : 1));
-    const al = ashLevel(state);
     ash.want = ASH_LEVELS[al];
-    ash.color.copy(srgb(0.21, 0.2, 0.19)).multiplyScalar(day ? 1 : 0.5);   // (de noche, gris: blanca parecía nieve)
+    ash.color.copy(srgb(0.21, 0.2, 0.19)).multiplyScalar(day ? 0.42 : 0.4);   // (gris: más clara parecía nieve)
     paint.ash.value = [0, 0, 0.35, 0.7, 1, 1][al];   // (la posada)
     paint.foeRim.value.setRGB(0.5, 0.6, 0.8).multiplyScalar(day ? 0 : 0.42);
     paint.halo.value = day ? 0 : state.mist ? 1 : 0.5;
@@ -145,7 +145,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
       paint.time.value = time;
       // la sombra cubre ±40 m alrededor de la cámara; corrida de a 4 m para que no titile al moverse
       sun.target.position.set(Math.round(c.x / 4) * 4, 0, Math.round(c.z / 4) * 4);
-      sun.position.copy(sun.target.position).addScaledVector(sunDir, -100);
+      sun.position.copy(sun.target.position).addScaledVector(sunDir, 100);   // (FG3: estaba en -100, abajo del piso: el suelo no recibía sol ni había sombras)
       sun.target.updateMatrixWorld();
       ash.update(time, c, screen);
       rain.update(time, c, screen);

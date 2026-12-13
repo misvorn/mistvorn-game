@@ -28,7 +28,7 @@ Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delan
 
 ## Tickets
 - [x] 1. (Aprobado por Gabi el 2026-12-12.) Luz y niebla de noche (la bruma todavía es negra; la decisión es blanca y gris, solo de noche).
-- [ ] 2. Luz y niebla de día (sin bruma).
+- [x] 2. (Aprobado por Gabi el 2026-12-12.) Luz y niebla de día (sin bruma).
 - [ ] 3. Enemigos delante de la cámara (`nearFade`).
 - [ ] 4. Bruma de partículas (`smoke.js`): confirmar; es la de todos los poderes que Gabi ya aprobó.
 - [ ] 5. Mira: confirmar; Gabi la rehízo en G24 y FG2.
@@ -67,3 +67,8 @@ Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delan
   Corregido: con ceniza o lluvia, la noche se aclaraba (la niebla de distancia usaba los grises del día). Costo sin medir.
   Visto, ya estaba antes de FG3: la lluvia son pocas gotas cortas y sueltas; casi no parece lluvia.
 - 2026-12-12 — Gabi — Aprobados los cinco niveles de bruma y los cinco de ceniza. Sin correr `npm run check` (a pedido de Gabi). Sigue el ticket 2 (el día).
+- 2026-12-12 — Gabi — Ticket 2 (el día), a prueba: atardecer rojo permanente. Cielo rojo ocre con nubes de ceniza oscuras, sol rojo apagado (al sudoeste),
+  luz baja ocre con la sombra fría, lejanía de polvo rojizo y sin bruma. Con más ceniza el cielo se cierra y el sol se apaga. Copos grises.
+  Error viejo corregido, para que lo sepan Lucho y Fabri: el sol y la luna alumbraban desde abajo del piso (`weather.js`, -100 en vez de 100),
+  por eso el suelo no recibía luz ni había sombras. Se agregó `bias` a la sombra en `main.js` y se bajó la luna para que la noche siguiera oscura.
+  La sombra llega a 40 m de la cámara, como antes. `sightRange` no cambia. Costo sin medir; sin correr `npm run check`.

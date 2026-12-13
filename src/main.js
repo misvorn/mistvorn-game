@@ -133,6 +133,7 @@ camera.position.set(0, 6, 18);
 const sun = new THREE.DirectionalLight();
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 200 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;   // (FG3: con el sol del lado bueno, sin esto las caras se rayan)
 const ambient = new THREE.HemisphereLight();
 scene.add(sun, sun.target, ambient);
 const sky = createSky(scene);
