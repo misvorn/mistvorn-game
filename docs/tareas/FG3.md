@@ -29,7 +29,7 @@ Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delan
 ## Tickets
 - [x] 1. (Aprobado por Gabi el 2026-12-12.) Luz y niebla de noche (la bruma todavía es negra; la decisión es blanca y gris, solo de noche).
 - [x] 2. (Aprobado por Gabi el 2026-12-12.) Luz y niebla de día (sin bruma).
-- [ ] 3. Enemigos delante de la cámara (`nearFade`).
+- [x] 3. (Aprobado por Gabi el 2026-12-12.) Enemigos delante de la cámara (`nearFade`).
 - [ ] 4. Bruma de partículas (`smoke.js`): confirmar; es la de todos los poderes que Gabi ya aprobó.
 - [ ] 5. Mira: confirmar; Gabi la rehízo en G24 y FG2.
 
@@ -72,3 +72,6 @@ Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delan
   Error viejo corregido, para que lo sepan Lucho y Fabri: el sol y la luna alumbraban desde abajo del piso (`weather.js`, -100 en vez de 100),
   por eso el suelo no recibía luz ni había sombras. Se agregó `bias` a la sombra en `main.js` y se bajó la luna para que la noche siguiera oscura.
   La sombra llega a 40 m de la cámara, como antes. `sightRange` no cambia. Costo sin medir; sin correr `npm run check`.
+- 2026-12-12 — Gabi — Ticket 3 (el enemigo que tapa la cámara), a prueba: entre 2,3 y 0,8 m de la cámara el cuerpo se abre en manchas de bruma que se
+  mueven, y queda siempre la silueta en puntos finos (humo oscuro de día, ceniza clara de noche). Desde que arranca un ataque hasta que pega,
+  la silueta se marca (`threaten` en `paint.js`, con los eventos de `NPC_EVENTS`). Sirve para soldados, alománticos, koloss y la lanza.

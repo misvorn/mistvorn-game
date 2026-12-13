@@ -6,6 +6,7 @@
 //   vfx.emit('steel_light_push', 'cast:hit', { target })   (lo llama solo al ver un agarre nuevo o una moneda tirada)
 // No toca la lógica: mira los agarres de steel-iron.js y los eventos de coins.js.
 import * as THREE from 'three';
+import { threaten } from '../paint.js';
 import { createMistThread, MIST } from './mist.js';
 import { createSmoke } from './smoke.js';
 import { createAura } from './aura.js';
@@ -475,7 +476,9 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
     reserveVials(fx);   // G24: Leer reservas
-    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx); }   // FG2
+    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx);
+      // FG3: si el que está por pegar tapa la cámara, su silueta se marca
+      for (const [type, on] of [['attack:start', 1], ['attack:hit', 0], ['attack:cancel', 0], ['attack:end', 0]]) NPC_EVENTS.on(type, ({ npc }) => threaten(on, npc.man?.object, npc.spear?.group)); }   // FG2
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido

@@ -160,19 +160,45 @@ export function rimLight(material, lift = 1) {
   return material;
 }
 
-/** F34: what comes between the camera and her (an enemy walking behind) thins out in dots instead of covering the screen. */
+/** F34, FG3 (Gabi): el cuerpo que se mete entre la cámara y vos se deshace en bruma: se abre en manchas que se mueven, con el borde gris ceniza,
+ *  y siempre queda la silueta, más marcada si está por pegarte (`userData.threat`, de 0 a 1: `threaten`). */
 export function nearFade(material) {
   material.userData.veil = { value: 0 };   // (as paint.veil, but of this body only)
+  material.userData.threat = { value: 0 };
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uVeil = material.userData.veil; shader.uniforms.uRimColor = paint.foeRim;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVeil; uniform vec3 uRimColor;')
+    Object.assign(shader.uniforms, { uVeil: material.userData.veil, uThreat: material.userData.threat, uRimColor: paint.foeRim, uTime: paint.time });
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float uVeil, uThreat, uTime; uniform vec3 uRimColor;
+      float wHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float wNoise(vec3 p) {
+        vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(wHash(i), wHash(i + vec3(1, 0, 0)), u.x), mix(wHash(i + vec3(0, 1, 0)), wHash(i + vec3(1, 1, 0)), u.x), u.y),
+                   mix(mix(wHash(i + vec3(0, 0, 1)), wHash(i + vec3(1, 0, 1)), u.x), mix(wHash(i + vec3(0, 1, 1)), wHash(i + vec3(1, 1, 1)), u.x), u.y), u.z);
+      }`)
       // FG3: el mismo borde de luz que ella, para que se lean en la noche
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uRimColor * (0.12 + pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 1.6));')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += uRimColor * (0.12 + pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 1.6));
+      diffuseColor.rgb *= 1.0 - wisp; totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.02, 0.019, 0.019) + uRimColor * (0.35 + 0.5 * uThreat), wisp);   // (de día, humo oscuro; de noche, ceniza clara)`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      float dots = ${DOTS};
-      if (dots > smoothstep(0.8, 2.3, vViewPosition.z) || dots < uVeil) discard;`);
+      float dots = ${DOTS}, wisp = 0.0;
+      if (dots < uVeil) discard;
+      if (vViewPosition.z < 2.4) {
+        float gone = 1.0 - smoothstep(0.8, 2.3, vViewPosition.z);
+        vec3 at = vViewPosition * 9.0 + vec3(0.3, 0.9, 0.2) * uTime;
+        float left = clamp((wNoise(at) * 0.65 + wNoise(at * 2.3 + 4.0) * 0.35 - 0.2) / 0.6, 0.0, 1.0) * 1.02 - gone * 1.1;
+        if (left < 0.0) {   // (acá ya se abrió: solo la silueta, en puntos finos)
+          float side = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+          float smoke = wNoise(vViewPosition * 14.0 + vec3(0.2, 1.1, 0.1) * uTime);
+          if (dots > smoothstep(0.1, 0.75, side) * mix(0.15 + 0.7 * smoke, 0.75 + 0.25 * smoke, uThreat)) discard;
+          wisp = 1.0;
+        } else wisp = (1.0 - smoothstep(0.0, 0.12, left)) * smoothstep(0.0, 0.1, gone);
+      }`);
   };
   return material;
+}
+/** FG3: cuánto se marca la silueta de `objects` si tapan la cámara (1, el que está por pegar). */
+export function threaten(value, ...objects) {
+  for (const object of objects) object?.traverse((o) => { if (o.material?.userData?.threat) o.material.userData.threat.value = value; });
 }
 
 /** Pone el pintado en un MeshLambertMaterial (en su onBeforeCompile). `extra(shader)` corre después, para sumar más. */
