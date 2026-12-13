@@ -3,6 +3,7 @@
 // FAROL_GRIP m del suelo, entra al registro como ancla fija. Sin azul: el azul queda para la alomancia.
 //   const meshes = createMetalProps(scene, heightAt, registry);   (se suman a las mallas del jugador)
 import * as THREE from 'three';
+import { paint } from '../paint.js';
 import { oneMesh } from './one-mesh.js';
 
 export const FAROL_HEIGHT = 4.5, FAROL_GRIP = 2.6;
@@ -30,8 +31,40 @@ export function createSwingCourse(scene, heightAt, registry, spots = SWING_ZS.ma
   return meshes;
 }
 
+/** FG3: el resplandor cálido de cada farol en la bruma de noche: un plano que mira a la cámara, todos en una llamada. */
+function createHalos(scene, at) {
+  if (!at.length || !scene) return;
+  const quad = new THREE.PlaneGeometry(1, 1), geo = new THREE.InstancedBufferGeometry();
+  geo.index = quad.index; geo.attributes.position = quad.attributes.position;
+  geo.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at.flatMap((v) => v.toArray())), 3));
+  geo.instanceCount = at.length;
+  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms: { uHalo: paint.halo, uTime: paint.time }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      attribute vec3 aAt; uniform float uHalo; varying vec2 vP; varying float vD;
+      void main() {
+        vP = position.xy * 2.0;
+        vec4 mv = viewMatrix * vec4(aAt, 1.0);
+        vD = exp(-length(mv.xyz) * 0.018);
+        mv.xyz += normalize(-mv.xyz) * 0.4;   // (un poco hacia la cámara: que el farol no lo corte)
+        mv.xy += position.xy * 5.5 * step(0.01, uHalo);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uHalo, uTime; varying vec2 vP; varying float vD;
+      void main() {
+        float r = length(vP); if (r > 1.0) discard;
+        float g = pow(1.0 - r, 2.6) * 0.34 + pow(1.0 - r, 9.0) * 0.5;
+        gl_FragColor = vec4(vec3(1.0, 0.56, 0.24) * g * uHalo * vD * (0.94 + 0.06 * sin(uTime * 7.0 + vD * 90.0)), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.raycast = () => {};
+  scene.add(mesh);
+}
+
 export function createMetalProps(scene, heightAt, registry, spots = FAROLES) {
-  const meshes = [], drawn = [];
+  const meshes = [], drawn = [], halos = [];
   const iron = new THREE.MeshStandardMaterial({ color: 0x34322f, metalness: 0.7, roughness: 0.5 });
   const lamp = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb860, emissiveIntensity: 1.2 });
   const poleG = new THREE.CylinderGeometry(0.08, 0.11, FAROL_HEIGHT, 8);
@@ -45,10 +78,12 @@ export function createMetalProps(scene, heightAt, registry, spots = FAROLES) {
     arm.position.set(x + 0.25, y + FAROL_HEIGHT - 0.1, z);
     const head = new THREE.Mesh(lampG, lamp);
     head.position.set(x + 0.5, y + FAROL_HEIGHT - 0.3, z);
+    halos.push(head.position.clone());
     scene.add(pole, arm, head); drawn.push(pole, arm, head);
     meshes.push(pole);
     registry?.addFixed(new THREE.Vector3(x, y + FAROL_GRIP, z), 'farol', 'iron');
   }
+  createHalos(scene, halos);
   oneMesh(scene, drawn);
   return meshes;
 }

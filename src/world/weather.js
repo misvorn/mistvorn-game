@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { flags } from '../flags.js';
 import { paint } from '../paint.js';
+import { createNightMist } from './night-mist.js';
 
 const WEATHERS = ['despejado', 'lluvia', 'ceniza'], FOGS = ['ninguna', 'poca', 'mucha'];
 const DRAW_FAR = 250;
@@ -29,7 +30,9 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
   const rain = createFall({ count: 5000, box: [56, 28, 56], speed: [0.8, -25, 0.4], size: 0.7, maxPx: 48, color: srgb(0.72, 0.77, 0.88), alpha: 0.32, streak: 1 });
   const drizzle = createFall({ count: 1800, box: [48, 20, 48], speed: [0.5, -0.6, 0.2], size: 0.11, maxPx: 4, color: srgb(0.2, 0.19, 0.18), alpha: 0.55, flutter: 1 });   // L67: en el mundo de la ceniza siempre cae un poco
   scene.add(ash.points, rain.points, drizzle.points);
+  const clouds = createNightMist(scene);   // FG3: la bruma de noche
   const sunDir = new THREE.Vector3();
+  let cloudy = 0;   // cuánta nube de bruma (solo de noche)
   const base = {};   // la niebla, la bruma y la exposición sin estaño
 
   function apply() {
@@ -39,9 +42,9 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     // [arriba, horizonte, suelo, nubes, borde de las nubes, cobertura, estrellas, disco, tamaño del disco]
     const s = day
       ? [srgb(0.17, 0.16, 0.17), srgb(0.5, 0.31, 0.27), srgb(0.13, 0.12, 0.12), srgb(0.19, 0.17, 0.17), srgb(0.7, 0.4, 0.32), 0.74, 0, srgb(0.75, 0.16, 0.07), 0.06]
-      : [srgb(0.02, 0.025, 0.045), srgb(0.15, 0.14, 0.16), srgb(0.02, 0.02, 0.03), srgb(0.045, 0.045, 0.055), srgb(0.32, 0.37, 0.5), 0.55, 0.55, srgb(0.82, 0.88, 1), 0.012];
+      : [srgb(0.006, 0.008, 0.015), srgb(0.032, 0.035, 0.046), srgb(0.008, 0.008, 0.012), srgb(0.014, 0.015, 0.02), srgb(0.13, 0.15, 0.21), 0.62, 0.55, srgb(0.82, 0.88, 1), 0.012];
     // (F34: the haze is darker than the sky over it; lighter, the far city looked like cut-out paper and every glow was lost in it)
-    let fogLight = day ? srgb(0.33, 0.265, 0.25) : srgb(0.1, 0.11, 0.15), sunEnergy = day ? 2.5 : 0.8, ambientEnergy = day ? 0.95 : 0.6;
+    let fogLight = day ? srgb(0.33, 0.265, 0.25) : srgb(0.02, 0.023, 0.031), sunEnergy = day ? 2.5 : 0.75, ambientEnergy = day ? 0.95 : 0.42;   // (FG3, Gabi: la noche, bien oscura y siniestra)
     if (rainy) {
       const dark = day ? 0.35 : 0;
       s[0].lerp(srgb(0.12, 0.13, 0.15).multiplyScalar(1 + dark), 0.6);
@@ -78,12 +81,16 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     scene.fog.color.copy(fogLight);
     paint.fogColor.value.copy(fogLight);
     u.uFog.value.copy(noFog ? s[1] : fogLight);
-    scene.fog.density = noFog ? 0 : Math.max((day ? 0.4 : 1) / sightRange(state), 3.9 / DRAW_FAR);
+    scene.fog.density = noFog ? 0 : Math.max((day ? 0.4 : 0.6) / sightRange(state), 3.9 / DRAW_FAR);   // (FG3: de noche el velo parejo es más ralo, la bruma son las nubes; sightRange no cambia)
     // la bruma: nubes negras (de día, pardas y más ralas)
-    paint.mist.value = state.mist ? (day ? 0.04 : 0.11) * (noFog ? 1 : fogMult) * (rainy || ashy ? 1.25 : 1) : 0;
-    paint.mistColor.value.copy(day ? srgb(0.05, 0.035, 0.03) : srgb(0.015, 0.015, 0.02));
+    paint.mist.value = state.mist ? (day ? 0.04 : 0.03) * (noFog ? 1 : fogMult) * (rainy || ashy ? 1.25 : 1) : 0;
+    paint.mistColor.value.copy(day ? srgb(0.05, 0.035, 0.03) : srgb(0.026, 0.029, 0.038));   // (FG3: lo lejano se pierde en la oscuridad; el gris lo ponen las nubes)
+    cloudy = state.mist && !day ? { ninguna: 0.45, poca: 0.9, mucha: 1 }[state.fog] : 0;
+    clouds.count = { ninguna: 110, poca: 440, mucha: 600 }[state.fog];   // (Gabi: bastantes más, en poca y en mucha)
     paint.rim.value.copy(day ? srgb(1, 0.72, 0.5) : srgb(0.55, 0.68, 1)).multiplyScalar((day ? 0.26 : 0.3) * (rainy || ashy ? 0.7 : 1));
     paint.ash.value = ashy ? 1 : 0;
+    paint.foeRim.value.setRGB(0.5, 0.6, 0.8).multiplyScalar(day ? 0 : 0.42);
+    paint.halo.value = day ? 0 : state.mist ? 1 : 0.5;
     Object.assign(base, { fog: scene.fog.density, mist: paint.mist.value, exposure: renderer.toneMappingExposure });
     ash.points.visible = ashy;
     drizzle.points.visible = !ashy && !rainy;
@@ -103,6 +110,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
   return {
     state,
     apply,
+    heightAt: null,   // FG3: el suelo, para que las nubes lo sigan (main.js)
     sense: 0,   // W20: cuánto estaño (0 apagado, 1 quemando, 2 avivando)
     /** Cada cuadro: el cielo, la sombra del sol y lo que cae siguen a la cámara (`screen`: alto del lienzo en px). */
     update(time, camera, screen) {
@@ -111,6 +119,8 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
       const curve = (burn, flare) => (this.sense <= 1 ? THREE.MathUtils.lerp(1, burn, this.sense) : THREE.MathUtils.lerp(burn, flare, this.sense - 1));
       scene.fog.density = Math.max(base.fog * curve(0.35, 0.08), Math.min(base.fog, 3.9 / DRAW_FAR));
       paint.mist.value = base.mist * curve(0.35, 0.08);
+      clouds.level = cloudy * curve(0.4, 0.12);
+      clouds.update(time, c, this.heightAt);
       renderer.toneMappingExposure = base.exposure * (state.day ? curve(1.15, 1.3) : curve(1.5, 2.2));   // (de día, menos: se lavaba)
       sky.mesh.position.copy(c);
       paint.time.value = time;

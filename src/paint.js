@@ -14,6 +14,10 @@ export const MAT = { DIRT: 0, COBBLE: 1, STONE: 2, WOOD: 3, TILE: 4, ROCK: 5 };
 export const paint = { ash: { value: 0.3 }, mist: { value: 0 }, mistColor: { value: new THREE.Color() }, fogColor: { value: new THREE.Color() }, time: { value: 0 },
   // F34: the light that edges a body from behind (its colour by hour, weather.js): what makes her read against the street
   rim: { value: new THREE.Color() },
+  // FG3: el halo de los faroles en la bruma (0 de día; weather.js)
+  halo: { value: 0 },
+  // FG3: el borde de luz de los NPC, solo de noche
+  foeRim: { value: new THREE.Color(0, 0, 0) },
   // how much of her body is gone (0 to 0.8, the Vanish of copper): the holes of `rimLight`
   veil: { value: 0 } };
 const DOTS = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
@@ -160,8 +164,11 @@ export function rimLight(material, lift = 1) {
 export function nearFade(material) {
   material.userData.veil = { value: 0 };   // (as paint.veil, but of this body only)
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uVeil = material.userData.veil;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVeil;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    shader.uniforms.uVeil = material.userData.veil; shader.uniforms.uRimColor = paint.foeRim;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVeil; uniform vec3 uRimColor;')
+      // FG3: el mismo borde de luz que ella, para que se lean en la noche
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uRimColor * (0.12 + pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 1.6));')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float dots = ${DOTS};
       if (dots > smoothstep(0.8, 2.3, vViewPosition.z) || dots < uVeil) discard;`);
   };

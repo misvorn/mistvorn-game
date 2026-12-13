@@ -182,6 +182,7 @@ const levelDef = playing ? findLevel(challengeDef?.id ?? flags.get('sala')) : nu
 const sala = levelDef ? levelDef.id : (playing && ROOMS.some(([id]) => id === flags.get('sala'))) ? flags.get('sala') : null;
 // El suelo de Luthadel (W6) y el jugador al sur de la Plaza de la Fuente mirando a Kredik Shaw, entre las zonas de prueba
 const terrain = demo ? null : sala ? { heightAt: flat, follow() {} } : createTerrain(scene);
+if (terrain?.heightAt) weather.heightAt = terrain.heightAt;   // FG3
 const city = terrain && !sala ? createCity({ scene, reserved: [TEST_AREA] }) : null;   // W22: las casas de Luthadel, por barrio y calle
 const freecam = free && createFreeCam(camera, renderer.domElement, terrain.heightAt);
 let player = null;

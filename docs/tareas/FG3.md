@@ -26,6 +26,13 @@ Revisar y hacer definitivo lo visual que F34 dejó **provisional** (en `develop`
 ## Cuándo está hecha
 Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delante de la cámara y la mira nueva. Lo provisional de cada metal se cierra en LG4 a LG9, y `vfx.js` deja de decir "provisional" cuando se cierra la última.
 
+## Tickets
+- [x] 1. (Aprobado por Gabi el 2026-12-12.) Luz y niebla de noche (la bruma todavía es negra; la decisión es blanca y gris, solo de noche).
+- [ ] 2. Luz y niebla de día (sin bruma).
+- [ ] 3. Enemigos delante de la cámara (`nearFade`).
+- [ ] 4. Bruma de partículas (`smoke.js`): confirmar; es la de todos los poderes que Gabi ya aprobó.
+- [ ] 5. Mira: confirmar; Gabi la rehízo en G24 y FG2.
+
 ## Notas
 - 2026-12-10 — Fabri — Creada.
 - 2026-12-11 — Fabri — F34 ya está en `develop`.
@@ -34,3 +41,18 @@ Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delan
   jugando (2026-12-11) todo lo que hay, también lo que antes no le gustaba, así que nada urge rehacer: queda a criterio de Gabi. Las ramas `G16` a `G19`
   son para habilidades viejas: tomar de ahí los colores, no mergearlas.
 - 2026-12-11 — Lucho — Revisión de las tareas de Gabi: esta tarea queda en luz y niebla, bruma de partículas, enemigos delante de la cámara y mira. Los efectos provisionales por metal (L77–L84, Ancla, Lectura, Postergar) los cierra cada tarea de metal: acero e hierro LG4, peltre LG5, estaño LG6, cinc y latón LG7, cobre LG8, bronce LG9. Misma idea que propuso Fabri, para no tener dos tareas sobre lo mismo.
+- 2026-12-12 — Gabi — Empezada en la rama `FG3-luz-y-niebla`. Un ticket por vez.
+- 2026-12-12 — Gabi — Ticket 1, la noche (a prueba). Pedido: niebla menos maciza, siniestra y bien oscura, tipo soulslike, con nubes
+  de verdad, al azar, que cambian de forma y se mueven por todos lados. Hecho: `src/world/night-mist.js`, 130 nubes sueltas gris
+  ceniza en una sola llamada de dibujo, cada una con su rumbo; nacen, se retuercen y se deshacen, se abren cerca de la cámara y
+  contra el piso. Cielo, luna, ambiente y velo de distancia más oscuros (`weather.js`); halo cálido en los faroles
+  (`metal-props.js`) y borde de luz en los NPC, solo de noche (`paint.foeRim`). El estaño aparta las nubes.
+  `sightRange` (cuándo te ven los enemigos) no cambió; el velo parejo que ve el jugador es un 40 % más ralo. De día no cambió nada.
+  Costo: sin diferencia medible en el laboratorio (placa Intel integrada, ~50 ms por cuadro con y sin nubes); falta verlo jugando.
+  Para otra tarea: en `?en=-100,172` hay un bloque liso sin material que de noche resalta con la luna.
+- 2026-12-12 — Gabi — Ticket 1: pidió al menos 50 % más de nubes, con poca y con mucha niebla, y más oscuras. De 130 pasan a 220 con
+  poca y 300 con mucha (110 sin niebla), y a casi la mitad de claridad. Costo con 300, en el laboratorio: 37,5 y 40,9 ms por cuadro con
+  nubes y 37,3 sin (el margen de la medición); falta verlo jugando.
+- 2026-12-12 — Gabi — Ticket 1: pidió el doble y que casi no se vea para arriba. 440 nubes con poca niebla y 600 con mucha; la mitad son altas
+  (6 a 24 m), grandes y más densas, y hacen de techo. Costo con 600, en el laboratorio (Intel integrada): unos 5 ms más por cuadro
+  (42 contra 37). Si en alguna PC pesa, bajar `clouds.count` en `weather.js`. A mirar jugando: volar de noche entre los techos.
