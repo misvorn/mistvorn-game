@@ -17,6 +17,7 @@
 //   const k = createKoloss({ scene, heightAt, cast, at: [x, z], registry, player: { position(), down(), hit(impulso, daño, atacante),
 //                            invulnerable?(), facing?() } , onDefeat })
 import * as THREE from 'three';
+import { createKolossSkin } from './koloss-skin.js';
 import { createNpc, PLAYER_AURA, NPC_EVENTS, NPCS, EXPOSED, announceIncoming } from './npc.js';
 
 export const KOLOSS = {
@@ -157,7 +158,10 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
   npc.isArmed = () => !npc.disarmed;
 
   const baseUpdate = npc.update;
-  npc.update = (dt) => { if (attack) advance(dt); baseUpdate(dt); };
+  const skin = createKolossSkin({ man: npc.man, height: H, age });   // (LG2: el modelo, encima del monigote)
+  npc.update = (dt) => { if (attack) advance(dt); baseUpdate(dt); skin.update(dt, { fists: !!attack }); };
+  const baseDispose = npc.dispose;
+  npc.dispose = () => { baseDispose(); skin.dispose(); };
   // pesado: los golpes lo empujan poco y el aturdimiento corto casi no le hace efecto
   const baseStun = npc.stun;
   npc.stun = (time, from) => baseStun(time > 0 ? Math.min(time * K.STUN_SCALE * (1.4 - 0.8 * age), K.STUN_MAX) : time, from);

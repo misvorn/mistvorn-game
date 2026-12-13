@@ -327,6 +327,7 @@ const breakHouse = portico ? createBreakHouse({ world: physics, scene, heightAt:
 // L9: el muro viejo del callejón del barrio, con su carro y los cajones (en el juego, no solo en las pruebas).
 // Se crea después de las demás: creado antes, su muro quedaba irrompible (agregar uniones después de armarlo parece
 // borrarle el armado en la GPU).
+if (vfx) { vfx.paved = terrain.paved; vfx.onSlam = (at, radius) => breakHouse?.crackAt(at, radius); }   // LG2: el golpe al piso del koloss
 const breach = player && physics && !sala ? createBreach({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 // Todas las estructuras se asientan juntas: cada asentamiento baja y sube la gravedad del mundo entero, y uno que
 // corre después sacude a las que ya están armadas (el pórtico perdía 32 soldaduras en pie).
