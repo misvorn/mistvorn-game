@@ -513,6 +513,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   fx.chestAt = chest;
   fx.popup = (who, skill, text) => popups.show({ who, skill, text, above: who === player ? 0.25 : 0.9 });   // (los tuyos, pegados a vos)
   return {
+    smoke: fx.smoke,   // (para verla suelta en el laboratorio)
     emit, update, VFX, aura, crash, get live() { return live.length; },
     /** LG4: si a un arma arrebatada que se lanza en `left` s le toca vibrar (uno de los dos avisos). */
     snatchWarn: (left) => SNATCH_WARN.some((w) => left <= w && left > w - WARN_LEN),

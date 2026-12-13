@@ -28,8 +28,8 @@ export function createSmoke(scene) {
   const glow = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const ink = glow.clone(); ink.blending = THREE.NormalBlending;   // (by day the haze is bright: light on it does not show, a dark line does)
   const tint = new THREE.Color();
-  /** The mist has no light of its own: by night it is as dark as the haze. */
-  const lit = () => 0.45 + 0.55 * THREE.MathUtils.smoothstep(paint.fogColor.value.r, 0.012, 0.06);
+  /** The mist has no light of its own: by night, a little darker (FG3: no longer read off the haze, which is now almost black). */
+  const lit = () => (paint.halo.value > 0 ? 0.85 : 1);
   const inK = fade([[0, 0], [1, 0.08], [0.7, 0.45], [0, 1]]), quick = fade([[1, 0], [0.8, 0.4], [0, 1]]);
 
   function system(at, dir, o) {

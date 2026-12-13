@@ -30,7 +30,7 @@ Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delan
 - [x] 1. (Aprobado por Gabi el 2026-12-12.) Luz y niebla de noche (la bruma todavía es negra; la decisión es blanca y gris, solo de noche).
 - [x] 2. (Aprobado por Gabi el 2026-12-12.) Luz y niebla de día (sin bruma).
 - [x] 3. (Aprobado por Gabi el 2026-12-12.) Enemigos delante de la cámara (`nearFade`).
-- [ ] 4. Bruma de partículas (`smoke.js`): confirmar; es la de todos los poderes que Gabi ya aprobó.
+- [x] 4. (Aprobado por Gabi el 2026-12-12.) Bruma de partículas (`smoke.js`): confirmar; es la de todos los poderes que Gabi ya aprobó.
 - [ ] 5. Mira: confirmar; Gabi la rehízo en G24 y FG2.
 
 ## Notas
@@ -75,3 +75,6 @@ Gabi aprobó o rehízo luz y niebla, la bruma de partículas, los enemigos delan
 - 2026-12-12 — Gabi — Ticket 3 (el enemigo que tapa la cámara), a prueba: entre 2,3 y 0,8 m de la cámara el cuerpo se abre en manchas de bruma que se
   mueven, y queda siempre la silueta en puntos finos (humo oscuro de día, ceniza clara de noche). Desde que arranca un ataque hasta que pega,
   la silueta se marca (`threaten` en `paint.js`, con los eventos de `NPC_EVENTS`). Sirve para soldados, alománticos, koloss y la lanza.
+- 2026-12-12 — Gabi — Ticket 4 (bruma de los poderes), a prueba: no cambia la forma. Corregidos dos efectos colaterales de la noche nueva: la bruma de los
+  poderes tomaba su brillo de la niebla de distancia y había quedado a la mitad (`lit` en `smoke.js`, ahora 0,85 de noche), y las nubes se dibujaban
+  encima de los efectos, la ceniza y la lluvia (`renderOrder` de `night-mist.js`).

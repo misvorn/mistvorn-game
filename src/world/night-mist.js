@@ -81,7 +81,7 @@ export function createNightMist(scene) {
         #include <colorspace_fragment>
       }`,
   }));
-  mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.raycast = () => {}; mesh.visible = false; mesh.userData.nightMist = true;
+  mesh.frustumCulled = false; mesh.renderOrder = -0.5;   /* (detrás de los efectos de los poderes, la ceniza y la lluvia: los tapaba) */ mesh.raycast = () => {}; mesh.visible = false; mesh.userData.nightMist = true;
   scene.add(mesh);
   const wrap = (v, c) => { const k = (v - c + BOX / 2) % BOX; return (k < 0 ? k + BOX : k) - BOX / 2 + c; };
   let last = 0, frame = 0, shown = -1;
