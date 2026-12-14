@@ -16,6 +16,7 @@ import { METALS } from './metals.js';
 import { skillStat } from '../progression/skill-stats.js';
 import { createEffectPopups } from '../ui/effect-popups.js';
 import { NPC_EVENTS } from '../character/npc.js';
+import { KOLOSS } from '../character/koloss.js';
 /** Los chispazos de las acciones sin metal: golpe, golpe frenado y golpe recibido. */
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
@@ -483,6 +484,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
+    for (const npc of fx.targets()) if (enraged(npc) && !(fx.raging ??= new Set()).has(npc)) rage(fx, npc);   // LG2: la furia del koloss
     fresh(fx.melee?.events, (e) => {
       if (e.type === 'hurt' || e.type === 'blocked') metalBlow(fx, e);   // FG2
       if (e.type === 'hurt' && e.attacker?.position) hurtEdge(fx, e.attacker.position, e.damage);   // (Gabi: de qué lado te pegaron)
@@ -2095,7 +2097,7 @@ function slamBlast(fx, npc, e) {
   const at = feet.clone().addScaledVector(e.dir, R * 0.22), low = lift(at, 0.2);
   // (el piso roto, ground-break.js: según de qué sea; el polvo y los cascotes, de su color)
   fx.broken ??= createGroundBreak({ scene: fx.scene, cast: fx.coins.castWorld, paved: fx.paved });
-  const DUST = fx.broken.slam(at, R * 0.95, fx.time.value);
+  const DUST = fx.broken.slam(at, R * 0.95, fx.time.value, enraged(npc));
   fx.run(() => { fx.broken.update(fx.time.value); return fx.broken.count > 0; });
   fx.onSlam?.(at, R);
   fx.crash.flash(fx.spawn, low, 1.9);
@@ -2112,6 +2114,44 @@ function slamBlast(fx, npc, e) {
   }
   const near = THREE.MathUtils.clamp(1 - (feet.distanceTo(fx.player.position) - R) / 14, 0, 1);
   if (near > 0) fx.player.kick?.(0.45 * near, 0.75);
+}
+// --- LG2, ticket 2 (Gabi, 2026-12-13): la furia del koloss -----------------------------------------------------------------
+const STEAM = [0.7, 0.28, 0.22], RAGE = { FADE: 1.4, SLOW: 1.1, FAST: 2.3 };   // (latidos por segundo: recién enfurecido y casi muerto)
+/** Le queda menos del 40 % de vida (la misma cuenta que koloss.js). */
+const enraged = (npc) => npc.kind === 'koloss' && !npc.down && npc.health < npc.maxHealth * KOLOSS.RAGE_AT;
+/** El corazón: dos golpes seguidos y una pausa (`p`, la vuelta de 0 a 1). */
+const heart = (p) => Math.exp(-(((p - 0.12) / 0.07) ** 2)) + 0.65 * Math.exp(-(((p - 0.34) / 0.08) ** 2));
+/** Al enfurecerse, las rajaduras de la piel se encienden de golpe, sale una onda de polvo de los pies y tiembla un poco; después laten
+ *  como un corazón, más rápido cuanta menos vida le queda, y larga hebras de vapor rojizo por los hombros y la espalda (más si corre).
+ *  Todo adentro de la piel: el contorno rojo es del enardecido (cinc). Al morir, se apagan de a poco. */
+function rage(fx, npc) {
+  fx.raging.add(npc);
+  const born = fx.time.value, tall = npc.height ?? 2.5, J = npc.man.joints;
+  let beat = 0, last = born, out = -1, steam = 0, level = 0;
+  ground(fx, npc.position.clone(), tall * 1.5, DUST, 0.6, 0.55);
+  for (let i = 0; i < 8; i++) fx.smoke.puff({ at: lift(npc.position, tall * (0.55 + 0.3 * Math.random())).add(around(0.14 * tall)), color: STEAM, size: 0.2 * tall, density: 0.4, life: 1, drift: around(1.2).setY(1), count: 1 });
+  const near = THREE.MathUtils.clamp(1 - npc.position.distanceTo(fx.player.position) / 16, 0, 1);
+  if (near > 0) fx.player.kick?.(0.22 * near, 0.5);
+  fx.run(() => {
+    const now = fx.time.value, dt = now - last, on = enraged(npc), glow = npc.man.body?.material.userData.rage;
+    last = now;
+    if (on) out = -1; else if (out < 0) out = now;
+    const off = out < 0 ? 1 : Math.max(1 - (now - out) / RAGE.FADE, 0);
+    if (off <= 0 || !npc.man.object.parent) { if (glow) glow.value = 0; fx.raging.delete(npc); return false; }
+    const left = npc.health / (npc.maxHealth * KOLOSS.RAGE_AT);
+    beat = (beat + dt * THREE.MathUtils.lerp(RAGE.FAST, RAGE.SLOW, THREE.MathUtils.clamp(left, 0, 1))) % 1;
+    const t = now - born;
+    level = (0.42 + 0.75 * heart(beat) + 1.6 * Math.exp(-t * 3.2) * Math.min(t / 0.06, 1)) * off;   // (el estallido del principio, y el latido)
+    if (glow) glow.value = level;
+    if (!on) return true;
+    const v = npc.velocity, run = v ? Math.min(Math.hypot(v.x, v.z) / 3, 1) : 0;
+    for (steam += dt * (9 + 10 * run); steam >= 1; steam--) {
+      const at = [J.shoulderL, J.shoulderR, J.neck, J.chest ?? J.neck][Math.floor(Math.random() * 4)];
+      fx.smoke.puff({ at: at.clone().add(around(0.05 * tall)).setY(at.y + 0.04 * tall), color: STEAM, size: 0.1 * tall + 0.08 * Math.random(), density: 0.65 + 0.2 * run, life: 0.9 + 0.4 * Math.random(),
+        drift: new THREE.Vector3((v?.x ?? 0) * 0.25, 0.75, (v?.z ?? 0) * 0.25).add(around(0.15)), count: 1 });
+    }
+    return true;
+  });
 }
 /** Espera a que se llene la zona: si el golpe no se cortó, estalla. */
 function slamWatch(fx, e) {

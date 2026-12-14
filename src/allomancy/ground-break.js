@@ -16,8 +16,9 @@ const KIND = { [MAT.DIRT]: 1, [MAT.COBBLE]: 0, [MAT.STONE]: 0, [MAT.WOOD]: 2, [M
 /** Color del polvo y los cascotes de cada uno. */
 export const DUST_OF = [[0.46, 0.43, 0.4], [0.4, 0.33, 0.25], [0.46, 0.34, 0.22], [0.5, 0.3, 0.23]];
 
-const material = () => new THREE.ShaderMaterial({
-  uniforms: { uAt: { value: new THREE.Vector3() }, uR: { value: 4 }, uOpen: { value: 0 }, uKeep: { value: 1 }, uSeed: { value: Math.random() * 50 },
+const material = (glow = false) => new THREE.ShaderMaterial({
+  defines: glow ? { GLOW: 1 } : {},   // (el resplandor de la furia: la misma lámina, sumando rojo adentro de las grietas)
+  uniforms: { uAt: { value: new THREE.Vector3() }, uR: { value: 4 }, uOpen: { value: 0 }, uKeep: { value: 1 }, uGlow: { value: 0 }, uSeed: { value: Math.random() * 50 },
     uAsh: paint.ash, uMist: paint.mist, uTime: paint.time, uMistColor: paint.mistColor, uFogColor: paint.fogColor },
   vertexShader: /* glsl */ `
     attribute vec4 aKind; varying vec4 vKind; varying vec3 vWPos; varying vec3 vWNrm; varying float vMat;
@@ -29,7 +30,7 @@ const material = () => new THREE.ShaderMaterial({
       gl_Position.z = near.z / near.w * gl_Position.w;
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 uAt; uniform float uR, uOpen, uKeep, uSeed; varying vec4 vKind;
+    uniform vec3 uAt; uniform float uR, uOpen, uKeep, uSeed, uGlow; varying vec4 vKind;
     ${PAINT_GLSL}
     const vec2 SUN = vec2(0.8, 0.6);   // de dónde viene la luz que marca los cantos
     // celdas de Voronoi: (cuánto falta al borde, azar, azar)
@@ -130,10 +131,15 @@ const material = () => new THREE.ShaderMaterial({
       if (k.w > 0.0) { f += k.w * tile(vWPos, n, c); sum += k.w; }
       f /= max(sum, 0.001);
       float keep = uKeep * smoothstep(0.25, 0.6, n.y) * (1.0 - smoothstep(0.05, 0.25, px)) * exp(-length(vWPos - cameraPosition) * 0.02);
+      #ifdef GLOW
+        float hot = (1.0 - smoothstep(0.08, 0.3, f)) * (1.0 - smoothstep(0.0, 0.1 + 0.8 * min(uGlow, 1.0), length(c) / uR));   // (al enfriarse se achica hacia el centro)
+        gl_FragColor = vec4(vec3(1.0, 0.16, 0.02) * hot * keep * uGlow, 1.0);
+        return;
+      #endif
       gl_FragColor = vec4(vec3(0.5 * mix(1.0, clamp(f, 0.03, 2.0), keep)), 1.0);   // (0,5: no cambia nada)
     }`,
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  blending: THREE.CustomBlending, blendSrc: glow ? THREE.OneFactor : THREE.DstColorFactor, blendDst: glow ? THREE.OneFactor : THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
 });
 
 // --- los pedazos ---
@@ -194,18 +200,24 @@ export function createGroundBreak({ scene, cast, paved = null }) {
   }
   function drop(b) {
     for (const m of [b.skin, b.bits]) if (m) { m.removeFromParent(); m.geometry.dispose(); }
-    b.skin.material.dispose();
+    b.skin.material.dispose(); b.hot?.material.dispose(); b.hot?.removeFromParent();
   }
   return {
     /** Se rompe el piso en `at`, hasta `radius` m. Devuelve el color del polvo de ese piso. */
-    slam(at, radius, now) {
+    slam(at, radius, now, rage = false) {   // (rage: enfurecido, las grietas quedan al rojo un momento)
       while (live.length >= 4) drop(live.shift());
       const skin = new THREE.Mesh(drape(at, radius), material()), g = pieces(at, radius), bits = g && new THREE.Mesh(g, chunks);
       skin.material.uniforms.uAt.value.copy(at); skin.material.uniforms.uR.value = radius;
       skin.renderOrder = 1; skin.frustumCulled = false;
       scene.add(skin);
       if (bits) { bits.castShadow = bits.receiveShadow = true; scene.add(bits); }
-      live.push({ skin, bits, born: now });
+      let hot = null;
+      if (rage) {
+        hot = new THREE.Mesh(skin.geometry, material(true)); hot.renderOrder = 2; hot.frustumCulled = false;
+        for (const k of ['uAt', 'uR', 'uSeed', 'uOpen', 'uKeep']) hot.material.uniforms[k] = skin.material.uniforms[k];
+        scene.add(hot);
+      }
+      live.push({ skin, bits, hot, born: now });
       return DUST_OF[KIND[under(at.x, at.y, at.z).mat] ?? 0];
     },
     update(now) {
@@ -213,6 +225,7 @@ export function createGroundBreak({ scene, cast, paved = null }) {
         const b = live[i], t = now - b.born, out = THREE.MathUtils.clamp((LIFE - t) / FADE, 0, 1), u = b.skin.material.uniforms;
         if (out <= 0) { drop(b); live.splice(i, 1); continue; }
         u.uOpen.value = 1 - (1 - Math.min(t / OPEN, 1)) ** 3; u.uKeep.value = out;
+        if (b.hot) { b.hot.material.uniforms.uGlow.value = 1.2 * Math.max(1 - t / 1.3, 0); b.hot.visible = t < 1.3; }
         if (b.bits) b.bits.position.y = -0.4 * (1 - Math.min(t / 0.1, 1)) - 0.4 * (1 - out);   // (saltan de abajo; al final se hunden)
       }
     },

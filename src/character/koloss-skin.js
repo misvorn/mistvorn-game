@@ -41,18 +41,28 @@ function frame(out, from, to, left, right) {
 }
 
 /** La piel: gris azulada en el joven; más azul, y con las rajaduras más rojas, cuanto más viejo (`age`, de 0 a 1). */
-function hide(map, age, emissive) {
+function hide(map, age, emissive, tall) {
   const material = nearFade(new THREE.MeshStandardMaterial({ map, roughness: 0.85, metalness: 0, side: THREE.DoubleSide }), { fill: 0.006, edge: 0.16, power: 3 });
   material.emissive = emissive;   // (el mismo objeto que el monigote: el destello de los golpes, hit-punch.js)
   const near = material.onBeforeCompile;
   material.userData.age = { value: age };
   material.userData.sense = { value: new THREE.Color(0, 0, 0) };   // (lo que percibe el estaño: solo en el contorno, senses.js)
+  material.userData.rage = { value: 0 };   // (la furia: cuánto arden las rajaduras, 0 a 2; la mueve rage() en vfx.js)
   material.onBeforeCompile = (shader) => {
     near(shader);
+    shader.uniforms.uRage = material.userData.rage; shader.uniforms.uTall = { value: tall };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTall; varying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position / uTall;');
     shader.uniforms.uAge = material.userData.age; shader.uniforms.uSense = material.userData.sense;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAge; uniform vec3 uSense;')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uAge, uRage; uniform vec3 uSense; varying vec3 vBind;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += uSense * 0.5 * pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 4.0);`).replace('#include <map_fragment>', `#include <map_fragment>
+      totalEmissiveRadiance += uSense * 0.5 * pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 4.0);
+      if (uRage > 0.001) {   // la furia: brasa adentro de las rajaduras (las de la textura, sin el cuero, y unas venas finas que en calma no se ven)
+        vec3 b = vBind * 26.0 + (wNoise(vBind * 60.0) - 0.5) * 0.9;
+        float vein = (1.0 - smoothstep(0.0, 0.05, abs(wNoise(b) - 0.5))) * smoothstep(0.42, 0.62, wNoise(vBind * 13.0 + 4.0));
+        float crack = max(red * (1.0 - smoothstep(0.012, 0.035, raw.g - raw.b)), vein * skinny * mix(0.9, 0.5, uAge));
+        totalEmissiveRadiance += min(uRage, 1.3) * vec3(0.62, 0.028 + 0.03 * max(uRage - 0.8, 0.0), 0.004) * crack;   // (rojo brasa: más fuerte, el tono lo lava a rosa)
+        diffuseColor.rgb *= 1.0 - 0.7 * crack * min(uRage, 1.0);
+      }`).replace('#include <map_fragment>', `#include <map_fragment>
       vec3 raw = diffuseColor.rgb;
       float red = smoothstep(0.02, 0.1, raw.r - max(raw.g, raw.b) * 1.25), skinny = smoothstep(-0.006, 0.01, raw.b - raw.r);
       diffuseColor.rgb = mix(raw, raw * mix(vec3(0.85, 1.25, 1.75), vec3(0.7, 0.95, 1.4), uAge), skinny);
@@ -90,7 +100,8 @@ export function createKolossSkin({ man, height, age }) {
       pelvis0: frame(new THREE.Quaternion(), rest.pelvis, rest.neck, rest.hipL, rest.hipR).invert(),
       chest0: frame(new THREE.Quaternion(), rest.pelvis, rest.neck, rest.shoulderL, rest.shoulderR).invert() };
     // la malla cuelga del monigote; los vértices salen de los huesos, que ya están en el mundo
-    const body = new THREE.SkinnedMesh(mesh.geometry, hide(mesh.material.map, age, man.material.emissive));
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const body = new THREE.SkinnedMesh(mesh.geometry, hide(mesh.material.map, age, man.material.emissive, mesh.geometry.boundingBox.getSize(new THREE.Vector3()).length()));
     body.bindMode = THREE.DetachedBindMode;
     body.bind(mesh.skeleton, new THREE.Matrix4());
     body.castShadow = body.receiveShadow = true; body.frustumCulled = false;

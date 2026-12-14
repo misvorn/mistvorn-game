@@ -16,7 +16,7 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
 
 ## Tickets
 - [x] 1. Cuerpo: los modelos de Meshy de la rama `godot` (`assets/meshy/KolossJoven.glb`, 1,5 m, y `KolossAdulto.glb`, 3 m) sobre el monigote, que sigue poniendo los gestos (LF2). (Aprobado por Gabi el 2026-12-13, con el rojo de los golpes más fuerte, el piso roto según el material y los efectos que se doblan con el piso.)
-- [ ] 2. Furia (por debajo del 40 % de vida).
+- [x] 2. Furia (por debajo del 40 % de vida). (Aprobado por Gabi el 2026-12-14.)
 - [ ] 3. Quedó abierto después de pegar (recibe ×1,5).
 - [ ] 4. Pisadas.
 - [ ] 5. Caída al morir.
@@ -40,3 +40,6 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
   multiplica el color de lo que ya está pintado y rompe las mismas piezas que dibuja `paint.js` (adoquines hundidos, tablas partidas, tejas que faltan, tierra hundida), más pedazos
   levantados con la pintura del piso. Dura 10 s y se cierra. El polvo y los cascotes toman su color. `controller.js`: `cast` ahora devuelve `mat` (de qué es la cara).
   La casa rompible se raja y larga polvo, pero no se rompe: es lógica, GL10 para Lucho.
+- 2026-12-13 — Gabi — Ticket 2 (furia), a prueba. Al enfurecerse se encienden las rajaduras de golpe, sale una onda de polvo de los pies y tiembla un poco; después laten como un corazón
+  (1,1 a 2,3 por segundo, más rápido cuanta menos vida), con vapor rojizo en hombros y espalda. Su golpe al piso deja las grietas al rojo 1,3 s. Al morir se apagan en 1,4 s.
+  Todo adentro de la piel, para no confundirlo con el enardecido del cinc. `rage()` en `vfx.js`, `userData.rage` en `koloss-skin.js`. `?furia`: arrancan a un golpe de enfurecerse. Falta el rugido: GF5 (Fabri).
