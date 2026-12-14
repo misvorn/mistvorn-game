@@ -20,3 +20,4 @@ Volar rápido se nota sin mirar el número; se apaga solo en baja; `perf` en ver
 
 ## Notas
 - 2026-12-12 — Fabri — Creada con el pulido de game feel. Leer `player.ctl.velocity` y `ctl.shoved`.
+- 2026-12-14 — Fabri — F43 ya está en develop: el salto nuevo es el de siempre ahora; `?salto=viejo` para comparar.

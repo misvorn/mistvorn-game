@@ -19,3 +19,4 @@ El salto flotante era lo que más se notaba "de juguete" (Celeste, Mario y Hollo
 
 ## Notas
 - 2026-12-12 — Fabri — Creada con el pulido de game feel. Si el salto nuevo no convence jugando, se afina en `src/character/feel-tuning.js` (JUMP) antes de mover niveles.
+- 2026-12-14 — Fabri — F43 ya está en develop: el salto nuevo es el de siempre ahora; `?salto=viejo` para comparar.
