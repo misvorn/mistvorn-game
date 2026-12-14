@@ -11,6 +11,7 @@
 //   const steel = createSteelIron({ player, camera, allomancy, registry, coins, heightAt, scene, canvas });
 //   cada cuadro, ANTES de player.update: steel.update(dt)   ·   steel.press('push'|'pull') / steel.release(...)
 import * as THREE from 'three';
+import { FEEL } from '../character/feel-tuning.js';
 import { createMistThread, MIST } from './mist.js';
 import { pushPull, effectiveReach } from './metals.js';
 
@@ -166,6 +167,10 @@ export function createSteelIron({ player, camera, allomancy, registry, coins, he
   function grab(grip, item) {
     grip.target = item; grip.held = 0; grip.only = true; stats.grabs++;
     trauma = Math.min(1, trauma + (grip.sign > 0 ? STEEL.TRAUMA_PUSH : STEEL.TRAUMA_PULL));
+    // feel-tuning (agarre): la cámara da un tirón hacia donde te va a llevar (empujar: lejos del ancla; tirar: hacia ella).
+    // Solo si es ancla: con una moneda suelta la que sale es ella, y el tirón le movería la mira (L50)
+    const anchor = item.position ? anchorFrac(item, grip.sign) : 0;
+    if (FEEL.on('agarre') && anchor > 0) player.kick?.(FEEL.GRIP_KICK[0] * anchor, FEEL.GRIP_KICK[1], tmp.copy(player.position).sub(item.position).multiplyScalar(grip.sign));
   }
   function drop(grip) { grip.target = null; grip.held = 0; }
 
