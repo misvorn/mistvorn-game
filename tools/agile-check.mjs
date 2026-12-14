@@ -41,7 +41,7 @@ export async function agileCheck() {
       const { player: p } = window.game;
       await window.put(-5, 35.4);
       window.drive({ y: 1, jump: true }); await window.lab.step(1 / 60);
-      window.drive({ y: 1 }); await window.lab.step(1 / 60, 16);
+      window.drive({ y: 1 }); await window.lab.step(1 / 60, 10);   // (F43: el salto nuevo sube más rápido y hacia el cuadro 11 ya se cuelga del borde sola; 10 es antes del borde)
       window.drive({ y: 1, jump: true }); await window.lab.step(1 / 60);
       const first = { vy: p.ctl.velocity.y, vz: p.ctl.velocity.z };
       window.drive({ y: 1 }); await window.lab.step(1 / 60, 3);

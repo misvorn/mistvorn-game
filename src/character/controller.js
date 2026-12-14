@@ -111,7 +111,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
   let jumpBuf = 0, coyoteT = Infinity, jumped = false;   // salto guardado (s que le quedan), s desde el último piso
   // feel-tuning (salto): hop, solo en un salto común (jump()); gmul, la gravedad de este cuadro; extraV2, lo que la caída
   // más pesada sumó a vy² (se descuenta del golpe al aterrizar: el daño por caída queda como antes)
-  let hop = false, gmul = 1, extraV2 = 0;
+  let hop = false, hopY = 0, gmul = 1, extraV2 = 0;   // hopY: de dónde saltó
   const ledge = { top: new THREE.Vector3(), normal: new THREE.Vector3() }, climbFrom = new THREE.Vector3();
 
   // --- los cuerpos de la física: cajas orientadas { body, size, nudge } ---
@@ -557,7 +557,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     kicked = true; kickN.copy(out);
     velocity.set(out.x * KICK_OUT, KICK_UP, out.z * KICK_OUT);
     facing.copy(out);
-    hcap = KICK_OUT; jumped = true; jumpBuf = 0; ledgeCd = 0.15; onFloor = false;
+    hcap = KICK_OUT; jumped = true; jumpBuf = 0; ledgeCd = 0.15; onFloor = false; hop = false;
   }
 
   /** Rebote contra una pared en el aire. */
@@ -611,7 +611,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     velocity.y = vy * boost.jump;
     hcap = speed;
     onFloor = false;
-    jumped = true; jumpBuf = 0; coyoteT = Infinity; hop = true; extraV2 = 0;
+    jumped = true; jumpBuf = 0; coyoteT = Infinity; hop = true; hopY = position.y; extraV2 = 0;
   }
 
   const move = new THREE.Vector3(), target = new THREE.Vector3();
@@ -743,7 +743,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
         const along = move.dot(tan);
         if (input.jump && input.y < -0.5) {   // S + Espacio: se impulsa lejos de la pared, con voltereta
           hanging = false; velocity.copy(ledge.normal).multiplyScalar(KICK_OUT); velocity.y = KICK_UP;
-          hcap = KICK_OUT; jumped = true; flipT = FLIP_TIME; ledgeCd = 0.5; facing.copy(ledge.normal); kickN.copy(ledge.normal);
+          hcap = KICK_OUT; jumped = true; flipT = FLIP_TIME; ledgeCd = 0.5; facing.copy(ledge.normal); kickN.copy(ledge.normal); hop = false;
         } else if (input.jump || (input.y > 0.5 && (!upHeld || input.sprint))) { hanging = false; climbT = 0; climbFrom.copy(position); }
         else if (Math.abs(along) > 0.5) { if (sidle(Math.sign(along), dt)) shimmy = Math.sign(along); else ledgeEnd = Math.sign(along); }
         else if (input.y < -0.5 || input.roll) { hanging = false; velocity.copy(ledge.normal).multiplyScalar(2); ledgeCd = 0.5; }
@@ -877,6 +877,8 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
       if (jumped && input.jumpHeld === false && velocity.y > 0 && shovedT <= 0) velocity.y -= GRAVITY * JUMP_CUT * dt;
       setTall();
       // feel-tuning (salto): sube con UP, flota en la punta si mantiene Espacio y cae más rápido (solo en un salto común)
+      // (el arco pesado es solo el del salto: no sigue por debajo de donde saltó, ni después de un metal o una liana)
+      if (hop && (shovedT > 0 || rope || position.y < hopY)) hop = false;
       if (!(hop && jumped && FEEL.on('salto')) || shovedT > 0 || rope || swimming || onFloor) gmul = 1;
       else {
         const J = FEEL.JUMP, up = J.UP / GRAVITY;

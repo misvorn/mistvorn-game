@@ -19,9 +19,13 @@ function jump({ speed = 0, ground = () => 0, start = [0, 0, 0], hold = true, mes
   let hit = 0;
   ctl.landed = (h) => { hit = Math.max(hit, h); };
   ctl.update(DT, input({ jump: true }), 0);
-  let t = DT, apex = 0;
-  while (!ctl.onFloor && t < 5) { ctl.update(DT, input(), 0); t += DT; apex = Math.max(apex, ctl.position.y - y0); }
-  return { air: t, apex, dist: Math.abs(ctl.position.z - x0), hit };
+  let t = DT, apex = 0, below = 0;
+  while (!ctl.onFloor && t < 5) {
+    const vy = ctl.velocity.y;
+    ctl.update(DT, input(), 0); t += DT; apex = Math.max(apex, ctl.position.y - y0);
+    if (ctl.position.y < y0 - 0.5 && !ctl.onFloor) below = Math.max(below, (vy - ctl.velocity.y) / DT);   // la gravedad bajo la salida
+  }
+  return { air: t, apex, dist: Math.abs(ctl.position.z - x0), hit, below };
 }
 
 for (const [label, speed] of [['parado', 0], ['corriendo', 6]]) {
@@ -37,6 +41,8 @@ const ledge = (x, z) => (z > -1.5 ? 6 : 0);
 FEEL.set('salto', false); const oldFall = jump({ speed: 6, ground: ledge, start: [0, 6, 12.5] });
 FEEL.set('salto', true); const newFall = jump({ speed: 6, ground: ledge, start: [0, 6, 12.5] });
 ok(Math.abs(oldFall.hit - newFall.hit) < 0.6, 'cornisa de 6 m: golpe ' + oldFall.hit.toFixed(1) + ' → ' + newFall.hit.toFixed(1) + ' m/s');
+// por debajo de donde saltó cae con la gravedad de siempre: el arco pesado es solo el del salto
+ok(Math.abs(newFall.below - 9.8) < 0.2, "cornisa de 6 m: bajo la salida cae a " + newFall.below.toFixed(1) + " m/s² (en el aire " + oldFall.air.toFixed(2) + " → " + newFall.air.toFixed(2) + " s)");
 // soltando Espacio salta menos (salto variable sigue andando)
 const short = jump({ speed: 0, hold: false });
 ok(short.apex < 0.75, 'soltando Espacio salta menos (' + short.apex.toFixed(2) + ' m)');

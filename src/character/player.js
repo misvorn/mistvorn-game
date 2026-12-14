@@ -107,9 +107,10 @@ export function createPlayer({ scene, camera, canvas, heightAt, meshes = [], sta
     const k = ctl.shoved ? 0 : THREE.MathUtils.clamp((run - SPEED_FOV_FROM) / (SPEED_FOV_TO - SPEED_FOV_FROM), 0, 1);
     speedFov += (SPEED_FOV * k - speedFov) * (1 - Math.exp(-5 * dt));
     if (speedFov < 0.01) speedFov = 0;
-    // feel-tuning: volando (empujado por un metal o en el aire) el FOV se abre con la velocidad; a mucha, tiembla el viento
+    // feel-tuning: volando (empujado por un metal o en el aire) el FOV se abre con la velocidad; a mucha, tiembla el viento.
+    // Mientras un metal la lleva, el FOV es del acero (W18: empujar lo abre, tirar lo cierra); este solo en vuelo libre
     const fly = ctl.shoved || !ctl.onFloor ? v.length() : 0, F = FEEL.FLIGHT_FOV, W = FEEL.WIND;
-    const fk = FEEL.on('fov') ? THREE.MathUtils.clamp((fly - F.FROM) / (F.TO - F.FROM), 0, 1) : 0;
+    const fk = FEEL.on('fov') && !ctl.shoved ? THREE.MathUtils.clamp((fly - F.FROM) / (F.TO - F.FROM), 0, 1) : 0;
     flightFov += (F.DEG * fk - flightFov) * (1 - Math.exp(-4 * dt));
     const wk = FEEL.on('viento') ? THREE.MathUtils.clamp((fly - W.FROM) / (W.TO - W.FROM), 0, 1) : 0;
     windAmp += (W.AMP * wk * feelSettings.shake - windAmp) * (1 - Math.exp(-3 * dt));
