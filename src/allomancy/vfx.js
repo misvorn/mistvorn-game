@@ -477,7 +477,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
     reserveVials(fx);   // G24: Leer reservas
-    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('hit', (e) => { if (e.attacker === 'player' && fx.opened?.has(e.npc) && gaping(e.npc, true)) openHit(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx);
+    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('hit', (e) => { if (e.attacker === 'player' && fx.opened?.has(e.npc) && gaping(e.npc, true)) openHit(fx, e); if (e.killed && e.npc.kind === 'koloss') after(fx, THUD_AT, () => thud(fx, e.npc)); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx);
       // FG3: si el que está por pegar tapa la cámara, su silueta se marca
       for (const [type, on] of [['attack:start', 1], ['attack:hit', 0], ['attack:cancel', 0], ['attack:end', 0]]) NPC_EVENTS.on(type, ({ npc }) => threaten(on, npc.man?.object, npc.spear?.group)); }   // FG2
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
@@ -2149,6 +2149,30 @@ function stomp(fx, npc, side, tall) {
   if (big > 0) {   // el temblor: desde los 2 m, el máximo a los 3, más cerca más fuerte
     const near = THREE.MathUtils.clamp(1 - at.distanceTo(fx.player.position) / (6 + 6 * big), 0, 1);
     if (near > 0) fx.player.kick?.(big * (0.05 + 0.06 * run) * near, 0.22);
+  }
+}
+// --- LG2, ticket 5 (Gabi, 2026-12-15): la caída al morir ---------------------------------------------------------------------
+const THUD_AT = 0.58;   // (s desde que muere hasta que el cuerpo pega en el piso: la caída de stickman.js, DEAD)
+/** Cuando el cuerpo pega en el piso: polvo a lo largo del cuerpo, el piso que se hunde o se raja debajo (ground-break.js, más chico que
+ *  el golpe al suelo), piedritas y, desde los 2 m, un temblor que llega al máximo a los 3 m, más fuerte que una pisada. */
+function thud(fx, npc) {
+  const now = fx.time.value;
+  const J = npc.man.joints, tall = npc.height ?? 2.5, big = THREE.MathUtils.clamp((tall - 2) / 1, 0, 1);
+  const hips = J.pelvis.clone(), head = J.head.clone(), mid = hips.clone().lerp(head, 0.4);
+  mid.y = floorUnder(fx, mid, 1);
+  const DUST = broken(fx).slam(mid, 0.55 * tall, now, false, 0.35 + 0.25 * big);
+  const side = new THREE.Vector3().subVectors(head, hips).setY(0).normalize(); side.set(-side.z, 0, side.x);
+  for (let i = 0; i <= 6; i++) {   // (a lo largo del cuerpo, de los pies a la cabeza, y sale para los dos costados)
+    const p = hips.clone().lerp(head, i / 6 * 1.4 - 0.4); p.y = floorUnder(fx, p, 1) + 0.1;
+    for (const s of [1, -1]) fx.smoke.puff({ at: p.clone().addScaledVector(side, s * 0.2 * tall), color: DUST, size: 0.3 * tall, density: 0.55, life: 1.8 + 0.7 * Math.random(),
+      drift: side.clone().multiplyScalar(s * (0.9 + 0.8 * big) * (0.7 + 0.6 * Math.random())).setY(0.3), count: 1 });
+  }
+  ground(fx, mid, 0.9 * tall, DUST, 0.5, 0.6);
+  cloud(fx, lift(mid, 0.2), 0.45 * tall, DUST, 0.55, 1.8, 5, 1.2);
+  if (tall > 1.8) fx.smoke.streaks({ at: lift(mid, 0.05), dir: new THREE.Vector3(0, 1, 0), color: DUST, count: 4 + Math.round(8 * big), speed: 3 + 2 * big, spread: 1, life: 0.45, length: 0.1, width: 0.015 });
+  if (big > 0) {
+    const near = THREE.MathUtils.clamp(1 - mid.distanceTo(fx.player.position) / (8 + 6 * big), 0, 1);
+    if (near > 0) fx.player.kick?.(big * 0.2 * near, 0.4);
   }
 }
 // --- LG2, ticket 2 (Gabi, 2026-12-14): la furia del koloss -----------------------------------------------------------------

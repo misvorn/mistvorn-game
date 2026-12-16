@@ -224,9 +224,9 @@ export function createGroundBreak({ scene, cast, paved = null }) {
     }
     return geo.setAttribute('aKind', new THREE.BufferAttribute(kind, 4));
   }
-  function pieces(at, R) {
-    const parts = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), tilt = new THREE.Vector3(), size = THREE.MathUtils.clamp(R / 4, 0.7, 1.2);
-    for (let i = 0; i < 26; i++) {
+  function pieces(at, R, few = 1) {
+    const parts = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), tilt = new THREE.Vector3(), size = THREE.MathUtils.clamp(R / 4, 0.7, 1.2) * few;
+    for (let i = 0; i < Math.round(26 * few); i++) {
       const a = (i + rnd(-0.4, 0.4)) / 26 * Math.PI * 2 * 2, r = R * (i < 13 ? rnd(0.2, 0.36) : rnd(0.36, 0.66)), x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r;
       const f = under(x, at.y, z);
       if (f.mat < 0 || Math.abs(f.y - at.y) > 2) continue;
@@ -244,9 +244,10 @@ export function createGroundBreak({ scene, cast, paved = null }) {
   }
   return {
     /** Se rompe el piso en `at`, hasta `radius` m. Devuelve el color del polvo de ese piso. */
-    slam(at, radius, now, rage = false) {   // (rage: enfurecido, las grietas quedan al rojo un momento)
+    slam(at, radius, now, rage = false, few = 1) {   // (few: menos pedazos y más chicos, ticket 5: el cuerpo que cae)
+        // (rage: enfurecido, las grietas quedan al rojo un momento)
       while (live.length >= 4) drop(live.shift());
-      const skin = new THREE.Mesh(drape(at, radius), material()), g = pieces(at, radius), bits = g && new THREE.Mesh(g, chunks);
+      const skin = new THREE.Mesh(drape(at, radius), material()), g = pieces(at, radius, few), bits = g && new THREE.Mesh(g, chunks);
       skin.material.uniforms.uAt.value.copy(at); skin.material.uniforms.uR.value = radius;
       skin.renderOrder = 1; skin.frustumCulled = false;
       scene.add(skin);

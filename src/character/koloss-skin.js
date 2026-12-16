@@ -189,7 +189,7 @@ export function createKolossSkin({ man, height, age }) {
   const from = new THREE.Vector3(), to = new THREE.Vector3(), start = new THREE.Vector3(), mid = new THREE.Vector3(), end = new THREE.Vector3(), dir = new THREE.Vector3(), pole = new THREE.Vector3();
   const axis = new THREE.Vector3(), fold = new THREE.Vector3(), have = new THREE.Vector3(), want = new THREE.Vector3(), bent = {};
   const neck = new THREE.Vector3();
-  let lift = 0, beat = 0;
+  let lift = 0, beat = 0, alive = 1;
 
   /** Dónde va la rodilla para que el tobillo caiga en su lugar. */
   function reach([upper, lower, tip, midJoint, endJoint]) {
@@ -241,7 +241,8 @@ export function createKolossSkin({ man, height, age }) {
     const u = man.body.material.userData;
     if (!dead) beat = (beat + dt * (0.7 + 1.1 * fury)) % 1;   // (el corazón: dos golpes y una pausa, más rápido con más furia)
     u.dead.value = dead ? 1 : 0; u.rage.value = fury;
-    u.pulse.value = dead ? 0 : Math.exp(-(((beat - 0.12) / 0.08) ** 2)) + 0.65 * Math.exp(-(((beat - 0.36) / 0.09) ** 2));
+    alive = dead ? Math.max(alive - dt, 0) : 1;   // (muerto: los ojos y el latido se apagan en un segundo)
+    u.pulse.value = alive * Math.exp(-(((beat - 0.12) / 0.08) ** 2)) + 0.65 * Math.exp(-(((beat - 0.36) / 0.09) ** 2));
     const J = man.joints;
     // parado, sube lo que miden sus pies; tirado, baja y se endereza hasta apoyar el lomo, que es más ancho que el palito
     const lying = 1 - THREE.MathUtils.smoothstep(to.subVectors(J.neck, J.pelvis).normalize().y, 0.2, 0.45);
@@ -263,9 +264,9 @@ export function createKolossSkin({ man, height, age }) {
   function eyes(dt, fury, dead, u) {
     const on = fury >= 1 && !dead;
     if (on && frenzy === 0) flare = 1;
-    frenzy = THREE.MathUtils.clamp(frenzy + (on ? dt / 0.15 : -dt / 0.6), 0, 1); flare = Math.max(flare - dt / 0.7, 0);
-    u.eyeRed.value = dead ? 0 : Math.min(fury * 1.1, 1);
-    u.eyeLit.value = 0.25 * fury * fury * (dead ? 0 : 1) + frenzy * (1.4 + 0.5 * u.pulse.value) + 2.5 * flare;
+    frenzy = THREE.MathUtils.clamp(frenzy + (on ? dt / 0.15 : -dt / (dead ? 1 : 0.6)), 0, 1); flare = Math.max(flare - dt / 0.7, 0);
+    u.eyeRed.value = alive * Math.min(fury * 1.1, 1);
+    u.eyeLit.value = 0.25 * fury * fury * alive + frenzy * (1.4 + 0.5 * u.pulse.value) + 2.5 * flare;
     const show = frenzy > 0.01;
     rig.head.bone.updateMatrixWorld(true);
     m4.multiplyMatrices(rig.head.bone.matrixWorld, rig.head.inv);

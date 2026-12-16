@@ -19,7 +19,7 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
 - [x] 2. Furia: crece con los segundos de combate (5 % por segundo, de 0 a 100 % en 20 s): cicatrices que se abren y se ponen rojas, y ojos que se enrojecen y en el frenesí se encienden. (Aprobado por Gabi el 2026-12-15.)
 - [x] 3. Quedó abierto después de pegar (recibe ×1,5): bufido de vapor, y al pegarle en la ventana chispazo, polvo oscuro y la carne que se abre. (Aprobado por Gabi el 2026-12-15.)
 - [x] 4. Pisadas: poco polvo del color del piso, huella según el piso y el tamaño, piedritas corriendo y temblor desde los 2 m (máximo a los 3). (Aprobado por Gabi el 2026-12-15.)
-- [ ] 5. Caída al morir.
+- [x] 5. Caída al morir: al pegar el cuerpo en el piso, polvo a los costados, el piso rajado o hundido debajo, piedritas y temblor desde los 2 m; ojos y latido que se apagan en 1 s. (Aprobado por Gabi el 2026-12-15.)
 - [ ] 6. Golpe de frente y golpe al piso: confirmar con el cuerpo nuevo (hechos en FG2).
 
 ## Notas
@@ -60,3 +60,6 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
   más bajo que llega). Cada pisada: un poco de polvo del color del piso; la huella (`print()` en `ground-break.js`, la misma lámina que multiplica el piso), que en
   tierra se hunde con sombra y terrones, en piedra aprieta la ceniza y desde los 2 m la raja, en madera raspa, y se borra en 9 s (24 a la vez como mucho);
   piedritas desde 2,2 m corriendo; temblor de 0 a los 2 m al máximo a los 3 m, más cerca y corriendo más fuerte. No se vio en tierra en el laboratorio.
+- 2026-12-15 — Gabi — Ticket 5 (caída) aprobado jugando. `thud()` en `vfx.js`, a los 0,58 s de morir (la caída de `stickman.js`): `slam()` de `ground-break.js` más chico
+  (`few`: menos pedazos), polvo a lo largo del cuerpo hacia los costados, onda baja, piedritas y temblor (0 a 2 m, máximo a 3 m). En `koloss-skin.js` los ojos y el
+  latido se apagan en 1 s. Pidió además que el cuerpo no reviente enseguida: que quede tirado unos minutos, como parte del terreno.
