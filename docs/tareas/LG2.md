@@ -17,7 +17,7 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
 ## Tickets
 - [x] 1. Cuerpo: los modelos de Meshy de la rama `godot` (`assets/meshy/KolossJoven.glb`, 1,5 m, y `KolossAdulto.glb`, 3 m) sobre el monigote, que sigue poniendo los gestos (LF2). (Aprobado por Gabi el 2026-12-13, con el rojo de los golpes más fuerte, el piso roto según el material y los efectos que se doblan con el piso.)
 - [x] 2. Furia: crece con los segundos de combate (5 % por segundo, de 0 a 100 % en 20 s): cicatrices que se abren y se ponen rojas, y ojos que se enrojecen y en el frenesí se encienden. (Aprobado por Gabi el 2026-12-15.)
-- [ ] 3. Quedó abierto después de pegar (recibe ×1,5).
+- [x] 3. Quedó abierto después de pegar (recibe ×1,5): bufido de vapor, y al pegarle en la ventana chispazo, polvo oscuro y la carne que se abre. (Aprobado por Gabi el 2026-12-15.)
 - [ ] 4. Pisadas.
 - [ ] 5. Caída al morir.
 - [ ] 6. Golpe de frente y golpe al piso: confirmar con el cuerpo nuevo (hechos en FG2).
@@ -55,3 +55,4 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
   vieja y cerrada (malva, costra oscura) a herida abierta (rojo vivo y mojado, sangre fresca, labio y piel inflamados, un latido rojo apenas), sin saltos. Los ojos
   (ubicados a mano en cada modelo, `EYES`) se enrojecen con la furia y al 100 % se encienden como dos brasas que laten, con un fogonazo al entrar en frenesí.
   El ticket 3 (bufido y golpe en la ventana) va en el mismo commit porque comparte archivos, pero sigue a prueba.
+- 2026-12-15 — Gabi — Ticket 3 aprobado jugando. El blanco entero del koloss en el esquive perfecto le parece bien así; no se toca.
