@@ -20,7 +20,7 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
 - [x] 3. Quedó abierto después de pegar (recibe ×1,5): bufido de vapor, y al pegarle en la ventana chispazo, polvo oscuro y la carne que se abre. (Aprobado por Gabi el 2026-12-15.)
 - [x] 4. Pisadas: poco polvo del color del piso, huella según el piso y el tamaño, piedritas corriendo y temblor desde los 2 m (máximo a los 3). (Aprobado por Gabi el 2026-12-15.)
 - [x] 5. Caída al morir: al pegar el cuerpo en el piso, polvo a los costados, el piso rajado o hundido debajo, piedritas y temblor desde los 2 m; ojos y latido que se apagan en 1 s. (Aprobado por Gabi el 2026-12-15.)
-- [ ] 6. Golpe de frente y golpe al piso: confirmar con el cuerpo nuevo (hechos en FG2).
+- [x] 6. Golpe de frente y golpe al piso: confirmados con el cuerpo nuevo (hechos en FG2). (Aprobado por Gabi el 2026-12-15.)
 
 ## Notas
 - 2026-12-08 — Lucho — Creada a pedido de Lucho, del plan para H2 y la limpieza.
@@ -67,3 +67,5 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
   (`buried` en `koloss-skin.js`: primero lo que mira para arriba) y en los últimos 6 s se hunde y se va. Es sólido para el jugador: dos cajas (torso y piernas)
   en `koloss.js` (`onCorpse`) que `main.js` suma a `player.ctl.solids`; dejan de chocar al hundirse. Toca código de Lucho, solo para el koloss: el interruptor
   `npc.corpseLie` en `npc.js` (no se infla ni revienta) y dos líneas en `main.js`. Que lo choquen los NPC y las monedas: GL12.
+- 2026-12-15 — Gabi — Ticket 6 aprobado: los dos golpes calzan con el cuerpo nuevo (capturas con 1,7 y 2,9 m), sin cambios. Pidió los ataques con arma
+  (espada, espada rota y hacha): GL13 (Lucho, lógica), GF6 (Fabri, gestos) y G26 (Gabi, modelos y efectos). Los seis tickets de LG2, aprobados.
