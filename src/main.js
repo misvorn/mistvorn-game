@@ -492,7 +492,7 @@ if (player && vitals && flags.has('koloss')) {
   const size = flags.get('tamano') ? Number(flags.get('tamano')) : undefined;   // (?tamano=1.5 a 3: el alto en m; sin eso, al azar)
   for (let i = 0; i < n; i++) {
     const k = spawnKoloss([p0.x + (i - (n - 1) / 2) * 7, p0.z - 16 - (i % 2) * 4], size);
-    if (flags.has('furia')) k.health = k.maxHealth * 0.41;   // (?furia: a un golpe de enfurecerse, para mirarlo)
+    if (flags.has('furia')) k.fury = Number(flags.get('furia') || 100) / 100;   // (?furia=0..100: con cuánta furia arranca, para mirarla)
   }
 }
 /** L51: saca a un enemigo de todas las listas (cuando desaparece el cuerpo, o al sacarlos a todos). */

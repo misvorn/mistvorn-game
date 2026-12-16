@@ -16,7 +16,7 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
 
 ## Tickets
 - [x] 1. Cuerpo: los modelos de Meshy de la rama `godot` (`assets/meshy/KolossJoven.glb`, 1,5 m, y `KolossAdulto.glb`, 3 m) sobre el monigote, que sigue poniendo los gestos (LF2). (Aprobado por Gabi el 2026-12-13, con el rojo de los golpes más fuerte, el piso roto según el material y los efectos que se doblan con el piso.)
-- [x] 2. Furia (por debajo del 40 % de vida). (Aprobado por Gabi el 2026-12-14.)
+- [x] 2. Furia: crece con los segundos de combate (5 % por segundo, de 0 a 100 % en 20 s): cicatrices que se abren y se ponen rojas, y ojos que se enrojecen y en el frenesí se encienden. (Aprobado por Gabi el 2026-12-15.)
 - [ ] 3. Quedó abierto después de pegar (recibe ×1,5).
 - [ ] 4. Pisadas.
 - [ ] 5. Caída al morir.
@@ -43,3 +43,15 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
 - 2026-12-13 — Gabi — Ticket 2 (furia), a prueba. Al enfurecerse se encienden las rajaduras de golpe, sale una onda de polvo de los pies y tiembla un poco; después laten como un corazón
   (1,1 a 2,3 por segundo, más rápido cuanta menos vida), con vapor rojizo en hombros y espalda. Su golpe al piso deja las grietas al rojo 1,3 s. Al morir se apagan en 1,4 s.
   Todo adentro de la piel, para no confundirlo con el enardecido del cinc. `rage()` en `vfx.js`, `userData.rage` en `koloss-skin.js`. `?furia`: arrancan a un golpe de enfurecerse. Falta el rugido: GF5 (Fabri).
+- 2026-12-14 — Gabi — No le gustó: las rajaduras plateadas del ticket 3 se confundían con la furia, y la furia la quiere roja, latente y creciendo con el combate. Cambios:
+  - Furia (ticket 2, de nuevo a prueba): `npc.fury` (koloss.js) sube 5 % por segundo mientras pelea (`KOLOSS.FURY_TIME`, 20 s al 100 %) y baja igual si te pierde. Solo se ve:
+    la piel se desgarra (primera versión, reemplazada el 2026-12-15, ver abajo); late apenas, más rápido con más furia.
+    Sin brillo ni vapor. Al llegar al 100 %, onda de polvo y temblor; sus grietas del piso, al rojo. `?furia=0..100`: con cuánta arranca. Que también cambie cómo pelea
+    (hoy eso pasa con menos del 40 % de vida) es de Lucho: GL11.
+  - Queda abierto (ticket 3, a prueba): sin marcas en la piel. El bufido de vapor y, si le pegás en la ventana, chispazo, polvo oscuro y la carne que se le abre ahí un momento.
+    De paso: el destello blanco de los golpes (`hit-punch.js`) pintaba al koloss entero; ahora va por el contorno.
+- 2026-12-15 — Gabi — Furia rehecha y aprobada (`koloss-skin.js`). No le gustaban las manchas rojas: ahora son cicatrices, tajos sueltos a lo largo del cuerpo
+  con costra, carne, labio de piel levantada y moretón azul violáceo, y un dibujo distinto en cada koloss (`seed`, sorteado al aparecer). Con la furia van de cicatriz
+  vieja y cerrada (malva, costra oscura) a herida abierta (rojo vivo y mojado, sangre fresca, labio y piel inflamados, un latido rojo apenas), sin saltos. Los ojos
+  (ubicados a mano en cada modelo, `EYES`) se enrojecen con la furia y al 100 % se encienden como dos brasas que laten, con un fogonazo al entrar en frenesí.
+  El ticket 3 (bufido y golpe en la ventana) va en el mismo commit porque comparte archivos, pero sigue a prueba.

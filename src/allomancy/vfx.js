@@ -16,7 +16,6 @@ import { METALS } from './metals.js';
 import { skillStat } from '../progression/skill-stats.js';
 import { createEffectPopups } from '../ui/effect-popups.js';
 import { NPC_EVENTS } from '../character/npc.js';
-import { KOLOSS } from '../character/koloss.js';
 /** Los chispazos de las acciones sin metal: golpe, golpe frenado y golpe recibido. */
 const HIT_GLINT = [1, 0.9, 0.75], BLOCK_GLINT = [0.7, 0.72, 0.76], HURT_GLINT = [0.9, 0.25, 0.2];
 /** Los metales cuyo chispazo es una burbuja que se abre (percepción) en vez de rayos (golpe). */
@@ -478,13 +477,14 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
     reserveVials(fx);   // G24: Leer reservas
-    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx);
+    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('hit', (e) => { if (e.attacker === 'player' && fx.opened?.has(e.npc) && gaping(e.npc, true)) openHit(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx);
       // FG3: si el que está por pegar tapa la cámara, su silueta se marca
       for (const [type, on] of [['attack:start', 1], ['attack:hit', 0], ['attack:cancel', 0], ['attack:end', 0]]) NPC_EVENTS.on(type, ({ npc }) => threaten(on, npc.man?.object, npc.spear?.group)); }   // FG2
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
-    for (const npc of fx.targets()) if (enraged(npc) && !(fx.raging ??= new Set()).has(npc)) rage(fx, npc);   // LG2: la furia del koloss
+    for (const npc of fx.targets()) if (npc.kind === 'koloss') frenzied(fx, npc);   // LG2: la furia del koloss llega al máximo
+    for (const npc of fx.targets()) if (gaping(npc) && !(fx.opened ??= new Map()).has(npc)) opening(fx, npc);   // LG2: quedó abierto
     fresh(fx.melee?.events, (e) => {
       if (e.type === 'hurt' || e.type === 'blocked') metalBlow(fx, e);   // FG2
       if (e.type === 'hurt' && e.attacker?.position) hurtEdge(fx, e.attacker.position, e.damage);   // (Gabi: de qué lado te pegaron)
@@ -2097,7 +2097,7 @@ function slamBlast(fx, npc, e) {
   const at = feet.clone().addScaledVector(e.dir, R * 0.22), low = lift(at, 0.2);
   // (el piso roto, ground-break.js: según de qué sea; el polvo y los cascotes, de su color)
   fx.broken ??= createGroundBreak({ scene: fx.scene, cast: fx.coins.castWorld, paved: fx.paved });
-  const DUST = fx.broken.slam(at, R * 0.95, fx.time.value, enraged(npc));
+  const DUST = fx.broken.slam(at, R * 0.95, fx.time.value, npc.fury >= 1);
   fx.run(() => { fx.broken.update(fx.time.value); return fx.broken.count > 0; });
   fx.onSlam?.(at, R);
   fx.crash.flash(fx.spawn, low, 1.9);
@@ -2115,43 +2115,55 @@ function slamBlast(fx, npc, e) {
   const near = THREE.MathUtils.clamp(1 - (feet.distanceTo(fx.player.position) - R) / 14, 0, 1);
   if (near > 0) fx.player.kick?.(0.45 * near, 0.75);
 }
-// --- LG2, ticket 2 (Gabi, 2026-12-13): la furia del koloss -----------------------------------------------------------------
-const STEAM = [0.7, 0.28, 0.22], RAGE = { FADE: 1.4, SLOW: 1.1, FAST: 2.3 };   // (latidos por segundo: recién enfurecido y casi muerto)
-/** Le queda menos del 40 % de vida (la misma cuenta que koloss.js). */
-const enraged = (npc) => npc.kind === 'koloss' && !npc.down && npc.health < npc.maxHealth * KOLOSS.RAGE_AT;
-/** El corazón: dos golpes seguidos y una pausa (`p`, la vuelta de 0 a 1). */
-const heart = (p) => Math.exp(-(((p - 0.12) / 0.07) ** 2)) + 0.65 * Math.exp(-(((p - 0.34) / 0.08) ** 2));
-/** Al enfurecerse, las rajaduras de la piel se encienden de golpe, sale una onda de polvo de los pies y tiembla un poco; después laten
- *  como un corazón, más rápido cuanta menos vida le queda, y larga hebras de vapor rojizo por los hombros y la espalda (más si corre).
- *  Todo adentro de la piel: el contorno rojo es del enardecido (cinc). Al morir, se apagan de a poco. */
-function rage(fx, npc) {
-  fx.raging.add(npc);
-  const born = fx.time.value, tall = npc.height ?? 2.5, J = npc.man.joints;
-  let beat = 0, last = born, out = -1, steam = 0, level = 0;
-  ground(fx, npc.position.clone(), tall * 1.5, DUST, 0.6, 0.55);
-  for (let i = 0; i < 8; i++) fx.smoke.puff({ at: lift(npc.position, tall * (0.55 + 0.3 * Math.random())).add(around(0.14 * tall)), color: STEAM, size: 0.2 * tall, density: 0.4, life: 1, drift: around(1.2).setY(1), count: 1 });
+// --- LG2, ticket 2 (Gabi, 2026-12-14): la furia del koloss -----------------------------------------------------------------
+/** La furia se ve en la piel, que se desgarra de a poco con los segundos de pelea (koloss-skin.js). Acá, solo el momento en que llega al
+ *  máximo: una onda de polvo desde los pies y un temblor corto. */
+function frenzied(fx, npc) {
+  const set = (fx.raging ??= new Set());
+  if (npc.fury < 1 || npc.down) { if (npc.fury < 0.9 || npc.down) set.delete(npc); return; }
+  if (set.has(npc)) return;
+  set.add(npc);
+  ground(fx, npc.position.clone(), (npc.height ?? 2.5) * 1.5, DUST, 0.6, 0.55);
   const near = THREE.MathUtils.clamp(1 - npc.position.distanceTo(fx.player.position) / 16, 0, 1);
   if (near > 0) fx.player.kick?.(0.22 * near, 0.5);
+}
+// --- LG2, ticket 3 (Gabi, 2026-12-14): queda abierto después de pegar (recibe ×1,5) ---------------------------------------
+const BREATH = [0.86, 0.88, 0.92], SILVER = [0.85, 0.9, 1];
+const gaping = (npc, dead = false) => npc.kind === 'koloss' && (dead || !npc.down) && npc.attack?.phase === 'recover';
+/** Larga el aire por la boca, doblado: la señal de que te toca a vos. (Gabi: sin marcas blancas en la piel.) */
+function opening(fx, npc) {
+  const z = { wound: 0, at: new THREE.Vector3(), flash: 0 }, tall = npc.height ?? 2.5, J = npc.man.joints;
+  fx.opened.set(npc, z);
+  const way = npc.heading.clone().setY(0).normalize();
+  for (let i = 0; i < 7; i++) after(fx, 0.05 + 0.045 * i, () => {   // (el bufido: un chorro de vapor, hacia adelante y abajo)
+    if (npc.down) return;
+    fx.smoke.puff({ at: J.head.clone().addScaledVector(way, 0.09 * tall), color: BREATH, size: 0.07 * tall + 0.02 * i, density: 0.5 - 0.04 * i, life: 0.8, drift: way.clone().multiplyScalar(2.6 - 0.2 * i).setY(-0.5).add(around(0.35)), count: 2 });
+  });
+  let last = fx.time.value;
   fx.run(() => {
-    const now = fx.time.value, dt = now - last, on = enraged(npc), glow = npc.man.body?.material.userData.rage;
+    const now = fx.time.value, dt = now - last, u = npc.man.body?.material.userData;
     last = now;
-    if (on) out = -1; else if (out < 0) out = now;
-    const off = out < 0 ? 1 : Math.max(1 - (now - out) / RAGE.FADE, 0);
-    if (off <= 0 || !npc.man.object.parent) { if (glow) glow.value = 0; fx.raging.delete(npc); return false; }
-    const left = npc.health / (npc.maxHealth * KOLOSS.RAGE_AT);
-    beat = (beat + dt * THREE.MathUtils.lerp(RAGE.FAST, RAGE.SLOW, THREE.MathUtils.clamp(left, 0, 1))) % 1;
-    const t = now - born;
-    level = (0.42 + 0.75 * heart(beat) + 1.6 * Math.exp(-t * 3.2) * Math.min(t / 0.06, 1)) * off;   // (el estallido del principio, y el latido)
-    if (glow) glow.value = level;
-    if (!on) return true;
-    const v = npc.velocity, run = v ? Math.min(Math.hypot(v.x, v.z) / 3, 1) : 0;
-    for (steam += dt * (9 + 10 * run); steam >= 1; steam--) {
-      const at = [J.shoulderL, J.shoulderR, J.neck, J.chest ?? J.neck][Math.floor(Math.random() * 4)];
-      fx.smoke.puff({ at: at.clone().add(around(0.05 * tall)).setY(at.y + 0.04 * tall), color: STEAM, size: 0.1 * tall + 0.08 * Math.random(), density: 0.65 + 0.2 * run, life: 0.9 + 0.4 * Math.random(),
-        drift: new THREE.Vector3((v?.x ?? 0) * 0.25, 0.75, (v?.z ?? 0) * 0.25).add(around(0.15)), count: 1 });
+    z.wound = Math.max(z.wound - dt / 0.9, 0);
+    if (u) {
+      const c = J.chest ?? J.neck;   // (sigue al pecho: al pegarle se endereza)
+      u.wound.value.set(c.x + z.at.x, c.y + z.at.y, c.z + z.at.z, Math.min(z.wound * 1.6, 1));
     }
+    if (!gaping(npc) && z.wound <= 0) { fx.opened.delete(npc); return false; }
     return true;
   });
+}
+/** Le pegaste en la ventana: chispazo más grande, la carne que se le abre ahí un momento y polvo oscuro que salta para atrás. */
+function openHit(fx, { npc, impulse, kind, point }) {
+  const z = fx.opened.get(npc), r = npc.radius ?? 0.4, tall = npc.height ?? 2.5, way = impulse.clone().setY(0);
+  if (way.lengthSq() < 1e-4) way.subVectors(npc.position, fx.player.position).setY(0);
+  way.normalize();
+  const at = point?.clone() ?? npc.man.joints.chest?.clone() ?? lift(npc.position, tall * 0.5);
+  if (!point) at.addScaledVector(way, -r * (tall / 1.8));
+  z.at.copy(at).sub(npc.man.joints.chest ?? npc.man.joints.neck); z.wound = 1;
+  const coin = kind === 'coin', s = coin ? 0.6 : 1;
+  fx.crash.glint(fx.spawn, at, SILVER, 0.85 * s, coin ? 5 : 7);
+  fx.smoke.streaks({ at: at.clone(), dir: way.clone().setY(0.35).normalize(), color: DUST_DARK, count: coin ? 6 : 14, speed: 7, spread: 0.7, life: 0.35, length: 0.5, width: 0.03 });
+  if (!coin) for (let i = 0; i < 3; i++) puff(fx, at.clone().addScaledVector(way, 0.25 * i), 0.5 + 0.15 * i, DUST_DARK, 0.6, 0.7, way.clone().multiplyScalar(2.2).setY(0.5), 0.02 * i);
 }
 /** Espera a que se llene la zona: si el golpe no se cortó, estalla. */
 function slamWatch(fx, e) {
