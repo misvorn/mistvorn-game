@@ -34,3 +34,5 @@ Se combinan con `&`: `http://localhost:5173/?test&soldados=3`. Los que más se u
 - `?test`: muestra los elementos de prueba. Con `?test`, `?capture` o `?sala` la progresión no se guarda ni bloquea
   metales; `?progreso` la usa igual (para probarla). `?capture`: lo mismo, más `?cam=` y `?demo=` para los chequeos.
 - `?hora=dia|noche`, `?clima=despejado|lluvia|ceniza`, `?niebla=ninguna|poca|mucha`, `?bruma=0` (sin bruma) o `?bruma=1..5` (FG3: fija el nivel de la bruma de noche; si no, lo da el clima), `?ceniza=1..5` (lo mismo con la ceniza, de día y de noche). Y cambia el clima y U la niebla.
+- `?feel=0`: apaga el pulido de game feel (F43: salto, vault, FOV de vuelo, inclinación, viento, aterrizaje, agarre). `?feel=-salto,-fov` apaga solo
+  esas partes; `?salto=viejo` es `?feel=-salto`. Números en `src/character/feel-tuning.js`. Chequeo sin navegador: `npm run salto`.
