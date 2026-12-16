@@ -56,16 +56,17 @@ function hide(map, age, emissive, tall) {
   material.userData.sense = { value: new THREE.Color(0, 0, 0) };   // (lo que percibe el estaño: solo en el contorno, senses.js)
   // la furia (0 a 1): la piel se desgarra y sangra; `pulse`: el latido; `wound`: dónde le pegaste estando abierto (mundo) y cuánto se le abre
   Object.assign(material.userData, { rage: { value: 0 }, pulse: { value: 0 }, up: { value: new THREE.Vector3(0, 1, 0) }, dead: { value: 0 }, wound: { value: new THREE.Vector4() },
+    buried: { value: 0 },   // (muerto: la ceniza que lo va tapando, 0 a 1)
     eyeL: { value: new THREE.Vector3() }, eyeR: { value: new THREE.Vector3() }, eyeSize: { value: 0.01 }, eyeRed: { value: 0 }, eyeLit: { value: 0 },
     seed: { value: new THREE.Vector3(Math.random(), Math.random(), Math.random()).multiplyScalar(40) } });   // (cada koloss, sus cicatrices)
   material.onBeforeCompile = (shader) => {
     near(shader);
     const u = material.userData;
-    Object.assign(shader.uniforms, { uRage: u.rage, uPulse: u.pulse, uUp: u.up, uDead: u.dead, uWound: u.wound, uSeed: u.seed, uEyeL: u.eyeL, uEyeR: u.eyeR, uEyeSize: u.eyeSize, uEyeRed: u.eyeRed, uEyeLit: u.eyeLit, uTall: { value: tall } });
+    Object.assign(shader.uniforms, { uRage: u.rage, uPulse: u.pulse, uUp: u.up, uDead: u.dead, uWound: u.wound, uSeed: u.seed, uBuried: u.buried, uEyeL: u.eyeL, uEyeR: u.eyeR, uEyeSize: u.eyeSize, uEyeRed: u.eyeRed, uEyeLit: u.eyeLit, uTall: { value: tall } });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTall; varying vec3 vBind, vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position / uTall;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.uniforms.uAge = material.userData.age; shader.uniforms.uSense = material.userData.sense;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\nuniform float uAge, uRage, uPulse, uDead; uniform vec3 uSense, uUp; uniform vec4 uWound; uniform vec3 uSeed, uEyeL, uEyeR; uniform float uEyeSize, uEyeRed, uEyeLit; float eye = 0.0; varying vec3 vBind, vAt; float gore = 0.0, meat = 0.0;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\nuniform float uAge, uRage, uPulse, uDead; uniform vec3 uSense, uUp; uniform vec4 uWound; uniform vec3 uSeed, uEyeL, uEyeR; uniform float uEyeSize, uEyeRed, uEyeLit, uBuried; float eye = 0.0; varying vec3 vBind, vAt; float gore = 0.0, meat = 0.0;
       // una familia de cicatrices: líneas onduladas (donde el ruido pasa por 0,5), con el ancho y el lugar que cambian por la piel.
       // Devuelve la distancia a la línea (0 = en el medio del tajo) y, en y, cuánta furia hace falta para que aparezca esa
       vec2 scar(vec3 p, float k, float lean) {
@@ -77,6 +78,13 @@ function hide(map, age, emissive, tall) {
       // el destello de los golpes (hit-punch.js): en un cuerpo ancho, por el contorno; entero, solo al reventar muerto
       totalEmissiveRadiance *= mix(0.06 + 0.94 * pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.2), 1.0, uDead);
       totalEmissiveRadiance += uSense * 0.5 * pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 4.0);
+      // muerto, la ceniza lo va tapando: primero lo que mira para arriba, en manchones, hasta quedar gris como el piso
+      if (uBuried > 0.001) {
+        float top = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), fleck = wNoise(vBind * 90.0 + uSeed), blotch = wNoise(vBind * 14.0 + uSeed * 0.3);
+        float ash = smoothstep(0.0, 0.25, uBuried * 1.6 - (1.0 - top) * 0.55 - blotch * 0.45 + 0.15) * (0.8 + 0.2 * fleck);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.29, 0.28) * (0.8 + 0.4 * fleck), ash);
+        totalEmissiveRadiance *= 1.0 - ash;
+      }
       totalEmissiveRadiance += vec3(0.6, 0.012, 0.006) * eye * uEyeLit;   // los ojos, encendidos
       totalEmissiveRadiance += vec3(0.07, 0.002, 0.001) * meat * (0.6 + 0.4 * uPulse);   // las heridas, con la furia alta, apenas laten
       totalEmissiveRadiance += vec3(0.008, 0.0004, 0.0003) * gore * (0.75 + 0.5 * uPulse);   // (apenas, para que de noche se lea rojo y no negro)`).replace('#include <map_fragment>', `#include <map_fragment>
@@ -189,7 +197,7 @@ export function createKolossSkin({ man, height, age }) {
   const from = new THREE.Vector3(), to = new THREE.Vector3(), start = new THREE.Vector3(), mid = new THREE.Vector3(), end = new THREE.Vector3(), dir = new THREE.Vector3(), pole = new THREE.Vector3();
   const axis = new THREE.Vector3(), fold = new THREE.Vector3(), have = new THREE.Vector3(), want = new THREE.Vector3(), bent = {};
   const neck = new THREE.Vector3();
-  let lift = 0, beat = 0, alive = 1;
+  let lift = 0, beat = 0, alive = 1, gone_ = 0, sink = 0;
 
   /** Dónde va la rodilla para que el tobillo caiga en su lugar. */
   function reach([upper, lower, tip, midJoint, endJoint]) {
@@ -236,9 +244,12 @@ export function createKolossSkin({ man, height, age }) {
     }
     root.updateMatrixWorld(true);
   }
-  function update(dt, { fists = false, dead = false, fury = 0 } = {}) {
+  function update(dt, { fists = false, dead = false, fury = 0, lie = 0 } = {}) {
     if (!rig) return;
     const u = man.body.material.userData;
+    gone_ = dead ? gone_ + dt : 0;   // (cuánto hace que murió: la ceniza en los primeros 90 s; los últimos 6 s, se hunde)
+    u.buried.value = THREE.MathUtils.smoothstep(gone_, 3, 90);
+    sink = lie ? THREE.MathUtils.smoothstep(gone_, lie - 6, lie) * 0.22 * height : 0;
     if (!dead) beat = (beat + dt * (0.7 + 1.1 * fury)) % 1;   // (el corazón: dos golpes y una pausa, más rápido con más furia)
     u.dead.value = dead ? 1 : 0; u.rage.value = fury;
     alive = dead ? Math.max(alive - dt, 0) : 1;   // (muerto: los ojos y el latido se apagan en un segundo)
@@ -251,7 +262,7 @@ export function createKolossSkin({ man, height, age }) {
     frame(pelvis, J.pelvis, neck, J.hipL, J.hipR).multiply(rig.pelvis0);
     frame(chest, J.pelvis, neck, J.shoulderL, J.shoulderR).multiply(rig.chest0);
     pose(false);
-    root.position.add(to.subVectors(J.pelvis, rig.byName.Hips.getWorldPosition(from))); root.position.y += lift - LIE.hips * height * lying;
+    root.position.add(to.subVectors(J.pelvis, rig.byName.Hips.getWorldPosition(from))); root.position.y += lift - LIE.hips * height * lying - sink;
     root.updateMatrixWorld(true);
     LEGS.forEach(reach);
     pose(true);

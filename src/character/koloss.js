@@ -25,6 +25,7 @@ export const KOLOSS = {
   NOTICE: 24, LOSE: 45, HEAR: 14, XP: 220, LOOT: [3, 8],   // (MASS, HEALTH, RUN, XP: los de un koloss de 2,9 m)
   STRIKE_REST: 0.9, STAND_OFF: 2.8, STUN_SCALE: 0.25, STUN_MAX: 0.6, HIT_PUSH: 0.25,
   OPENING: 1.5, RAGE_AT: 0.4, RAGE_SPEED: 1.25, RAGE_DAMAGE: 1.35, RAGE_REST: 0.6,
+  CORPSE: 180,   // (Gabi, LG2: s que queda tirado; se cubre de ceniza y al final se hunde)
   FURY_TIME: 20,   // (Gabi: s de combate para llegar al 100 %; por ahora solo se ve, LG2; que cambie cómo pelea es de GL11)
 };
 /** Anticipación, activa y recuperación en s; alcance y ancho en m; `pose`: la pose de ataque que lo representa por ahora. */
@@ -162,7 +163,26 @@ export function createKoloss({ scene, heightAt, cast, at, registry, player, onDe
   const skin = createKolossSkin({ man: npc.man, height: H, age });   // (LG2: el modelo, encima del monigote)
   /** La furia, de 0 a 1: sube 5 % por segundo mientras pelea y baja igual si te pierde. */
   npc.fury = 0;
-  npc.update = (dt) => { if (!npc.down) npc.fury = THREE.MathUtils.clamp(npc.fury + (mode === 'chase' ? dt : -dt) / K.FURY_TIME, 0, 1); if (attack) advance(dt); baseUpdate(dt); skin.update(dt, { fists: !!attack, dead: npc.down, fury: npc.fury }); };
+  npc.update = (dt) => { if (!npc.down) npc.fury = THREE.MathUtils.clamp(npc.fury + (mode === 'chase' ? dt : -dt) / K.FURY_TIME, 0, 1); if (attack) advance(dt); baseUpdate(dt); skin.update(dt, { fists: !!attack, dead: npc.down, fury: npc.fury, lie: K.CORPSE }); corpseWatch(dt); };
+  npc.corpseLie = K.CORPSE;
+  // Gabi (LG2): tirado es un obstáculo de verdad: dos cajas (torso y piernas) a lo largo del cuerpo, como las del controlador
+  // (controller.js, solids). onCorpse(lista) las entrega una vez que terminó de caer; dejan de chocar cuando empieza a hundirse.
+  let deadT = 0, corpse = null;
+  const box = (a, b, wide, thick, floor) => {
+    const d = new THREE.Vector3().subVectors(b, a).setY(0), len = d.length() + thick, mid = a.clone().add(b).multiplyScalar(0.5);
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(d.x, d.z));
+    return { body: { alive: true, position: [mid.x, floor + thick / 2, mid.z], rotation: q.toArray() }, size: [wide, thick, len] };
+  };
+  const corpseWatch = (dt) => {
+    if (!npc.down) { deadT = 0; return; }
+    deadT += dt;
+    if (!corpse && deadT > 0.9) {
+      const J = npc.man.joints, h = npc.height, floor = Math.min(J.pelvis.y, J.ankleL.y, J.ankleR.y) - 0.05 * h, feet = J.ankleL.clone().lerp(J.ankleR, 0.5);
+      corpse = [box(J.pelvis, J.head, 0.3 * h, 0.17 * h, floor), box(J.pelvis, feet, 0.24 * h, 0.12 * h, floor)];
+      npc.onCorpse?.(corpse);
+    }
+    if (corpse && deadT > K.CORPSE - 6) for (const c of corpse) c.body.alive = false;
+  };
   const baseDispose = npc.dispose;
   npc.dispose = () => { baseDispose(); skin.dispose(); };
   // pesado: los golpes lo empujan poco y el aturdimiento corto casi no le hace efecto

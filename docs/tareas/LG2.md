@@ -63,3 +63,7 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
 - 2026-12-15 — Gabi — Ticket 5 (caída) aprobado jugando. `thud()` en `vfx.js`, a los 0,58 s de morir (la caída de `stickman.js`): `slam()` de `ground-break.js` más chico
   (`few`: menos pedazos), polvo a lo largo del cuerpo hacia los costados, onda baja, piedritas y temblor (0 a 2 m, máximo a 3 m). En `koloss-skin.js` los ojos y el
   latido se apagan en 1 s. Pidió además que el cuerpo no reviente enseguida: que quede tirado unos minutos, como parte del terreno.
+- 2026-12-15 — Gabi — Aprobado jugando: el koloss muerto no revienta. Queda tirado como cayó `KOLOSS.CORPSE` (180 s), la ceniza lo tapa en 90 s
+  (`buried` en `koloss-skin.js`: primero lo que mira para arriba) y en los últimos 6 s se hunde y se va. Es sólido para el jugador: dos cajas (torso y piernas)
+  en `koloss.js` (`onCorpse`) que `main.js` suma a `player.ctl.solids`; dejan de chocar al hundirse. Toca código de Lucho, solo para el koloss: el interruptor
+  `npc.corpseLie` en `npc.js` (no se infla ni revienta) y dos líneas en `main.js`. Que lo choquen los NPC y las monedas: GL12.

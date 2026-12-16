@@ -484,7 +484,8 @@ function spawnKoloss(at, size = undefined, level = levelFlag) {
       facing: () => player.look.y } });
   kolosses.push(k); people.push(k);
   coins?.bodies.push(k);
-  k.onRemove = forget;
+  k.onRemove = (n) => { for (const c of k.corpse ?? []) c.body.alive = false; if (k.corpse) player.ctl.setSolids(player.ctl.solids.filter((x) => !k.corpse.includes(x))); forget(n); };
+  k.onCorpse = (list) => { k.corpse = list; player.ctl.setSolids([...player.ctl.solids, ...list]); };   // (LG2: el cuerpo tirado, sólido)
   return setDifficulty(k, level);
 }
 if (player && vitals && flags.has('koloss')) {
