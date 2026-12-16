@@ -222,6 +222,18 @@ export function createBreakHouse({ world, scene, heightAt }) {
       const ball = world.addSphere({ radius: 0.45, density: 7.8, position: from.toArray(), velocity: v.toArray() });
       if (ball) balls.add(ball, [0.45, 0.45, 0.45], 0xffffff);
     },
+    /** LG2: un golpe fuerte en `at`: raja las piezas a menos de `radius` m (más, cuanto más cerca) y les saca polvo. Solo se ve: no corta soldaduras. */
+    crackAt(at, radius) {
+      let puffs = 0;
+      live.forEach((pi, k) => {
+        const body = structure.bodies[pi];
+        if (!body?.alive) return;
+        const near = 1 - pos.fromArray(body.position).distanceTo(at) / (radius + 1);
+        if (near <= 0) return;
+        crack[k] = Math.min(1, crack[k] + 0.25 + 0.75 * near);
+        if (puffs < 10 && Math.random() < 0.3) { puffs++; dust.puff(pos, tint.set(MATS[b.pieces[pi].mat].dust), 0.6 + 0.5 * near); }
+      });
+    },
     update(dt) {
       fallen = 0;
       live.forEach((pi, k) => {
@@ -291,10 +303,10 @@ function createPieceMaterial() {
             float d = vPiece.z;
             if (d > 0.01) {
               float l1 = abs(pNoise(q * 2.3 + seed * 31.0) - 0.5), l2 = abs(pNoise(q * 5.1 - seed * 13.0) - 0.5);
-              float w = 0.012 + 0.03 * d;
+              float w = 0.012 + 0.045 * d;
               float cr = max(1.0 - smoothstep(0.0, w, l1), (1.0 - smoothstep(0.0, w * 0.7, l2)) * step(0.5, d));
-              cr *= smoothstep(0.72 - 0.3 * d, 0.8 - 0.3 * d, pNoise(q * 0.8 + seed * 7.0));   // solo en parte de la pieza
-              c *= (1.0 - 0.18 * d) * (1.0 - 0.75 * cr * smoothstep(0.0, 0.3, d));
+              cr *= smoothstep(0.72 - 0.5 * d, 0.8 - 0.5 * d, pNoise(q * 0.8 + seed * 7.0));   // solo en parte de la pieza
+              c *= (1.0 - 0.18 * d) * (1.0 - 0.88 * cr * smoothstep(0.0, 0.3, d));
             }
             // polvo encima de lo caído (más en lo que mira arriba)
             float dust = vPiece.w * (0.55 + 0.35 * smoothstep(-0.2, 0.8, normalize(vWNrm).y)) * (0.8 + 0.4 * grain);

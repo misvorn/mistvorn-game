@@ -119,7 +119,8 @@ export function createSenses({ player, camera, allomancy, weather, scene, people
           k.blocked = !!player.ctl.cast(camera.position, dir.normalize(), far - 0.3);
         }
         const [delay, rate, rim, tint] = MODES[mode ?? 'ear'];
-        person.man?.object.children.forEach((mesh) => mesh.material.emissive.setRGB(...tint).multiplyScalar(near && !k.blocked ? rim : 0));
+        // (LG2: un cuerpo con piel lo lleva en el contorno, `userData.sense`; los palitos, enteros)
+        for (const mesh of person.man?.body ? [person.man.body] : person.man?.object.children ?? []) (mesh.material.userData.sense?.value ?? mesh.material.emissive).setRGB(...tint).multiplyScalar(near && !k.blocked ? rim : 0);
         if (!near) { k.emit = 0; k.nextLos = 0; return; }
         if (mode === 'ear' && k.blocked && !EAR_THROUGH) { k.emit = 0; return; }   // (LG6: la pasiva no atraviesa paredes)
         this.seen.push({ person, through: k.blocked, mode });

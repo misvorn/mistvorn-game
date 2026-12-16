@@ -11,6 +11,7 @@ import { createMistThread, MIST } from './mist.js';
 import { createSmoke } from './smoke.js';
 import { createAura } from './aura.js';
 import { createCrash } from './crash.js';
+import { createGroundBreak } from './ground-break.js';
 import { METALS } from './metals.js';
 import { skillStat } from '../progression/skill-stats.js';
 import { createEffectPopups } from '../ui/effect-popups.js';
@@ -476,12 +477,14 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
     reserveVials(fx);   // G24: Leer reservas
-    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx);
+    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('hit', (e) => { if (e.attacker === 'player' && fx.opened?.has(e.npc) && gaping(e.npc, true)) openHit(fx, e); if (e.killed && e.npc.kind === 'koloss') after(fx, THUD_AT, () => thud(fx, e.npc)); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx);
       // FG3: si el que está por pegar tapa la cámara, su silueta se marca
       for (const [type, on] of [['attack:start', 1], ['attack:hit', 0], ['attack:cancel', 0], ['attack:end', 0]]) NPC_EVENTS.on(type, ({ npc }) => threaten(on, npc.man?.object, npc.spear?.group)); }   // FG2
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
+    for (const npc of fx.targets()) if (npc.kind === 'koloss') { frenzied(fx, npc); steps(fx, npc); }   // LG2: la furia del koloss llega al máximo
+    for (const npc of fx.targets()) if (gaping(npc) && !(fx.opened ??= new Map()).has(npc)) opening(fx, npc);   // LG2: quedó abierto
     fresh(fx.melee?.events, (e) => {
       if (e.type === 'hurt' || e.type === 'blocked') metalBlow(fx, e);   // FG2
       if (e.type === 'hurt' && e.attacker?.position) hurtEdge(fx, e.attacker.position, e.damage);   // (Gabi: de qué lado te pegaron)
@@ -514,6 +517,9 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   fx.popup = (who, skill, text) => popups.show({ who, skill, text, above: who === player ? 0.25 : 0.9 });   // (los tuyos, pegados a vos)
   return {
     smoke: fx.smoke,   // (para verla suelta en el laboratorio)
+    /** LG2: ¿(x, z) es empedrado? (terrain.paved); y qué más se marca con el golpe al piso: (dónde, radio) => … (la casa rompible). */
+    set paved(f) { fx.paved = f; },
+    set onSlam(f) { fx.onSlam = f; },
     emit, update, VFX, aura, crash, get live() { return live.length; },
     /** LG4: si a un arma arrebatada que se lanza en `left` s le toca vibrar (uno de los dos avisos). */
     snatchWarn: (left) => SNATCH_WARN.some((w) => left <= w && left > w - WARN_LEN),
@@ -1792,20 +1798,39 @@ const OVER_LABEL = 0.22;   // (npc.js writes his state right over the head)
 const around = (r) => { const a = Math.random() * Math.PI * 2; return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r); };
 
 // --- LG7 (Gabi, 2026-12-12): capas sobre el cuerpo del monigote: el aura de los enardecidos y el clon de sombra ---------
+/** Las mallas del cuerpo de un NPC: la piel, si la lleva (`man.body`, LG2), o los palos y las bolas. */
+const bodyMeshes = (npc) => (npc.man?.body ? [npc.man.body] : (npc.man?.object.children ?? []).filter((b) => b.isInstancedMesh && !b.userData.aura));
+/** Una copia de `body` con otro material, que sigue cada pose. */
+function bodyCopy(body, material) {
+  if (!body.isSkinnedMesh) { const m = new THREE.InstancedMesh(body.geometry, material, body.count); m.instanceMatrix = body.instanceMatrix; return m; }
+  const m = new THREE.SkinnedMesh(body.geometry, material);
+  m.bindMode = body.bindMode; m.bind(body.skeleton, body.bindMatrix);
+  return m;
+}
+/** Para esos materiales: el vértice y la normal ya con los huesos (`bp`, `bn`). */
+const SKIN_PARS = '#include <skinning_pars_vertex>';
+const SKIN_BODY = `vec3 bp = position, bn = normal;
+      #ifdef USE_SKINNING
+        #include <skinbase_vertex>
+        mat4 bones = bindMatrixInverse * (skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW) * bindMatrix;
+        bp = (bones * vec4(position, 1.0)).xyz; bn = mat3(bones) * normal;
+      #endif`;
 /** Una cáscara del cuerpo: los mismos palos y bolas del monigote (comparte sus matrices, así sigue cada pose), inflada
  *  `push` m hacia afuera; relleno parejo `fill` más un borde `rim` que se enciende de costado. */
 const shellBody = (color, push, fill, rim, additive) => new THREE.ShaderMaterial({
   uniforms: { uColor: { value: new THREE.Color(...color) }, uPush: { value: push }, uFill: { value: fill }, uRim: { value: rim }, uLevel: { value: 0 } },
   vertexShader: /* glsl */`
     uniform float uPush; varying vec3 vN, vV;
+    ${SKIN_PARS}
     void main() {
+      ${SKIN_BODY}
       #ifdef USE_INSTANCING
         mat4 m = modelMatrix * instanceMatrix;
       #else
         mat4 m = modelMatrix;
       #endif
-      vec4 wp = m * vec4(position, 1.0);
-      vec3 n = normalize(mat3(m) * normal);
+      vec4 wp = m * vec4(bp, 1.0);
+      vec3 n = normalize(mat3(m) * bn);
       wp.xyz += n * uPush;
       vec4 mv = viewMatrix * wp;
       vN = normalize(mat3(viewMatrix) * n); vV = -mv.xyz;
@@ -1823,10 +1848,8 @@ const shellBody = (color, push, fill, rim, additive) => new THREE.ShaderMaterial
 /** Pone la cáscara sobre `who` mientras on(); `level(t)` la hace latir. Solo monigotes (los NPC y los aliados). */
 function bodyShell(fx, who, { color, push = 0.03, fill = 0.1, rim = 0.6, additive = true, on, level = () => 1 }) {
   const parts = [];
-  for (const body of who.man?.object.children ?? []) {
-    if (!body.isInstancedMesh || body.userData.aura) continue;
-    const m = new THREE.InstancedMesh(body.geometry, shellBody(color, push, fill, rim, additive), body.count);
-    m.instanceMatrix = body.instanceMatrix;   // (las mismas: sigue al cuerpo cuadro a cuadro)
+  for (const body of bodyMeshes(who)) {
+    const m = bodyCopy(body, shellBody(color, push, fill, rim, additive));   // (sigue al cuerpo cuadro a cuadro)
     m.frustumCulled = false; m.renderOrder = 3; m.userData.aura = true; m.matrixAutoUpdate = false;
     fx.scene.add(m); parts.push([m, body]);   // (en la escena, no en el monigote: senses.js recorre sus hijos)
   }
@@ -1874,10 +1897,9 @@ function discordGhost(fx) {
     for (const [m] of g.parts) { m.removeFromParent(); m.material.dispose(); }
     g.parts = []; g.npc = n;
     if (n?.man) {
-      for (const body of n.man.object.children) {
-        if (!body.isInstancedMesh || body.userData.aura) continue;
-        const m = new THREE.InstancedMesh(body.geometry, mistySilhouette(ZINC_RED), body.count);
-        m.instanceMatrix = body.instanceMatrix; m.frustumCulled = false; m.renderOrder = 4; m.userData.aura = true; m.matrixAutoUpdate = false;
+      for (const body of bodyMeshes(n)) {
+        const m = bodyCopy(body, mistySilhouette(ZINC_RED));
+        m.frustumCulled = false; m.renderOrder = 4; m.userData.aura = true; m.matrixAutoUpdate = false;
         fx.scene.add(m); g.parts.push([m, body]);
       }
       fx.hold(() => fx.chestAt(), () => lift(n.position, (n.height ?? 1.8) * 0.65), ZINC_RED, 0.35, () => fx.ghost.npc === n, 0);
@@ -1896,44 +1918,67 @@ function discordGhost(fx) {
  *  barrido, círculo el golpe al piso), roja y tenue, que se va llenando desde él durante la carga: cuando se llena, pega.
  *  Dura lo que dura su carga (más corta en los difíciles). Formas simples para leer el alcance. */
 const ZONE_RED = new THREE.Color(1, 0.22, 0.14);
+/** Qué tan fuerte se ve (Gabi): leve en los guardias, 0,21 de lo original; más en el koloss, que su cuerpo la tapa (LG2). */
+const ZONE_POWER = { guard: 0.21, koloss: 0.6, smash: 1 };   // (smash: el aplastón, que es angosto)
+const KOLOSS_RED = new THREE.Color(1, 0.05, 0.03);   // (más puro: de día el otro se perdía en el piso)
 const ZONE_EDGE = {
   rect: 'float along = vUv.y, edge = min(min(vUv.x, 1.0 - vUv.x) * 4.0, min(vUv.y, 1.0 - vUv.y) * 9.0);',
   round: 'float along = length(vP), ang = abs(atan(vP.x, vP.y)); float edge = min((1.0 - along) * 9.0, uArc < 6.2 ? (uArc * 0.5 - ang) * along * 9.0 : 9.0);',
 };
 const zoneMat = (kind) => new THREE.ShaderMaterial({
-  uniforms: { uColor: { value: ZONE_RED }, uProg: { value: 0 }, uFade: { value: 0 }, uArc: { value: Math.PI * 2 } },
-  vertexShader: 'varying vec2 vP; varying vec2 vUv; void main() { vP = position.xy; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  uniforms: { uColor: { value: ZONE_RED }, uProg: { value: 0 }, uFade: { value: 0 }, uArc: { value: Math.PI * 2 }, uPower: { value: ZONE_POWER.guard } },
+  vertexShader: 'varying vec2 vP; varying vec2 vUv; void main() { vP = position.xy; vUv = uv; vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; vec4 near = projectionMatrix * vec4(v.xyz * (1.0 - min(0.15 / length(v.xyz), 0.5)), 1.0); gl_Position.z = near.z / near.w * gl_Position.w; }',   // (la profundidad, 15 cm más cerca: no la comen los cantos del piso)
   fragmentShader: `
-    uniform vec3 uColor; uniform float uProg, uFade, uArc; varying vec2 vP; varying vec2 vUv;
+    uniform vec3 uColor; uniform float uProg, uFade, uArc, uPower; varying vec2 vP; varying vec2 vUv;
     void main() {
       ${ZONE_EDGE[kind]}
+      if (edge < 0.0) discard;   // (la malla es una grilla: la forma la recorta esto)
       float line = 1.0 - smoothstep(0.0, 0.35, edge);
       float fill = along < uProg ? 0.2 : 0.06;
       float front = 1.0 - smoothstep(0.0, 0.04, abs(along - uProg));   // (el borde que avanza)
-      gl_FragColor = vec4(uColor, 0.21 * uFade * max(max(fill, line * 0.5), front * 0.45 * step(uProg, 0.999)));   // (Gabi: más leve, 0,21 de lo original)
+      gl_FragColor = vec4(uColor, uPower * uFade * max(max(fill, line * 0.5), front * 0.45 * step(uProg, 0.999)));
       #include <colorspace_fragment>
     }`,
   transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
 });
+/** Una lámina de cuadraditos de unos 25 cm (`scale`: cuánto se agranda después), para que se doble con el piso. */
+const zoneGrid = (w, h, scale) => new THREE.PlaneGeometry(w, h, ...[w, h].map((l) => THREE.MathUtils.clamp(Math.ceil(l * scale / 0.25), 2, 40)));
+const zoneAt = new THREE.Vector3(), zoneFrom = new THREE.Vector3();
+/** La altura de lo que haya debajo de `p`, mirando desde `up` m más arriba (si no hay nada, la suya). */
+const floorUnder = (fx, p, up) => fx.coins.castWorld(zoneFrom.copy(p).setY(p.y + up), DOWN, up + 4)?.point.y ?? p.y;
+/** Apoya `mesh` en lo que haya debajo (rampas, escalones, el terreno), hasta donde llega a subir quien ataca. */
+function drapeZone(fx, mesh, npc) {
+  const pos = mesh.geometry.attributes.position, up = Math.max(npc.height ?? 0, 2.6), y = mesh.position.y;
+  mesh.updateMatrixWorld(true);
+  for (let i = 0; i < pos.count; i++) {
+    zoneAt.set(pos.getX(i), pos.getY(i), 0);
+    if (mesh.scale.x !== 1 && zoneAt.length() > 1.2) continue;   // (las esquinas de un círculo no se ven)
+    zoneAt.applyMatrix4(mesh.matrixWorld);
+    pos.setZ(i, y - 0.04 - floorUnder(fx, zoneAt.setY(y - 0.04), up));   // (su +Z mira para abajo)
+  }
+  pos.needsUpdate = true;
+}
 function attackZone(fx, e) {
   const A = e.shape, npc = e.npc;
   if (!A || !npc?.position || !e.dir) return;
   let geo, kind, R = 1;
-  if (A.reach && A.arc) { geo = new THREE.CircleGeometry(1, 40, Math.PI / 2 - A.arc / 2, A.arc); kind = 'round'; R = A.reach; }
+  if (A.reach && A.arc) { kind = 'round'; R = A.reach; geo = zoneGrid(2, 2, R); }
   else if (A.reach) {
     const len = A.reach + (A.step ? A.step * (A.active ?? 0.15) : 0);
-    geo = new THREE.PlaneGeometry(A.width ?? 0.8, len).translate(0, len / 2, 0); kind = 'rect';
-  } else if (A.radius) { geo = new THREE.CircleGeometry(1, 48); kind = 'round'; R = A.radius; }
+    geo = zoneGrid(A.width ?? 0.8, len, 1).translate(0, len / 2, 0); kind = 'rect';
+  } else if (A.radius) { kind = 'round'; R = A.radius; geo = zoneGrid(2, 2, R); }
   else return;
   const mat = zoneMat(kind);
   if (A.arc) mat.uniforms.uArc.value = A.arc;
+  if (npc.kind === 'koloss') { mat.uniforms.uPower.value = kind === 'rect' ? ZONE_POWER.smash : ZONE_POWER.koloss; mat.uniforms.uColor.value = KOLOSS_RED; }
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.renderOrder = 3; mesh.scale.set(R, R, 1);
+  mesh.renderOrder = 3; mesh.scale.set(R, R, 1); mesh.frustumCulled = false;
   // (el plano en el piso, con su +Y local apuntando hacia donde va el golpe)
   mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
     new THREE.Vector3(e.dir.z, 0, -e.dir.x), new THREE.Vector3(e.dir.x, 0, e.dir.z).normalize(), new THREE.Vector3(0, -1, 0)));
   fx.scene.add(mesh);
   const windup = Math.max(e.windup ?? 0.5, 0.05), active = e.active ?? 0.15, born = fx.time.value;
+  const draped = new THREE.Vector3(Infinity, 0, 0);   // (dónde estaba al apoyarla: si se corre, de nuevo)
   let gone = false;
   const zones = (fx.zoneOf ??= new Map());
   zones.get(npc)?.cancel();
@@ -1942,6 +1987,7 @@ function attackZone(fx, e) {
   fx.run(() => {
     const t = fx.time.value - born;
     mesh.position.copy(npc.position).setY(npc.position.y + 0.04);   // (sale de él: lo sigue)
+    if (draped.distanceToSquared(mesh.position) > 0.04) { draped.copy(mesh.position); drapeZone(fx, mesh, npc); }
     const prog = Math.min(t / windup, 1);
     mat.uniforms.uProg.value = prog;
     const out = t < windup + active ? Math.min(t / 0.12, 1) : Math.max(1 - (t - windup - active) / 0.2, 0);
@@ -2044,46 +2090,16 @@ function metalBlow(fx, e) {
 }
 // --- FG2, ticket 4 (Gabi, 2026-12-12): el golpe al piso del koloss ------------------------------------------------------
 const DUST = [0.46, 0.4, 0.34], DUST_DARK = [0.2, 0.17, 0.15];
-/** Grietas que salen del golpe: cintas quebradas que se afinan. Pegadas al piso; se van en unos segundos (el piso no se rompe). */
-function cracks(fx, at, radius) {
-  const pos = [], idx = [], arms = 11;
-  const arm = (x, z, ang, len, width) => {
-    const steps = 7, base = pos.length / 3;
-    for (let i = 0; i <= steps; i++) {
-      const w = width * (1 - i / steps), nx = -Math.sin(ang), nz = Math.cos(ang);
-      pos.push(x + nx * w, 0, z + nz * w, x - nx * w, 0, z - nz * w);
-      if (i < steps) { const k = base + i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
-      ang += (Math.random() - 0.5) * 0.75;
-      x += Math.cos(ang) * len / steps; z += Math.sin(ang) * len / steps;
-    }
-  };
-  const main = [];
-  for (let i = 0; i < arms; i++) main.push([(i + Math.random() * 0.6) / arms * Math.PI * 2, radius * (0.55 + Math.random() * 0.45)]);
-  for (const [a, len] of main) {
-    arm(0, 0, a, len, 0.12);
-    if (Math.random() < 0.7) arm(Math.cos(a) * len * 0.45, Math.sin(a) * len * 0.45, a + (Math.random() < 0.5 ? -0.7 : 0.7), len * 0.4, 0.07);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-  const mat = new THREE.MeshBasicMaterial({ color: 0x0b0908, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  const mesh = new THREE.Mesh(geo, mat), born = fx.time.value, LIFE = 5;
-  mesh.position.copy(at).setY(at.y + 0.05); mesh.renderOrder = 2; fx.scene.add(mesh);
-  fx.run(() => {
-    const t = fx.time.value - born, k = Math.min(t / 0.12, 1);
-    mesh.scale.set(0.2 + 0.8 * k, 1, 0.2 + 0.8 * k);   // (se abren de golpe)
-    mat.opacity = 0.85 * Math.min((LIFE - t) / 1.8, 1);
-    if (t < LIFE) return true;
-    mesh.removeFromParent(); geo.dispose(); mat.dispose();
-    return false;
-  });
-}
 /** Los puños contra el piso: estalla el polvo, saltan cascotes, la bruma sale corrida hasta el borde de la zona, se abren
  *  grietas y tiembla la cámara (más cuanto más cerca). */
 function slamBlast(fx, npc, e) {
   const feet = npc.position.clone(), R = e.shape.radius;
   const at = feet.clone().addScaledVector(e.dir, R * 0.22), low = lift(at, 0.2);
+  // (el piso roto, ground-break.js: según de qué sea; el polvo y los cascotes, de su color)
+  const DUST = broken(fx).slam(at, R * 0.95, fx.time.value, npc.fury >= 1);
+  fx.onSlam?.(at, R);
   fx.crash.flash(fx.spawn, low, 1.9);
-  for (let i = 0; i < 3; i++) fx.crash.debris(low, UP, feet.y, 24);
+  for (let i = 0; i < 3; i++) fx.crash.debris(low, UP, feet.y, 24, DUST);
   wave(fx, low, R * 1.15, 0.07, 0.45, 0, 0.5);
   ground(fx, feet, R * 1.1, DUST, 0.75, 0.6);
   after(fx, 0.09, () => ground(fx, feet, R * 1.5, [0.7, 0.72, 0.75], 0.4, 0.9));   // (y la bruma del lugar, empujada)
@@ -2094,9 +2110,120 @@ function slamBlast(fx, npc, e) {
     const a = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
     fx.smoke.streaks({ at: low.clone(), dir: new THREE.Vector3(Math.cos(a), 0.7 + Math.random() * 0.7, Math.sin(a)).normalize(), color: DUST, count: 5, speed: 13, spread: 0.2, life: 0.5, length: 0.8, width: 0.025 });
   }
-  cracks(fx, at, R * 0.8);
   const near = THREE.MathUtils.clamp(1 - (feet.distanceTo(fx.player.position) - R) / 14, 0, 1);
   if (near > 0) fx.player.kick?.(0.45 * near, 0.75);
+}
+/** El piso que se rompe (ground-break.js), uno solo, y que se actualice mientras haya algo. */
+function broken(fx) {
+  fx.broken ??= createGroundBreak({ scene: fx.scene, cast: fx.coins.castWorld, paved: fx.paved });
+  if (!fx.breaking) { fx.breaking = true; fx.run(() => { fx.broken.update(fx.time.value); return (fx.breaking = fx.broken.count > 0); }); }
+  return fx.broken;
+}
+// --- LG2, ticket 4 (Gabi, 2026-12-15): las pisadas del koloss ---------------------------------------------------------------
+/** Cada vez que apoya un pie: un poco de polvo del color del piso, la huella (ground-break.js, según el piso y su tamaño), piedritas si es
+ *  grande y corre, y desde los 2 m un temblor que crece hasta su máximo a los 3 m. Corriendo, todo más fuerte. */
+function steps(fx, npc) {
+  const s = (npc.steps ??= { L: { armed: false, low: Infinity }, R: { armed: false, low: Infinity }, last: npc.position.clone(), speed: 0, t: fx.time.value });
+  const now = fx.time.value, dt = Math.max(now - s.t, 1e-3); s.t = now;
+  s.speed += (npc.position.distanceTo(s.last) / dt - s.speed) * Math.min(dt * 8, 1); s.last.copy(npc.position);
+  if (npc.down || dt > 0.2) return;
+  const tall = npc.height ?? 2.5, J = npc.man.joints;
+  for (const side of ['L', 'R']) {
+    const f = s[side], h = J['toe' + side].y - npc.position.y;
+    f.low = Math.min(f.low + dt * 0.02, h);   // (lo más bajo que llega: el piso para ese pie)
+    if (h > f.low + 0.035 * tall) f.armed = true;
+    else if (f.armed && h < f.low + 0.012 * tall) { f.armed = false; if (s.speed > 0.3) stomp(fx, npc, side, tall); }
+  }
+}
+function stomp(fx, npc, side, tall) {
+  const J = npc.man.joints, toe = J['toe' + side], ankle = J['ankle' + side];
+  const at = ankle.clone().lerp(toe, 0.45); at.y = floorUnder(fx, at, 0.6);
+  const dir = toe.clone().sub(ankle).setY(0); if (dir.lengthSq() < 1e-6) dir.copy(npc.heading ?? new THREE.Vector3(0, 0, 1));
+  const run = THREE.MathUtils.clamp((npc.steps.speed - 1) / 2, 0, 1), big = THREE.MathUtils.clamp((tall - 2) / 1, 0, 1);
+  const DUST = broken(fx).print(at, dir, tall, side === 'L' ? 1 : -1, fx.time.value);
+  // el polvo: poco, bajo, que se abre a los costados y se asienta
+  const n = 2 + Math.round(run * 2);
+  for (let i = 0; i < n; i++) fx.smoke.puff({ at: lift(at, 0.04).add(around(0.05 * tall)), color: DUST, size: (0.1 + 0.05 * run) * tall, density: 0.22 + 0.18 * run, life: 1 + 0.5 * Math.random(),
+    drift: around(0.25 + 0.5 * run).setY(0.08 + 0.12 * run), count: 1 });
+  if (tall > 2.2 && run > 0.3) fx.smoke.streaks({ at: lift(at, 0.03), dir: new THREE.Vector3(0, 1, 0), color: DUST, count: 2 + Math.round(4 * big * run), speed: 2 + 2 * run, spread: 0.9, life: 0.35, length: 0.08, width: 0.012 });
+  if (big > 0) {   // el temblor: desde los 2 m, el máximo a los 3, más cerca más fuerte
+    const near = THREE.MathUtils.clamp(1 - at.distanceTo(fx.player.position) / (6 + 6 * big), 0, 1);
+    if (near > 0) fx.player.kick?.(big * (0.05 + 0.06 * run) * near, 0.22);
+  }
+}
+// --- LG2, ticket 5 (Gabi, 2026-12-15): la caída al morir ---------------------------------------------------------------------
+const THUD_AT = 0.58;   // (s desde que muere hasta que el cuerpo pega en el piso: la caída de stickman.js, DEAD)
+/** Cuando el cuerpo pega en el piso: polvo a lo largo del cuerpo, el piso que se hunde o se raja debajo (ground-break.js, más chico que
+ *  el golpe al suelo), piedritas y, desde los 2 m, un temblor que llega al máximo a los 3 m, más fuerte que una pisada. */
+function thud(fx, npc) {
+  const now = fx.time.value;
+  const J = npc.man.joints, tall = npc.height ?? 2.5, big = THREE.MathUtils.clamp((tall - 2) / 1, 0, 1);
+  const hips = J.pelvis.clone(), head = J.head.clone(), mid = hips.clone().lerp(head, 0.4);
+  mid.y = floorUnder(fx, mid, 1);
+  const DUST = broken(fx).slam(mid, 0.55 * tall, now, false, 0.35 + 0.25 * big);
+  const side = new THREE.Vector3().subVectors(head, hips).setY(0).normalize(); side.set(-side.z, 0, side.x);
+  for (let i = 0; i <= 6; i++) {   // (a lo largo del cuerpo, de los pies a la cabeza, y sale para los dos costados)
+    const p = hips.clone().lerp(head, i / 6 * 1.4 - 0.4); p.y = floorUnder(fx, p, 1) + 0.1;
+    for (const s of [1, -1]) fx.smoke.puff({ at: p.clone().addScaledVector(side, s * 0.2 * tall), color: DUST, size: 0.3 * tall, density: 0.55, life: 1.8 + 0.7 * Math.random(),
+      drift: side.clone().multiplyScalar(s * (0.9 + 0.8 * big) * (0.7 + 0.6 * Math.random())).setY(0.3), count: 1 });
+  }
+  ground(fx, mid, 0.9 * tall, DUST, 0.5, 0.6);
+  cloud(fx, lift(mid, 0.2), 0.45 * tall, DUST, 0.55, 1.8, 5, 1.2);
+  if (tall > 1.8) fx.smoke.streaks({ at: lift(mid, 0.05), dir: new THREE.Vector3(0, 1, 0), color: DUST, count: 4 + Math.round(8 * big), speed: 3 + 2 * big, spread: 1, life: 0.45, length: 0.1, width: 0.015 });
+  if (big > 0) {
+    const near = THREE.MathUtils.clamp(1 - mid.distanceTo(fx.player.position) / (8 + 6 * big), 0, 1);
+    if (near > 0) fx.player.kick?.(big * 0.2 * near, 0.4);
+  }
+}
+// --- LG2, ticket 2 (Gabi, 2026-12-14): la furia del koloss -----------------------------------------------------------------
+/** La furia se ve en la piel, que se desgarra de a poco con los segundos de pelea (koloss-skin.js). Acá, solo el momento en que llega al
+ *  máximo: una onda de polvo desde los pies y un temblor corto. */
+function frenzied(fx, npc) {
+  const set = (fx.raging ??= new Set());
+  if (npc.fury < 1 || npc.down) { if (npc.fury < 0.9 || npc.down) set.delete(npc); return; }
+  if (set.has(npc)) return;
+  set.add(npc);
+  ground(fx, npc.position.clone(), (npc.height ?? 2.5) * 1.5, DUST, 0.6, 0.55);
+  const near = THREE.MathUtils.clamp(1 - npc.position.distanceTo(fx.player.position) / 16, 0, 1);
+  if (near > 0) fx.player.kick?.(0.22 * near, 0.5);
+}
+// --- LG2, ticket 3 (Gabi, 2026-12-14): queda abierto después de pegar (recibe ×1,5) ---------------------------------------
+const BREATH = [0.86, 0.88, 0.92], SILVER = [0.85, 0.9, 1];
+const gaping = (npc, dead = false) => npc.kind === 'koloss' && (dead || !npc.down) && npc.attack?.phase === 'recover';
+/** Larga el aire por la boca, doblado: la señal de que te toca a vos. (Gabi: sin marcas blancas en la piel.) */
+function opening(fx, npc) {
+  const z = { wound: 0, at: new THREE.Vector3(), flash: 0 }, tall = npc.height ?? 2.5, J = npc.man.joints;
+  fx.opened.set(npc, z);
+  const way = npc.heading.clone().setY(0).normalize();
+  for (let i = 0; i < 7; i++) after(fx, 0.05 + 0.045 * i, () => {   // (el bufido: un chorro de vapor, hacia adelante y abajo)
+    if (npc.down) return;
+    fx.smoke.puff({ at: J.head.clone().addScaledVector(way, 0.09 * tall), color: BREATH, size: 0.07 * tall + 0.02 * i, density: 0.5 - 0.04 * i, life: 0.8, drift: way.clone().multiplyScalar(2.6 - 0.2 * i).setY(-0.5).add(around(0.35)), count: 2 });
+  });
+  let last = fx.time.value;
+  fx.run(() => {
+    const now = fx.time.value, dt = now - last, u = npc.man.body?.material.userData;
+    last = now;
+    z.wound = Math.max(z.wound - dt / 0.9, 0);
+    if (u) {
+      const c = J.chest ?? J.neck;   // (sigue al pecho: al pegarle se endereza)
+      u.wound.value.set(c.x + z.at.x, c.y + z.at.y, c.z + z.at.z, Math.min(z.wound * 1.6, 1));
+    }
+    if (!gaping(npc) && z.wound <= 0) { fx.opened.delete(npc); return false; }
+    return true;
+  });
+}
+/** Le pegaste en la ventana: chispazo más grande, la carne que se le abre ahí un momento y polvo oscuro que salta para atrás. */
+function openHit(fx, { npc, impulse, kind, point }) {
+  const z = fx.opened.get(npc), r = npc.radius ?? 0.4, tall = npc.height ?? 2.5, way = impulse.clone().setY(0);
+  if (way.lengthSq() < 1e-4) way.subVectors(npc.position, fx.player.position).setY(0);
+  way.normalize();
+  const at = point?.clone() ?? npc.man.joints.chest?.clone() ?? lift(npc.position, tall * 0.5);
+  if (!point) at.addScaledVector(way, -r * (tall / 1.8));
+  z.at.copy(at).sub(npc.man.joints.chest ?? npc.man.joints.neck); z.wound = 1;
+  const coin = kind === 'coin', s = coin ? 0.6 : 1;
+  fx.crash.glint(fx.spawn, at, SILVER, 0.85 * s, coin ? 5 : 7);
+  fx.smoke.streaks({ at: at.clone(), dir: way.clone().setY(0.35).normalize(), color: DUST_DARK, count: coin ? 6 : 14, speed: 7, spread: 0.7, life: 0.35, length: 0.5, width: 0.03 });
+  if (!coin) for (let i = 0; i < 3; i++) puff(fx, at.clone().addScaledVector(way, 0.25 * i), 0.5 + 0.15 * i, DUST_DARK, 0.6, 0.7, way.clone().multiplyScalar(2.2).setY(0.5), 0.02 * i);
 }
 /** Espera a que se llene la zona: si el golpe no se cortó, estalla. */
 function slamWatch(fx, e) {
@@ -2641,18 +2768,20 @@ const mistySilhouette = (color) => new THREE.ShaderMaterial({
   uniforms: { uColor: { value: new THREE.Color(...color) }, uPush: { value: 0.02 }, uLevel: { value: 0 }, uTime: { value: 0 }, uSeed: { value: Math.random() * 50 } },
   vertexShader: /* glsl */`
     uniform float uPush, uTime, uSeed; varying vec3 vN, vV, vW;
+    ${SKIN_PARS}
     float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
     float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
                  mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + 1.0), f.x), f.y), f.z); }
     void main() {
+      ${SKIN_BODY}
       #ifdef USE_INSTANCING
         mat4 m = modelMatrix * instanceMatrix;
       #else
         mat4 m = modelMatrix;
       #endif
-      vec4 wp = m * vec4(position, 1.0);
-      vec3 n = normalize(mat3(m) * normal);
+      vec4 wp = m * vec4(bp, 1.0);
+      vec3 n = normalize(mat3(m) * bn);
       float wob = n3(wp.xyz * 4.0 + vec3(0.0, uTime * 1.5, uSeed));
       wp.xyz += n * uPush * (0.55 + 0.9 * wob);   // (irregular: unos lados se inflan más que otros)
       vW = wp.xyz;
@@ -2679,11 +2808,9 @@ const mistySilhouette = (color) => new THREE.ShaderMaterial({
 /** Un pulso con la forma del cuerpo de `npc`: su silueta, que sale de él inflándose 20 cm en medio segundo y se apaga. */
 function silhouettePulse(fx, npc, color, strength = 0.6) {
   const parts = [];
-  for (const body of npc.man?.object.children ?? []) {
-    if (!body.isInstancedMesh || body.userData.aura) continue;
+  for (const body of bodyMeshes(npc)) {
     const mat = mistySilhouette(color);   // (sin prueba de profundidad: el bronce lo siente a través de las paredes)
-    const m = new THREE.InstancedMesh(body.geometry, mat, body.count);
-    m.instanceMatrix = body.instanceMatrix;
+    const m = bodyCopy(body, mat);
     m.frustumCulled = false; m.renderOrder = 4; m.userData.aura = true; m.matrixAutoUpdate = false;
     fx.scene.add(m); parts.push([m, body]);
   }
@@ -2694,7 +2821,7 @@ function silhouettePulse(fx, npc, color, strength = 0.6) {
     for (const [m, body] of parts) {
       m.matrix.copy(body.matrixWorld); m.matrixWorldNeedsUpdate = true;
       m.material.uniforms.uPush.value = 0.02 + 0.18 * (1 - (1 - x) ** 2);
-      m.material.uniforms.uLevel.value = strength * 1.4 * Math.sin(Math.PI * x) ** 2;   // (×1,4: la bruma come parte del brillo)
+      m.material.uniforms.uLevel.value = strength * (body.isSkinnedMesh ? 0.75 : 1.4) * Math.sin(Math.PI * x) ** 2;   // (×1,4: la bruma come parte del brillo)
       m.material.uniforms.uTime.value = fx.time.value;   // (sube suave y se apaga; 40 % menos)
     }
     if (x < 1) return true;

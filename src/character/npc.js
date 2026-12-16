@@ -423,8 +423,10 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
       if (npc.down) {   // L51: muerto no se levanta. F32: cae, queda tirado POP.LIE s, se infla (POP.INFLATE s) y revienta: desaparece
         corpseT += dt;
         const P = HIT_PUNCH.POP, swell = (corpseT - P.LIE) / P.INFLATE;
-        if (swell >= 1) { NPC_EVENTS.emit('pop', { npc, point: man.joints.pelvis.clone() }); gone = true; npc.dispose(); npc.onRemove?.(npc); return; }
-        if (swell > 0) {   // (swelling about his middle: the body's joints are in world space, so the group scales around that point)
+        // LG2 (Gabi): el que tiene `corpseLie` (el koloss) no revienta: queda tirado esos segundos y se va sin el estallido
+        if (npc.corpseLie && corpseT >= npc.corpseLie) { gone = true; npc.dispose(); npc.onRemove?.(npc); return; }
+        if (!npc.corpseLie && swell >= 1) { NPC_EVENTS.emit('pop', { npc, point: man.joints.pelvis.clone() }); gone = true; npc.dispose(); npc.onRemove?.(npc); return; }
+        if (!npc.corpseLie && swell > 0) {   // (swelling about his middle: the body's joints are in world space, so the group scales around that point)
           const k = 1 + P.SWELL * Math.sin(0.5 * Math.PI * swell);
           man.object.scale.setScalar(k); man.object.position.copy(man.joints.pelvis).multiplyScalar(1 - k);
           man.material.emissive.setScalar(HIT_PUNCH.FLASH_WHITE * swell);

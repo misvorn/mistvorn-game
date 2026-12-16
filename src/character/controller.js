@@ -80,6 +80,10 @@ function buildBVH(meshes) {
   const parts = meshes.map((m) => {
     m.updateMatrixWorld(true);
     const g = new THREE.BufferGeometry().setAttribute('position', m.geometry.attributes.position.clone());
+    // (LG2: de qué es cada cara, para romper el piso como corresponde: `mat` en lo que devuelve cast)
+    const n = g.attributes.position.count, mat = m.geometry.attributes.aMat, kinds = new Uint8Array(n);
+    for (let i = 0; i < n; i++) kinds[i] = mat ? Math.round(mat.getX(i)) : 2;
+    g.setAttribute('aMat', new THREE.BufferAttribute(kinds, 1));
     g.setIndex(m.geometry.index?.clone() ?? null);
     return g.applyMatrix4(m.matrixWorld).toNonIndexed();
   });
@@ -193,7 +197,7 @@ export function createController({ heightAt, waterAt = () => null, meshes = [], 
     if (bvh) {
       ray.set(origin, direction);
       hit = bvh.raycastFirst(ray, THREE.DoubleSide, 0, far);
-      if (hit) { hit.normal = hit.face.normal.clone(); if (hit.normal.dot(direction) > 0) hit.normal.negate(); }
+      if (hit) { hit.mat = bvh.geometry.attributes.aMat.getX(hit.face.a); hit.normal = hit.face.normal.clone(); if (hit.normal.dot(direction) > 0) hit.normal.negate(); }
     }
     for (const h of dyn) {   // L64
       ray.set(origin, direction);

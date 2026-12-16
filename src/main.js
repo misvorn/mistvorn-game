@@ -327,6 +327,7 @@ const breakHouse = portico ? createBreakHouse({ world: physics, scene, heightAt:
 // L9: el muro viejo del callejón del barrio, con su carro y los cajones (en el juego, no solo en las pruebas).
 // Se crea después de las demás: creado antes, su muro quedaba irrompible (agregar uniones después de armarlo parece
 // borrarle el armado en la GPU).
+if (vfx) { vfx.paved = terrain.paved; vfx.onSlam = (at, radius) => breakHouse?.crackAt(at, radius); }   // LG2: el golpe al piso del koloss
 const breach = player && physics && !sala ? createBreach({ world: physics, scene, heightAt: terrain.heightAt, registry }) : null;
 // Todas las estructuras se asientan juntas: cada asentamiento baja y sube la gravedad del mundo entero, y uno que
 // corre después sacude a las que ya están armadas (el pórtico perdía 32 soldaduras en pie).
@@ -483,13 +484,17 @@ function spawnKoloss(at, size = undefined, level = levelFlag) {
       facing: () => player.look.y } });
   kolosses.push(k); people.push(k);
   coins?.bodies.push(k);
-  k.onRemove = forget;
+  k.onRemove = (n) => { for (const c of k.corpse ?? []) c.body.alive = false; if (k.corpse) player.ctl.setSolids(player.ctl.solids.filter((x) => !k.corpse.includes(x))); forget(n); };
+  k.onCorpse = (list) => { k.corpse = list; player.ctl.setSolids([...player.ctl.solids, ...list]); };   // (LG2: el cuerpo tirado, sólido)
   return setDifficulty(k, level);
 }
 if (player && vitals && flags.has('koloss')) {
   const n = Number(flags.get('koloss') || 1), p0 = player.ctl.position;
   const size = flags.get('tamano') ? Number(flags.get('tamano')) : undefined;   // (?tamano=1.5 a 3: el alto en m; sin eso, al azar)
-  for (let i = 0; i < n; i++) spawnKoloss([p0.x + (i - (n - 1) / 2) * 7, p0.z - 16 - (i % 2) * 4], size);
+  for (let i = 0; i < n; i++) {
+    const k = spawnKoloss([p0.x + (i - (n - 1) / 2) * 7, p0.z - 16 - (i % 2) * 4], size);
+    if (flags.has('furia')) k.fury = Number(flags.get('furia') || 100) / 100;   // (?furia=0..100: con cuánta furia arranca, para mirarla)
+  }
 }
 /** L51: saca a un enemigo de todas las listas (cuando desaparece el cuerpo, o al sacarlos a todos). */
 function forget(n) {

@@ -67,6 +67,7 @@ const rim = (tint) => new THREE.ShaderMaterial({
 });
 
 export function createCrash({ scene }) {
+  const tone = new THREE.Color();
   const mesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1), new THREE.MeshStandardMaterial({ color: 0x6e6254, roughness: 0.95, flatShading: true }), COUNT);
   mesh.frustumCulled = false; mesh.castShadow = false; mesh.visible = false;
   scene.add(mesh);
@@ -127,9 +128,11 @@ export function createCrash({ scene }) {
       });
     },
     /** Cascotes que saltan de `at` hacia afuera de la superficie (`normal`), caen y rebotan en `floorY`. */
-    debris(at, normal, floorY, count = 18) {
+    debris(at, normal, floorY, count = 18, color = null) {   // (color: el del piso que se rompe, LG2)
       for (let i = 0; i < count; i++) {
-        const c = chunks[next]; next = (next + 1) % COUNT;
+        const c = chunks[next];
+        mesh.setColorAt(next, color ? tone.setRGB(...color).multiplyScalar(1.6 + Math.random() * 1.2) : tone.setScalar(1)); mesh.instanceColor.needsUpdate = true;
+        next = (next + 1) % COUNT;
         dir.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize().add(normal).normalize();
         c.pos.copy(at).addScaledVector(dir, 0.2);
         c.vel.copy(dir).multiplyScalar(2.5 + Math.random() * 4.5);

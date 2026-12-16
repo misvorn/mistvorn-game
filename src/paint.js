@@ -162,7 +162,7 @@ export function rimLight(material, lift = 1) {
 
 /** F34, FG3 (Gabi): el cuerpo que se mete entre la cámara y vos se deshace en bruma: se abre en manchas que se mueven, con el borde gris ceniza,
  *  y siempre queda la silueta, más marcada si está por pegarte (`userData.threat`, de 0 a 1: `threaten`). */
-export function nearFade(material) {
+export function nearFade(material, { fill = 0.12, edge = 1, power = 1.6 } = {}) {   // (el borde de luz de noche: un cuerpo ancho, LG2, lo quiere más fino que un palito)
   material.userData.veil = { value: 0 };   // (as paint.veil, but of this body only)
   material.userData.threat = { value: 0 };
   material.onBeforeCompile = (shader) => {
@@ -177,7 +177,7 @@ export function nearFade(material) {
       }`)
       // FG3: el mismo borde de luz que ella, para que se lean en la noche
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += uRimColor * (0.12 + pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 1.6));
+      totalEmissiveRadiance += uRimColor * (${fill.toFixed(3)} + ${edge.toFixed(2)} * pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), ${power.toFixed(2)}));
       diffuseColor.rgb *= 1.0 - wisp; totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.02, 0.019, 0.019) + uRimColor * (0.35 + 0.5 * uThreat), wisp);   // (de día, humo oscuro; de noche, ceniza clara)`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       float dots = ${DOTS}, wisp = 0.0;

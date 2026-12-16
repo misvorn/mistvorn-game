@@ -18,7 +18,7 @@ Se combinan con `&`: `http://localhost:5173/?test&soldados=3`. Los que más se u
 - `?hostiles` (con `?soldados`): los soldados pelean sin que los provoques (FL4, para encuentros).
 - `?alomanticos=violento,lanzamonedas` (o `=todos`): alománticos enemigos a ~20 m adelante (L30). Tipos: violento,
   lanzamonedas, atraedor, ojo, humeador, buscador, nacido, aplacador, encendedor.
-- `?koloss=N` (con `&tamano=1.5..3`, el alto en m; al azar si no): koloss (enemigo pesado, L51; los de 3 m son más viejos, fuertes y lentos) a ~16 m adelante; persiguen y pegan sin provocarlos. El panel º (pestaña Enemigos)
+- `?koloss=N` (con `&tamano=1.5..3`, el alto en m; al azar si no; con `&furia=0..100`, con cuánta furia arrancan; sola, al 100 %): koloss (enemigo pesado, L51; los de 3 m son más viejos, fuertes y lentos) a ~16 m adelante; persiguen y pegan sin provocarlos. El panel º (pestaña Enemigos)
   crea cualquier enemigo siempre cerca tuyo.
 - `?encuentro`: el encuentro de referencia de H2 (L52): arena al este de la plaza (altura, cobertura, anclas) y cuatro oleadas
   (soldados, lanzamonedas, koloss). Empieza al entrar a la arena; Y lo reinicia; te podés morir. Con `?dificultad=`.
