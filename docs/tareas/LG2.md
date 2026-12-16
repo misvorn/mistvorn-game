@@ -18,7 +18,7 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
 - [x] 1. Cuerpo: los modelos de Meshy de la rama `godot` (`assets/meshy/KolossJoven.glb`, 1,5 m, y `KolossAdulto.glb`, 3 m) sobre el monigote, que sigue poniendo los gestos (LF2). (Aprobado por Gabi el 2026-12-13, con el rojo de los golpes más fuerte, el piso roto según el material y los efectos que se doblan con el piso.)
 - [x] 2. Furia: crece con los segundos de combate (5 % por segundo, de 0 a 100 % en 20 s): cicatrices que se abren y se ponen rojas, y ojos que se enrojecen y en el frenesí se encienden. (Aprobado por Gabi el 2026-12-15.)
 - [x] 3. Quedó abierto después de pegar (recibe ×1,5): bufido de vapor, y al pegarle en la ventana chispazo, polvo oscuro y la carne que se abre. (Aprobado por Gabi el 2026-12-15.)
-- [ ] 4. Pisadas.
+- [x] 4. Pisadas: poco polvo del color del piso, huella según el piso y el tamaño, piedritas corriendo y temblor desde los 2 m (máximo a los 3). (Aprobado por Gabi el 2026-12-15.)
 - [ ] 5. Caída al morir.
 - [ ] 6. Golpe de frente y golpe al piso: confirmar con el cuerpo nuevo (hechos en FG2).
 
@@ -56,3 +56,7 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
   (ubicados a mano en cada modelo, `EYES`) se enrojecen con la furia y al 100 % se encienden como dos brasas que laten, con un fogonazo al entrar en frenesí.
   El ticket 3 (bufido y golpe en la ventana) va en el mismo commit porque comparte archivos, pero sigue a prueba.
 - 2026-12-15 — Gabi — Ticket 3 aprobado jugando. El blanco entero del koloss en el esquive perfecto le parece bien así; no se toca.
+- 2026-12-15 — Gabi — Ticket 4 (pisadas) aprobado jugando, con 5 koloss de 3 m. `steps()`/`stomp()` en `vfx.js` detectan cuándo apoya cada pie (la punta baja a lo
+  más bajo que llega). Cada pisada: un poco de polvo del color del piso; la huella (`print()` en `ground-break.js`, la misma lámina que multiplica el piso), que en
+  tierra se hunde con sombra y terrones, en piedra aprieta la ceniza y desde los 2 m la raja, en madera raspa, y se borra en 9 s (24 a la vez como mucho);
+  piedritas desde 2,2 m corriendo; temblor de 0 a los 2 m al máximo a los 3 m, más cerca y corriendo más fuerte. No se vio en tierra en el laboratorio.

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPaint, paint, PAINT_GLSL, MAT } from '../paint.js';
 
+const PRINTS = 24, PRINT_LIFE = 9;   // (huellas: cuántas a la vez y cuánto duran)
 const LIFE = 10, FADE = 2.5, OPEN = 0.16, CELL = 0.25, UP = 2.6;
 const DOWN = new THREE.Vector3(0, -1, 0);
 /** Qué piso es (para cómo se rompe): 0 piedra, 1 tierra, 2 madera, 3 tejas. */
@@ -16,9 +17,10 @@ const KIND = { [MAT.DIRT]: 1, [MAT.COBBLE]: 0, [MAT.STONE]: 0, [MAT.WOOD]: 2, [M
 /** Color del polvo y los cascotes de cada uno. */
 export const DUST_OF = [[0.46, 0.43, 0.4], [0.4, 0.33, 0.25], [0.46, 0.34, 0.22], [0.5, 0.3, 0.23]];
 
-const material = (glow = false) => new THREE.ShaderMaterial({
-  defines: glow ? { GLOW: 1 } : {},   // (el resplandor de la furia: la misma lámina, sumando rojo adentro de las grietas)
+const material = (glow = false, print = false) => new THREE.ShaderMaterial({
+  defines: glow ? { GLOW: 1 } : print ? { PRINT: 1 } : {},   // (PRINT: una huella, ticket 4)   // (el resplandor de la furia: la misma lámina, sumando rojo adentro de las grietas)
   uniforms: { uAt: { value: new THREE.Vector3() }, uR: { value: 4 }, uOpen: { value: 0 }, uKeep: { value: 1 }, uGlow: { value: 0 }, uSeed: { value: Math.random() * 50 },
+    uDir: { value: new THREE.Vector2(1, 0) }, uL: { value: 0.4 }, uSide: { value: 1 }, uBig: { value: 0 }, uDeep: { value: 1 },
     uAsh: paint.ash, uMist: paint.mist, uTime: paint.time, uMistColor: paint.mistColor, uFogColor: paint.fogColor },
   vertexShader: /* glsl */ `
     attribute vec4 aKind; varying vec4 vKind; varying vec3 vWPos; varying vec3 vWNrm; varying float vMat;
@@ -30,7 +32,7 @@ const material = (glow = false) => new THREE.ShaderMaterial({
       gl_Position.z = near.z / near.w * gl_Position.w;
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 uAt; uniform float uR, uOpen, uKeep, uSeed, uGlow; varying vec4 vKind;
+    uniform vec3 uAt; uniform float uR, uOpen, uKeep, uSeed, uGlow; varying vec4 vKind; uniform vec2 uDir; uniform float uL, uSide, uBig, uDeep;
     ${PAINT_GLSL}
     const vec2 SUN = vec2(0.8, 0.6);   // de dónde viene la luz que marca los cantos
     // celdas de Voronoi: (cuánto falta al borde, azar, azar)
@@ -118,9 +120,47 @@ const material = (glow = false) => new THREE.ShaderMaterial({
       f *= 1.0 + 0.35 * (1.0 - gone) * moved * smoothstep(0.85, 0.95, max(in_.x, 1.0 - in_.y));   // el canto fresco
       return f * (1.0 - 0.9 * d);
     }
+    // la planta de un pie descalzo, en largos de pie (x hacia los dedos, y hacia afuera): menos de 0 es adentro
+    float sole(vec2 q) {
+      vec2 a = vec2(-0.34, 0.0), b = vec2(0.2, 0.035), ab = b - a;
+      float t = clamp(dot(q - a, ab) / dot(ab, ab), 0.0, 1.0), r = mix(0.12, 0.18, smoothstep(0.0, 1.0, t));
+      float d = length(q - a - ab * t) - r;
+      d += 0.04 * smoothstep(0.02, -0.12, q.y) * smoothstep(0.35, 0.0, abs(q.x + 0.06));   // (el arco, del lado de adentro)
+      for (int i = 0; i < 5; i++) { float k = float(i); d = min(d, length(q - vec2(0.43 - 0.025 * k - 0.012 * k * k * 0.5, 0.15 - 0.075 * k)) - (0.058 - 0.006 * k)); }
+      return d;
+    }
+    #ifdef PRINT
+    // la huella: en tierra se hunde (sombra de un lado, la tierra empujada al borde); en piedra, tejas o madera apenas raspa el polvo,
+    // y el de más de 2 m la raja un poco
+    float print_(vec2 q, vec2 c, vec4 k) {
+      float d = sole(q), in_ = 1.0 - smoothstep(-0.015, 0.01, d), band = in_ * smoothstep(-0.08, -0.005, d), rim = smoothstep(0.0, 0.025, d) * (1.0 - smoothstep(0.03, 0.11, d));
+      vec2 e = vec2(0.01, 0.0), g = vec2(sole(q + e) - sole(q - e), sole(q + e.yx) - sole(q - e.yx));
+      vec2 gw = uDir * g.x + vec2(-uDir.y, uDir.x) * uSide * g.y;
+      float lit = dot(normalize(gw + 1e-6), SUN), n = pNoise(c * 30.0 + uSeed), n2 = pNoise(c * 70.0 + uSeed);
+      float dirt = 1.0 - (0.22 + 0.12 * n) * in_ * uDeep;                                        // hundida, la tierra apretada más oscura
+      dirt *= 1.0 - 0.45 * band * max(lit, 0.0) * uDeep + 0.25 * band * max(-lit, 0.0) * uDeep;   // la pared a la sombra y la del sol
+      dirt *= 1.0 + 0.22 * rim * smoothstep(0.35, 0.7, n2) * uDeep - 0.1 * rim * max(lit, 0.0) * uDeep;   // terrones al borde
+      vec2 w = c + (vec2(pNoise(c * 9.0 + uSeed), pNoise(c * 9.0 + uSeed + 7.0)) - 0.5) * 0.12;
+      float split = (1.0 - smoothstep(0.0, 0.01 + 0.008 * uBig, min(abs(pNoise(w * 6.0 + uSeed * 3.0) - 0.5), abs(pNoise(w * 9.0 + uSeed * 5.0) - 0.5) + 0.004) + (pNoise(c * 45.0) - 0.5) * 0.04)) * (1.0 - smoothstep(0.35, 0.95, length(q) + (pNoise(c * 5.0 + uSeed) - 0.5) * 0.4));
+      float hard = 1.0 - (0.16 + 0.12 * n) * in_ + 0.14 * rim * smoothstep(0.4, 0.75, n2);           // la ceniza apretada abajo, corrida al borde
+      hard *= 1.0 - 0.85 * split * uBig;
+      float wood = (1.0 - 0.12 * in_ * (0.6 + 0.4 * n)) * (1.0 - 0.6 * split * uBig * step(0.5, pNoise(vec2(c.x * 3.0, c.y * 30.0) + uSeed)));
+      return (k.x * hard + k.y * dirt + k.z * wood + k.w * hard) / max(dot(k, vec4(1.0)), 0.001);
+    }
+    #endif
     void main() {
       vec2 c = vWPos.xz - uAt.xz;
       if (length(c) > uR * 1.05) discard;
+      #ifdef PRINT
+      {
+        vec2 q = vec2(dot(c, uDir), dot(c, vec2(-uDir.y, uDir.x)) * uSide) / uL;
+        vec4 k = vKind / max(dot(vKind, vec4(1.0)), 0.001); k *= step(0.02, k);
+        vec3 n = normalize(cross(dFdx(vWPos), dFdy(vWPos))); n *= sign(n.y + 1e-5);
+        float keep = uKeep * smoothstep(0.25, 0.6, n.y) * (1.0 - smoothstep(0.05, 0.25, length(fwidth(vWPos)))) * exp(-length(vWPos - cameraPosition) * 0.02);
+        gl_FragColor = vec4(vec3(0.5 * mix(1.0, clamp(print_(q, c, k), 0.03, 2.0), keep)), 1.0);
+        return;
+      }
+      #endif
       vec3 n = normalize(cross(dFdx(vWPos), dFdy(vWPos))); n *= sign(n.y + 1e-5);
       float px = length(fwidth(vWPos));
       float f = 0.0, sum = 0.0;
@@ -165,15 +205,15 @@ function chunk(kind, mat, size) {
 }
 
 export function createGroundBreak({ scene, cast, paved = null }) {
-  const live = [], from = new THREE.Vector3(), chunks = createPaint();
+  const live = [], prints = [], from = new THREE.Vector3(), chunks = createPaint();
   /** Qué hay bajo (x, z): { y, mat }. */
   const under = (x, y, z) => {
     const hit = cast(from.set(x, y + UP, z), DOWN, UP + 4);
     if (!hit) return { y, mat: -1 };
     return { y: hit.point.y, mat: hit.mat ?? (hit.face ? MAT.STONE : !paved || paved(x, z) ? MAT.COBBLE : MAT.DIRT) };
   };
-  function drape(at, R) {
-    const n = THREE.MathUtils.clamp(Math.ceil((2 * R) / CELL), 8, 44), geo = new THREE.PlaneGeometry(2 * R, 2 * R, n, n).rotateX(-Math.PI / 2);
+  function drape(at, R, few = 8) {
+    const n = THREE.MathUtils.clamp(Math.ceil((2 * R) / CELL), few, 44), geo = new THREE.PlaneGeometry(2 * R, 2 * R, n, n).rotateX(-Math.PI / 2);
     const pos = geo.attributes.position, kind = new Float32Array(pos.count * 4);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
@@ -220,7 +260,22 @@ export function createGroundBreak({ scene, cast, paved = null }) {
       live.push({ skin, bits, hot, born: now });
       return DUST_OF[KIND[under(at.x, at.y, at.z).mat] ?? 0];
     },
+    /** Una huella de `tall` m de koloss en `at`, con los dedos hacia `dir` (xz); `side` 1 el pie izquierdo, -1 el derecho. Devuelve el color del polvo. */
+    print(at, dir, tall, side, now) {
+      while (prints.length >= PRINTS) { const p = prints.shift(); p.removeFromParent(); p.geometry.dispose(); p.material.dispose(); }
+      const L = 0.15 * tall, m = new THREE.Mesh(drape(at, L * 0.8, 6), material(false, true)), u = m.material.uniforms;
+      u.uAt.value.copy(at); u.uR.value = L * 0.8; u.uL.value = L; u.uSide.value = side; u.uDir.value.set(dir.x, dir.z).normalize();
+      u.uBig.value = THREE.MathUtils.clamp((tall - 2) / 1, 0, 1); u.uDeep.value = THREE.MathUtils.clamp(tall / 3, 0.4, 1);
+      m.renderOrder = 1; m.frustumCulled = false; m.userData.born = now;
+      scene.add(m); prints.push(m);
+      return DUST_OF[KIND[under(at.x, at.y, at.z).mat] ?? 0];
+    },
     update(now) {
+      for (let i = prints.length - 1; i >= 0; i--) {
+        const p = prints[i], out = THREE.MathUtils.clamp((PRINT_LIFE - (now - p.userData.born)) / FADE, 0, 1);
+        if (out <= 0) { p.removeFromParent(); p.geometry.dispose(); p.material.dispose(); prints.splice(i, 1); continue; }
+        p.material.uniforms.uKeep.value = out;
+      }
       for (let i = live.length - 1; i >= 0; i--) {
         const b = live[i], t = now - b.born, out = THREE.MathUtils.clamp((LIFE - t) / FADE, 0, 1), u = b.skin.material.uniforms;
         if (out <= 0) { drop(b); live.splice(i, 1); continue; }
@@ -229,6 +284,6 @@ export function createGroundBreak({ scene, cast, paved = null }) {
         if (b.bits) b.bits.position.y = -0.4 * (1 - Math.min(t / 0.1, 1)) - 0.4 * (1 - out);   // (saltan de abajo; al final se hunden)
       }
     },
-    get count() { return live.length; },
+    get count() { return live.length + prints.length; },
   };
 }

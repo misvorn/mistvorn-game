@@ -483,7 +483,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
-    for (const npc of fx.targets()) if (npc.kind === 'koloss') frenzied(fx, npc);   // LG2: la furia del koloss llega al máximo
+    for (const npc of fx.targets()) if (npc.kind === 'koloss') { frenzied(fx, npc); steps(fx, npc); }   // LG2: la furia del koloss llega al máximo
     for (const npc of fx.targets()) if (gaping(npc) && !(fx.opened ??= new Map()).has(npc)) opening(fx, npc);   // LG2: quedó abierto
     fresh(fx.melee?.events, (e) => {
       if (e.type === 'hurt' || e.type === 'blocked') metalBlow(fx, e);   // FG2
@@ -2096,9 +2096,7 @@ function slamBlast(fx, npc, e) {
   const feet = npc.position.clone(), R = e.shape.radius;
   const at = feet.clone().addScaledVector(e.dir, R * 0.22), low = lift(at, 0.2);
   // (el piso roto, ground-break.js: según de qué sea; el polvo y los cascotes, de su color)
-  fx.broken ??= createGroundBreak({ scene: fx.scene, cast: fx.coins.castWorld, paved: fx.paved });
-  const DUST = fx.broken.slam(at, R * 0.95, fx.time.value, npc.fury >= 1);
-  fx.run(() => { fx.broken.update(fx.time.value); return fx.broken.count > 0; });
+  const DUST = broken(fx).slam(at, R * 0.95, fx.time.value, npc.fury >= 1);
   fx.onSlam?.(at, R);
   fx.crash.flash(fx.spawn, low, 1.9);
   for (let i = 0; i < 3; i++) fx.crash.debris(low, UP, feet.y, 24, DUST);
@@ -2114,6 +2112,44 @@ function slamBlast(fx, npc, e) {
   }
   const near = THREE.MathUtils.clamp(1 - (feet.distanceTo(fx.player.position) - R) / 14, 0, 1);
   if (near > 0) fx.player.kick?.(0.45 * near, 0.75);
+}
+/** El piso que se rompe (ground-break.js), uno solo, y que se actualice mientras haya algo. */
+function broken(fx) {
+  fx.broken ??= createGroundBreak({ scene: fx.scene, cast: fx.coins.castWorld, paved: fx.paved });
+  if (!fx.breaking) { fx.breaking = true; fx.run(() => { fx.broken.update(fx.time.value); return (fx.breaking = fx.broken.count > 0); }); }
+  return fx.broken;
+}
+// --- LG2, ticket 4 (Gabi, 2026-12-15): las pisadas del koloss ---------------------------------------------------------------
+/** Cada vez que apoya un pie: un poco de polvo del color del piso, la huella (ground-break.js, según el piso y su tamaño), piedritas si es
+ *  grande y corre, y desde los 2 m un temblor que crece hasta su máximo a los 3 m. Corriendo, todo más fuerte. */
+function steps(fx, npc) {
+  const s = (npc.steps ??= { L: { armed: false, low: Infinity }, R: { armed: false, low: Infinity }, last: npc.position.clone(), speed: 0, t: fx.time.value });
+  const now = fx.time.value, dt = Math.max(now - s.t, 1e-3); s.t = now;
+  s.speed += (npc.position.distanceTo(s.last) / dt - s.speed) * Math.min(dt * 8, 1); s.last.copy(npc.position);
+  if (npc.down || dt > 0.2) return;
+  const tall = npc.height ?? 2.5, J = npc.man.joints;
+  for (const side of ['L', 'R']) {
+    const f = s[side], h = J['toe' + side].y - npc.position.y;
+    f.low = Math.min(f.low + dt * 0.02, h);   // (lo más bajo que llega: el piso para ese pie)
+    if (h > f.low + 0.035 * tall) f.armed = true;
+    else if (f.armed && h < f.low + 0.012 * tall) { f.armed = false; if (s.speed > 0.3) stomp(fx, npc, side, tall); }
+  }
+}
+function stomp(fx, npc, side, tall) {
+  const J = npc.man.joints, toe = J['toe' + side], ankle = J['ankle' + side];
+  const at = ankle.clone().lerp(toe, 0.45); at.y = floorUnder(fx, at, 0.6);
+  const dir = toe.clone().sub(ankle).setY(0); if (dir.lengthSq() < 1e-6) dir.copy(npc.heading ?? new THREE.Vector3(0, 0, 1));
+  const run = THREE.MathUtils.clamp((npc.steps.speed - 1) / 2, 0, 1), big = THREE.MathUtils.clamp((tall - 2) / 1, 0, 1);
+  const DUST = broken(fx).print(at, dir, tall, side === 'L' ? 1 : -1, fx.time.value);
+  // el polvo: poco, bajo, que se abre a los costados y se asienta
+  const n = 2 + Math.round(run * 2);
+  for (let i = 0; i < n; i++) fx.smoke.puff({ at: lift(at, 0.04).add(around(0.05 * tall)), color: DUST, size: (0.1 + 0.05 * run) * tall, density: 0.22 + 0.18 * run, life: 1 + 0.5 * Math.random(),
+    drift: around(0.25 + 0.5 * run).setY(0.08 + 0.12 * run), count: 1 });
+  if (tall > 2.2 && run > 0.3) fx.smoke.streaks({ at: lift(at, 0.03), dir: new THREE.Vector3(0, 1, 0), color: DUST, count: 2 + Math.round(4 * big * run), speed: 2 + 2 * run, spread: 0.9, life: 0.35, length: 0.08, width: 0.012 });
+  if (big > 0) {   // el temblor: desde los 2 m, el máximo a los 3, más cerca más fuerte
+    const near = THREE.MathUtils.clamp(1 - at.distanceTo(fx.player.position) / (6 + 6 * big), 0, 1);
+    if (near > 0) fx.player.kick?.(big * (0.05 + 0.06 * run) * near, 0.22);
+  }
 }
 // --- LG2, ticket 2 (Gabi, 2026-12-14): la furia del koloss -----------------------------------------------------------------
 /** La furia se ve en la piel, que se desgarra de a poco con los segundos de pelea (koloss-skin.js). Acá, solo el momento en que llega al
