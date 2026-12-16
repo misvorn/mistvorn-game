@@ -3,8 +3,8 @@ id: LG2
 dueño: Gabi
 tipo: vfx
 prioridad: media
-estado: no hecho
-relacionadas: [L51, LF2]
+estado: hecho
+relacionadas: [L51, LF2, GL10, GL11, GL12, GL13, GF5, GF6, G26]
 ---
 ## Qué hay que hacer
 Cuerpo y señales del koloss de L51: malla o placeholder legible (piel azulada, tamaño), y la señal de sus ataques (la
@@ -69,3 +69,4 @@ Con `?koloss=1` el koloss se distingue de un soldado y su golpe en área se ve v
   `npc.corpseLie` en `npc.js` (no se infla ni revienta) y dos líneas en `main.js`. Que lo choquen los NPC y las monedas: GL12.
 - 2026-12-15 — Gabi — Ticket 6 aprobado: los dos golpes calzan con el cuerpo nuevo (capturas con 1,7 y 2,9 m), sin cambios. Pidió los ataques con arma
   (espada, espada rota y hacha): GL13 (Lucho, lógica), GF6 (Fabri, gestos) y G26 (Gabi, modelos y efectos). Los seis tickets de LG2, aprobados.
+- 2026-12-15 — Gabi — Cerrada: mergeada a develop sin correr `npm run check` (Gabi pidió no correr los chequeos salvo que ella lo pida); compila y las pruebas del koloss en el laboratorio corren sin errores.

@@ -21,3 +21,4 @@ Al llegar su furia al máximo, ruge una vez y sigue peleando. Lo aprueba Gabi, q
 
 ## Notas
 - 2026-12-13 — Gabi — Creada por Gabi para Fabri al hacer la furia (LG2, ticket 2).
+- 2026-12-15 — Gabi — LG2 ya está en develop: la furia llega al 100 % a los 20 s (`npc.fury`), con onda de polvo y temblor; falta el rugido.
