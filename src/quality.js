@@ -15,7 +15,7 @@ const SETS = {
   // aa: muestras del suavizado de bordes (MSAA) de la imagen de la pasada (post.js; FG5). Sin pasada (baja) lo hace la pantalla.
   high: { ratio: 1.5, scale: 1, shadow: 4096, shadowEvery: 1, bloom: 1, aa: 4 },
   medium: { ratio: 1, scale: 1, shadow: 2048, shadowEvery: 2, bloom: 1, aa: 2 },
-  low: { ratio: 1, scale: 0.75, shadow: 1024, shadowEvery: 3, bloom: 0, aa: 2 },
+  low: { ratio: 1, scale: 0.9, shadow: 1536, shadowEvery: 3, bloom: 0, aa: 2 },   // (FG5, Gabi: 0,75 y 1024 se veía demasiado feo)
 };
 export const GRADES = ['high', 'medium', 'low'];
 
