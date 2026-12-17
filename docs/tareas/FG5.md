@@ -3,7 +3,7 @@ id: FG5
 dueño: Gabi
 tipo: vfx
 prioridad: alta
-estado: no hecho
+estado: hecho
 relacionadas: [FG4, FL12, F42]
 ---
 ## Qué hay que hacer
@@ -20,3 +20,7 @@ Bordes sin escalones en la plaza y en movimiento; `npm run check -- perf` sigue 
 
 ## Notas
 - 2026-12-12 — Fabri — Creada con el pulido de game feel.
+- 2026-12-17 — Gabi — Hecha y aprobada por Gabi. Suavizado por hardware (MSAA) en vez de SMAA/FXAA, que borronean texturas y líneas finas:
+  `quality.js` suma la perilla `aa` (alta 4, media 2, baja 2) para la imagen de la pasada de `post.js`; la baja dibuja directo y la suaviza la
+  pantalla (`antialias: true` en `main.js`). Capturas de la plaza ampliadas: sin escalones en alta y media. `npm run check -- perf` en verde
+  (máximo 151 llamadas y 53 programas). Los cuadros por segundo no se midieron: si en alguna máquina pesa, bajar `aa` o pasar esa calidad a FXAA.

@@ -106,6 +106,8 @@ export function createPost(renderer, quality) {
       const bloom = !off && quality.set.bloom, waves = !off && air.active;
       if (!bloom && !waves) { renderer.render(scene, camera); return; }
       renderer.getDrawingBufferSize(size);
+      const aa = quality.set.aa ?? 0;   // FG5: bordes limpios (MSAA) en la imagen de la pasada
+      if (sceneTarget.samples !== aa) { sceneTarget.samples = aa; sceneTarget.dispose(); }
       if (sceneTarget.width !== size.x || sceneTarget.height !== size.y) {
         sceneTarget.setSize(size.x, size.y);
         a.setSize(Math.max(1, size.x >> 2), Math.max(1, size.y >> 2));
