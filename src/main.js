@@ -118,7 +118,8 @@ import { createWeather } from './world/weather.js';
 import { paint, createPaint } from './paint.js';
 import { createPost } from './post.js';
 
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: true,   // (FG5: bordes limpios cuando se dibuja directo, en baja)
+  powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
