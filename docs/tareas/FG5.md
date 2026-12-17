@@ -24,3 +24,4 @@ Bordes sin escalones en la plaza y en movimiento; `npm run check -- perf` sigue 
   `quality.js` suma la perilla `aa` (alta 4, media 2, baja 2) para la imagen de la pasada de `post.js`; la baja dibuja directo y la suaviza la
   pantalla (`antialias: true` en `main.js`). Capturas de la plaza ampliadas: sin escalones en alta y media. `npm run check -- perf` en verde
   (máximo 151 llamadas y 53 programas). Los cuadros por segundo no se midieron: si en alguna máquina pesa, bajar `aa` o pasar esa calidad a FXAA.
+- 2026-12-17 — Gabi — Al probar, la baja se veía demasiado fea: `scale` 0,75 → 0,9 y sombras 1024 → 1536 (sigue sin brillo y con sombras cada 3 cuadros, por debajo de la media). `perf` en verde.
