@@ -35,8 +35,8 @@ export function createNightMist(scene) {
   const clouds = [];
   for (let i = 0; i < COUNT; i++) {
     // la mitad se arrastra por la calle; la otra mitad, altas, grandes y más densas, hace de techo: casi no se ve para arriba
-    const high = i % 2 === 1, w = high ? rand(18, 38) : rand(6, 17), a = Math.random() * Math.PI * 2, v = rand(0.5, 1.9);
-    clouds.push({ x: rand(0, BOX), z: rand(0, BOX), g: 0, y: high ? rand(6, 24) : rand(0.6, 3.4), vx: Math.cos(a) * v, vz: Math.sin(a) * v, turn: rand(0.03, 0.09), phase: rand(0, 6.28), rise: rand(0.3, 1.2) });
+    const high = i % 2 === 1, w = high ? rand(24, 46) : rand(6, 17), a = Math.random() * Math.PI * 2, v = rand(0.5, 1.9);
+    clouds.push({ x: rand(0, BOX), z: rand(0, BOX), g: 0, y: high ? rand(5, 34) : rand(0.6, 3.4), high, vx: Math.cos(a) * v, vz: Math.sin(a) * v, turn: rand(0.03, 0.09), phase: rand(0, 6.28), rise: rand(0.3, 1.2) });
     shape.setXYZW(i, w, w * (high ? rand(0.4, 0.65) : rand(0.35, 0.6)), Math.random() * 100, rand(14, 32));
   }
   geo.setAttribute('aPlace', place); geo.setAttribute('aShape', shape);
@@ -59,7 +59,10 @@ export function createNightMist(scene) {
         gl_Position = projectionMatrix * mv;
         // nace y se deshace despacio; ni pegada a la cámara ni apareciendo de golpe en el borde
         // (las que entran o salen al cambiar de nivel, de a poco)
-        vFade = clamp((uCount - float(gl_InstanceID)) / 60.0, 0.0, 1.0) * (aPlace.y - aPlace.w > 5.0 ? 1.3 : 1.0) * pow(sin(3.14159 * fract(life)), 0.7) * smoothstep(mix(3.5, 2.5, uThick), mix(10.0, 6.0, uThick), d) * (1.0 - smoothstep(${(BOX * 0.36).toFixed(1)}, ${(BOX * 0.49).toFixed(1)}, d));
+        // (FG4, Gabi: las altas nunca se deshacen del todo, así la bruma no deja claros; las bajas, las de la calle, se
+        // borran al volar alto: desde arriba eran nubecitas sueltas)
+        bool high = aPlace.y - aPlace.w > 5.0;
+        vFade = clamp((uCount - float(gl_InstanceID)) / 60.0, 0.0, 1.0) * (high ? 1.3 : 1.0) * (high ? mix(0.5, 1.0, pow(sin(3.14159 * fract(life)), 0.7)) : pow(sin(3.14159 * fract(life)), 0.7)) * (high ? 1.0 : 1.0 - smoothstep(8.0, 20.0, cameraPosition.y - aPlace.y)) * smoothstep(mix(3.5, 2.5, uThick), mix(10.0, 6.0, uThick), d) * (1.0 - smoothstep(${(BOX * 0.36).toFixed(1)}, ${(BOX * 0.49).toFixed(1)}, d));
       }`,
     fragmentShader: /* glsl */`
       uniform float uTime, uLevel, uThick; uniform vec3 uLight, uDark; uniform sampler2D uNoise;
@@ -76,7 +79,7 @@ export function createNightMist(scene) {
         if (a < 0.01) discard;
         // panza oscura y lomo claro, como una nube con la luna arriba
         float lit = clamp(0.35 + q.y * 1.1 + (f - 0.5) * 1.9, 0.0, 1.0);
-        gl_FragColor = vec4(mix(uDark, uLight, lit), min(a * vFade * uLevel * mix(0.72, 1.15, uThick), 0.97));   // (muchas y ralas: donde una toca una pared, el corte casi no se ve)
+        gl_FragColor = vec4(mix(uDark, uLight, lit), min(a * vFade * uLevel * mix(0.72, 1.15, uThick) * 1.3, 0.97));   // (FG4, Gabi: 30 % más densas) (muchas y ralas: donde una toca una pared, el corte casi no se ve)
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -106,8 +109,9 @@ export function createNightMist(scene) {
         const a = Math.sin(time * c.turn + c.phase) * 1.4, cos = Math.cos(a), sin = Math.sin(a);
         c.x = wrap(c.x + (c.vx * cos - c.vz * sin) * dt, cam.x); c.z = wrap(c.z + (c.vx * sin + c.vz * cos) * dt, cam.z);
         if ((i + frame) % 8 === 0) c.g = heightAt?.(c.x, c.z) ?? 0;   // (de a una parte por cuadro: se mueven lento)
-        const g = c.g;
-        place.setXYZW(i, c.x, g + c.y + Math.sin(time * 0.13 + c.phase * 3) * c.rise, c.z, g);
+        // (FG4, Gabi: las altas suben con vos al volar y llegan más arriba: mirando para arriba o en las alturas no se abría)
+        const g = c.g, base = c.high ? Math.max(g, cam.y - 16) : g;
+        place.setXYZW(i, c.x, base + c.y + Math.sin(time * 0.13 + c.phase * 3) * c.rise, c.z, g);
       }
       place.needsUpdate = true;
     },

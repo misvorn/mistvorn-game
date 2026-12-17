@@ -1,4 +1,4 @@
-// La pasada final, como el Environment de Godot (world_kit.gd): tono AgX con contraste 1,1 y saturación 0,8 ("mundo
+// La pasada final, como el Environment de Godot (world_kit.gd): tono AgX con contraste 1,1 y el color de FG4 ("mundo
 // apagado: el color lo pone la alomancia"), brillo (glow) sobre lo que pasa de 0,9 y una viñeta.
 // Lo barato va siempre y no cuesta nada: el tono va dentro de cada material, en el paso final del color
 // (CustomToneMapping), y la viñeta es CSS sobre el lienzo. El brillo pide dibujar la escena en una textura y
@@ -13,11 +13,25 @@ import { flags } from './flags.js';
 const THRESHOLD = 0.9, KNEE = 0.3, GLOW = 0.6;
 
 // Los sombreadores propios (cielo, partículas) suman <tonemapping_fragment> para pasar por acá también.
+// FG4: el color por tono (sin LUT ni pasada extra): cuánto queda el color de lo gris y de lo saturado, y el tinte de las
+// sombras y de las luces
+const GRADE = { DULL: 0.78, VIVID: 1.12, COLD: [0.9, 0.97, 1.12], WARM: [1.07, 1, 0.9] };
+const v3 = (c) => `vec3( ${c.map((x) => x.toFixed(3)).join(', ')} )`;
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
   'vec3 CustomToneMapping( vec3 color ) { return color; }',
-  /* glsl */ `vec3 CustomToneMapping( vec3 color ) {
+  /* glsl */ `#define GRADE_DULL ${GRADE.DULL.toFixed(3)}
+#define GRADE_VIVID ${GRADE.VIVID.toFixed(3)}
+#define GRADE_COLD ${v3(GRADE.COLD)}
+#define GRADE_WARM ${v3(GRADE.WARM)}
+vec3 CustomToneMapping( vec3 color ) {
     color = AgXToneMapping( color );
-    color = max( mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, 0.8 ), 0.0 );  // saturación 0,8
+    // FG4: en vez de apagar todo parejo (saturación 0,8), lo gris del mundo se apaga y lo que ya tiene color fuerte (la
+    // alomancia) lo conserva: cuanto más saturado, menos se toca
+    float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ), hi = max( color.r, max( color.g, color.b ) );
+    float sat = ( hi - min( color.r, min( color.g, color.b ) ) ) / max( hi, 1e-4 );
+    color = max( mix( vec3( l ), color, mix( GRADE_DULL, GRADE_VIVID, smoothstep( 0.3, 0.75, sat ) ) ), 0.0 );
+    // luces cálidas contra sombras frías: de día da el ocre de la ceniza, de noche (casi todo sombra) azul y gris
+    color *= mix( GRADE_COLD, GRADE_WARM, smoothstep( 0.04, 0.45, l ) );
     return pow( color / 0.18, vec3( 1.1 ) ) * 0.18;                                                  // contraste 1,1
   }`,
 );
