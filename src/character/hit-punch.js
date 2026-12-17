@@ -41,7 +41,7 @@ export const HIT_PUNCH = {
    *  they share BUDGET bits (the star always shows); only the first freezes (FREEZE) and marks the crosshair (MARK s).
    *  JOLT: the flinch (rad, s), pose only. RICOCHET: the coin flicks off (m/s back, up, side at most; coins.js). */
   COIN: { FLASH: 0.045, STAR: { LIFE: 0.07, SIZE: 0.45 }, SPARKS: 6, EXIT: 6, EXIT_SPEED: [3, 6], EXIT_CONE: 0.3,
-    WINDOW: 0.3, BUDGET: 24, FREEZE: 0.025, MARK: 0.12, JOLT: 0.2, JOLT_TIME: 0.18, RICOCHET: [1, 2.4, 0.8] },   // (L50: it still drops near him, < 1.5 m)
+    WINDOW: 0.3, BUDGET: 24, FREEZE: 0.025, MARK: 0.12, JOLT: 0.2, JOLT_TIME: 0.18, RICOCHET: [1, 2.4, 0.5] },   // (L50: it still drops near him, < 1.5 m; FG9: side 0.8 → 0.5, at 0.8 a coin thrown far aside rolled 1.55 m)
   /** The Steel Lance: the coin's look, bigger (its freeze and kick are a k 1 blow's: FREEZE, KICK). */
   SPEAR: { FLASH: 0.07, STAR: { LIFE: 0.09, SIZE: 0.6 }, SPARKS: 16, EXIT: 18, EXIT_SPEED: [5, 10], EXIT_CONE: 0.4, CHIP: 1.6 },
   /** Death: he falls and lies LIE game s, then swells INFLATE s (× 1 + SWELL, going white) and pops. */
