@@ -3,7 +3,7 @@ id: FG7
 dueño: Gabi
 tipo: vfx
 prioridad: media
-estado: no hecho
+estado: hecho
 relacionadas: [FG4, L92]
 ---
 ## Qué hay que hacer
@@ -20,3 +20,11 @@ De noche, en la plaza, la bruma se lee como bruma (no como niebla gris pareja) y
 
 ## Notas
 - 2026-12-12 — Fabri — Creada con el pulido de game feel.
+- 2026-12-17 — Gabi — Hecha y aprobada por Gabi.
+  1) Niebla de altura (`paint.js`, `FOG_HEIGHT`): en los materiales del mundo la niebla pesa A·e^(-y/H)+B (1, 0,4, 10 m), promediada de la cámara
+     al píxel: espesa en las calles, limpia arriba. De día y de noche. Los personajes (Standard) siguen con la niebla pareja de three.
+  2) Rayos de sol (`src/world/sun-rays.js`): de día y sin lluvia, cada 55 a 95 s (3 a 5 cada 5 minutos, Gabi) bajan 3 haces cálidos alrededor de
+     la cámara, durante 14 a 22 s. Más parados que el sol del atardecer (si no, salían acostados). Gabi los bajó de 9 a 3 y un 30 % de intensidad.
+     `?rayos=1` los deja prendidos.
+  3) La bruma de noche (`night-mist.js`) se abre siempre alrededor de Vin, a 2-4 m con el borde roto (`weather.player`, `main.js`). Color, el de hoy.
+  No se corrió `npm run check` (Gabi pidió no correrlos salvo que ella lo pida).

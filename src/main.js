@@ -247,6 +247,7 @@ if (playing) {
   nav = createNavigator({ heightAt: terrain.heightAt, meshes });   // FL2: la navmesh de los NPC (se genera cuando hay uno)
   setNavigator(nav);
   kredik?.attach(player.ctl);   // L64: el vitral y la pared del Pozo, que se sacan en juego
+  weather.player = player.ctl.position;   // FG7: la bruma se abre alrededor de Vin
   const thrown = Number(flags.get('lanzado')) || 0;   // (pruebas: salir lanzado hacia el norte a esa velocidad)
   if (thrown) player.ctl.launch(new THREE.Vector3(0, 5, -thrown));
 }

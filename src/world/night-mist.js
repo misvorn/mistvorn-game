@@ -41,12 +41,13 @@ export function createNightMist(scene) {
   }
   geo.setAttribute('aPlace', place); geo.setAttribute('aShape', shape);
   geo.instanceCount = COUNT;
-  const uniforms = { uNoise: { value: cloudNoise() }, uCount: { value: 0 }, uThick: { value: 0 }, uTime: { value: 0 }, uLevel: { value: 0 }, uLight: { value: new THREE.Color(0.0525, 0.056, 0.065) }, uDark: { value: new THREE.Color(0.006, 0.0065, 0.009) } };
+  const uniforms = { uNoise: { value: cloudNoise() }, uCount: { value: 0 }, uThick: { value: 0 }, uTime: { value: 0 }, uLevel: { value: 0 }, uLight: { value: new THREE.Color(0.0525, 0.056, 0.065) }, uDark: { value: new THREE.Color(0.006, 0.0065, 0.009) },
+    uPlayer: { value: new THREE.Vector3(0, -1e4, 0) } };   // FG7: la bruma se abre alrededor de Vin
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false,
     vertexShader: /* glsl */`
       attribute vec4 aPlace; attribute vec4 aShape; uniform float uTime, uCount, uThick;
-      varying vec2 vUv; varying vec3 vSeed; varying float vFade; varying float vOver;
+      varying vec2 vUv; varying vec3 vSeed; varying float vFade; varying float vOver; varying vec3 vWorld;
       void main() {
         vUv = uv;
         float life = uTime / aShape.w + aShape.z;
@@ -55,6 +56,7 @@ export function createNightMist(scene) {
         float d = length(mv.xyz);
         mv.xy += position.xy * aShape.xy;
         vec2 o = position.xy * aShape.xy;
+        vWorld = aPlace.xyz + vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * o.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * o.y;
         vOver = aPlace.y + o.x * viewMatrix[1][0] + o.y * viewMatrix[1][1] - aPlace.w;   // (cuánto sobre el suelo)
         gl_Position = projectionMatrix * mv;
         // nace y se deshace despacio; ni pegada a la cámara ni apareciendo de golpe en el borde
@@ -65,8 +67,8 @@ export function createNightMist(scene) {
         vFade = clamp((uCount - float(gl_InstanceID)) / 60.0, 0.0, 1.0) * (high ? 1.3 : 1.0) * (high ? mix(0.5, 1.0, pow(sin(3.14159 * fract(life)), 0.7)) : pow(sin(3.14159 * fract(life)), 0.7)) * (high ? 1.0 : 1.0 - smoothstep(8.0, 20.0, cameraPosition.y - aPlace.y)) * smoothstep(mix(3.5, 2.5, uThick), mix(10.0, 6.0, uThick), d) * (1.0 - smoothstep(${(BOX * 0.36).toFixed(1)}, ${(BOX * 0.49).toFixed(1)}, d));
       }`,
     fragmentShader: /* glsl */`
-      uniform float uTime, uLevel, uThick; uniform vec3 uLight, uDark; uniform sampler2D uNoise;
-      varying vec2 vUv; varying vec3 vSeed; varying float vFade; varying float vOver;
+      uniform float uTime, uLevel, uThick; uniform vec3 uLight, uDark, uPlayer; uniform sampler2D uNoise;
+      varying vec2 vUv; varying vec3 vSeed; varying float vFade; varying float vOver; varying vec3 vWorld;
       float fbm(vec2 p) { return texture2D(uNoise, p / 8.0).r; }
       void main() {
         if (vFade < 0.01) discard;
@@ -79,7 +81,9 @@ export function createNightMist(scene) {
         if (a < 0.01) discard;
         // panza oscura y lomo claro, como una nube con la luna arriba
         float lit = clamp(0.35 + q.y * 1.1 + (f - 0.5) * 1.9, 0.0, 1.0);
-        gl_FragColor = vec4(mix(uDark, uLight, lit), min(a * vFade * uLevel * mix(0.72, 1.15, uThick) * 1.3, 0.97));   // (FG4, Gabi: 30 % más densas) (muchas y ralas: donde una toca una pared, el corte casi no se ve)
+        // FG7 (Gabi): alrededor de Vin la bruma se abre siempre, con el borde roto por el mismo ruido
+        float open = smoothstep(1.6, 4.5, length((vWorld - uPlayer) * vec3(1.0, 0.7, 1.0)) + (f - 0.5) * 1.5);
+        gl_FragColor = vec4(mix(uDark, uLight, lit), min(a * open * vFade * uLevel * mix(0.72, 1.15, uThick) * 1.3, 0.97));   // (FG4, Gabi: 30 % más densas) (muchas y ralas: donde una toca una pared, el corte casi no se ve)
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -91,7 +95,8 @@ export function createNightMist(scene) {
   return {
     /** `count`: cuántas tiene que haber; llega de a poco (el clima cambia, no salta). */
     mesh, level: 0, count: MIST_LEVELS[1],
-    update(time, cam, heightAt = null) {
+    update(time, cam, heightAt = null, player = null) {
+      if (player) uniforms.uPlayer.value.copy(player);
       frame++;
       const dt = Math.min(Math.max(time - last, 0), 0.1); last = time;
       mesh.visible = this.level > 0.01;

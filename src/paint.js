@@ -25,10 +25,16 @@ const DOTS = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.0
 // La niebla de distancia exponencial como la de Godot (la de three es al cuadrado), y la bruma: nubes negras que se
 // arrastran por las calles con el viento, más densas a ras del suelo (dark_mist.gdshader). Se mira el ruido en el
 // píxel y a mitad de camino hacia la cámara, así una nube delante oscurece lo de atrás.
+// FG7 (Gabi): niebla de altura: más espesa abajo, en las calles, y más limpia arriba. Cuánto pesa a cada altura: A·e^(-y/H) + B; a lo
+// largo de la línea de la cámara al píxel se promedia (la integral cerrada), así de arriba se ve limpio y desde la calle, espeso.
+export const FOG_HEIGHT = { A: 1.0, B: 0.4, H: 10 };
 const FOG_GLSL = /* glsl */ `
   #ifdef USE_FOG
     #ifdef FOG_EXP2
-      float fogF = 1.0 - exp(-fogDensity * vFogDepth);
+      float yc = max(cameraPosition.y, -2.0), yp = max(vWPos.y, -2.0), dy = yp - yc;
+      float hk = abs(dy) < 0.05 ? exp(-yp / ${FOG_HEIGHT.H.toFixed(1)})
+        : ${FOG_HEIGHT.H.toFixed(1)} * (exp(-yc / ${FOG_HEIGHT.H.toFixed(1)}) - exp(-yp / ${FOG_HEIGHT.H.toFixed(1)})) / dy;
+      float fogF = 1.0 - exp(-fogDensity * vFogDepth * (${FOG_HEIGHT.A.toFixed(2)} * hk + ${FOG_HEIGHT.B.toFixed(2)}));   // FG7
     #else
       float fogF = smoothstep(fogNear, fogFar, vFogDepth);
     #endif
