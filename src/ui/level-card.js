@@ -7,7 +7,8 @@ import { keyName } from '../progression/progression.js';
 import { css, lightened, pen, skillIcon } from './glyphs.js';
 
 const CSS = `
-.lc{position:fixed;right:14px;top:14px;width:min(336px,calc(100vw - 28px));max-height:calc(100vh - 150px);overflow:hidden;z-index:6;
+/* LG15 (Gabi, 2026-12-18): baja debajo del minimapa, que ahora también está en las salas (antes: top 14px, max-height 100vh - 150px) */
+.lc{position:fixed;right:14px;top:262px;width:min(336px,calc(100vw - 28px));max-height:calc(100vh - 425px);overflow:hidden;z-index:6;
   pointer-events:none;color:#e9dfcf;font:13px/1.42 system-ui,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.8);--m:#b89f73;
   background:linear-gradient(160deg,rgba(30,24,20,.88),rgba(14,11,10,.82));border:1px solid rgba(184,159,115,.55);
   box-shadow:0 0 0 1px rgba(0,0,0,.6),0 10px 30px rgba(0,0,0,.45),inset 0 0 40px rgba(0,0,0,.35);
@@ -58,7 +59,7 @@ const CSS = `
 .lc-set canvas{width:20px;height:20px;flex:none}
 .lc-set kbd{margin-left:auto}
 .lc.fold .lc-more{display:none}
-@media (max-height:800px){.lc{zoom:.86}}
+@media (max-height:800px){.lc{zoom:.86;top:305px;max-height:calc((100vh - 425px) / .86)}}   /* (LG15: con zoom, top y alto se achican: 305 × 0,86 = 262) */
 @media (prefers-reduced-motion:reduce){.lc-goal.hit{animation:none}}
 `;
 

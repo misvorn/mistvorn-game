@@ -80,6 +80,7 @@ import { createInventoryWindow } from './ui/inventory-window.js';
 import { createHudCorner } from './ui/hud-corner.js';
 import { createEffects } from './ui/effects.js';
 import { createCityMap } from './ui/city-map.js';
+import { createMapMarks } from './ui/map-marks.js';
 import { createRoom, ROOMS, PROBE, flat } from './world/rooms.js';
 import { createDummies } from './world/dummies.js';
 import { createGuard, VISION_VIEW } from './character/guard.js';
@@ -675,6 +676,7 @@ function travel(x, z) {
   player.ctl.velocity.set(0, 0, 0);
 }
 const cityMap = player ? createCityMap({ renderer, scene, city, player,   // L23: minimapa y brújula
+  marks: createMapMarks({ player, camera, foes: () => [...soldiers, ...kolosses, ...allomancers], senses, tinSkills, copperSkills, metals, lockOn }),   // LG15
   places: ZONES.filter((zone) => tests || !zone[5]), travel: sala ? null : travel,
   onToggle: (open) => { if (slots) { slots.blocked = open; if (open) slots.releaseAll(); } } }) : null;
 if (vials) {

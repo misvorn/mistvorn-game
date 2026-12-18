@@ -44,17 +44,34 @@ const SPEAR = { LENGTH: 2.0, HEAD: 0.22, BEHIND: 0.85, CARRY: 0.7 };
 const UP_Y = new THREE.Vector3(0, 1, 0);
 /** FE1: si se dibuja en el piso hacia dónde ve cada guardia (lo pone main.js: en las salas y con el estaño encendido). */
 export const VISION_VIEW = { show: () => true };
-/** FE1 (provisional, hasta LG13 de Gabi): su vista en el piso. Un abanico de frente con todo el alcance, los costados cortos y una
- *  línea donde llega agachada. Hacia +z local; el grupo gira con él y escala con su alcance. */
+/** FE1 (provisional, hasta LG13 de Gabi): su vista en el piso. Un abanico de frente con todo el alcance y los costados cortos, que se
+ *  difumina (LG15). Hacia +z local; el grupo gira con él y escala con su alcance. */
 function createVisionCone(scene) {
-  const G = GUARD, group = new THREE.Group(), mat = (o) => new THREE.MeshBasicMaterial({ color: 0xe8dcc0, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
-  const fan = (r0, r1, from, len) => new THREE.RingGeometry(r0, r1, 32, 1, -Math.PI / 2 + from, len).rotateX(-Math.PI / 2);
-  const front = new THREE.Mesh(fan(0, 1, -G.FOV, 2 * G.FOV), mat(0.24));
-  const sides = [-1, 1].map((k) => new THREE.Mesh(fan(0, G.SIDE_REACH, k > 0 ? G.FOV : -G.SIDE, G.SIDE - G.FOV), mat(0.13)));
-  const crouch = new THREE.Mesh(fan(G.CROUCH_NOTICE - 0.012, G.CROUCH_NOTICE + 0.012, -G.FOV, 2 * G.FOV), mat(0.6));
-  const edge = new THREE.Mesh(fan(0.97, 1, -G.FOV, 2 * G.FOV), mat(0.7));   // (where his sight ends: the line to stay out of)
-  group.add(front, ...sides, crouch, edge);
+  // LG15 (Gabi, 2026-12-18): sin bordes ni líneas: el abanico se difumina hasta desaparecer, hacia el alcance y hacia los costados; donde
+  // te ve agachada, apenas un poco más claro. Un solo disco con su shader (afuera del abanico, nada).
+  const G = GUARD, group = new THREE.Group(), color = new THREE.Color(0xe8dcc0);
+  const material = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: color } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 uColor; varying vec2 vP;
+      void main() {
+        float r = length(vP), a = abs(atan(vP.x, vP.y));
+        float side = smoothstep(${G.FOV.toFixed(3)} - 0.12, ${G.FOV.toFixed(3)} + 0.12, a);   // 0 de frente, 1 de costado
+        float reach = mix(1.0, ${G.SIDE_REACH.toFixed(3)}, side);
+        float fade = 1.0 - smoothstep(reach * 0.35, reach, r);   // se apaga hacia donde llega
+        fade *= 1.0 - smoothstep(${G.SIDE.toFixed(3)} - 0.35, ${G.SIDE.toFixed(3)}, a);   // y hacia la espalda
+        float d = (r - ${G.CROUCH_NOTICE.toFixed(3)}) / 0.05, crouch = exp(-d * d) * (1.0 - side) * 0.5;   // agachada: apenas
+        float alpha = (0.108 * fade + 0.036 * crouch) * smoothstep(0.0, 0.08, r);
+        if (alpha < 0.002) discard;
+        gl_FragColor = vec4(uColor, alpha);
+        #include <colorspace_fragment>
+      }`,
+  });
+  material.color = color;   // (tint() cambia este color)
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), material);
+  group.add(disc);
   group.traverse((o) => { o.renderOrder = 2; });
+  group.userData.noMap = true;   // (LG15: no sale en la foto del minimapa)
   scene?.add(group);
   return { group, tint(c) { group.traverse((o) => o.material?.color.setHex(c)); } };
 }

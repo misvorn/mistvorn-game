@@ -189,7 +189,7 @@ function shell(geometry) {
       void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
     fragmentShader: /* glsl */ `uniform vec3 uTint; uniform float uStrength; varying vec3 vN, vV;
       void main() {
-        float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.5);
+        float rim = pow(max(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0), 2.5);
         gl_FragColor = vec4(uTint * rim * uStrength, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

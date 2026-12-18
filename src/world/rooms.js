@@ -16,15 +16,36 @@ export const ROOMS = [
   ['prueba-peltre', 'Prueba: peltre'], ['prueba-estano', 'Prueba: estaño'], ['prueba-cinc', 'Prueba: cinc'],
   ['prueba-laton', 'Prueba: latón'], ['prueba-cobre', 'Prueba: cobre'], ['prueba-bronce', 'Prueba: bronce'],
   ['prueba-luz', 'Prueba: luz y rincones'],   // FG6: rincones, cajas y columnas para comparar la oclusión (?ao=suave|marcada|0)
+  ['prueba-mapa', 'Prueba: minimapa y estaño'],   // LG15: cómo se marca la gente en el minimapa, a través de paredes
 ];
 // lo que cada sala de prueba pide, como si viniera en la URL (main.js lo suma a los flags)
 export const PROBE = {
   'prueba-peltre': { probar: 'peltre', soldados: '3' }, 'prueba-estano': { probar: 'estaño', soldados: '3' },
   'prueba-cinc': { probar: 'cinc', soldados: '3' }, 'prueba-laton': { probar: 'latón', soldados: '3', herido: '' },
-  'prueba-cobre': { probar: 'cobre', soldados: '3' }, 'prueba-bronce': { probar: 'bronce', soldados: '2', alomanticos: 'lanzamonedas,violento' },
+  'prueba-cobre': { probar: 'cobre', soldados: '3' },
+  'prueba-mapa': { probar: 'estaño,bronce,cobre', soldados: '6', alomanticos: 'nacido,ojo,lanzamonedas' }, 'prueba-bronce': { probar: 'bronce', soldados: '2', alomanticos: 'lanzamonedas,violento' },
 };
 const PROBE_TEXT = 'Los poderes están en las teclas de la barra (1-5, R, F, Z, X, C). Los soldados están adelante; Esc → Salas para cambiar de metal.';
 export const flat = () => 0;
+/** LG15 (Gabi, 2026-12-18): el cono de los guardias de las salas, sin bordes: se difumina hacia el alcance y hacia los costados (antes,
+ *  un abanico liso al 12 %). Hacia +x local; `material.color` lo tiñe. */
+function softCone() {
+  const color = new THREE.Color(0xffd070);
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: color } }, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 uColor; varying vec2 vP;
+      void main() {
+        float r = length(vP) / ${GUARD.SEE.toFixed(2)}, a = abs(atan(vP.y, vP.x));
+        float alpha = 0.096 * (1.0 - smoothstep(0.3, 1.0, r)) * (1.0 - smoothstep(${(GUARD.ANGLE - 0.35).toFixed(3)}, ${GUARD.ANGLE.toFixed(3)}, a)) * smoothstep(0.0, 0.05, r);
+        if (alpha < 0.002) discard;
+        gl_FragColor = vec4(uColor, alpha);
+        #include <colorspace_fragment>
+      }`,
+  });
+  m.color = color;
+  return m;
+}
 // los guardias: ven en un cono (agachado, a la mitad) y huelen el metal que quemes sin cobre
 export const GUARD = { SEE: 15, SEE_LOW: 7, ANGLE: 0.96, SMELL: 18, SEEN: 1.4, SMELLED: 0.8, CALM: 0.6 };
 const GOAL = [0, -46];
@@ -41,6 +62,8 @@ const TEXT = {
   'prueba-laton': PROBE_TEXT + ' El soldado de la izquierda arranca herido.', 'prueba-cobre': PROBE_TEXT,
   'prueba-luz': 'Rincones, cajas y columnas para ver la luz. Compará ?ao=suave, ?ao=marcada y ?ao=0 (sin), y ?hora=dia o noche.',
   'prueba-bronce': PROBE_TEXT + ' Al fondo, dos alománticos.',
+  'prueba-mapa': 'Mirá el minimapa. Blanco: los que ves; brumoso: los que oís o percibís con estaño; borde de color: alomántico descubierto (prismático, nacido de la bruma). '
+    + 'Probá los estados del estaño (oído, Sentidos extremos, Marca del cazador: mira; Rastro: huellas), bronce y la nube de cobre. Detrás de las paredes hay soldados y alománticos.',
 };
 const BURN = { hierro: ['iron'], acero: ['steel'], detectar: ['tin', 'bronze'], balanceo: ['iron'], vuelo: ['steel'] };
 
@@ -166,6 +189,10 @@ export function createRoom(id, { scene, registry, physics }) {
     case 'prueba-peltre': case 'prueba-estano': case 'prueba-cinc': case 'prueba-laton': case 'prueba-cobre': case 'prueba-bronce':
       lamps([[-8, 4], [8, 4]]);   // (piso libre: los soldados los pone main.js con PROBE)
       break;
+    case 'prueba-mapa':   // LG15: paredes entre vos y la gente: unos a la vista, otros tapados
+      wall(10, 4, 0.8, -6, 0); wall(0.8, 4, 8, 3, -4); wall(24, 5, 0.8, 0, -7.5);   // (los soldados quedan en z -4 a -11; los alománticos, en -10 a -13)
+      lamps([[-8, 6], [8, 6]]);
+      break;
     case 'prueba-luz':   // FG6
       wall(14, 5, 0.8, 0, -10); wall(0.8, 5, 12, -7, -4); wall(0.8, 3, 6, 7, -7);   // un rincón en L y un muro bajo
       box(1.2, 1.2, 1.2, MAT.WOOD, -5.6, -8.6); box(1.2, 1.2, 1.2, MAT.WOOD, -4.3, -8.8); box(1, 1, 1, MAT.WOOD, -5.5, -8.7, { y: 1.2, sink: 0 });   // cajas en el rincón
@@ -181,8 +208,8 @@ export function createRoom(id, { scene, registry, physics }) {
 
   // el cono de lo que ve cada guardia, en el piso
   const guards = people.filter((p) => p.seeker).map((person) => {
-    const cone = new THREE.Mesh(new THREE.CircleGeometry(GUARD.SEE, 24, -GUARD.ANGLE, GUARD.ANGLE * 2).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0.12, depthWrite: false }));
+    const cone = new THREE.Mesh(new THREE.CircleGeometry(GUARD.SEE, 32, -GUARD.ANGLE, GUARD.ANGLE * 2).rotateX(-Math.PI / 2), softCone());
+    cone.userData.noMap = true;
     scene.add(cone);
     return { person, cone, facing: new THREE.Vector3(1, 0, 0), last: person.position.clone() };
   });
