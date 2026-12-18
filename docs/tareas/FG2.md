@@ -4,7 +4,7 @@ dueño: Gabi
 tipo: vfx
 prioridad: media
 estado: hecho
-relacionadas: [FL4, FL5, F28, F30, LG2, GL8, GL9, GF4, GE9]
+relacionadas: [FL4, FL5, F28, F30, LG2, GL8, GL9, GF4, GE9, GL16]
 ---
 ## Qué hay que hacer
 Los efectos del combate cuerpo a cuerpo contra NPC, con los eventos de FL4 (`attack:start`, `attack:hit`,
@@ -87,3 +87,9 @@ distinguen por efecto, y lo elegido (Effekseer, three.quarks o lo propio de `vfx
 - 2026-12-12 — Gabi — Cerrada: los seis tickets aprobados por Gabi y mergeada a develop, sin los chequeos de la regla 15 (pedido de
   Gabi). La sala `?sala=prueba-golpes` **queda** pese a la regla 21, porque la usan GL8, GL9, GF4 y GE9: borrarla al cerrar esas
   (con `npc.onlyAttack`). Integración: GE9.
+- 2026-12-18 — Gabi — Zonas de los golpes, de nuevo (rama `LG15-zonas`): rojo más puro y fuerte (`ZONE_RED` 1, 0.08, 0.05;
+  `ZONE_POWER` 0.34 / 0.8 / 1.2) y en **volumen**, difuminado, sin bordes ni líneas. Lanzas (estocada y carga): un huevo alargado que
+  flota a la altura del golpe; barrido: una porción de disco abombado; koloss: paredes desde el piso (aplastón) y, en el golpe al piso,
+  dos cilindros: la explosión alrededor y los puños, adelante, más alto y más fuerte. La lógica (altura del golpe, esquivar saltando o
+  por abajo, el doble en los puños) es de Lucho: **GL16**. Sin `npm run check` (pedido de Gabi). (Aprobado por Gabi el 2026-12-18:
+  "me re gusta".)
