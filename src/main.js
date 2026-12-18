@@ -94,6 +94,7 @@ import { createLevel } from './levels/level.js';
 import { findChallenge } from './levels/challenges.js';
 import { createChallengeMode, createRecords } from './levels/challenge-mode.js';
 import { createChallengeHud } from './ui/challenge-hud.js';
+import { createChallengeGhost } from './ui/challenge-ghost.js';   // LG12
 import { showNoWebGPU } from './ui/no-webgpu.js';
 import { createLevelCard } from './ui/level-card.js';
 import { DIFFICULTY, setDifficulty, setNavigator, NPCS, SIGHT_VIEW } from './character/npc.js';
@@ -632,6 +633,7 @@ if (vitals) {
 stage?.go(challengeDef?.station ?? 0);   // (F35; after the death and the respawn of above)
 // L92: un desafío (levels/challenge-mode.js): el reloj, ganar o perder y el mejor tiempo; la pantalla es mínima (ui/challenge-hud.js, G23)
 const challenge = stage && challengeDef ? createChallengeMode({ level: stage, challenge: challengeDef, player, vitals, records: createRecords(), hud: createChallengeHud() }) : null;
+const challengeGhost = challenge ? createChallengeGhost({ scene, mode: challenge, metals }) : null;   // LG12: el fantasma de tu mejor vuelta
 // L16: la barra inferior de Godot; L22: con los efectos que te afectan encima
 const hurtVignette = vitals ? createDamageVignette({ vitals }) : null;   // G7: el rojo del daño
 const portrait = vitals && player ? createPortrait({ player }) : null;   // G8: Vin pintada en el retrato
@@ -781,6 +783,7 @@ function frame(real) {
     encounter?.update(clock.dt);   // L52
     stage?.update(clock.dt);       // F35
     challenge?.update(clock.dt);   // L92
+    challengeGhost?.update(clock.dt, player.ctl.position);   // LG12
     if (nav && NPCS.size) nav.update(player.ctl.position);   // FL2
     kredik?.update(clock.dt, player.ctl.position);   // L64
     life?.update(clock.dt, clock.time, camera);      // L67
@@ -853,7 +856,7 @@ if (player && !lab) {
   createWorldPanel({ weather, quality, hud: targetHud, sala, progress, vitals, save, canvas: renderer.domElement });   // L57: el menú de Escape
   if (tests || flags.has('debug')) createTasksPanel({ metals });   // (L56: el panel P de pruebas, solo probando)
 }
-if (flags.has('debug')) window.game = { stage, challenge, levels: LEVELS, aim, brassSkills, zincSkills, copperSkills, tinSkills, ironSkills, npcEvents: NPC_EVENTS, announceIncoming, party, hitPunch, charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
+if (flags.has('debug')) window.game = { stage, challenge, challengeGhost, levels: LEVELS, aim, brassSkills, zincSkills, copperSkills, tinSkills, ironSkills, npcEvents: NPC_EVENTS, announceIncoming, party, hitPunch, charStats, statsWindow, lockOn, kredik, landmarks, manor, region, life, terris, nav, NAV, encounter, crowd: player ? crowdFor(player.ctl.position) : null, testPanel, enemies, soldiers, kolosses, spawnKoloss, randomSize, npcEvents: NPC_EVENTS, allomancers, brassSkills, copperSkills, bronzeSkills, melee, steelSkills, pewterSkills, tinSkills, emotions, renderer, scene, camera, clock, quality, physics, demo, terrain, city, houses, portico, breakHouse, progress, save, slots, vitals, hurtVignette, abilityBar, skillWindow, vials, inventory, hudCorner, cityMap, targetHud, breach, weather, player, metals, metalList, registry, coins, steel, vfx, pieces, senses, people, room, paint, post, net, sfx };
 // L29: para probar a mano los estados de los NPC desde la consola: game.poner('domado') (al soldado más cerca), 30 s
 if (flags.has('debug')) window.game.poner = (estado, segundos = 30) => {
   const near = soldiers.filter((s) => !s.down).sort((a, b) => a.position.distanceTo(player.ctl.position) - b.position.distanceTo(player.ctl.position))[0];
