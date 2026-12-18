@@ -11,6 +11,10 @@ import * as THREE from 'three';
 import { flags } from './flags.js';
 
 const THRESHOLD = 0.9, KNEE = 0.3, GLOW = 0.6;
+// FG6: los rincones (donde se juntan paredes, piso y cajas) se oscurecen: oclusión ambiental sacada solo de la profundidad, a
+// media resolución, y borroneada. Dos versiones para que Gabi elija (?ao=suave|marcada|0): radio en metros y fuerza. Lejos se
+// apaga (FADE, m). Solo con la pasada (media y alta; en baja no hay: quality.set.ao).
+export const AO = { suave: { RADIUS: 0.7, STRENGTH: 0.7 }, marcada: { RADIUS: 1.3, STRENGTH: 1.5 }, FADE: [35, 60], SAMPLES: 12 };
 
 // Los sombreadores propios (cielo, partículas) suman <tonemapping_fragment> para pasar por acá también.
 // FG4: el color por tono (sin LUT ni pasada extra): cuánto queda el color de lo gris y de lo saturado, y el tinte de las
@@ -48,6 +52,9 @@ export function createPost(renderer, quality) {
   const size = new THREE.Vector2();
   const half = { type: THREE.HalfFloatType, depthBuffer: false };
   const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  sceneTarget.depthTexture = new THREE.DepthTexture(1, 1);   // (FG6: para la oclusión)
+  const aoA = new THREE.WebGLRenderTarget(1, 1, half), aoB = new THREE.WebGLRenderTarget(1, 1, half);
+  const aoKind = AO[flags.get('ao') ?? 'marcada'] ?? null;   // (Gabi eligió la marcada)
   const a = new THREE.WebGLRenderTarget(1, 1, half), b = new THREE.WebGLRenderTarget(1, 1, half);
   const airTarget = new THREE.WebGLRenderTarget(1, 1, half), air = { scene: new THREE.Scene(), active: false };
   const clear = new THREE.Color();
@@ -75,16 +82,37 @@ export function createPost(renderer, quality) {
       c += (texture2D(tMap, vUv + uStep * 3.2308).rgb + texture2D(tMap, vUv - uStep * 3.2308).rgb) * 0.0703;
       gl_FragColor = vec4(c, 1.0);
     }`, { tMap: { value: null }, uStep: { value: new THREE.Vector2() } });
+  // FG6: la oclusión (alchemy AO): por cada píxel, ¿cuánta geometría cercana hay por encima de su cara?
+  const occlusion = pass(/* glsl */ `
+    uniform sampler2D tDepth; uniform mat4 uProj, uInvProj; uniform float uRadius, uStrength; varying vec2 vUv;
+    vec3 at(vec2 uv) { vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, texture2D(tDepth, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+    void main() {
+      float d = texture2D(tDepth, vUv).r;
+      if (d >= 0.99999) { gl_FragColor = vec4(1.0); return; }
+      vec3 p = at(vUv), n = normalize(cross(dFdx(p), dFdy(p)));
+      float r = uRadius * uProj[1][1] * 0.5 / -p.z, sum = 0.0, spin = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+      for (int i = 0; i < ${AO.SAMPLES}; i++) {
+        float k = (float(i) + 0.5) / ${AO.SAMPLES.toFixed(1)}, a = spin + float(i) * 2.3999;
+        vec3 v = at(vUv + vec2(cos(a), sin(a)) * r * k * vec2(uProj[1][1] / uProj[0][0], 1.0)) - p;
+        float vv = dot(v, v);
+        sum += max(dot(v, n) - 0.02 * -p.z, 0.0) / (vv + 0.01) * (1.0 - smoothstep(uRadius * uRadius, 4.0 * uRadius * uRadius, vv));
+      }
+      float ao = max(1.0 - uStrength * 2.0 * sum / ${AO.SAMPLES.toFixed(1)}, 0.0);
+      ao = mix(ao, 1.0, smoothstep(${AO.FADE[0].toFixed(1)}, ${AO.FADE[1].toFixed(1)}, -p.z));
+      gl_FragColor = vec4(vec3(ao), 1.0);
+    }`, { tDepth: { value: sceneTarget.depthTexture }, uProj: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() },
+      uRadius: { value: 1 }, uStrength: { value: 1 } });
   const compose = pass(/* glsl */ `
-    uniform sampler2D tScene, tGlow, tAir; uniform float uGlow, uAir; varying vec2 vUv;
+    uniform sampler2D tScene, tGlow, tAir, tAO; uniform float uGlow, uAir, uAO; varying vec2 vUv;
     void main() {
       vec2 off = texture2D(tAir, vUv).rg * uAir;   // el aire dobla la imagen, con apenas dispersión en los colores
       vec3 c = vec3(texture2D(tScene, vUv + off).r, texture2D(tScene, vUv + off * 1.04).g, texture2D(tScene, vUv + off * 1.08).b);
+      c *= mix(1.0, texture2D(tAO, vUv).r, uAO);   // FG6: los rincones
       gl_FragColor = vec4(c + texture2D(tGlow, vUv + off).rgb * uGlow, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`, { tScene: { value: sceneTarget.texture }, tGlow: { value: a.texture }, tAir: { value: airTarget.texture },
-      uGlow: { value: GLOW }, uAir: { value: 0 } }, true);
+      uGlow: { value: GLOW }, uAir: { value: 0 }, tAO: { value: aoA.texture }, uAO: { value: 0 } }, true);
 
   const run = (material, target) => {
     quad.material = material;
@@ -113,6 +141,7 @@ export function createPost(renderer, quality) {
         a.setSize(Math.max(1, size.x >> 2), Math.max(1, size.y >> 2));
         b.setSize(a.width, a.height);
         airTarget.setSize(Math.max(1, size.x >> 1), Math.max(1, size.y >> 1));
+        aoA.setSize(airTarget.width, airTarget.height); aoB.setSize(airTarget.width, airTarget.height);
       }
       renderer.setRenderTarget(sceneTarget);
       renderer.render(scene, camera);
@@ -124,6 +153,16 @@ export function createPost(renderer, quality) {
         renderer.setRenderTarget(airTarget);
         renderer.render(air.scene, camera);
         renderer.setClearColor(clear, alpha);
+      }
+      const ao = aoKind && quality.set.ao;
+      compose.uniforms.uAO.value = ao ? 1 : 0;
+      if (ao) {   // FG6
+        const u = occlusion.uniforms;
+        u.uProj.value.copy(camera.projectionMatrix); u.uInvProj.value.copy(camera.projectionMatrixInverse);
+        u.uRadius.value = aoKind.RADIUS; u.uStrength.value = aoKind.STRENGTH;
+        run(occlusion, aoA);
+        blur.uniforms.tMap.value = aoA.texture; blur.uniforms.uStep.value.set(1 / aoA.width, 0); run(blur, aoB);
+        blur.uniforms.tMap.value = aoB.texture; blur.uniforms.uStep.value.set(0, 1 / aoA.height); run(blur, aoA);
       }
       compose.uniforms.uGlow.value = bloom ? GLOW : 0;
       if (!bloom) { run(compose, null); return; }
