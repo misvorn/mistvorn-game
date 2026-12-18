@@ -16,17 +16,19 @@ import * as THREE from 'three';
 import { district, gates, inside } from '../world/city-plan.js';
 import { CAMON, CANTONS, DOCKS, GARRISON, HILL, KEEPS, MARKET, RITE_HOUSE, SQUARES, WORKSHOP } from '../world/places.js';
 import { css, pen, ring, alpha, GOLD, GOLD_LIGHT } from './glyphs.js';
+import { METALS } from '../allomancy/metals.js';
 
 // (L58: la foto cubre todo el mapa grande, de Kredik Shaw a la aldea del sur y del foso al río: 2 px por metro)
 const MAP_CENTER = [250, 160], MAP_SIZE = 2600, MAP_PX = 3600;   // centro (XZ) y lado de la foto en metros; píxeles (L61: la ciudad calcada, el lago, el foso y la aldea)
 const MINI_SIZE = 220, MINI_METERS = 180, MARGIN = 16, PAD = 14;   // PAD: lugar para el aro y la medalla de la N
 const PAPER = [0.86, 0.79, 0.64], INK = [0.09, 0.08, 0.065], OLD_PAPER = [0.66, 0.58, 0.44];
 const PANEL_TOP = [0.085, 0.09, 0.11, 0.9], PANEL_BOTTOM = [0.03, 0.033, 0.045, 0.9];
-const COMPASS = [560, 34], SPAN = Math.PI * 0.75;   // la tira abarca 135°
-const CARDINALS = [['N', 0], ['NE', -Math.PI / 4], ['E', -Math.PI / 2], ['SE', -Math.PI * 0.75], ['S', Math.PI],
-  ['SO', Math.PI * 0.75], ['O', Math.PI / 2], ['NO', Math.PI / 4]];
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const ROOM_METERS = 400, ROOM_PX = 1600, ROOM_MINI = 60, ROOM_RETAKE = 120;   // LG15: la foto de una sala, y cuánto muestra el minimapa ahí (m)
 const MARK = [0.85, 0.65, 0.3];   // Cazar (compass_bar.gd)
+const TIN = [0.82, 0.86, 0.7], COPPER = [0.78, 0.47, 0.3], FOE = [0.95, 0.93, 0.88];   // LG15: estaño y cobre (metals.js), los que ves (Gabi: en blanco)
+const LOCKED = [0.95, 0.15, 0.12];   // LG15: el seleccionado con la ruedita
+const PRISM = ['#ff6b6b', '#ffd36b', '#8bff8b', '#6bd7ff', '#b48bff', '#ff6b6b'];   // LG15: el borde de un nacido de la bruma
+const METAL_RGB = (m) => [...(METALS[m]?.color ?? [0.8, 0.8, 0.8]), 1];
 /** L58: el mapa grande muestra la foto entera; con la rueda se acerca hasta BIG_MIN m de lado. */
 /** El cursor del mapa grande: una flecha dorada con borde oscuro (la punta en 2, 2). */
 const POINTER = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><path d="M2 2 L2 20 L7 15 L11 23 L14.5 21.5 L10.5 13.5 L17.5 13.5 Z" fill="#f2dba8" stroke="#140f08" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.5 6.5 L4.5 15 L7.5 12" fill="none" stroke="#b89e72" stroke-width="1"/></svg>')}") 2 2, pointer`;
@@ -65,19 +67,19 @@ function icon(ctx, kind, x, y) {
 }
 
 /** La foto cenital de la ciudad, ya en pergamino (un canvas de MAP_PX). */
-function capture(renderer, scene, city) {
-  const cam = new THREE.OrthographicCamera(-MAP_SIZE / 2, MAP_SIZE / 2, MAP_SIZE / 2, -MAP_SIZE / 2, 1, 2000);
-  cam.position.set(MAP_CENTER[0], 900, MAP_CENTER[1]);
+function capture(renderer, scene, city, A) {   // A: { c: [x, z], s: lado en m, px } (LG15: en las salas, la sala)
+  const cam = new THREE.OrthographicCamera(-A.s / 2, A.s / 2, A.s / 2, -A.s / 2, 1, 2000);
+  cam.position.set(A.c[0], 900, A.c[1]);
   cam.up.set(0, 0, -1);   // el norte (-Z) arriba
-  cam.lookAt(MAP_CENTER[0], 0, MAP_CENTER[1]);
-  const rt = new THREE.WebGLRenderTarget(MAP_PX, MAP_PX);
+  cam.lookAt(A.c[0], 0, A.c[1]);
+  const rt = new THREE.WebGLRenderTarget(A.px, A.px);
   rt.texture.colorSpace = THREE.SRGBColorSpace;
   // sin niebla ni partículas, con todas las casas y una luz pareja para que se lea
   // (F42: la niebla se pone en cero, no se saca: sin ella three compila otra vez cada material de la ciudad)
   const fog = scene.fog?.density, bg = scene.background, hidden = [];
   if (scene.fog) scene.fog.density = 0;
   scene.background = new THREE.Color(0.1, 0.09, 0.08);
-  scene.traverse((o) => { if (o.visible && (o.isPoints || o.isSprite)) { hidden.push(o); o.visible = false; } });
+  scene.traverse((o) => { if (o.visible && (o.isPoints || o.isSprite || o.userData.noMap)) { hidden.push(o); o.visible = false; } });   // (LG15: noMap, la vista de los guardias)
   const undoCity = city?.showAll() ?? (() => {});
   const light = new THREE.AmbientLight(new THREE.Color(0.9, 0.84, 0.74), 1.3);
   scene.add(light);
@@ -89,17 +91,17 @@ function capture(renderer, scene, city) {
   for (const o of hidden) o.visible = true;
   if (scene.fog) scene.fog.density = fog;
   scene.background = bg;
-  const px = new Uint8Array(MAP_PX * MAP_PX * 4);
-  renderer.readRenderTargetPixels(rt, 0, 0, MAP_PX, MAP_PX, px);
+  const px = new Uint8Array(A.px * A.px * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, A.px, A.px, px);
   rt.dispose();
   // G9: tinta sobre papel viejo (la luz de la foto va de INK a OLD_PAPER, con algo de su color); y la imagen al
   // derecho (el GL la da de abajo arriba)
   const out = document.createElement('canvas');
-  out.width = out.height = MAP_PX;
-  const ctx = out.getContext('2d'), img = ctx.createImageData(MAP_PX, MAP_PX), d = img.data;
-  for (let y = 0; y < MAP_PX; y++) {
-    const src = (MAP_PX - 1 - y) * MAP_PX * 4, dst = y * MAP_PX * 4;
-    for (let x = 0; x < MAP_PX * 4; x += 4) {
+  out.width = out.height = A.px;
+  const ctx = out.getContext('2d'), img = ctx.createImageData(A.px, A.px), d = img.data;
+  for (let y = 0; y < A.px; y++) {
+    const src = (A.px - 1 - y) * A.px * 4, dst = y * A.px * 4;
+    for (let x = 0; x < A.px * 4; x += 4) {
       const c = [px[src + x] / 255, px[src + x + 1] / 255, px[src + x + 2] / 255];
       // los techos (color fuerte) en tinta, el suelo en papel: así se leen las manzanas
       const sat = Math.max(...c) - Math.min(...c), lum = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
@@ -114,17 +116,19 @@ function capture(renderer, scene, city) {
 
 export function createCityMap({ renderer, scene, city, player, marks = () => [], places = [], travel = null, onToggle = () => {} }) {
   const layer = (style) => { const c = document.createElement('canvas'); c.style.cssText = `position:fixed;pointer-events:none;z-index:5;${style}`; document.body.appendChild(c); return c; };
-  const mini = city ? layer(`top:${MARGIN - PAD}px;right:${MARGIN - PAD}px`) : null;
+  const mini = player ? layer(`top:${MARGIN - PAD}px;right:${MARGIN - PAD}px`) : null;
   const label = city ? document.createElement('div') : null;
   if (label) {
     // la placa del barrio, centrada bajo el aro, con las esquinas cortadas como los paneles
-    label.style.cssText = `position:fixed;top:${MARGIN + MINI_SIZE + 8}px;right:${MARGIN + MINI_SIZE / 2}px;transform:translateX(50%);`
+    label.style.cssText = `position:fixed;top:${MARGIN + MINI_SIZE + 18}px;right:${MARGIN + MINI_SIZE / 2}px;transform:translateX(50%);`
       + 'pointer-events:none;z-index:5;white-space:nowrap;padding:3px 14px 4px;font:600 12px system-ui,sans-serif;letter-spacing:.08em;'
       + `text-transform:uppercase;color:${css(GOLD_LIGHT)};background:linear-gradient(${css(PANEL_TOP)},${css(PANEL_BOTTOM)});`
       + `box-shadow:inset 0 0 0 1px ${css(GOLD, 0.75)};clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,7px 100%,0 50%)`;
     document.body.appendChild(label);
   }
-  const compass = layer('top:10px;left:50%;transform:translateX(-50%)');
+  // LG15 (Gabi, 2026-12-18): la brújula vive en el aro del minimapa (también en las salas, como afuera) y arriba al centro queda libre
+  let area = city ? { c: MAP_CENTER, s: MAP_SIZE, px: MAP_PX } : null;   // (en las salas: ROOM_METERS alrededor de donde arrancás)
+  const miniM = () => (city ? MINI_METERS : ROOM_MINI);   // (m que muestra el minimapa)
   // L58: el mapa grande, a pantalla completa; recibe el mouse (para el clic que viaja)
   const big = player && city ? layer('inset:0;z-index:22;display:none;pointer-events:auto;background:rgba(6,5,4,.82)') : null;
   if (big) { big.style.cursor = POINTER; big.dataset.map = 'grande'; }
@@ -148,8 +152,8 @@ export function createCityMap({ renderer, scene, city, player, marks = () => [],
     ctx.fillStyle = css(INK); ctx.fillRect(0, 0, W, W);
     if (photo) {
       // la foto en metros: MINI_METERS caben en MINI_SIZE px, con el jugador al centro
-      const k = MAP_PX / MAP_SIZE, half = (MINI_METERS / 2) * k;
-      const u = (x - MAP_CENTER[0] + MAP_SIZE / 2) * k, v = (z - MAP_CENTER[1] + MAP_SIZE / 2) * k;
+      const k = area.px / area.s, half = (miniM() / 2) * k;
+      const u = (x - area.c[0] + area.s / 2) * k, v = (z - area.c[1] + area.s / 2) * k;
       ctx.drawImage(photo, u - half, v - half, half * 2, half * 2, PAD, PAD, MINI_SIZE, MINI_SIZE);
     }
     const shade = ctx.createRadialGradient(c[0], c[1], R * 0.55, c[0], c[1], R);   // los bordes se hunden en la sombra
@@ -164,49 +168,67 @@ export function createCityMap({ renderer, scene, city, player, marks = () => [],
     ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.62, s * 0.7); ctx.lineTo(0, s * 0.3); ctx.lineTo(-s * 0.62, s * 0.7); ctx.closePath();
     ctx.fillStyle = css(GOLD_LIGHT); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(10,8,5,.9)'; ctx.stroke();
     ctx.restore();
-    const k = MINI_SIZE / MINI_METERS;   // Cazar: los alománticos, más grandes y del color del bronce
-    for (const m of marks()) {
-      const dx = (m.x - x) * k, dz = (m.z - z) * k;
-      if (Math.hypot(dx, dz) < R - 4) g.circle([c[0] + dx, c[1] + dz], 5, MARK);
-    }
+    drawMarks(ctx, g, c, R, x, z);
     ring(g, c, R + 1, 5, GOLD);
-    // la medalla de la N, sobre el aro arriba
-    const n = [c[0], c[1] - R - 1];
-    g.circle(n, 11, [0.05, 0.05, 0.07, 0.95]);
-    ring(g, n, 11, 2, GOLD);
-    ctx.font = '700 12px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = css(GOLD_LIGHT);
-    ctx.fillText('N', n[0], n[1] + 4.5);
+    // LG15 (Gabi, 2026-12-18): las medallas de N, E, S y O sobre el aro (el minimapa queda fijo, con el norte arriba); la N, dorada y más grande
+    ctx.textAlign = 'center';
+    for (const [t, ax, ay] of [['E', 1, 0], ['S', 0, 1], ['O', -1, 0], ['N', 0, -1]]) {
+      const north = t === 'N', rr = north ? 11 : 9, m = [c[0] + ax * (R + 1), c[1] + ay * (R + 1)];
+      g.circle(m, rr, [0.05, 0.05, 0.07, 0.95]);
+      ring(g, m, rr, north ? 2 : 1.5, north ? GOLD : alpha(GOLD, 0.7));
+      ctx.font = north ? '700 12px system-ui,sans-serif' : '700 10px system-ui,sans-serif'; ctx.fillStyle = north ? css(GOLD_LIGHT) : css(PAPER, 0.85);
+      ctx.fillText(t, m[0], m[1] + (north ? 4.5 : 3.6));
+    }
+    if (!label) return;
     const name = inside(x, z) ? district(x, z).name : 'Fuera de la muralla';
     if (name !== last) label.textContent = last = name;
   }
 
-  function drawCompass(yaw) {
-    const [w, h] = COMPASS, ctx = size(compass, w, h), g = pen(ctx), cut = 10;
-    const pts = [[cut, 0], [w - cut, 0], [w, cut], [w, h - cut], [w - cut, h], [cut, h], [0, h - cut], [0, cut]];
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, css(PANEL_TOP)); grad.addColorStop(1, css(PANEL_BOTTOM));
-    ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
-    g.poly([...pts.map(([x, y]) => [Math.min(Math.max(x, 1), w - 1), Math.min(Math.max(y, 1), h - 1)]), [cut, 1]], alpha(GOLD, 0.85), 1.5);
-    const at = (rel) => w / 2 - rel / (SPAN / 2) * (w / 2 - cut * 2), fade = (rel) => 1 - (Math.abs(rel) / (SPAN / 2)) ** 3;
-    for (let k = 0; k < 24; k++) {   // marcas cada 15°
-      const rel = wrap(k * Math.PI / 12 - yaw);
-      if (Math.abs(rel) > SPAN / 2) continue;
-      const big = k % 6 === 0, tall = big ? 6 : k % 3 === 0 ? 0 : 4;
-      if (tall) g.line([at(rel), h - 3 - tall], [at(rel), h - 3], alpha(GOLD, 0.6 * fade(rel)), 1);
+  /** LG15 (Gabi, 2026-12-18): la gente en el minimapa, sutil (map-marks.js): nubes de cobre, huellas, puntos brumosos (estaño), los que
+   *  ves (rojo), bronce y la mira de la Marca del cazador. Fuera del minimapa solo el bronce y la marca, en el borde. */
+  function drawMarks(ctx, g, c, R, x, z) {
+    const k = MINI_SIZE / miniM(), list = marks(), t = performance.now() / 1000;
+    const at = (m) => [c[0] + (m.x - x) * k, c[1] + (m.z - z) * k];
+    const edge = (p) => { const dx = p[0] - c[0], dz = p[1] - c[1], d = Math.hypot(dx, dz); return d < R - 4 ? p : d > 0 ? [c[0] + dx / d * (R - 6), c[1] + dz / d * (R - 6)] : null; };
+    const inside = (p) => Math.hypot(p[0] - c[0], p[1] - c[1]) < R - 4;
+    ctx.save(); ctx.beginPath(); ctx.arc(c[0], c[1], R, 0, Math.PI * 2); ctx.clip();
+    for (const m of list) {
+      const p = at(m);
+      if (m.kind === 'cloud') {   // la nube de cobre: un círculo tenue
+        ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(m.r * k, 4), 0, Math.PI * 2);
+        ctx.fillStyle = css(COPPER, 0.12); ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = css(COPPER, 0.4); ctx.stroke();
+      } else if (m.kind === 'step' && inside(p)) g.circle(p, 1.5, alpha(TIN, 0.25 + 0.45 * (1 - m.age)));   // las huellas
+      else if (m.kind === 'heard' && inside(p)) {   // oído o percibido: brumoso
+        const h = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], 7);
+        h.addColorStop(0, css(TIN, 0.55)); h.addColorStop(1, css(TIN, 0));
+        ctx.fillStyle = h; ctx.fillRect(p[0] - 7, p[1] - 7, 14, 14);
+      } else if (m.kind === 'seen' && inside(p)) {   // los que ves: blancos; alománticos descubiertos, con el borde de su metal
+        const r = m.big ? 4 : 2.8;
+        if (m.prism) {   // nacido de la bruma: un borde prismático que gira despacio
+          const cg = ctx.createConicGradient(t * 0.8, p[0], p[1]);
+          PRISM.forEach((col, i) => cg.addColorStop(i / (PRISM.length - 1), col));
+          ctx.beginPath(); ctx.arc(p[0], p[1], r + 2, 0, Math.PI * 2); ctx.fillStyle = cg; ctx.fill();
+        } else if (m.metals?.length) g.circle(p, r + 2, METAL_RGB(m.metals[0]));
+        else g.circle(p, r + 1, [0.06, 0.05, 0.05, 0.85]);
+        g.circle(p, r, FOE);
+      }
     }
-    ctx.textAlign = 'center';
-    for (const [t, a] of CARDINALS) {
-      const rel = wrap(a - yaw);
-      if (Math.abs(rel) > SPAN / 2) continue;
-      ctx.font = t.length > 1 ? '600 11px system-ui,sans-serif' : '700 16px system-ui,sans-serif';
-      ctx.fillStyle = css(t === 'N' ? GOLD_LIGHT : t.length > 1 ? GOLD : PAPER, fade(rel) * (t.length > 1 ? 0.75 : 1));
-      ctx.fillText(t, at(rel), t.length > 1 ? 20 : 22);
-    }
-    g.fill([[w / 2 - 6, 0], [w / 2 + 6, 0], [w / 2, 7]], GOLD_LIGHT);   // hacia dónde mirás
-    const p = player.ctl.position;
-    for (const m of marks()) {   // Cazar: los alománticos, como puntos del color del bronce
-      const rel = wrap(Math.atan2(-(m.x - p.x), -(m.z - p.z)) - yaw);
-      if (Math.abs(rel) <= SPAN / 2) g.circle([at(rel), h / 2], 4.5, MARK);
+    ctx.restore();
+    for (const m of list) {
+      const p = edge(at(m));
+      if (!p) continue;
+      if (m.kind === 'bronze') {   // bronce: un punto que late suave
+        const beat = 0.5 + 0.5 * Math.sin(t * 4);
+        g.circle(p, 3.5, alpha(MARK, 0.9)); ring(g, p, 5 + beat * 2, 1, alpha(MARK, 0.35 * (1 - beat)));
+      } else if (m.kind === 'locked') {   // el seleccionado con la ruedita: un punto rojo en el medio (Gabi)
+        g.circle(p, 4.2, [0.06, 0.05, 0.05, 0.85]); g.circle(p, 3.4, FOE); g.circle(p, 2.1, LOCKED);
+      } else if (m.kind === 'mark') {   // la Marca del cazador: una mira
+        ctx.lineWidth = 1.3; ctx.strokeStyle = css(TIN, 0.95);
+        ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(p[0] + dx * 3.5, p[1] + dy * 3.5); ctx.lineTo(p[0] + dx * 9, p[1] + dy * 9); }
+        ctx.stroke();
+      }
     }
   }
 
@@ -340,9 +362,11 @@ export function createCityMap({ renderer, scene, city, player, marks = () => [],
       if (!player) return;
       const p = player.ctl.position, yaw = player.look.y;
       // la foto, una sola vez y unos cuadros después de cargar (con la ciudad ya armada)
-      if (city && !photo && ++frames > 5) photo = capture(renderer, scene, city);
+      ++frames;
+      if (!photo && frames > 5) { area ??= { c: [p.x, p.z], s: ROOM_METERS, px: ROOM_PX }; photo = capture(renderer, scene, city, area); }
+      // (LG15: en una sala, otra vez a los ~2 s: la primera a veces sale negra, con la sala todavía cargando)
+      if (!city && frames === ROOM_RETAKE) photo = capture(renderer, scene, city, area);
       if (mini) drawMini(p.x, p.z, yaw);
-      drawCompass(yaw);
       if (bigOpen) drawBig();
     },
   };

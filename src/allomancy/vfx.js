@@ -740,7 +740,7 @@ function makeHail(fx) {
   const metal = new THREE.MeshStandardMaterial({ color: 0xb9bec7, metalness: 0.9, roughness: 0.35, emissive: 0x3a3836, emissiveIntensity: 0.5 });
   metal.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += vec3(0.3, 0.55, 1.0) * 0.6 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);`);
+      totalEmissiveRadiance += vec3(0.3, 0.55, 1.0) * 0.6 * pow(max(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0), 3.0);`);
   };
   const coin = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.048, 0.048, 0.011, 12), metal, HAIL);
   const tail = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 10).scale(0.32, 3.4, 0.32).translate(0, 0.3, 0), new THREE.ShaderMaterial({
@@ -813,7 +813,7 @@ function makeRainMarks(fx) {
       }`,
     fragmentShader: /* glsl */`uniform vec3 uColor; uniform float uTime; varying float vT, vA; varying vec3 vN, vV;
       void main() {
-        float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);   // los costados del cono, más que el frente
+        float rim = pow(max(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0), 2.0);   // los costados del cono, más que el frente
         float lines = pow(0.5 + 0.5 * cos(vA * 16.0), 40.0);   // 16 líneas finas de arriba abajo
         float fall = pow(0.5 + 0.5 * sin(vT * 16.0 + uTime * 7.0), 3.0);   // pulsos que bajan por ellas
         float top = smoothstep(0.92, 0.985, vT) * (1.0 - smoothstep(0.985, 1.0, vT));   // el aro de arriba
@@ -1106,7 +1106,7 @@ const tendrilMat = (time, color) => new THREE.ShaderMaterial({
   fragmentShader: NOISE + /* glsl */`
     uniform float uTime, uDensity, uSeed; uniform vec3 uColor; varying vec2 vUv; varying vec3 vWorld;
     void main() {
-      float across = 1.0 - abs(vUv.y);
+      float across = max(1.0 - abs(vUv.y), 0.0);   // (LG15: apenas negativo, el pow daba NaN: con la placa real, el jirón negro)
       float n = vnoise(vec3(vUv.x * 7.0 - uTime * 2.5, vUv.y * 2.0, uSeed)) * 0.6 + vnoise(vWorld * 2.2 + uTime * 0.6) * 0.4;
       float ends = smoothstep(0.0, 0.25, vUv.x) * smoothstep(1.0, 0.75, vUv.x);
       gl_FragColor = vec4(uColor, uDensity * pow(across, 1.6) * ends * smoothstep(0.25, 0.75, n));
@@ -1136,10 +1136,14 @@ function tendril(fx, at, { delay = 0, far = 7, life = 1.2, width = 0.55, density
     const head = Math.min(1, 1.15 * k ** 1.7), tail = Math.max(0, head - 0.6);   // se acelera hacia el centro
     for (let i = 0; i < TENDRIL_N; i++) {
       const x = i / (TENDRIL_N - 1), u = tail + (head - tail) * x;
-      point(u, t, p); point(Math.min(u + 0.01, 1), t, q);
-      tan.subVectors(q, p).normalize();
+      // (LG15: en la punta, u = 1, p y q eran el mismo punto: la dirección salía NaN y con la placa de video real el jirón se veía
+      //  negro y manchaba la imagen con el brillo; ahora mira para atrás)
+      if (u < 0.99) { point(u, t, p); point(u + 0.01, t, q); tan.subVectors(q, p); } else { point(u - 0.01, t, q); point(u, t, p); tan.subVectors(p, q); }
+      if (tan.lengthSq() < 1e-12) tan.set(1, 0, 0); else tan.normalize();
       view.subVectors(fx.camera.position, p).normalize();
-      side.crossVectors(tan, view).normalize().multiplyScalar(width * (1 - 0.7 * u) * 0.5);
+      side.crossVectors(tan, view);
+      if (side.lengthSq() < 1e-12) side.set(0, 1, 0); else side.normalize();
+      side.multiplyScalar(width * (1 - 0.7 * u) * 0.5);
       pos.set([p.x - side.x, p.y - side.y, p.z - side.z, p.x + side.x, p.y + side.y, p.z + side.z], i * 6);
     }
     geo.attributes.position.needsUpdate = true;

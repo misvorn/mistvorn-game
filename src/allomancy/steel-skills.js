@@ -265,7 +265,7 @@ export function createSteelSkills({ player, camera, coins, allomancy, progress, 
     const metal = new THREE.MeshStandardMaterial({ color: 0xb9bec7, metalness: 0.9, roughness: 0.35, emissive: 0x3a3836, emissiveIntensity: 0.5 });
     metal.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(0.3, 0.55, 1.0) * 0.45 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);`);
+        totalEmissiveRadiance += vec3(0.3, 0.55, 1.0) * 0.45 * pow(max(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0), 3.0);`);
     };
     ring = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.042, 0.042, 0.01, 12), metal, 24);
     ring.count = 0; ring.frustumCulled = false; scene.add(ring);
