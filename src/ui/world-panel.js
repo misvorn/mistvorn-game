@@ -8,7 +8,9 @@
 //   createWorldPanel({ weather, quality, hud, sala, progress, vitals, save, canvas })
 import { ROOMS } from '../world/rooms.js';
 import { LEVELS } from '../levels/index.js';
-import { CHALLENGES } from '../levels/challenges.js';
+import { CHALLENGES, MEDALS } from '../levels/challenges.js';
+import { METALS, metalCss } from '../allomancy/metals.js';
+import { drawCoin, MEDAL_RGB } from './challenge-hud.js';   // LG12
 import { createRecords, challengeUrl } from '../levels/challenge-mode.js';
 import { feelSettings } from '../character/hit-feel.js';
 import { sfxSettings } from '../audio/sfx.js';
@@ -189,22 +191,48 @@ export function createWorldPanel({ weather, quality, hud, sala = null, progress 
   row(rooms, 'Salas de práctica', [['Luthadel', ''], ...ROOMS.map(([id, name]) => [name, id])], () => sala ?? '', go);
 
   // L92: the challenges (F39): one per metal, each one opens when the one before is won
-  const challenges = page('Desafíos'), records = createRecords(), medals = { oro: 'oro', plata: 'plata', bronce: 'bronce' };
+  // LG12 (Gabi, 2026-12-18), ticket 4: cada desafío es una tarjeta con su moneda (la medalla que ganaste, o de hierro oscuro si
+  // todavía no), el metal en su color, qué hay que hacer y tu mejor tiempo con los de cada medalla; los cerrados, en gris.
+  const challenges = page('Desafíos'), records = createRecords();
+  const chStyle = document.createElement('style');
+  chStyle.textContent = `
+.wp-ch{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;margin-top:8px}
+.wp-ch button{all:unset;cursor:pointer;display:grid;grid-template-columns:44px 1fr;gap:4px 10px;align-items:center;padding:8px 10px;
+  border-radius:6px;background:linear-gradient(160deg,rgba(40,32,26,.9),rgba(20,16,14,.9));border:1px solid rgba(184,159,115,.35);
+  transition:border-color .15s,background .15s}
+.wp-ch button:hover:not([disabled]){border-color:#e0b070;background:linear-gradient(160deg,rgba(60,46,34,.95),rgba(26,20,16,.95))}
+.wp-ch button[disabled]{cursor:default;filter:grayscale(1);opacity:.42}
+.wp-ch canvas{grid-row:span 3;width:44px;height:44px}
+.wp-ch .m{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600}
+.wp-ch .t{font-size:13px;line-height:1.25}
+.wp-ch .b{font-size:11px;opacity:.8}
+.wp-ch .b i{font-style:normal;display:inline-block;width:7px;height:7px;border-radius:50%;margin:0 3px 0 6px;vertical-align:0}`;
+  challenges.append(chStyle);
   const intro = document.createElement('div'); intro.className = 'wp-note';
   intro.textContent = 'Ocho pruebas cortas, una por metal, al nivel mínimo. Ganar una abre la siguiente; las medallas son para volver. 8 reinicia.';
-  challenges.append(intro);
-  for (const [i, c] of CHALLENGES.entries()) {
-    const best = records.get(c), open = records.unlocked(c), r = line(challenges);
-    r.firstChild.textContent = `${i + 1}`;
-    const b = document.createElement('button');
-    b.textContent = `${c.text}`;
-    b.disabled = !open; b.style.opacity = open ? '' : '.4';
-    b.addEventListener('click', () => { location.href = challengeUrl(c, location.pathname) + (location.search.includes('silencio') ? '&silencio' : ''); });
-    const info = document.createElement('span');
-    info.style.cssText = 'margin-left:8px;opacity:.75';
-    info.textContent = !open ? 'cerrado: ganá el anterior' : best ? `${medals[best.medal] ?? 'hecho'} · mejor ${best.best} s` : `sin hacer · oro ${c.times[0]} s`;
-    r.lastChild.append(b, info);
+  const grid = document.createElement('div'); grid.className = 'wp-ch';
+  challenges.append(intro, grid);
+  const dot = (m) => `rgb(${MEDAL_RGB[m][0].map((v) => Math.round(v * 255)).join(',')})`;
+  function drawChallenges() {
+    grid.replaceChildren();
+    for (const [i, c] of CHALLENGES.entries()) {
+      const best = records.get(c), open = records.unlocked(c), b = document.createElement('button');
+      b.disabled = !open;
+      b.innerHTML = '<canvas></canvas><span class="m"></span><span class="t"></span><span class="b"></span>';
+      const [coin, metal, text, times] = b.children;
+      metal.textContent = `${i + 1} · ${METALS[c.metal]?.label ?? c.metal}`;
+      metal.style.color = open ? metalCss(c.metal, 0.25) : '';
+      text.textContent = c.text;
+      times.innerHTML = !open ? 'cerrado: ganá el anterior'
+        : (best ? `mejor ${best.best} s` : 'sin hacer') + MEDALS.map((m, k) => `<i style="background:${dot(m)}"></i>${c.times[k]} s`).join('');
+      drawCoin(coin, 44, best?.medal ?? null, c.metal);
+      setTimeout(() => drawCoin(coin, 44, best?.medal ?? null, c.metal), 300);   // (el símbolo carga tarde)
+      b.addEventListener('click', () => { location.href = challengeUrl(c, location.pathname) + (location.search.includes('silencio') ? '&silencio' : ''); });
+      grid.append(b);
+    }
   }
+  drawChallenges();
+  tabs.lastChild.addEventListener('click', drawChallenges);   // (al abrir la pestaña, con los récords de ahora)
 
   const options = page('Opciones');
   row(options, 'Temblor de cámara', [['Normal', 1], ['Bajo', 0.5], ['No', 0]], () => feelSettings.shake, (v) => { feelSettings.shake = v; });   // F30
