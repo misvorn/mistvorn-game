@@ -1927,12 +1927,13 @@ function discordGhost(fx) {
 /** En el piso, delante del que ataca, la forma de lo que va a pegar (rectángulo la estocada y la carga, semicírculo el
  *  barrido, círculo el golpe al piso), roja y tenue, que se va llenando desde él durante la carga: cuando se llena, pega.
  *  Dura lo que dura su carga (más corta en los difíciles). Formas simples para leer el alcance. */
-const ZONE_RED = new THREE.Color(1, 0.22, 0.14);
+const ZONE_RED = new THREE.Color(1, 0.08, 0.05);   // (LG15, Gabi 2026-12-18: más intenso, se perdía; era 1, 0.22, 0.14)
 /** Qué tan fuerte se ve (Gabi): leve en los guardias, 0,21 de lo original; más en el koloss, que su cuerpo la tapa (LG2). */
-const ZONE_POWER = { guard: 0.21, koloss: 0.6, smash: 1 };   // (smash: el aplastón, que es angosto)
+const ZONE_POWER = { guard: 0.34, koloss: 0.8, smash: 1.2 };   // (LG15: más fuerte; era 0.21, 0.6, 1)   // (smash: el aplastón, que es angosto)
 const KOLOSS_RED = new THREE.Color(1, 0.05, 0.03);   // (más puro: de día el otro se perdía en el piso)
 const ZONE_EDGE = {
   rect: 'float along = vUv.y, edge = min(min(vUv.x, 1.0 - vUv.x) * 4.0, min(vUv.y, 1.0 - vUv.y) * 9.0);',
+  oval: 'float along = vUv.y; vec2 q = (vUv - 0.5) * 2.0; float edge = (1.0 - length(q)) * 6.0;',   // (LG15: las lanzas, redondeadas)
   round: 'float along = length(vP), ang = abs(atan(vP.x, vP.y)); float edge = min((1.0 - along) * 9.0, uArc < 6.2 ? (uArc * 0.5 - ang) * along * 9.0 : 9.0);',
 };
 const zoneMat = (kind) => new THREE.ShaderMaterial({
@@ -1943,14 +1944,93 @@ const zoneMat = (kind) => new THREE.ShaderMaterial({
     void main() {
       ${ZONE_EDGE[kind]}
       if (edge < 0.0) discard;   // (la malla es una grilla: la forma la recorta esto)
-      float line = 1.0 - smoothstep(0.0, 0.35, edge);
-      float fill = along < uProg ? 0.2 : 0.06;
-      float front = 1.0 - smoothstep(0.0, 0.04, abs(along - uProg));   // (el borde que avanza)
-      gl_FragColor = vec4(uColor, uPower * uFade * max(max(fill, line * 0.5), front * 0.45 * step(uProg, 0.999)));
+      // (LG15, Gabi 2026-12-18: como la vista de los guardias: sin bordes ni líneas, se difumina hacia afuera; lo que ya se llenó, más fuerte)
+      float soft = smoothstep(0.0, 1.6, edge);
+      float fill = mix(0.06, 0.22, smoothstep(uProg + 0.05, uProg - 0.05, along));
+      float d = (along - uProg) / 0.06, front = exp(-d * d) * 0.16 * step(uProg, 0.999);   // (lo que avanza: un brillo suave)
+      gl_FragColor = vec4(uColor, uPower * uFade * soft * (fill + front));
       #include <colorspace_fragment>
     }`,
   transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
 });
+/** (LG15, Gabi 2026-12-18) El volumen del golpe, como el cono de la Lluvia pero en rojo y sin líneas: unas paredes por el
+ *  contorno de la zona que suben hasta la altura que alcanza el golpe y se van borrando hacia arriba; más fuertes de costado
+ *  (como el humo), así se lee el bulto. Comparte con el piso cuánto se llenó y el color. */
+const zoneWallMat = (floor) => new THREE.ShaderMaterial({
+  uniforms: { uColor: floor.uniforms.uColor, uProg: floor.uniforms.uProg, uFade: floor.uniforms.uFade, uPower: floor.uniforms.uPower },
+  vertexShader: 'attribute vec2 aT; varying vec2 vT; varying vec3 vV; void main() { vT = aT; vec4 v = modelViewMatrix * vec4(position, 1.0); vV = v.xyz; gl_Position = projectionMatrix * v; }',
+  fragmentShader: /* glsl */`
+    uniform vec3 uColor; uniform float uProg, uFade, uPower; varying vec2 vT; varying vec3 vV;
+    void main() {
+      vec3 n = normalize(cross(dFdx(vV), dFdy(vV)));
+      float f = abs(dot(n, normalize(-vV)));   // (LG15, Gabi: más difuminado: de costado se apaga, sin contorno marcado)
+      float soft = (0.25 + 0.35 * (1.0 - f)) * smoothstep(0.0, 0.45, f);
+      float h = clamp(vT.y, 0.0, 1.0), up = (1.0 - h) * sqrt(1.0 - h) * smoothstep(0.0, 0.15, h);   // (se borra hacia arriba, de a poco)
+      float fill = mix(0.35, 1.0, smoothstep(uProg + 0.05, uProg - 0.05, vT.x));
+      float d = (vT.x - uProg) / 0.06, front = exp(-d * d) * 0.6 * step(uProg, 0.999);
+      gl_FragColor = vec4(uColor, uPower * uFade * up * soft * (fill + front));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+});
+/** (LG15, Gabi 2026-12-18) Las lanzas no pegan en cajas: su volumen es un huevo alargado (o una porción, el barrido) que flota a
+ *  la altura del golpe; si estás abajo o arriba, no te toca. Como las paredes: más fuerte de costado, sin bordes. */
+const zoneBlobMat = (floor) => new THREE.ShaderMaterial({
+  uniforms: { uColor: floor.uniforms.uColor, uProg: floor.uniforms.uProg, uFade: floor.uniforms.uFade, uPower: floor.uniforms.uPower },
+  vertexShader: 'attribute float aAlong; varying float vA; varying vec3 vN, vV; void main() { vA = aAlong; vec4 v = modelViewMatrix * vec4(position, 1.0); vV = v.xyz; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * v; }',
+  fragmentShader: /* glsl */`
+    uniform vec3 uColor; uniform float uProg, uFade, uPower; varying float vA; varying vec3 vN, vV;
+    void main() {
+      float f = abs(dot(normalize(vN), normalize(-vV)));   // (LG15, Gabi: difuminado: más espeso en el medio, se pierde hacia el borde)
+      float soft = 0.3 * smoothstep(0.0, 0.85, f);
+      float fill = mix(0.35, 1.0, smoothstep(uProg + 0.05, uProg - 0.05, vA));
+      float d = (vA - uProg) / 0.06, front = exp(-d * d) * 0.6 * step(uProg, 0.999);
+      gl_FragColor = vec4(uColor, uPower * uFade * soft * (fill + front));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+});
+/** El huevo de la lanza: `w` de ancho, `len` de largo desde el que ataca, `tall` de alto, centrado a `mid` del piso (su -Z es arriba).
+ *  Con `arc`, la porción de un disco abombado de radio 1 (se agranda con la malla). */
+function zoneBlob({ w, len, tall, mid, arc }) {
+  let geo;
+  if (arc) {
+    geo = new THREE.SphereGeometry(1, 48, 16, Math.PI * 1.5 - arc / 2, arc).rotateX(Math.PI / 2).scale(1, 1, tall / 2);
+  } else geo = new THREE.SphereGeometry(1, 32, 16).rotateX(Math.PI / 2).scale(w / 2, len / 2, tall / 2).translate(0, len / 2, 0);
+  geo.translate(0, 0, -mid);
+  geo.computeVertexNormals();
+  const p = geo.attributes.position, along = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) along[i] = arc ? Math.hypot(p.getX(i), p.getY(i)) : THREE.MathUtils.clamp(p.getY(i) / len, 0, 1);
+  geo.setAttribute('aAlong', new THREE.BufferAttribute(along, 1));
+  return geo;
+}
+/** Las paredes por un contorno (puntos del plano de la zona y cuánto se llenó en cada uno), de alto `H` (su -Z local es arriba). */
+function zoneWalls(outline, H) {
+  const pos = [], t = [], index = [];
+  outline.forEach(([x, y, along], i) => {
+    pos.push(x, y, 0, x, y, -H); t.push(along, 0, along, 1);
+    if (i) { const q = (i - 1) * 2; index.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aT', new THREE.Float32BufferAttribute(t, 2));
+  geo.setIndex(index);
+  return geo;
+}
+/** El contorno de cada forma: el rectángulo, o el círculo / la porción (radio 1, se agranda con la malla). */
+function zoneOutline(kind, w, len, arc) {
+  const pts = [], line = (a, b, n) => { for (let i = 0; i <= n; i++) pts.push(a.map((v, k) => v + (b[k] - v) * i / n)); };
+  if (kind === 'rect') {
+    const L = [-w / 2, 0, 0], R = [w / 2, 0, 0], RT = [w / 2, len, 1], LT = [-w / 2, len, 1], n = Math.max(2, Math.ceil(len / 0.5));
+    line(L, LT, n); line(LT, RT, 2); line(RT, R, n); line(R, L, 2);
+    return pts;
+  }
+  const full = arc >= 6.2, a0 = full ? 0 : -arc / 2, a1 = full ? Math.PI * 2 : arc / 2, n = 48;
+  if (!full) line([0, 0, 0], [Math.sin(a0), Math.cos(a0), 1], 6);
+  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([Math.sin(a), Math.cos(a), 1]); }
+  if (!full) line([Math.sin(a1), Math.cos(a1), 1], [0, 0, 0], 6);
+  return pts;
+}
 /** Una lámina de cuadraditos de unos 25 cm (`scale`: cuánto se agranda después), para que se doble con el piso. */
 const zoneGrid = (w, h, scale) => new THREE.PlaneGeometry(w, h, ...[w, h].map((l) => THREE.MathUtils.clamp(Math.ceil(l * scale / 0.25), 2, 40)));
 const zoneAt = new THREE.Vector3(), zoneFrom = new THREE.Vector3();
@@ -1971,11 +2051,12 @@ function drapeZone(fx, mesh, npc) {
 function attackZone(fx, e) {
   const A = e.shape, npc = e.npc;
   if (!A || !npc?.position || !e.dir) return;
-  let geo, kind, R = 1;
+  let geo, kind, R = 1, len = 0;
+  const spear = npc.kind !== 'koloss', w = (A.width ?? 0.8) + (spear ? 0.5 : 0);   // (LG15: las lanzas, redondeadas y un poco más anchas, como pegan)
   if (A.reach && A.arc) { kind = 'round'; R = A.reach; geo = zoneGrid(2, 2, R); }
   else if (A.reach) {
-    const len = A.reach + (A.step ? A.step * (A.active ?? 0.15) : 0);
-    geo = zoneGrid(A.width ?? 0.8, len, 1).translate(0, len / 2, 0); kind = 'rect';
+    len = A.reach + (A.step ? A.step * (A.active ?? 0.15) : 0);
+    geo = zoneGrid(w, len, 1).translate(0, len / 2, 0); kind = spear ? 'oval' : 'rect';
   } else if (A.radius) { kind = 'round'; R = A.radius; geo = zoneGrid(2, 2, R); }
   else return;
   const mat = zoneMat(kind);
@@ -1986,6 +2067,27 @@ function attackZone(fx, e) {
   // (el plano en el piso, con su +Y local apuntando hacia donde va el golpe)
   mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
     new THREE.Vector3(e.dir.z, 0, -e.dir.x), new THREE.Vector3(e.dir.x, 0, e.dir.z).normalize(), new THREE.Vector3(0, -1, 0)));
+  // (LG15: el volumen; alto: hasta donde llega el arma, o bajo si es la onda del golpe al piso)
+  const H = A.radius ? 1.1 : (npc.height ?? 1.85) * 1.15, tall = npc.height ?? 1.85;
+  // (las lanzas: un huevo que flota a la altura del golpe; el koloss: las paredes desde el piso)
+  const wallGeo = spear ? zoneBlob({ w, len, tall: tall * 0.7, mid: tall * 0.6, arc: kind === 'round' ? A.arc ?? Math.PI * 2 : 0 })
+    : zoneWalls(zoneOutline(kind, A.width ?? 0.8, len, A.arc ?? Math.PI * 2), H);
+  const wallMat = spear ? zoneBlobMat(mat) : zoneWallMat(mat);
+  const walls = new THREE.Mesh(wallGeo, wallMat);
+  walls.renderOrder = 3; walls.frustumCulled = false;
+  mesh.add(walls);
+  // (LG15, Gabi 2026-12-18: el golpe al piso del koloss son dos: la explosión alrededor y, adelante y cerca, donde bajan los puños,
+  //  más alto y más fuerte, que pega el doble. La lógica del doble es de Lucho: GL16)
+  let fists = null;
+  if (A.radius && !spear) {
+    const F = { AHEAD: 0.28, SIZE: 0.3 };
+    const ring = zoneOutline('round', 0, 0, Math.PI * 2).map(([x, y]) => [x * F.SIZE, F.AHEAD + y * F.SIZE, Math.hypot(x * F.SIZE, F.AHEAD + y * F.SIZE)]);
+    const fm = zoneWallMat(mat);
+    fm.uniforms.uPower = { value: mat.uniforms.uPower.value * 1.7 };
+    fists = new THREE.Mesh(zoneWalls(ring, tall * 0.95), fm);
+    fists.renderOrder = 3; fists.frustumCulled = false;
+    mesh.add(fists);
+  }
   fx.scene.add(mesh);
   const windup = Math.max(e.windup ?? 0.5, 0.05), active = e.active ?? 0.15, born = fx.time.value;
   const draped = new THREE.Vector3(Infinity, 0, 0);   // (dónde estaba al apoyarla: si se corre, de nuevo)
@@ -2002,7 +2104,7 @@ function attackZone(fx, e) {
     mat.uniforms.uProg.value = prog;
     const out = t < windup + active ? Math.min(t / 0.12, 1) : Math.max(1 - (t - windup - active) / 0.2, 0);
     mat.uniforms.uFade.value = A.radius ? Math.min(t / 0.12, 1) * Math.max(1 - Math.max(t - windup, 0) / 0.08, 0) : out * (prog >= 1 && t < windup + 0.1 ? 1.6 : 1);   // (la del piso se apaga al estallar, que no lo tape)
-    if (gone || t > windup + active + 0.2 || npc.down) { mesh.removeFromParent(); geo.dispose(); mat.dispose(); if (zones.get(npc) === z) zones.delete(npc); return false; }
+    if (gone || t > windup + active + 0.2 || npc.down) { mesh.removeFromParent(); geo.dispose(); mat.dispose(); wallGeo.dispose(); wallMat.dispose(); fists?.geometry.dispose(); fists?.material.dispose(); if (zones.get(npc) === z) zones.delete(npc); return false; }
     return true;
   });
 }
