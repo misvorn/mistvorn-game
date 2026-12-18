@@ -6,10 +6,11 @@
 import * as THREE from 'three';
 import { flags } from '../flags.js';
 
-// (Gabi: de 9 haces a 3 y 30 % menos intensos)
+// (Gabi: de 9 haces a 3 y 30 % menos intensos; después, la mitad)
 export const SUN_RAYS = {
   COUNT: 3, GAP: [55, 95], LAST: [14, 22], FADE: 4,   // (s: entre uno y otro, cuánto dura, cuánto tarda en prenderse)
-  WIDTH: [3, 9], LENGTH: 70, AROUND: [8, 40], STRENGTH: 0.28, STEEP: 0.8,   // (STEEP: el sol del atardecer está bajo; los haces bajan más parados que él, si no salían acostados)
+  WIDTH: [3, 9], LENGTH: 420, AROUND: [10, 45], STRENGTH: 0.14, STEEP: 0.3, TAIL: 170,   // (apuntan al sol de verdad; STEEP: lo más acostados que
+  // pueden bajar. LENGTH: llegan casi hasta el cielo y se van desvaneciendo hacia el sol de a poco, TAIL m: Gabi, se cortaban de golpe)
   COLOR: [1, 0.62, 0.32],
 };
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -30,21 +31,21 @@ export function createSunRays(scene) {
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     vertexShader: /* glsl */`
       attribute vec4 aPlace; attribute float aSeed; uniform vec3 uSun; uniform float uLength;
-      varying vec2 vUv; varying float vSeed; varying float vNear;
+      varying vec2 vUv; varying float vSeed; varying float vNear; varying float vAlong;
       void main() {
-        vUv = uv; vSeed = aSeed;
+        vUv = uv; vSeed = aSeed; vAlong = position.y * uLength;
         vec3 foot = aPlace.xyz, toCam = normalize(cameraPosition - foot);
         vec3 side = normalize(cross(uSun, toCam));   // (gira sobre el eje para mirarte)
-        vec3 p = foot + uSun * position.y * uLength + side * position.x * aPlace.w * (1.0 + position.y * 0.6);
+        vec3 p = foot + uSun * position.y * uLength + side * position.x * aPlace.w * (1.0 - position.y * 0.6);   // (más finos hacia el sol)
         vNear = smoothstep(4.0, 12.0, length(cameraPosition - p));   // (pegado a la cámara se apaga)
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uColor; uniform float uTime, uOn; varying vec2 vUv; varying float vSeed; varying float vNear;
+      uniform vec3 uColor; uniform float uTime, uOn; varying vec2 vUv; varying float vSeed; varying float vNear; varying float vAlong;
       void main() {
         float across = 1.0 - abs(vUv.x - 0.5) * 2.0;
         float streak = 0.6 + 0.4 * sin(vUv.x * 23.0 + vSeed * 7.0 + uTime * 0.25) * sin(vUv.x * 9.0 - vSeed + uTime * 0.13);
-        float a = across * across * streak * smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
+        float a = across * across * streak * smoothstep(0.0, 10.0, vAlong) * exp(-vAlong / ${SUN_RAYS.TAIL.toFixed(1)}) * (1.0 - smoothstep(0.8, 1.0, vUv.y));
         float breathe = 0.75 + 0.25 * sin(uTime * 0.4 + vSeed * 3.0);
         gl_FragColor = vec4(uColor * a * breathe * uOn * vNear, 1.0);
       }`,
