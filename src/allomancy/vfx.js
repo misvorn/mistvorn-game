@@ -7,7 +7,7 @@
 // No toca la lógica: mira los agarres de steel-iron.js y los eventos de coins.js.
 import * as THREE from 'three';
 import { threaten, paint } from '../paint.js';
-import { createMistThread, MIST } from './mist.js';
+import { createMistThread, MIST, FLOW } from './mist.js';
 import { createSmoke } from './smoke.js';
 import { createAura } from './aura.js';
 import { createCrash } from './crash.js';
@@ -317,11 +317,11 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   function thread(from, to, color, travel, s, delay = 0) {
     let th = threads.find((t) => !t.busy);
     if (!th) threads.push(th = { mist: createMistThread(scene), busy: false });
-    th.busy = true;
+    th.busy = true; th.mist.held(flow, flow ? thick : 1);
     live.push({ t: -delay, life: travel + 0.35, tick: (k, _, t) => {
       const go = Math.min(t / travel, 1), fade = 1 - Math.max(t - travel, 0) / 0.35;
       th.mist.show(from(), to(), color, color, 0.35 * fade * s, time.value, camera, ease(go) * 1.1 - 0.05);
-    }, done: () => { th.mist.hide(); th.busy = false; } });
+    }, done: () => { th.mist.hide(); th.mist.held(0, 1); th.busy = false; } });
   }
 
   /** F34: a thread that stays tied between two points while alive(). */
@@ -382,7 +382,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
   fx.chest = new THREE.Vector3();
 
   /** LG4: una hebra sostenida: se enciende en `travel` s, sigue a from()/to() mientras alive() y se apaga en 0,2 s. */
-  function hold(from, to, color, strength, alive, travel = 0.12) {
+  function hold(from, to, color, strength, alive, travel = 0.12, flow = 0, thick = FLOW.THICK) {   // (flow, LG1: ±1 agarrada, con pulsos)
     let th = threads.find((t) => !t.busy);
     if (!th) threads.push(th = { mist: createMistThread(scene), busy: false });
     th.busy = true;
@@ -1226,7 +1226,7 @@ function wellImpact(fx, p, npc) {
 function push(fx, { target }) {
   const grip = fx.steel?.grips.push;
   if (!target?.position || !grip) return;
-  fx.hold(() => fistsAt(fx, target.position), () => target.position, MIST.steel, 0.55, () => grip.target === target, 0.08);
+  fx.hold(() => fistsAt(fx, target.position), () => target.position, MIST.steel, 0.55, () => grip.target === target, 0.08, 1);   // (LG1: pulsos hacia el metal)
   fx.run((k, _, t) => { if (t < 0.08) return true; if (grip.target === target) wave(fx, target.position.clone(), 0.7, 0.02, 0.2); return false; });
 }
 /** De dónde sale lo que dan las dos manos: de entre los puños si los dos apuntan, de la mano que apunta si el metal está
@@ -1245,7 +1245,7 @@ function pull(fx, { target, rope = false, coin = false }) {
   const alive = rope ? () => steel.swingTo === target : () => steel.grips.pull.target === target;   // (rope: el balanceo en el aire)
   // (tu moneda se trae con una mano, la más cerca, con la hebra entera: ticket 8)
   const hands = coin ? [handAt(fx, true).distanceTo(target.position) < handAt(fx).distanceTo(target.position)] : [true, false];
-  for (const left of hands) fx.hold(() => handAt(fx, left), () => target.position, MIST.iron, coin ? 0.55 : 0.33, alive, 0.08);
+  for (const left of hands) fx.hold(() => handAt(fx, left), () => target.position, MIST.iron, coin ? 0.55 : 0.33, alive, 0.08, -1);   // (LG1: pulsos hacia vos)
   fx.run((k, _, t) => { if (t < 0.08) return true; if (alive()) wave(fx, target.position.clone(), 0.7, 0.02, 0.2); return false; });
 }
 /** Metralla (LG4): poco en el disparo, un cúmulo breve de bruma azul delante que se dispersa con las monedas; cada moneda
@@ -1257,6 +1257,8 @@ function shotgun(fx) {
 }
 function shotgunCoin(fx, coin) {
   (fx.shotgunCoins ??= new WeakSet()).add(coin);
+  // (Gabi, 2026-12-18: que se vean las líneas azules del empuje: una hebra de los puños a cada moneda mientras va empujada, con pulsos hacia ella)
+  fx.hold(() => fistsAt(fx, coin.pos), () => coin.pos, MIST.steel, 0.4, () => coin.state === 'flying' && coin.straight, 0.06, 1, 1.1);
   comet(fx, coin, { top: Math.max(coin.vel.length(), 1), flying: () => coin.state === 'flying' && coin.straight, every: 0.02, size: [0.18, 0.14], density: 0.42, life: 0.32 });
 }
 /** La cola de bruma azul de una moneda, como la de una estrella: más fuerte cuanto más rápido va (`top`: la velocidad
