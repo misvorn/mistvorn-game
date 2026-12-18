@@ -28,3 +28,4 @@ De noche, en la plaza, la bruma se lee como bruma (no como niebla gris pareja) y
      `?rayos=1` los deja prendidos.
   3) La bruma de noche (`night-mist.js`) se abre siempre alrededor de Vin, a 2-4 m con el borde roto (`weather.player`, `main.js`). Color, el de hoy.
   No se corrió `npm run check` (Gabi pidió no correrlos salvo que ella lo pida).
+- 2026-12-17 — Gabi — Al probar: los rayos se cortaban de golpe en el aire. Ahora apuntan al sol, miden 420 m, se afinan y se desvanecen hacia él (`TAIL`); intensidad a la mitad (0,14). Aprobado por Gabi.
