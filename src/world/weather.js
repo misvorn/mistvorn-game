@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { flags } from '../flags.js';
 import { paint } from '../paint.js';
 import { createNightMist, MIST_LEVELS } from './night-mist.js';
+import { createSkyLight } from './sky-light.js';
 
 const WEATHERS = ['despejado', 'lluvia', 'ceniza'], FOGS = ['ninguna', 'poca', 'mucha'];
 const DRAW_FAR = 250;
@@ -47,6 +48,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
   const ash = createFall({ count: ASH_LEVELS[5], box: [48, 20, 48], speed: [0.6, -0.65, 0.2], size: 0.11, maxPx: 4, color: srgb(0.496, 0.485, 0.473), alpha: 0.55, flutter: 1 });
   const rain = createFall({ count: 5000, box: [56, 28, 56], speed: [0.8, -25, 0.4], size: 0.7, maxPx: 48, color: srgb(0.865, 0.891, 0.945), alpha: 0.32, streak: 1 });
   scene.add(ash.points, rain.points);
+  const skyLight = createSkyLight(renderer, scene);   // FG6: la luz del cielo sobre los materiales
   const clouds = createNightMist(scene);   // FG3: la bruma de noche
   const sunDir = new THREE.Vector3();
   let cloudy = 0;   // cuánta nube de bruma (solo de noche)
@@ -95,6 +97,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     ambient.color.copy(day ? srgb(0.68, 0.687, 0.735) : srgb(0.809, 0.722, 0.68)).lerp(s[1], day ? 0.2 : 0.4);
     ambient.groundColor.copy(ambient.color).multiplyScalar(0.45);
     ambient.intensity = ambientEnergy * 1.4;
+    skyLight.set(s[0], s[1], s[2], day);   // FG6
 
     // la niebla de distancia: lo que se ve termina donde termina sightRange; nunca menos de lo que tapa DRAW_FAR
     scene.fog.color.copy(fogLight);

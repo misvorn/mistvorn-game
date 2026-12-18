@@ -15,6 +15,7 @@ export const ROOMS = [
   // G27: una por metal, para probar sus poderes y efectos con soldados (rescatadas de la rama prueba-metales)
   ['prueba-peltre', 'Prueba: peltre'], ['prueba-estano', 'Prueba: estaño'], ['prueba-cinc', 'Prueba: cinc'],
   ['prueba-laton', 'Prueba: latón'], ['prueba-cobre', 'Prueba: cobre'], ['prueba-bronce', 'Prueba: bronce'],
+  ['prueba-luz', 'Prueba: luz y rincones'],   // FG6: rincones, cajas y columnas para comparar la oclusión (?ao=suave|marcada|0)
 ];
 // lo que cada sala de prueba pide, como si viniera en la URL (main.js lo suma a los flags)
 export const PROBE = {
@@ -38,6 +39,7 @@ const TEXT = {
   vuelo: 'F1 acero: clic derecho al piso y mantené para subir; empujá monedas y anclas. Espacio sostenido cayendo frena.',
   'prueba-peltre': PROBE_TEXT, 'prueba-estano': PROBE_TEXT, 'prueba-cinc': PROBE_TEXT,
   'prueba-laton': PROBE_TEXT + ' El soldado de la izquierda arranca herido.', 'prueba-cobre': PROBE_TEXT,
+  'prueba-luz': 'Rincones, cajas y columnas para ver la luz. Compará ?ao=suave, ?ao=marcada y ?ao=0 (sin), y ?hora=dia o noche.',
   'prueba-bronce': PROBE_TEXT + ' Al fondo, dos alománticos.',
 };
 const BURN = { hierro: ['iron'], acero: ['steel'], detectar: ['tin', 'bronze'], balanceo: ['iron'], vuelo: ['steel'] };
@@ -163,6 +165,15 @@ export function createRoom(id, { scene, registry, physics }) {
     }
     case 'prueba-peltre': case 'prueba-estano': case 'prueba-cinc': case 'prueba-laton': case 'prueba-cobre': case 'prueba-bronce':
       lamps([[-8, 4], [8, 4]]);   // (piso libre: los soldados los pone main.js con PROBE)
+      break;
+    case 'prueba-luz':   // FG6
+      wall(14, 5, 0.8, 0, -10); wall(0.8, 5, 12, -7, -4); wall(0.8, 3, 6, 7, -7);   // un rincón en L y un muro bajo
+      box(1.2, 1.2, 1.2, MAT.WOOD, -5.6, -8.6); box(1.2, 1.2, 1.2, MAT.WOOD, -4.3, -8.8); box(1, 1, 1, MAT.WOOD, -5.5, -8.7, { y: 1.2, sink: 0 });   // cajas en el rincón
+      box(1.5, 0.8, 1.5, MAT.WOOD, 2, -4);   // una caja sola en el piso
+      for (const x of [-3, 0, 3]) box(0.7, 4.2, 0.7, MAT.STONE, x, -6.5);   // columnas
+      for (let i = 0; i < 5; i++) box(3, 0.3 * (i + 1), 0.8, MAT.STONE, 4.5, -1.5 - i * 0.8);   // escalones
+      box(3, 0.6, 3, MAT.STONE, -2, 2); box(1, 2.6, 1, MAT.STONE, -2, 2, { y: 0.6, sink: 0 });   // un pedestal con un pilar
+      lamps([[-3, 3], [6, -3]]);
       break;
     default:
       throw new Error(`sala desconocida: ${id}`);

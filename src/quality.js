@@ -13,9 +13,10 @@ const SETS = {
   // ratio: tope de píxeles de imagen por píxel de pantalla; scale: de eso, cuánto se dibuja (el resto se estira);
   // shadow: lado del mapa de sombras del sol; shadowEvery: se rehace cada tantos cuadros; bloom: brillo (post.js);
   // aa: muestras del suavizado de bordes (MSAA) de la imagen de la pasada (post.js; FG5). Sin pasada (baja) lo hace la pantalla.
-  high: { ratio: 1.5, scale: 1, shadow: 4096, shadowEvery: 1, bloom: 1, aa: 4 },
-  medium: { ratio: 1, scale: 1, shadow: 2048, shadowEvery: 2, bloom: 1, aa: 2 },
-  low: { ratio: 1, scale: 0.9, shadow: 1536, shadowEvery: 3, bloom: 0, aa: 2 },   // (FG5, Gabi: 0,75 y 1024 se veía demasiado feo)
+  // ao: los rincones oscuros (post.js; FG6). En baja no (Gabi).
+  high: { ratio: 1.5, scale: 1, shadow: 4096, shadowEvery: 1, bloom: 1, aa: 4, ao: 1 },
+  medium: { ratio: 1, scale: 1, shadow: 2048, shadowEvery: 2, bloom: 1, aa: 2, ao: 1 },
+  low: { ratio: 1, scale: 0.9, shadow: 1536, shadowEvery: 3, bloom: 0, aa: 2, ao: 0 },   // (FG5, Gabi: 0,75 y 1024 se veía demasiado feo)
 };
 export const GRADES = ['high', 'medium', 'low'];
 
