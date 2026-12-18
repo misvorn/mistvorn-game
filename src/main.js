@@ -52,6 +52,7 @@ import { createTargetHud } from './ui/target-hud.js';
 import { createTargetFrame } from './ui/target-frame.js';
 import { createSteelIron } from './allomancy/steel-iron.js';
 import { createVfx } from './allomancy/vfx.js';
+import { createSpeedMist } from './allomancy/speed-mist.js';
 import { sfx } from './audio/sfx.js';
 import { createFootsteps } from './audio/footsteps.js';
 import { createCastSounds } from './audio/cast-sounds.js';
@@ -280,13 +281,14 @@ if (player) {
   metalList = createMetalList(metals, keys, { canvas: renderer.domElement });
 }
 // W17: las monedas (clic derecho tira, H suelta una a los pies) y el registro de metales que W18 va a empujar y tirar
-let coins = null, steel = null, slots = null, vfx = null;
+let coins = null, steel = null, slots = null, vfx = null, speedMist = null;
 if (player) {
   coins = createCoins({ camera, player, heightAt: terrain.heightAt, registry, scene, canvas: renderer.domElement });
   // W18: empujar (acero, Q) y tirar (hierro, E) (L44: sin el salto de acero del doble Espacio)
   steel = createSteelIron({ player, camera, allomancy: metals, registry, coins, heightAt: terrain.heightAt, scene, canvas: renderer.domElement,
     powerOf: (name) => { const id = name === 'push' ? 'steel_light_push' : 'iron_pull'; return powerMass(equivLevel(id, Math.max(progress.effectiveLevel(id), 1))); } });
   vfx = createVfx({ scene, air: post.air, camera, player, allomancy: metals, steel, coins });   // G4: ondas y bruma de los poderes
+  speedMist = createSpeedMist({ scene, camera, ctl: player.ctl, quality });   // FG8: que la velocidad se vea
   // L13: cada tecla usa la habilidad de su ranura (o la moneda, con su tecla). Usar una da un poco de experiencia
   // (L11, provisorio hasta que haya combate y misiones). Cada una enciende y apaga su metal sola (L14).
   slots = createSlots({ progress, allomancy: metals, canvas: renderer.domElement, now: () => clock.time });
@@ -804,6 +806,7 @@ function frame(real) {
     net?.update();
     coins.update(clock.dt);
     vfx.update(clock.dt);
+    speedMist?.update(clock.dt);
     hitPunch?.update();
     hearPowers();
     targetHud.update();

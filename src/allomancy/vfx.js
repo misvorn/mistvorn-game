@@ -483,6 +483,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
+    landing(fx);   // FG8: el aterrizaje fuerte
     for (const npc of fx.targets()) if (npc.kind === 'koloss') { frenzied(fx, npc); steps(fx, npc); }   // LG2: la furia del koloss llega al máximo
     for (const npc of fx.targets()) if (gaping(npc) && !(fx.opened ??= new Map()).has(npc)) opening(fx, npc);   // LG2: quedó abierto
     fresh(fx.melee?.events, (e) => {
@@ -2155,6 +2156,28 @@ function stomp(fx, npc, side, tall) {
 const THUD_AT = 0.58;   // (s desde que muere hasta que el cuerpo pega en el piso: la caída de stickman.js, DEAD)
 /** Cuando el cuerpo pega en el piso: polvo a lo largo del cuerpo, el piso que se hunde o se raja debajo (ground-break.js, más chico que
  *  el golpe al suelo), piedritas y, desde los 2 m, un temblor que llega al máximo a los 3 m, más fuerte que una pisada. */
+// --- FG8 (Gabi, 2026-12-17): el aterrizaje fuerte --------------------------------------------------------------------------
+/** Cayendo a más de FROM m/s: un anillo de polvo y ceniza que corre por el piso, una nube baja y un temblor de cámara (además
+ *  del golpe de cámara de feel-tuning, LAND). Todo crece con la velocidad, hasta TO. */
+export const HARD_LANDING = { FROM: 10, TO: 22, RING: [2.2, 6], SHAKE: [0.1, 0.32] };
+function landing(fx) {
+  const ctl = fx.player?.ctl;
+  if (!ctl) return;
+  const st = (fx.landed ??= { floor: true, vy: 0 });
+  if (ctl.onFloor && !st.floor && !ctl.swimming && -st.vy > HARD_LANDING.FROM) {
+    const k = THREE.MathUtils.clamp((-st.vy - HARD_LANDING.FROM) / (HARD_LANDING.TO - HARD_LANDING.FROM), 0, 1), L = THREE.MathUtils.lerp;
+    const feet = ctl.position.clone(); feet.y = ctl.groundAt(feet.x, feet.z);
+    const R = L(...HARD_LANDING.RING, k);
+    ground(fx, feet, R, DUST, 0.45 + 0.25 * k, 0.5 + 0.2 * k);
+    for (let i = 0; i < 8; i++) {   // (la ceniza que se levanta alrededor)
+      const a = i / 8 * Math.PI * 2 + Math.random() * 0.5, out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      fx.smoke.puff({ at: feet.clone().addScaledVector(out, 0.4).setY(feet.y + 0.15), color: i % 2 ? DUST : DUST_DARK, size: 0.5 + 0.5 * k, density: 0.45,
+        life: 1.2 + 0.6 * Math.random(), drift: out.multiplyScalar(1.5 + 2.5 * k).setY(0.4), count: 1 });
+    }
+    fx.player.kick?.(L(...HARD_LANDING.SHAKE, k), 0.4);
+  }
+  st.floor = ctl.onFloor; st.vy = ctl.velocity.y;
+}
 function thud(fx, npc) {
   const now = fx.time.value;
   const J = npc.man.joints, tall = npc.height ?? 2.5, big = THREE.MathUtils.clamp((tall - 2) / 1, 0, 1);
