@@ -9,6 +9,7 @@ import { flags } from '../flags.js';
 import { paint } from '../paint.js';
 import { createNightMist, MIST_LEVELS } from './night-mist.js';
 import { createSkyLight } from './sky-light.js';
+import { createSunRays } from './sun-rays.js';
 
 const WEATHERS = ['despejado', 'lluvia', 'ceniza'], FOGS = ['ninguna', 'poca', 'mucha'];
 const DRAW_FAR = 250;
@@ -49,7 +50,8 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
   const rain = createFall({ count: 5000, box: [56, 28, 56], speed: [0.8, -25, 0.4], size: 0.7, maxPx: 48, color: srgb(0.865, 0.891, 0.945), alpha: 0.32, streak: 1 });
   scene.add(ash.points, rain.points);
   const skyLight = createSkyLight(renderer, scene);   // FG6: la luz del cielo sobre los materiales
-  const clouds = createNightMist(scene);   // FG3: la bruma de noche
+  const clouds = createNightMist(scene);
+  const rays = createSunRays(scene);   // FG7: rayos de sol de vez en cuando   // FG3: la bruma de noche
   const sunDir = new THREE.Vector3();
   let cloudy = 0;   // cuánta nube de bruma (solo de noche)
   const base = {};   // la niebla, la bruma y la exposición sin estaño
@@ -133,6 +135,7 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
     state,
     apply,
     heightAt: null,   // FG3: el suelo, para que las nubes lo sigan (main.js)
+    player: null,   // FG7: dónde está Vin (su posición), para que la bruma se abra a su alrededor (main.js)
     sense: 0,   // W20: cuánto estaño (0 apagado, 1 quemando, 2 avivando)
     /** Cada cuadro: el cielo, la sombra del sol y lo que cae siguen a la cámara (`screen`: alto del lienzo en px). */
     update(time, camera, screen) {
@@ -142,7 +145,8 @@ export function createWeather({ scene, sun, ambient, sky, renderer }) {
       scene.fog.density = Math.max(base.fog * curve(0.35, 0.08), Math.min(base.fog, 3.9 / DRAW_FAR));
       paint.mist.value = base.mist * curve(0.35, 0.08);
       clouds.level = cloudy * curve(0.4, 0.12);
-      clouds.update(time, c, this.heightAt);
+      clouds.update(time, c, this.heightAt, this.player);
+      rays.update(time, c, sunDir, state.day && state.weather !== 'lluvia', this.heightAt);
       renderer.toneMappingExposure = base.exposure * (state.day ? curve(1.15, 1.3) : curve(1.5, 2.2));   // (de día, menos: se lavaba)
       sky.mesh.position.copy(c);
       paint.time.value = time;
