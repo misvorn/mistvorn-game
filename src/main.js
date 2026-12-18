@@ -289,6 +289,7 @@ if (player) {
     powerOf: (name) => { const id = name === 'push' ? 'steel_light_push' : 'iron_pull'; return powerMass(equivLevel(id, Math.max(progress.effectiveLevel(id), 1))); } });
   vfx = createVfx({ scene, air: post.air, camera, player, allomancy: metals, steel, coins });   // G4: ondas y bruma de los poderes
   speedMist = createSpeedMist({ scene, camera, ctl: player.ctl, quality });   // FG8: que la velocidad se vea
+  vfx.quality = quality;   // FG10
   // L13: cada tecla usa la habilidad de su ranura (o la moneda, con su tecla). Usar una da un poco de experiencia
   // (L11, provisorio hasta que haya combate y misiones). Cada una enciende y apaga su metal sola (L14).
   slots = createSlots({ progress, allomancy: metals, canvas: renderer.domElement, now: () => clock.time });

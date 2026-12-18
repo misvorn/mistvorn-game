@@ -6,7 +6,7 @@
 //   vfx.emit('steel_light_push', 'cast:hit', { target })   (lo llama solo al ver un agarre nuevo o una moneda tirada)
 // No toca la lógica: mira los agarres de steel-iron.js y los eventos de coins.js.
 import * as THREE from 'three';
-import { threaten } from '../paint.js';
+import { threaten, paint } from '../paint.js';
 import { createMistThread, MIST } from './mist.js';
 import { createSmoke } from './smoke.js';
 import { createAura } from './aura.js';
@@ -484,6 +484,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     for (const npc of fx.targets()) if (npc.stunned && !npc.down && !fx.dazed.has(npc)) dazed(fx, npc);   // LG4: aturdido, de cualquiera
     for (const npc of fx.targets()) if (npc.rioted && !npc.down && !fx.rioting.has(npc) && !(fx.holdMood.get(npc) > time.value)) riotGlow(fx, npc);   // LG7: enardecido
     landing(fx);   // FG8: el aterrizaje fuerte
+    wallSlide(fx, dt);   // FG10: resbalando por la pared
     for (const npc of fx.targets()) if (npc.kind === 'koloss') { frenzied(fx, npc); steps(fx, npc); }   // LG2: la furia del koloss llega al máximo
     for (const npc of fx.targets()) if (gaping(npc) && !(fx.opened ??= new Map()).has(npc)) opening(fx, npc);   // LG2: quedó abierto
     fresh(fx.melee?.events, (e) => {
@@ -521,6 +522,8 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     /** LG2: ¿(x, z) es empedrado? (terrain.paved); y qué más se marca con el golpe al piso: (dónde, radio) => … (la casa rompible). */
     set paved(f) { fx.paved = f; },
     set onSlam(f) { fx.onSlam = f; },
+    /** FG10: la calidad (en baja, sin el polvo de la pared). */
+    set quality(q) { fx.quality = q; },
     emit, update, VFX, aura, crash, get live() { return live.length; },
     /** LG4: si a un arma arrebatada que se lanza en `left` s le toca vibrar (uno de los dos avisos). */
     snatchWarn: (left) => SNATCH_WARN.some((w) => left <= w && left > w - WARN_LEN),
@@ -2156,6 +2159,54 @@ function stomp(fx, npc, side, tall) {
 const THUD_AT = 0.58;   // (s desde que muere hasta que el cuerpo pega en el piso: la caída de stickman.js, DEAD)
 /** Cuando el cuerpo pega en el piso: polvo a lo largo del cuerpo, el piso que se hunde o se raja debajo (ground-break.js, más chico que
  *  el golpe al suelo), piedritas y, desde los 2 m, un temblor que llega al máximo a los 3 m, más fuerte que una pisada. */
+// --- FG10 (Gabi, 2026-12-17): resbalando por la pared -----------------------------------------------------------------------
+/** Hasta que exista correr por la pared (FL13, Lucho; F45, Fabri), va sobre el resbalar pegada a una pared (controller: contact,
+ *  wallSlide) y el salto hacia afuera (kickWall). Raspando: polvo y ceniza que saltan de la pared a la altura de pies y manos; detrás
+ *  queda una estela corta de polvo y, de noche con bruma, de bruma que se arremolina. Al saltar: un golpe de polvo grande con
+ *  piedritas. Que se lea de lejos y nunca tape la vista: todo sale hacia afuera de la pared y para abajo. En baja, nada. */
+export const WALL_FX = { EVERY: 0.09, TRAIL_EVERY: 0.16, MIST: [0.3, 0.32, 0.36], BURST: 14 };
+function wallSlide(fx, dt) {
+  const ctl = fx.player?.ctl;
+  if (!ctl || fx.quality?.set?.name?.startsWith('low')) return;
+  const st = (fx.wall ??= { t: 0, trail: 0, kick: false });
+  const c = ctl.wallSlide ? ctl.contact : null, kick = !!ctl.kickWall;
+  if (c) {
+    const n = c.normal, at = c.point.clone(), speed = Math.max(-ctl.velocity.y, 0), k = THREE.MathUtils.clamp(speed / 6, 0.3, 1);
+    st.t -= dt; st.trail -= dt;
+    if (st.t <= 0) {   // (raspa: a la altura de los pies y de las manos, sale de la pared y cae)
+      st.t = WALL_FX.EVERY;
+      for (const h of [0.1, 1.5]) {
+        const p = at.clone().setY(ctl.position.y + h).addScaledVector(n, 0.08).add(around(0.15));
+        fx.smoke.puff({ at: p, color: Math.random() < 0.5 ? DUST : DUST_DARK, size: 0.35 + 0.25 * k, density: 0.5 + 0.2 * k, life: 0.9 + 0.5 * Math.random(),   // (Gabi: que se lea de lejos)
+          drift: n.clone().multiplyScalar(0.6 + 0.8 * Math.random()).setY(-0.4 - 0.4 * k), count: 1 });
+      }
+      if (Math.random() < 0.5) fx.smoke.streaks({ at: at.clone().setY(ctl.position.y + 0.1).addScaledVector(n, 0.05), dir: n.clone().setY(-0.6).normalize(), color: DUST_DARK,
+        count: 2, speed: 1.5 + 1.5 * k, spread: 0.7, life: 0.3, length: 0.06, width: 0.01 });
+    }
+    if (st.trail <= 0) {   // (la estela: lo que queda arriba, donde ya pasaste)
+      st.trail = WALL_FX.TRAIL_EVERY;
+      const p = at.clone().setY(ctl.position.y + 1.2).addScaledVector(n, 0.2);
+      fx.smoke.puff({ at: p, color: DUST_DARK, size: 0.8, density: 0.32, life: 1.8, drift: n.clone().multiplyScalar(0.25).setY(0.1), count: 1 });
+      if (paint.mist.value > 0) {   // (de noche con bruma: se arremolina al pasar)
+        const swirl = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)).multiplyScalar(Math.random() < 0.5 ? 1 : -1);
+        fx.smoke.puff({ at: p.clone().addScaledVector(n, 0.3), color: WALL_FX.MIST, size: 0.9, density: 0.3, life: 2.2, drift: swirl.multiplyScalar(1.2).addScaledVector(n, 0.5).setY(0.3), count: 1 });
+      }
+    }
+  }
+  if (kick && !st.kick) {   // (salta hacia afuera: el golpe de polvo grande, con piedritas)
+    const n = ctl.kickWall, at = ctl.position.clone().addScaledVector(n, -0.35); at.y += 0.4;
+    // (Gabi, 2026-12-18: más realista: el polvo sale de la marca del pie en la pared, poco hacia afuera, y cae; nada en círculo)
+    const side = new THREE.Vector3().crossVectors(n, new THREE.Vector3(0, 1, 0)), foot = at.clone().addScaledVector(n, -0.1);
+    for (let i = 0; i < WALL_FX.BURST; i++) {
+      const p = foot.clone().addScaledVector(side, (Math.random() - 0.5) * 0.5).setY(foot.y + (Math.random() - 0.5) * 0.4);
+      fx.smoke.puff({ at: p, color: Math.random() < 0.6 ? DUST : DUST_DARK, size: 0.3 + 0.35 * Math.random(), density: 0.45 + 0.15 * Math.random(), life: 1 + 0.8 * Math.random(),
+        drift: n.clone().multiplyScalar(0.3 + 0.9 * Math.random()).addScaledVector(side, (Math.random() - 0.5) * 0.8).setY(-0.5 - 0.7 * Math.random()), count: 1 });
+    }
+    fx.smoke.streaks({ at: foot, dir: n.clone().setY(-0.8).normalize(), color: DUST_DARK, count: 7, speed: 2.5, spread: 0.6, life: 0.5, length: 0.05, width: 0.012 });
+    if (paint.mist.value > 0) fx.smoke.puff({ at: foot, color: WALL_FX.MIST, size: 1, density: 0.3, life: 2.2, drift: n.clone().multiplyScalar(0.5).setY(0.1), count: 1 });
+  }
+  st.kick = kick;
+}
 // --- FG8 (Gabi, 2026-12-17): el aterrizaje fuerte --------------------------------------------------------------------------
 /** Cayendo a más de FROM m/s: un anillo de polvo y ceniza que corre por el piso, una nube baja y un temblor de cámara (además
  *  del golpe de cámara de feel-tuning, LAND). Todo crece con la velocidad, hasta TO. */

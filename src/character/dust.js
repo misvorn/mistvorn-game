@@ -47,15 +47,15 @@ export function createDust({ scene, man, ctl }) {
   const parts = Array.from({ length: COUNT }, () => ({
     p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, max: LIFE, size: 0.2, a: 0,
   }));
-  let next = 0, wasOnFloor = true, lastVy = 0, prevFlat = 0;
+  let next = 0, wasOnFloor = true, lastVy = 0, prevFlat = 0, prevDir = 0;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
 
-  const spawn = (x, y, z, n, spread, up) => {
+  const spawn = (x, y, z, n, spread, up, dir = null) => {   // con dir (ángulo): en abanico hacia ahí (FG10, Gabi)
     for (let i = 0; i < n; i++) {
       const p = parts[next];
       next = (next + 1) % COUNT;
-      const ang = Math.random() * Math.PI * 2, r = (0.25 + Math.random()) * spread;
+      const ang = dir === null ? Math.random() * Math.PI * 2 : dir + (Math.random() - 0.5) * 1.4, r = (0.25 + Math.random()) * spread;
       const r0 = 0.18 + Math.random() * 0.28;
       p.p.set(x + Math.cos(ang) * r0, y + 0.025, z + Math.sin(ang) * r0);
       p.v.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
@@ -83,12 +83,13 @@ export function createDust({ scene, man, ctl }) {
         if (decel > 18) {
           const f = man.joints;
           const n = Math.min(12, 5 + Math.round((decel - 18) / 10));
-          spawn((f.ankleL.x + f.ankleR.x) * 0.5, g, (f.ankleL.z + f.ankleR.z) * 0.5, n, 0.65, 0);
+          spawn((f.ankleL.x + f.ankleR.x) * 0.5, g, (f.ankleL.z + f.ankleR.z) * 0.5, n, 0.65, 0, prevDir);   // (Gabi, 2026-12-18: sin el círculo entero)
         }
       }
       wasOnFloor = ctl.onFloor;
       lastVy = ctl.velocity.y;
       prevFlat = flat;
+      if (flat > 0.5) prevDir = Math.atan2(ctl.velocity.z, ctl.velocity.x);
 
       for (let i = 0; i < COUNT; i++) {
         const p = parts[i];
