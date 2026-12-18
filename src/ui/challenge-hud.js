@@ -11,7 +11,7 @@ import { metalGlyph, pen } from './glyphs.js';
 const CLOCK = { TOP: 250, RIGHT: 16 + 110, COIN: 22 };
 const WIN_COIN = 64;
 /** Los colores de cada medalla: base, luz y sombra; sin medalla, hierro oscuro. */
-const MEDAL_RGB = {
+export const MEDAL_RGB = {
   oro: [[0.93, 0.74, 0.3], [1, 0.93, 0.66], [0.55, 0.38, 0.1]],
   plata: [[0.78, 0.8, 0.84], [0.98, 0.99, 1], [0.42, 0.45, 0.5]],
   bronce: [[0.74, 0.46, 0.25], [0.95, 0.72, 0.5], [0.4, 0.22, 0.1]],
@@ -55,7 +55,7 @@ body.ch-on .lc{top:294px;max-height:calc(100vh - 457px)}
 const seconds = (t) => t.toFixed(1);
 
 /** Una moneda: disco con luz arriba a la izquierda, canto y el símbolo del metal grabado. `fill` (0-1): el aro que queda. */
-function drawCoin(cv, size, medal, metal, fill = 1) {
+export function drawCoin(cv, size, medal, metal, fill = 1) {
   const dpr = devicePixelRatio || 1, [base, light, dark] = MEDAL_RGB[medal ?? 'none'], c = size / 2, r = size / 2 - 3;
   if (cv.width !== size * dpr) cv.width = cv.height = size * dpr;
   const ctx = cv.getContext('2d');
