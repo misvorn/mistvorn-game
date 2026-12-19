@@ -13,6 +13,7 @@ import { createStats, npcBase } from './stats.js';
 import { gearOf } from './gear.js';
 import { ATTACK_POSES, attackWeight } from './reactions.js';
 import { HIT_PUNCH } from './hit-punch.js';
+import { createSuspicionSign } from '../ui/suspicion-sign.js';   // LG13
 
 const GRAVITY = 9.8, RADIUS = 0.32, KNOCKBACK = 0.7;
 /** Cuánto dura la barra de vida a la vista después del último golpe (Player.COMBAT_TIMEOUT). */
@@ -614,46 +615,22 @@ export function createNpc({ scene, heightAt, cast = null, at = [0, 0], height = 
     };
   })();
 
-  // L87: la sospecha sobre la cabeza (de los guardias: `npc.susp = { level 0-1, stage 'suspect' | 'search' | 'alarm' }`): un signo y una barra fina
+  // L87: la sospecha sobre la cabeza (de los guardias: `npc.susp = { level 0-1, stage 'suspect' | 'search' | 'alarm' }`). LG13 (Gabi): un ojo
+  // que se llena (src/ui/suspicion-sign.js); acá solo se decide si se ve, igual que antes
   const sus = (() => {
-    const SIGNS = { suspect: ['?', '#d6dae0'], search: ['…', '#e0c860'], alarm: ['!', '#d9473a'] };
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
-    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
-    sign.scale.set(0.34, 0.34, 1); sign.renderOrder = 13; sign.visible = false; scene.add(sign);
-    const mk = (color, order) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ color, transparent: true, depthTest: true })); m.renderOrder = order; m.visible = false; scene.add(m); return m; };
-    const W = 0.5, back = mk(0x0d0c10, 13), fill = mk(0xd6dae0, 14);
-    back.scale.set(W, 0.045, 1);
-    let shown = null;
+    const sign = createSuspicionSign(scene), at = new THREE.Vector3();
     return {
       update() {
         const st = npc.down || !npc.susp ? null : npc.susp.stage;
         const lvl = npc.susp?.level ?? 0;
-        const on = !!st && (st !== 'suspect' || lvl > 0.05);
-        sign.visible = back.visible = fill.visible = on;
-        if (!on) return;
+        let on = !!st && (st !== 'suspect' || lvl > 0.05);
         const far = SIGHT_VIEW.camera && position.distanceTo(SIGHT_VIEW.camera.position) > SIGHT_VIEW.range;
-        const through = SIGHT_VIEW.through();
-        if (far && through) { sign.visible = back.visible = fill.visible = false; return; }
-        sign.material.depthTest = back.material.depthTest = fill.material.depthTest = !through;
-        sign.position.set(position.x, position.y + height + 0.92, position.z);
-        back.position.set(position.x, position.y + height + 0.74, position.z);
-        fill.position.copy(back.position);
-        const k = Math.max(st === 'alarm' ? 1 : lvl, 1e-3);
-        fill.scale.set(W * k, 0.045, 1); fill.center.set(0.5 / k, 0.5);
-        fill.material.color.set(st === 'alarm' ? 0xd9473a : st === 'search' ? 0xe0c860 : 0xd6dae0);
-        if (st !== shown) {
-          shown = st;
-          const [text, color] = SIGNS[st];
-          g.clearRect(0, 0, 64, 64);
-          g.font = 'bold 50px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,0.8)'; g.strokeText(text, 32, 34);
-          g.fillStyle = color; g.fillText(text, 32, 34);
-          tex.needsUpdate = true;
-        }
+        const through = on && SIGHT_VIEW.through();
+        if (far && through) on = false;
+        at.set(position.x, position.y + height + 0.85, position.z);
+        sign.update({ stage: on ? st : null, level: lvl, at, through, camera: SIGHT_VIEW.camera, time: performance.now() / 1000 });
       },
-      dispose() { for (const o of [sign, back, fill]) { scene.remove(o); o.material.dispose(); } tex.dispose(); },
+      dispose() { sign.dispose(); },
     };
   })();
 
