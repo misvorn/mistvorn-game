@@ -10,6 +10,7 @@ import youngUrl from './koloss-joven.glb?url';
 import oldUrl from './koloss-adulto.glb?url';
 import { nearFade } from '../paint.js';
 import { createHands, HAND } from './hands.js';
+import { createKolossWeapon } from './koloss-weapon.js';
 
 /** Hasta esta altura (m), el joven; más alto, el adulto. */
 export const ADULT_FROM = 2.2;
@@ -158,6 +159,7 @@ export function createKolossSkin({ man, height, age }) {
     model.scale.multiplyScalar(height / (at('HeadTop_End').y - Math.min(at('LeftToeBase').y, at('RightToeBase').y)));
     root.updateMatrixWorld(true);
     const hands = createHands(model);
+    const weapon = createKolossWeapon({ man, height, byName });   // (G26: con los huesos todavía en reposo)
     const rest = Object.fromEntries(Object.entries(REST).map(([j, b]) => [j, at(b)]));
     rest.head = rest.neck.clone().setY(rest.neck.y + 1);   // (su cuello ya va hacia adelante: derecho como el del monigote, miraba al cielo)
     const list = bones.filter((b) => !/Hand(Thumb|Index|Middle|Ring|Pinky)/.test(b.name)).map((bone) => ({ bone, name: bone.name, local: bone.quaternion.clone(),
@@ -165,7 +167,7 @@ export function createKolossSkin({ man, height, age }) {
     const entry = new Map(list.map((e) => [e.bone, e]));
     for (const e of list) { e.parent = entry.get(e.bone.parent) ?? null; e.above = e.parent ? null : e.bone.parent.getWorldQuaternion(new THREE.Quaternion()); }
     const floor = new THREE.Box3().setFromObject(model, true).min.y;
-    rig = { list, rest, byName, hands,
+    rig = { list, rest, byName, hands, weapon,
       lift: Math.max((rest.ankleL.y + rest.ankleR.y) / 2 - floor - man.ankle, 0),   // (su tobillo es más alto que el del monigote: sin esto hunde los pies)
       pelvis0: frame(new THREE.Quaternion(), rest.pelvis, rest.neck, rest.hipL, rest.hipR).invert(),
       chest0: frame(new THREE.Quaternion(), rest.pelvis, rest.neck, rest.shoulderL, rest.shoulderR).invert() };
@@ -266,7 +268,8 @@ export function createKolossSkin({ man, height, age }) {
     root.updateMatrixWorld(true);
     LEGS.forEach(reach);
     pose(true);
-    rig.hands.update(dt, fists ? FIST : LOOSE, fists ? FIST : LOOSE, 10);
+    rig.hands.update(dt, fists ? FIST : LOOSE, fists || rig.weapon ? FIST : LOOSE, 10);   // (G26: la derecha, cerrada en el mango)
+    rig.weapon?.update();
     eyes(dt, fury, dead, u);
   }
   // los ojos: rojos de a poco con la furia; al llegar al 100 %, se encienden como dos brasas, con un fogonazo al principio
@@ -292,6 +295,6 @@ export function createKolossSkin({ man, height, age }) {
       sp.material.opacity = Math.min(frenzy * (0.85 + 0.15 * u.pulse.value) + flare, 1);
     });
   }
-  const api = { ready: false, update, dispose() { gone = true; for (const sp of rig?.lights ?? []) { sp.removeFromParent(); sp.material.dispose(); } man.body?.material.dispose(); man.body?.skeleton.dispose(); } };
+  const api = { ready: false, update, dispose() { gone = true; rig?.weapon?.dispose(); for (const sp of rig?.lights ?? []) { sp.removeFromParent(); sp.material.dispose(); } man.body?.material.dispose(); man.body?.skeleton.dispose(); } };
   return api;
 }

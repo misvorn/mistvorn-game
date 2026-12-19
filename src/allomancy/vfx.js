@@ -477,7 +477,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
       else if (k === 'bronze' && e.type === 'warning') bronzeWarn(fx, e);   // G24
     });
     reserveVials(fx);   // G24: Leer reservas
-    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('hit', (e) => { if (e.attacker === 'player' && fx.opened?.has(e.npc) && gaping(e.npc, true)) openHit(fx, e); if (e.killed && e.npc.kind === 'koloss') after(fx, THUD_AT, () => thud(fx, e.npc)); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx);
+    if (!fx.zonesOn) { fx.zonesOn = true; NPC_EVENTS.on('attack:start', (e) => { attackZone(fx, e); spearSwing(fx, e); bladeSwing(fx, e); slamWatch(fx, e); }); NPC_EVENTS.on('hit', (e) => { if (e.attacker === 'player' && fx.opened?.has(e.npc) && gaping(e.npc, true)) openHit(fx, e); if (e.killed && e.npc.kind === 'koloss') after(fx, THUD_AT, () => thud(fx, e.npc)); }); NPC_EVENTS.on('attack:cancel', ({ npc }) => { fx.zoneOf?.get(npc)?.cancel(); fx.slams?.get(npc)?.(); }); NPC_EVENTS.on('attack:dodge', (e) => dodged(fx, e)); watchRolls(fx);
       // FG3: si el que está por pegar tapa la cámara, su silueta se marca
       for (const [type, on] of [['attack:start', 1], ['attack:hit', 0], ['attack:cancel', 0], ['attack:end', 0]]) NPC_EVENTS.on(type, ({ npc }) => threaten(on, npc.man?.object, npc.spear?.group)); }   // FG2
     discordGhost(fx);   // G25: el fantasma de la Discordia mientras apuntás
@@ -490,6 +490,7 @@ export function createVfx({ scene, air = null, camera, player, allomancy, steel,
     fresh(fx.melee?.events, (e) => {
       if (e.type === 'hurt' || e.type === 'blocked') metalBlow(fx, e);   // FG2
       if (e.type === 'hurt' && e.attacker?.position) hurtEdge(fx, e.attacker.position, e.damage);   // (Gabi: de qué lado te pegaron)
+      if (e.type === 'hurt' && e.attacker?.man?.weapon) blood(fx, e);   // G26: el arma del koloss te corta
       if (fx.frenzyOn && e.type === 'hit') return action(e);   // (LG5: en Frenesí, la silueta de cada golpe)
       const p = e.type === 'hit' ? fx.melee.pewter?.() ?? 0 : 0;
       if (p > 0) emit('pewter_strike', 'impact', { target: e.npc, size: 1 + p * 0.5 + (e.finisher ? 0.5 : 0) });   // (con su chispazo de peltre)
@@ -2192,6 +2193,77 @@ function spearSwing(fx, e) {
     }
     return true;
   });
+}
+// --- G26 (Gabi, 2026-12-18): el arma del koloss -------------------------------------------------------------------------
+// Al tirar el golpe, una cinta de polvo entre la guarda y la punta que se deshace en ceniza, con un filo rojizo en el borde de afuera
+// (la punta) y en lo más nuevo; el polvo se suelta de la punta mientras corta. Si te pega, sangre: un soplo rojo oscuro, gotas que
+// salen para donde iba el golpe y caen, y unas salpicaduras finas.
+const BLADE = { LIFE: 0.45, MAX: 56, DUST: [0.5, 0.45, 0.39], EDGE: [0.62, 0.1, 0.06], RED: 0.8 };
+const BLOOD = { MIST: [0.3, 0.02, 0.02], DROP: [0.34, 0.015, 0.012], DROPS: 10, STREAKS: 7 };
+const bladeMat = () => new THREE.ShaderMaterial({
+  uniforms: { uDust: { value: new THREE.Color(...BLADE.DUST) }, uEdge: { value: new THREE.Color(...BLADE.EDGE) }, uTime: { value: 0 }, uRed: { value: BLADE.RED } },
+  vertexShader: 'attribute vec2 aTrail; varying vec2 vT; varying vec3 vP; void main() { vT = aTrail; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform vec3 uDust, uEdge; uniform float uTime, uRed; varying vec2 vT; varying vec3 vP;
+    float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+    float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + 1.0), f.x), f.y), f.z); }
+    void main() {
+      float dust = 0.55 * n3(vP * 4.0 + vec3(0.0, -uTime * 1.2, 0.0)) + 0.45 * n3(vP * 11.0 + uTime * 0.6);
+      float side = smoothstep(0.0, 0.3, vT.y) * smoothstep(1.0, 0.88, vT.y);              // (cerca de la mano casi nada; la punta, deshecha)
+      float edge = smoothstep(0.62, 0.9, vT.y) * smoothstep(1.0, 0.9, vT.y) * vT.x;       // el filo: el borde de afuera, en lo más nuevo
+      float a = vT.x * vT.x * side * smoothstep(0.2, 0.75, dust);
+      vec3 col = mix(uDust * (0.75 + 0.5 * dust), uEdge, clamp(edge * uRed * 1.6, 0.0, 1.0));
+      gl_FragColor = vec4(col, 0.55 * a + 0.25 * edge * uRed * smoothstep(0.3, 0.7, dust));
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+});
+function bladeSwing(fx, e) {
+  const npc = e.npc, w = npc?.man?.weapon;
+  if (!w || !e.shape) return;
+  const born = fx.time.value, windup = Math.max(e.windup, 0.05), active = e.active ?? 0.15;
+  const from = windup * 0.7, to = windup + active + 0.15;
+  const geo = new THREE.BufferGeometry(), pos = new Float32Array(BLADE.MAX * 6), uv = new Float32Array(BLADE.MAX * 4), idx = [];
+  for (let i = 0; i < BLADE.MAX - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aTrail', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.setDrawRange(0, 0);
+  const mesh = new THREE.Mesh(geo, bladeMat()); mesh.frustumCulled = false; mesh.renderOrder = 5; fx.scene.add(mesh);
+  const samples = [];
+  let cut = false, puffs = 0;
+  fx.run(() => {
+    const now = fx.time.value, t = now - born;
+    cut ||= npc.down || npc.attack?.kind !== e.kind || npc.man?.weapon !== w;
+    if (!cut && t >= from && t <= to) {
+      const last = samples[samples.length - 1];
+      if (!last || last.tip.distanceTo(w.tip) > 0.04) samples.push({ tip: w.tip.clone(), in: w.hilt.clone(), t: now });
+      if (samples.length > BLADE.MAX) samples.shift();
+      if (last && t >= windup - 0.05 && puffs < 4 && t >= windup - 0.05 + puffs * (active + 0.1) / 4) {   // (el polvo que se suelta de la punta)
+        puffs++;
+        fx.smoke.puff({ at: w.tip.clone(), color: BLADE.DUST, size: 0.35, density: 0.22, life: 0.8, spread: 0.3, count: 2, drift: w.tip.clone().sub(last.tip).multiplyScalar(4) });
+      }
+    }
+    while (samples.length && now - samples[0].t > BLADE.LIFE) samples.shift();
+    const n = samples.length;
+    for (let i = 0; i < n; i++) {
+      const sm = samples[i], fade = 1 - (now - sm.t) / BLADE.LIFE;
+      sm.in.toArray(pos, i * 6); sm.tip.toArray(pos, i * 6 + 3);
+      uv[i * 4] = uv[i * 4 + 2] = fade; uv[i * 4 + 1] = 0; uv[i * 4 + 3] = 1;
+    }
+    geo.attributes.position.needsUpdate = geo.attributes.aTrail.needsUpdate = true;
+    geo.setDrawRange(0, Math.max(n - 1, 0) * 6);
+    mesh.material.uniforms.uTime.value = now;
+    if ((cut || t > to) && !n) { mesh.removeFromParent(); geo.dispose(); mesh.material.dispose(); return false; }
+    return true;
+  });
+}
+/** La sangre de un tajo del koloss, donde te pega, saliendo para donde iba el golpe. */
+function blood(fx, e) {
+  const at = fx.chestAt().clone(), way = at.clone().sub(e.attacker.position).setY(0).normalize();
+  const big = THREE.MathUtils.clamp((e.damage ?? 20) / 25, 0.6, 1.4);
+  fx.smoke.puff({ at: at.clone().addScaledVector(way, 0.2), color: BLOOD.MIST, size: 0.35 * big, density: 0.45, life: 0.6, spread: 0.25, count: 3, drift: way.clone().multiplyScalar(1.2) });
+  fx.smoke.streaks({ at, dir: way.clone().setY(0.25).normalize(), color: BLOOD.DROP, count: BLOOD.STREAKS, speed: 6, spread: 0.5, life: 0.22, length: 0.35, width: 0.012 });
+  fx.crash.debris(at, way.clone().setY(0.4).normalize(), fx.player.position.y, Math.round(BLOOD.DROPS * big), BLOOD.DROP);
 }
 /** Un golpe de cerca de alguien que quema un metal (los alománticos pegan sin carga): un soplo de bruma de ese color. */
 function metalBlow(fx, e) {
